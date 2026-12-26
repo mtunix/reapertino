@@ -36,3 +36,6 @@ jobs:
         run: python ci/reapack.py themes
       - uses: actions/upload-artifact@v7
         with: {name: "setup-${{ matrix.name }}", path: package, if-no-files-found: error, retention-days: 14}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: "pictures-setup-${{ matrix.name }}", path: shots, if-no-files-found: ignore, retention-days: 14}
