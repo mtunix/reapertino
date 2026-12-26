@@ -1,0 +1,136 @@
+logic_page	logic_function	logic_key	reaper_key	key_flags	key_code	reaper_id	reaper_action	grade	note
+Global Commands	Record	R	r	1	82	1013	Transport: Record	same	
+Global Commands	Discard Recording and Return to Last Play Position	Command-Period (.)	Ctrl+period	9	190	40668	Transport: Stop (DELETE all recorded media)	close	stops and deletes the new recording; where the cursor lands not checked
+Global Commands	Flashback Capture as Recording	Shift-R	Shift+r	5	82	40211	MIDI: Insert recent retroactively recorded MIDI for armed and selected tracks	partial	MIDI only
+Global Commands	Play or Stop	Space bar	space	1	32	40328	Transport: Play/stop (move edit cursor on stop)	same	leaves the cursor where it stopped, as Logic does
+Global Commands	Rewind	Comma (,)	comma	1	188	41043	Move edit cursor back one measure	close	one bar per press
+Global Commands	Forward	Period (.)	period	1	190	41042	Move edit cursor forward one measure	close	one bar per press
+Global Commands	Forward by Transient	Control-Period (.)	Super+period	33	190	40375	Item navigation: Move cursor to next transient in items	partial	works on selected items
+Global Commands	Rewind by Transient	Control-Comma (,)	Super+comma	33	188	40376	Item navigation: Move cursor to previous transient in items	partial	works on selected items
+Global Commands	Go to Left Locator	Control-Shift-Comma (,)	Super+Shift+comma	37	188	40632	Go to start of loop	same	loop start
+Global Commands	Go to Right Locator	Control-Shift-Period (.)	Super+Shift+period	37	190	40633	Go to end of loop	same	loop end
+Global Commands	Go to Position	Slash (/)	slash	1	191	40069	View: Jump (go) to time window	same	
+Global Commands	Set Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	Command-U	Ctrl+u	9	85	41039	Loop points: Set loop points to items	partial	does not switch the loop on; small script needed
+Global Commands	Go to End of Last Region	Option-Return (↩)	Alt+enter	17	13	40043	Transport: Go to end of project	close	goes to the project end
+Global Commands	Go to Beginning	Return (↩)	enter	1	13	40042	Transport: Go to start of project	same	
+Global Commands	Create Marker	Option-Apostrophe (’)	Alt+quote	17	222	40157	Markers: Insert marker at current position	close	no rounding to the bar
+Global Commands	Delete Marker	Option-Delete (⌫)	Alt+backspace	17	8	40613	Markers: Delete marker near cursor	close	marker near the cursor
+Global Commands	Rename Marker	Shift-Apostrophe (’)	Shift+quote	5	222	40614	Markers: Edit marker near cursor	close	marker near the cursor
+Global Commands	Go to Previous Marker and Set Locators	Option-Comma (,)	Alt+comma	17	188	40172	Markers: Go to previous marker/project start	partial	moves the cursor only
+Global Commands	Go to Next Marker and Set Locators	Option-Period (.)	Alt+period	17	190	40173	Markers: Go to next marker/project end	partial	moves the cursor only
+Global Commands	Toggle Cycle Mode	C	c	1	67	1068	Transport: Toggle repeat	same	
+Global Commands	Toggle Autopunch Mode	Control-Option-Command-P	Ctrl+Super+Alt+p	57	80	40076	Record: Set record mode to time selection auto-punch	partial	sets the mode, does not toggle back
+Global Commands	Clear/Recall Solo	Option-S	Alt+s	17	83	40340	Track: Unsolo all tracks	partial	clears only
+Global Commands	Mute Off for All	Control-Shift-M	Super+Shift+m	37	77	40339	Track: Unmute all tracks	same	
+Global Commands	Toggle Metronome Click	K	k	1	75	40364	Options: Toggle metronome	same	
+Global Commands	Toggle Count-in	Shift-K	Shift+k	5	75	SWS_AWCOUNTRECTOG	(SWS) SWS_AWCOUNTRECTOG	same	needs SWS (installed)
+Global Commands	Open Settings	Command-Comma (,)	Ctrl+comma	9	188	40016	Options: Preferences...	same	
+Global Commands	Open Mixer	Command-2	Ctrl+2	9	50	40078	View: Toggle mixer visible	close	toggles the mixer
+Global Commands	Show/Hide Mixer	X	x	1	88	40078	View: Toggle mixer visible	same	
+Global Commands	Open Piano Roll	Command-4	Ctrl+4	9	52	40153	Item: Open in built-in MIDI editor (set default behavior in preferences)	close	opens the selected item
+Global Commands	Show/Hide Piano Roll	P	p	1	80	40153	Item: Open in built-in MIDI editor (set default behavior in preferences)	partial	opens; closing needs a key in the MIDI editor
+Global Commands	Show/Hide Browser	B	b	1	66	50124	Media explorer: Show/hide media explorer	close	Media Explorer
+Global Commands	Open Key Command Assignments	Option-K	Alt+k	17	75	40605	Show action list	same	action list
+Global Commands	Enter/Exit Full Screen	Control-Command-F	Ctrl+Super+f	41	70	40346	Toggle fullscreen	same	
+Global Commands	Select Previous Track	Up Arrow (↑)	up	1	32806	40286	Track: Go to previous track	same	
+Global Commands	Select Next Track	Down Arrow (↓)	down	1	32808	40285	Track: Go to next track	same	
+Global Commands	Set All Tracks to Automation Off	Control-Shift-Command-O	Ctrl+Super+Shift+o	45	79	40088	Automation: Set all tracks automation mode to trim/read	close	trim/read
+Global Commands	Set All Tracks to Automation Read	Control-Shift-Command-R	Ctrl+Super+Shift+r	45	82	40086	Automation: Set all tracks automation mode to read	same	
+Global Commands	Set All Tracks to Automation Touch	Control-Shift-Command-T	Ctrl+Super+Shift+t	45	84	40087	Automation: Set all tracks automation mode to touch	same	
+Global Commands	Set All Tracks to Automation Latch	Control-Shift-Command-L	Ctrl+Super+Shift+l	45	76	40266	Automation: Set all tracks automation mode to latch	same	
+Global Commands	Quit	Command-Q	Ctrl+q	9	81	40004	File: Quit REAPER	same	
+Global Commands	New Empty Project	Shift-Command-N	Ctrl+Shift+n	13	78	41929	New project tab, ignore default template	same	new tab, no default template
+Global Commands	New from Template	Command-N	Ctrl+n	9	78	40023	File: New project	partial	uses the default template, no chooser
+Global Commands	Open	Command-O	Ctrl+o	9	79	40025	File: Open project	same	
+Global Commands	Project Settings	Option-P	Alt+p	17	80	40021	File: Project settings...	same	
+Global Commands	Close Project	Option-Command-W	Ctrl+Alt+w	25	87	40860	Close current project tab	same	closes the tab
+Global Commands	Save	Command-S	Ctrl+s	9	83	40026	File: Save project	same	
+Global Commands	Save Project as	Shift-Command-S	Ctrl+Shift+s	13	83	40022	File: Save project as...	same	
+Global Commands	Import	Command-I	Ctrl+i	9	73	40018	Insert/import media files...	close	
+Global Commands	Toggle Channel Strip Mute	M	m	1	77	6	Track: Toggle mute for selected tracks	same	
+Global Commands	Toggle Channel Strip Solo	S	s	1	83	7	Track: Toggle solo for selected tracks	same	
+Global Commands	Toggle Channel Strip Input Monitoring	Control-I	Super+i	33	73	40495	Track: Cycle track record monitor	close	cycles three states
+Global Commands	Show/Hide All Plug-in Windows	V	v	1	86	41077	Toggle show all floating windows (except mixer)	close	all floating windows except the mixer
+Main Windows Tracks and Various Editors	New Tracks	Option-Command-N	Ctrl+Alt+n	25	78	41067	Track: Insert multiple new tracks...	close	
+Main Windows Tracks and Various Editors	New Audio Track	Option-Command-A	Ctrl+Alt+a	25	65	40001	Track: Insert new track	same	
+Main Windows Tracks and Various Editors	New Software Instrument Track	Option-Command-S	Ctrl+Alt+s	25	83	40701	Insert virtual instrument on new track...	same	
+Main Windows Tracks and Various Editors	New Track with Duplicate Settings and Content	Option-Shift-Command-D	Ctrl+Alt+Shift+d	29	68	40062	Track: Duplicate tracks	same	
+Main Windows Tracks and Various Editors	Delete Track	Command-Delete (⌫)	Ctrl+backspace	9	8	40005	Track: Remove tracks	same	
+Main Windows Tracks and Various Editors	Import Audio File	Shift-Command-I	Ctrl+Shift+i	13	73	40018	Insert/import media files...	close	
+Main Windows Tracks and Various Editors	Select All Inside Locators	Shift-L	Shift+l	5	76	40717	Item: Select all items in current time selection	close	uses the time selection
+Main Windows Tracks and Various Editors	Select Muted Regions/Cells/Events	Shift-M	Shift+m	5	77	SWS_SELMUTEDITEMS	(SWS) SWS_SELMUTEDITEMS	same	needs SWS (installed)
+Main Windows Tracks and Various Editors	Select Previous Region/Cell/Event or Move Marquee End (or Marquee Point) to Previous Transient	Left Arrow (←)	left	1	32805	40416	Item navigation: Select and move to previous item	same	
+Main Windows Tracks and Various Editors	Select Next Region/Cell/Event or Move Marquee End (or Marquee Point) to Next Transient	Right Arrow (→)	right	1	32807	40417	Item navigation: Select and move to next item	same	
+Main Windows Tracks and Various Editors	Loop Regions/Cells/Folder On/Off	Control-L	Super+l	33	76	40636	Item properties: Loop item source	close	repeats only where the item is longer than its source
+Main Windows Tracks and Various Editors	Reverse On/Off	Control-Shift-R	Super+Shift+r	37	82	41051	Item properties: Toggle take reverse	same	
+Main Windows Tracks and Various Editors	Quantize Selected Regions/Cells/Events	Q	q	1	81	40316	Item: Quantize item positions to grid...	partial	opens a dialog
+Main Windows Tracks and Various Editors	Repeat Regions/Cells/Events	Command-R	Ctrl+r	9	82	41295	Item: Duplicate items	close	one copy, no dialog
+Main Windows Tracks and Various Editors	Join Regions/Notes	Command-J	Ctrl+j	9	74	40362	Item: Glue items, ignoring time selection	close	glue renders a new source file
+Main Windows Tracks and Various Editors	Split Regions/Events at Locators or Marquee Selection	Option-Command-T	Ctrl+Alt+t	25	84	40061	Item: Split items at time selection or razor edit	same	time selection or razor edit
+Main Windows Tracks and Various Editors	Split Regions/Events at Playhead Position	Command-T	Ctrl+t	9	84	40012	Item: Split items at edit or play cursor (select right)	same	
+Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event +1 Semitone, Nudge Automation Up 1 Step or Move Marquee Top Up 1 Track	Option-Up Arrow (↑)	Alt+up	17	32806	40204	Item properties: Pitch item up one semitone	same	
+Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event -1 Semitone, Nudge Automation Down 1 Step or Move Marquee Top Down 1 Track	Option-Down Arrow (↓)	Alt+down	17	32808	40205	Item properties: Pitch item down one semitone	same	
+Main Windows Tracks and Various Editors	Transpose Region/Event +12 Semitone, Nudge Automation Up 10 Steps or Move Marquee Bottom Up 1 Track	Option-Shift-Up Arrow (↑)	Alt+Shift+up	21	32806	40515	Item properties: Pitch item up one octave	same	
+Main Windows Tracks and Various Editors	Transpose Region/Event -12 Semitone, Nudge Automation Down 10 Steps or Move Marquee Bottom Down 1 Track	Option-Shift-Down Arrow (↓)	Alt+Shift+down	21	32808	40516	Item properties: Pitch item down one octave	same	
+Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position (Pickup Clock)	Semicolon (;)	semicolon	1	186	41205	Item edit: Move position of item to edit cursor	same	
+Main Windows Tracks and Various Editors	Set Region/Event/Marquee Start to Playhead Position	Command-Left Bracket ([)	Ctrl+bracketleft	9	219	41305	Item edit: Trim left edge of item to edit cursor	close	trims the edge
+Main Windows Tracks and Various Editors	Set Region/Event/Marquee End to Playhead Position	Command-Right Bracket (])	Ctrl+bracketright	9	221	41311	Item edit: Trim right edge of item to edit cursor	close	trims the edge
+Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Right by Nudge Value	Option-Right Arrow (→)	Alt+right	17	32807	41249	Item edit: Nudge right by last nudge dialog settings	close	set the value once in the Nudge/Set dialog (41226)
+Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Left by Nudge Value	Option-Left Arrow (←)	Alt+left	17	32805	41250	Item edit: Nudge left by last nudge dialog settings	close	set the value once in the Nudge/Set dialog (41226)
+Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Right by Nudge Value	Option-Shift-Right Arrow (→)	Alt+Shift+right	21	32807	40228	Item edit: Grow right edge of items	close	own step, not the nudge value
+Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Left by Nudge Value	Option-Shift-Left Arrow (←)	Alt+Shift+left	21	32805	40227	Item edit: Shrink right edge of items	close	own step, not the nudge value
+Main Windows Tracks and Various Editors	Slip Right by Nudge Value	Control-Option-Right Arrow (→)	Super+Alt+right	49	32807	40124	Item edit: Move contents of items right	close	own step, not the nudge value
+Main Windows Tracks and Various Editors	Slip Left by Nudge Value	Control-Option-Left Arrow (←)	Super+Alt+left	49	32805	40123	Item edit: Move contents of items left	close	own step, not the nudge value
+Main Windows Tracks and Various Editors	Mute Notes/Regions/Cells/Folders On/Off	Control-M	Super+m	33	77	40175	Item properties: Toggle mute	same	
+Main Windows Tracks and Various Editors	Toggle Snap to Grid	Command-G	Ctrl+g	9	71	1157	Options: Toggle snapping	same	
+Main Windows Tracks and Various Editors	Bounce	Command-B	Ctrl+b	9	66	40015	File: Render project to disk...	same	
+Main Windows Tracks and Various Editors	Create Time Signature Change	Control-Option-Shift-T	Super+Alt+Shift+t	53	84	40256	Tempo envelope: Insert tempo/time signature change marker at edit cursor...	same	
+Various Windows	Undo	Command-Z	Ctrl+z	9	90	40029	Edit: Undo	same	
+Various Windows	Redo	Shift-Command-Z	Ctrl+Shift+z	13	90	40030	Edit: Redo	same	
+Various Windows	Undo History	Control-Option-Command-Z	Ctrl+Super+Alt+z	57	90	40072	Edit: Show undo history window	same	
+Various Windows	Cut	Command-X	Ctrl+x	9	88	40059	Edit: Cut items/tracks/envelope points (depending on focus) ignoring time selection	same	
+Various Windows	Copy	Command-C	Ctrl+c	9	67	40057	Edit: Copy items/tracks/envelope points (depending on focus) ignoring time selection	same	
+Various Windows	Paste	Command-V	Ctrl+v	9	86	42398	Item: Paste items/tracks	same	
+Various Windows	Select All	Command-A	Ctrl+a	9	65	40035	Select all items/tracks/envelope points (depending on focus)	same	
+Various Windows	Deselect All	Shift-D	Shift+d	5	68	40769	Unselect (clear selection of) all tracks/items/envelope points	same	
+Various Windows	Invert Selection	Shift-I	Shift+i	5	73	41115	Item: Invert selection	same	
+Various Windows	Zoom Horizontal Out	Command-Left Arrow (←)	Ctrl+left	9	32805	1011	View: Zoom out horizontal	same	
+Various Windows	Zoom Horizontal In	Command-Right Arrow (→)	Ctrl+right	9	32807	1012	View: Zoom in horizontal	same	
+Various Windows	Zoom Vertical Out	Command-Up Arrow (↑)	Ctrl+up	9	32806	40112	View: Zoom out vertical	same	
+Various Windows	Zoom Vertical In	Command-Down Arrow (↓)	Ctrl+down	9	32808	40111	View: Zoom in vertical	same	
+Various Windows	Toggle Zoom to Fit Selection or All Contents	Z	z	1	90	41622	View: Toggle zoom to selected items	close	toggles zoom to the selected items
+Various Windows	Navigation: Back	Option-Z	Alt+z	17	90	40869	View: Restore previous zoom level	same	
+Various Windows	Navigation: Forward	Option-Shift-Z	Alt+Shift+z	21	90	40875	View: Restore next zoom level	same	
+Various Windows	Catch Playhead Position	Grave Accent (`)	backquote	1	192	40036	View: Toggle auto-view-scroll during playback	same	
+Main Window Tracks	Toggle Track Record Enable	Control-R	Super+r	33	82	9	Track: Toggle record arm for selected tracks	same	
+Main Window Tracks	Hide/Show Track Automation	A	a	1	65	40926	Envelope: Toggle show all active envelopes for all tracks	same	
+Main Window Tracks	Create Track Stack	Shift-Command-D	Ctrl+Shift+d	13	68	42785	Track: Move tracks to new folder	close	moves the selected tracks to a new folder
+Main Window Tracks	Remove Overlaps	Backslash (\)	backslash	1	220	40930	Item: Remove content (trim) behind items	close	trims what lies behind
+Main Window Tracks	Rename Track	Shift-Return (↩)	Shift+enter	5	13	40696	Track: Rename last touched track	same	last touched track
+Main Window Tracks	Waveform Vertical Zoom Out	Command-Hyphen (-)	Ctrl+minus	9	189	40156	Peaks: Decrease peaks display zoom for project	same	
+Main Window Tracks	Waveform Vertical Zoom In	Command-Equal Sign (=)	Ctrl+equal	9	187	40155	Peaks: Increase peaks display zoom for project	same	
+Main Window Tracks	Bounce Regions/Cells in Place	Control-B	Super+b	33	66	41999	Item: Render items to new take	close	renders to a new take
+Main Window Tracks	Cut Section Between Locators (Global)	Control-Command-X	Ctrl+Super+x	41	88	40201	Time selection: Remove contents of time selection (moving later items)	same	time selection
+Main Window Tracks	Insert Silence Between Locators (Global)	Control-Command-I	Ctrl+Super+i	41	73	40200	Time selection: Insert empty space at time selection (moving later items)	same	time selection
+Views Showing Time Ruler	Show/Hide Tempo Track	Shift-Command-T	Ctrl+Shift+t	13	84	41046	Toggle show master tempo envelope	same	tempo envelope
+numeric keypad	Play	keypad enter	NumPad enter	1	32781	1007	Transport: Play	same	
+numeric keypad	Pause	keypad period	NumPad period	1	110	1008	Transport: Pause	same	
+numeric keypad	Stop	keypad 0	NumPad 0	1	96	1016	Transport: Stop	same	
+numeric keypad	Go to Marker Number 1	keypad 1	NumPad 1	1	97	40161	Markers: Go to marker 01	same	
+numeric keypad	Go to Marker Number 2	keypad 2	NumPad 2	1	98	40162	Markers: Go to marker 02	same	
+numeric keypad	Go to Marker Number 3	keypad 3	NumPad 3	1	99	40163	Markers: Go to marker 03	same	
+numeric keypad	Go to Marker Number 4	keypad 4	NumPad 4	1	100	40164	Markers: Go to marker 04	same	
+numeric keypad	Go to Marker Number 5	keypad 5	NumPad 5	1	101	40165	Markers: Go to marker 05	same	
+numeric keypad	Go to Marker Number 6	keypad 6	NumPad 6	1	102	40166	Markers: Go to marker 06	same	
+numeric keypad	Go to Marker Number 7	keypad 7	NumPad 7	1	103	40167	Markers: Go to marker 07	same	
+numeric keypad	Go to Marker Number 8	keypad 8	NumPad 8	1	104	40168	Markers: Go to marker 08	same	
+numeric keypad	Go to Marker Number 9	keypad 9	NumPad 9	1	105	40169	Markers: Go to marker 09	same	
+Global Commands	Recall Screenset 1	1	1	1	49	40454	Screenset: Load window set #01	close	
+Global Commands	Recall Screenset 2	2	2	1	50	40455	Screenset: Load window set #02	close	
+Global Commands	Recall Screenset 3	3	3	1	51	40456	Screenset: Load window set #03	close	
+Global Commands	Recall Screenset 4	4	4	1	52	40457	Screenset: Load window set #04	close	
+Global Commands	Recall Screenset 5	5	5	1	53	40458	Screenset: Load window set #05	close	
+Global Commands	Recall Screenset 6	6	6	1	54	40459	Screenset: Load window set #06	close	
+Global Commands	Recall Screenset 7	7	7	1	55	40460	Screenset: Load window set #07	close	
+Global Commands	Recall Screenset 8	8	8	1	56	40461	Screenset: Load window set #08	close	
+Global Commands	Recall Screenset 9	9	9	1	57	40462	Screenset: Load window set #09	close	

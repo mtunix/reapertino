@@ -1,0 +1,261 @@
+# Commands that REAPER lacks. build.py writes one small file per line to scripts/logic_<name>.lua and registers it as _RSLOGIC_<NAME>.
+# "S" in the call is the section the key was pressed in (0 arrange, 32060 piano roll, 32061 event list).
+name	call	title
+play	play(true)	Play or stop
+play_only	play(false)	Play
+record	record()	Record
+stop	stop()	Stop, again: back to the start
+play_from_left_edge	play_from_left_edge()	Play from left window edge
+play_from_selection	play_from_selection()	Play from selection
+rewind	move_bars(-1)	Rewind one bar
+forward	move_bars(1)	Forward one bar
+fast_rewind	move_bars(-8)	Fast rewind (8 bars)
+fast_forward	move_bars(8)	Fast forward (8 bars)
+goto_selection_start	goto_selection("start")	Go to selection start
+goto_selection_end	goto_selection("end")	Go to selection end
+cycle_selection	cycle_from_selection(false, S)	Set locators by selection and enable cycle
+cycle_selection_bars	cycle_from_selection(true, S)	Set rounded locators by selection and enable cycle
+cycle_right	shift_locators(1)	Move locators forward by cycle length
+cycle_left	shift_locators(-1)	Move locators backwards by cycle length
+cycle_double	scale_locators(2)	Double cycle length
+cycle_halve	scale_locators(0.5)	Halve cycle length
+locator_in	set_locator("in", false)	Set punch in locator by playhead
+locator_in_bar	set_locator("in", true)	Set punch in locator by rounded playhead
+locator_out	set_locator("out", false)	Set punch out locator by playhead
+locator_out_bar	set_locator("out", true)	Set punch out locator by rounded playhead
+autopunch	toggle_autopunch()	Toggle autopunch mode
+replace	toggle_replace()	Toggle replace mode
+marker_rounded	marker_rounded()	Create marker on the nearest bar
+marker_prev	marker_locators(-1, true, false)	Go to previous marker and set locators
+marker_next	marker_locators(1, true, false)	Go to next marker and set locators
+cycle_marker	marker_locators(0, false, true)	Set locators by marker and enable cycle
+cycle_marker_prev	marker_locators(-1, false, true)	Set locators by previous marker and enable cycle
+cycle_marker_next	marker_locators(1, false, true)	Set locators by next marker and enable cycle
+solo_recall	clear_recall_solo()	Clear/recall solo
+new_audio	new_track("audio")	New audio track
+new_inst	new_track("inst")	New software instrument track
+duplicate_track	duplicate_track_empty()	New track with duplicate settings
+monitor	toggle_monitor()	Toggle input monitoring
+flatten_stack	flatten_stack()	Flatten stack
+stack_open	stack(true)	Open track stack
+stack_close	stack(false)	Close track stack
+hide_tracks	hide("selected")	Hide selected tracks
+hide_view	hide("toggle")	Toggle hide view
+unhide_all	hide("all_off")	Unhide all tracks
+track_zoom_focus	track_zoom("focus")	Toggle zoom of the focused track
+track_zoom_toggle	track_zoom("selected")	Toggle individual track zoom
+track_zoom_reset	track_zoom("reset")	Reset individual track zoom
+track_zoom_reset_all	track_zoom("reset_all")	Individual track zoom reset for all tracks
+color_tracks	color_tracks()	Color tracks by region color
+name_tracks	name("tracks")	Name tracks by region name
+icons_by_name	icons("switch")	Track icons by name (on/off)
+icons_selected	icons("by_name")	Set icons of selected tracks by name
+icons_choose	icons("choose")	Choose icon of selected tracks
+name_regions	name("items")	Name regions by track name
+preset_next	preset(1)	Next plug-in setting
+preset_prev	preset(-1)	Previous plug-in setting
+select_next	select_item(1, false)	Select next region
+select_prev	select_item(-1, false)	Select previous region
+select_next_add	select_item(1, true)	Add next region to selection
+select_prev_add	select_item(-1, true)	Add previous region to selection
+select_all	select_all()	Select all regions
+select_muted	select_muted()	Select muted regions
+select_invert	select_invert()	Invert selection
+select_inside	select_inside(S)	Select all inside locators
+select_first	select_end(-1)	Select first region
+select_last	select_end(1)	Select last region
+select_following	select_following(false)	Select all following
+select_following_track	select_following(true)	Select all following on the same track
+select_overlapped	select_overlapped()	Select overlapped regions
+select_color	select_same_color()	Select same-colored regions
+delete	delete()	Delete
+cut	clipboard(40059)	Cut
+copy	clipboard(40057)	Copy
+split	split()	Split selected regions at the playhead
+split_locators	cycle_command(40061, "Split at locators", true)	Split regions at locators or marquee
+crop	cycle_command(40508, "Crop regions", true)	Crop regions outside locators or marquee
+repeat_region	repeat_items()	Repeat regions
+take_delete	delete_take()	Delete take
+cut_section	cycle_command(40201, "Cut section between locators")	Cut section between locators
+insert_silence	cycle_command(40200, "Insert silence between locators")	Insert silence between locators
+stretch_to_locators	cycle_command(41206, "Time stretch regions to locators")	Time stretch region length to locators
+zoom_locators	cycle_command(40031)	Zoom to fit locators
+loop_region	toggle_loop()	Loop regions on/off
+nudge_right	nudge("position", 1)	Nudge region right by nudge value
+nudge_left	nudge("position", -1)	Nudge region left by nudge value
+nudge_longer	nudge("length", 1)	Nudge region length right by nudge value
+nudge_shorter	nudge("length", -1)	Nudge region length left by nudge value
+slip_right	nudge("slip", 1)	Slip right by nudge value
+slip_left	nudge("slip", -1)	Slip left by nudge value
+nudge_bar	set_nudge("bar")	Set nudge value to bar
+nudge_beat	set_nudge("beat")	Set nudge value to beat
+nudge_division	set_nudge("division")	Set nudge value to division
+nudge_tick	set_nudge("tick")	Set nudge value to tick
+nudge_frame	set_nudge("frame")	Set nudge value to SMPTE frame
+nudge_sample	set_nudge("sample")	Set nudge value to sample
+nudge_1ms	set_nudge("ms")	Set nudge value to 1 ms
+nudge_10ms	set_nudge("ms10")	Set nudge value to 10 ms
+quantize	quantize()	Quantize regions to the grid
+lock	lock(1)	Lock region position
+unlock	lock(0)	Unlock region position
+repeat_section	repeat_section()	Repeat section between locators
+to_playhead_next	to_playhead_next()	Move region to playhead and select next region
+shuffle_left	shuffle(-1)	Shuffle left
+shuffle_right	shuffle(1)	Shuffle right
+trim_to_next	trim_to_next()	Trim region end to next region
+stretch_to_bar	stretch_to_bar()	Time stretch region length to nearest bar
+take_next	take(1)	Select next take or comp
+take_prev	take(-1)	Select previous take or comp
+take_folder	toggle_take_folder()	Un/disclose take folder
+flatten_merge	flatten_merge()	Flatten and merge take folder
+automation_view	toggle_automation_view()	Show/hide automation
+automation_cycle	cycle_automation()	Cycle through used automation
+automation_off_all	automation_all("off")	Set all tracks to automation off
+automation_read_all	automation_all("read")	Set all tracks to automation read
+automation_touch_all	automation_all("touch")	Set all tracks to automation touch
+automation_latch_all	automation_all("latch")	Set all tracks to automation latch
+automation_off_read	automation_toggle("off")	Toggle selected tracks automation off/read
+automation_latch_read	automation_toggle("latch")	Toggle selected tracks automation latch/read
+automation_del_visible	delete_automation(true)	Delete visible automation on selected track
+automation_del_all	delete_automation(false)	Delete all automation on selected track
+zoom_toggle	toggle_zoom(S)	Toggle zoom to fit selection or all contents
+zoom_recall_1	zoom_recall(1)	Recall zoom 1
+zoom_recall_2	zoom_recall(2)	Recall zoom 2
+zoom_recall_3	zoom_recall(3)	Recall zoom 3
+zoom_save_1	zoom_save(1)	Save as zoom 1
+zoom_save_2	zoom_save(2)	Save as zoom 2
+zoom_save_3	zoom_save(3)	Save as zoom 3
+piano_roll	editor("piano", true)	Show/hide piano roll
+piano_roll_open	editor("piano", false)	Open piano roll
+score	editor("score", true)	Show/hide score editor
+score_open	editor("score", false)	Open score editor
+event_list_open	editor("list", false)	Open event list
+midi_repeat	midi_repeat(S)	Repeat notes
+midi_to_playhead	midi_to_playhead(S)	Move notes to the playhead
+midi_highest	midi_extreme(true, S)	Select highest notes
+midi_lowest	midi_extreme(false, S)	Select lowest notes
+midi_following	midi_following(S)	Select all following notes
+midi_quantize_half	midi_quantize_half(S)	Quantize notes half way to the grid
+midi_draw	midi_draw(S)	Show/hide the velocity and controller lanes
+midi_collapse	midi_collapse(S)	Collapse mode: only the keys that have notes
+screenset_1	screenset(1)	Recall screenset 1
+screenset_2	screenset(2)	Recall screenset 2
+screenset_3	screenset(3)	Recall screenset 3
+screenset_4	screenset(4)	Recall screenset 4
+screenset_5	screenset(5)	Recall screenset 5
+screenset_6	screenset(6)	Recall screenset 6
+screenset_7	screenset(7)	Recall screenset 7
+screenset_8	screenset(8)	Recall screenset 8
+screenset_9	screenset(9)	Recall screenset 9
+nothing	nothing()	Nothing (this key works in the arrange window only)
+setup	setup("prefs", true)	Logic preferences: apply
+setup_undo	setup("prefs", false)	Logic preferences: back to my old ones
+mouse	setup("mouse", true)	Logic mouse: apply
+mouse_undo	setup("mouse", false)	Logic mouse: back to my old one
+inspector	panel("inspector")	Show/hide inspector
+library	panel("library")	Show/hide library
+smart	panel("smart")	Show/hide Smart Controls
+steps	panel("steps")	Show/hide Step Sequencer
+lists	lists()	Show/hide list editors
+lists_tempo	lists("tempo")	Open tempo list
+lists_marker	lists("marker")	Open marker list
+loops	loops()	Show/hide loops
+new_tracks	panel("newtracks")	New tracks
+marker_list	window(40326)	Show/hide marker list
+project_bay	window(41157)	Show/hide project bay
+join	join()	Join regions
+clear_marquee	clear_marquee()	Clear marquee
+library_search	library_search()	Search in the library
+menu_edit	toolbar_menu("menu_edit", S)	Toolbar menu Edit
+menu_functions	toolbar_menu("menu_functions", S)	Toolbar menu Functions
+menu_view	toolbar_menu("menu_view", S)	Toolbar menu View
+menu_snap	toolbar_menu("menu_snap", S)	Toolbar menu Snap
+menu_drag	toolbar_menu("menu_drag", S)	Toolbar menu Drag
+menu_lcd	toolbar_menu("menu_lcd", S)	Menu of the display
+menu_tempo	toolbar_menu("menu_tempo", S)	Menu of the tempo display
+lcd_key	lcd_key()	Key of the project
+lcd_divisions	lcd_divisions()	Display: show or hide divisions
+timebase_beats	timebase(1)	Regions follow the tempo
+timebase_time	timebase(0)	Regions stay when the tempo changes
+tool_pointer	tool_pointer()	Pointer tool
+waveform_zoom	waveform_zoom()	Waveform zoom on/off
+tuner	tuner()	Tuner
+freeze_on	freeze(false)	Freeze selected tracks
+freeze_off	freeze(true)	Unfreeze selected tracks
+freeze_click	freeze()	Freeze button in the track header
+midi_menu_edit	toolbar_menu("midi_menu_edit", S)	Piano roll menu Edit
+midi_menu_functions	toolbar_menu("midi_menu_functions", S)	Piano roll menu Functions
+midi_menu_view	toolbar_menu("midi_menu_view", S)	Piano roll menu View
+midi_menu_quantize	toolbar_menu("midi_menu_quantize", S)	Piano roll menu Quantize
+midi_menu_snap	toolbar_menu("midi_menu_snap", S)	Piano roll menu Snap
+region_here	region_here()	Create an empty MIDI region at the click
+marker_here	marker_here("new")	Create marker at the click
+marker_rename_here	marker_here("rename")	Rename the marker at the click
+marker_delete_here	marker_here("delete")	Delete the marker at the click
+point_here	point_here()	Create automation point at the mouse
+rename_track	rename_track()	Rename track
+delete_tracks	delete_tracks()	Delete track
+create_stack	create_stack()	Create track stack
+midi_next	midi_step(1, S)	Select next note
+midi_prev	midi_step(-1, S)	Select previous note
+midi_paste	midi_paste(S)	Paste notes
+marker_selection	marker_selection()	Create markers for selected regions or marquee
+marker_rename	marker_here("rename", true)	Rename marker at playhead
+marker_goto	goto_marker()	Go to marker number
+goto_last_end	goto_last_end()	Go to end of last region
+marker_click	marker_click()	Playhead to the clicked marker
+solo_selected	solo_selected()	Solo tracks of selected regions
+new_midi	new_track("midi")	New external MIDI track
+transpose_up	transpose(1)	Transpose up a semitone
+transpose_down	transpose(-1)	Transpose down a semitone
+transpose_octave_up	transpose(12)	Transpose up an octave
+transpose_octave_down	transpose(-12)	Transpose down an octave
+start_to_playhead	edge_to_playhead("start")	Region start to playhead
+end_to_playhead	edge_to_playhead("end")	Region end to playhead
+to_playhead	to_playhead()	Move region to playhead
+loops_to_regions	loops_to_regions()	Convert loops to regions
+remove_overlaps	remove_overlaps()	Remove overlaps
+fill_locators	fill_locators()	Fill within locators
+optimal_length	optimal_length()	Optimal region length by bar
+trim_start_next	trim_to_transient("start", 1)	Trim region start to next transient
+trim_start_prev	trim_to_transient("start", -1)	Trim region start to previous transient
+trim_end_next	trim_to_transient("end", 1)	Trim region end to next transient
+trim_end_prev	trim_to_transient("end", -1)	Trim region end to previous transient
+to_focused_track	to_focused_track()	Move regions to focused track
+paste_replace	paste_replace(S)	Paste replace
+rename_regions	rename_regions()	Rename regions
+select_equal	select_same("equal")	Select equal regions
+select_similar	select_same("similar")	Select similar regions
+select_subposition	select_same("subposition")	Select same subpositions
+border_point_1	border_points(1, false)	1 automation point at region borders
+border_point_1_every	border_points(1, true)	1 automation point at every region border
+border_point_2	border_points(2, false)	2 automation points at region borders
+border_point_2_every	border_points(2, true)	2 automation points at every region border
+page_left	page(-1, 0)	Page left
+page_right	page(1, 0)	Page right
+page_up	page(0, -1)	Page up
+page_down	page(0, 1)	Page down
+scroll_to_selection	scroll_to_selection()	Scroll to selection
+focus_next	key_focus("next", S)	Key focus: tracks or piano roll
+focus_main	key_focus("main", S)	Key focus: tracks
+tool_menu	tool(0)	Tool menu
+tool_next	tool(1)	Next tool
+tool_prev	tool(-1)	Previous tool
+export_tracks	export_tracks(false)	Export selected tracks as audio files
+export_all_tracks	export_tracks(true)	Export all tracks as audio files
+midi_following_pitch	midi_same("following", S)	Select all following of same pitch
+midi_subposition	midi_same("subposition", S)	Select notes at same subpositions
+midi_channel	midi_same("channel", S)	Select notes of same channel
+midi_similar	midi_same("similar", S)	Select similar notes
+midi_overlapped	midi_overlapped(S)	Select overlapped notes
+midi_first	midi_end(-1, S)	Select first note
+midi_last	midi_end(1, S)	Select last note
+midi_nudge_right	midi_nudge("position", 1, S)	Nudge notes right
+midi_nudge_left	midi_nudge("position", -1, S)	Nudge notes left
+midi_nudge_longer	midi_nudge("length", 1, S)	Nudge note length right
+midi_nudge_shorter	midi_nudge("length", -1, S)	Nudge note length left
+midi_split_locators	midi_split_locators(S)	Split notes at locators
+midi_to_playhead_next	midi_to_playhead_next(S)	Move notes to playhead, select next
+ruler_click	ruler_click()	Click in the ruler
+marquee_near	marquee_click(false)	Nearer edge of the marquee to the mouse
+marquee_far	marquee_click(true)	Farther edge of the marquee to the mouse

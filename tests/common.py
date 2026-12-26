@@ -1,0 +1,139 @@
+"""Shared helpers of the tests: a niced Lab, a fast key and mouse sender, the project paths."""
+import ctypes as C,os,shutil,signal,sys,time
+signal.signal(signal.SIGTERM,lambda *a:sys.exit(143))      # so that a stopped test still closes its REAPER
+sys.dont_write_bytecode=True
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for d in('lab','keymap'): sys.path.insert(0,os.path.join(ROOT,d))
+import build as B
+from lab import Lab
+try: os.nice(5)
+except OSError: pass
+DISPLAY=int(os.environ.get('LOGIC_TEST_DISPLAY','160'))
+SCR_DIR='Scripts/'+B.FOLDER
+XK={'semicolon':'semicolon','equal':'equal','comma':'comma','minus':'minus','period':'period','slash':'slash','backquote':'grave','bracketleft':'bracketleft','backslash':'backslash','bracketright':'bracketright','quote':'apostrophe',
+ 'left':'Left','right':'Right','up':'Up','down':'Down','home':'Home','end':'End','pageup':'Prior','pagedown':'Next','insert':'Insert','delete':'Delete','backspace':'BackSpace','enter':'Return','tab':'Tab','space':'space','escape':'Escape',
+ 'kp:multiply':'KP_Multiply','kp:plus':'KP_Add','kp:minus':'KP_Subtract','kp:period':'KP_Decimal','kp:slash':'KP_Divide','kp:enter':'KP_Enter',**{f'kp:{i}':f'KP_{i}' for i in range(10)},**{f'f{i}':f'F{i}' for i in range(1,13)}}
+MOD={'cmd':'Control_L','alt':'Alt_L','ctrl':'Super_L','shift':'Shift_L'}
+class Keys:
+    """sends real key and mouse events (XTEST) to one display. With a lab as the second argument it waits after each click, move while dragging and key until REAPER
+    and its panels have seen it: a panel reads the mouse once per round, on a busy machine a short click would fall between two rounds"""
+    def __init__(s,display,lab=None):
+        s.seen=lab.rounds if lab else lambda n=2:None
+        X=s.X=C.CDLL('libX11.so.6');T=s.T=C.CDLL('libXtst.so.6')
+        X.XOpenDisplay.restype=C.c_void_p;X.XOpenDisplay.argtypes=[C.c_char_p]
+        X.XStringToKeysym.restype=C.c_ulong;X.XStringToKeysym.argtypes=[C.c_char_p]
+        X.XKeysymToKeycode.argtypes=[C.c_void_p,C.c_ulong];X.XKeysymToKeycode.restype=C.c_ubyte
+        X.XSync.argtypes=[C.c_void_p,C.c_int]
+        T.XTestFakeKeyEvent.argtypes=[C.c_void_p,C.c_uint,C.c_int,C.c_ulong];T.XTestFakeButtonEvent.argtypes=[C.c_void_p,C.c_uint,C.c_int,C.c_ulong]
+        T.XTestFakeMotionEvent.argtypes=[C.c_void_p,C.c_int,C.c_int,C.c_int,C.c_ulong]
+        s.d=X.XOpenDisplay(display.encode())
+        if not s.d: raise RuntimeError('no display '+display)
+    def raw(s,name,down):
+        k=s.X.XKeysymToKeycode(s.d,s.X.XStringToKeysym(name.encode()))
+        if not k: raise ValueError('no key '+name)
+        s.T.XTestFakeKeyEvent(s.d,k,down,0);s.X.XSync(s.d,0)
+    def numlock(s): s.raw('Num_Lock',1);s.raw('Num_Lock',0);time.sleep(.2)
+    def down(s,ch):
+        m,k=B.split(ch);s.m=[MOD[x] for x in('ctrl','alt','shift','cmd') if x in m];s.k=k
+        for x in s.m: s.raw(x,1)
+        if k=='wheel': s.button(4,1);s.button(4,0)
+        else: s.raw(XK.get(k,k),1)
+    def up(s):
+        if s.k!='wheel': s.raw(XK.get(s.k,s.k),0)
+        for x in reversed(s.m): s.raw(x,0)
+    def press(s,ch,hold=.05,seen=True):
+        s.down(ch);time.sleep(hold);s.up();time.sleep(hold)
+        if seen: s.seen()
+    def move(s,x,y): s.T.XTestFakeMotionEvent(s.d,-1,int(x),int(y),0);s.X.XSync(s.d,0)
+    def button(s,b,down): s.T.XTestFakeButtonEvent(s.d,b,down,0);s.X.XSync(s.d,0)
+    def click(s,x,y,mods=()): s.drag(x,y,x,y,mods)
+    def drag(s,x,y,x2,y2,mods=()):
+        s.move(x,y);time.sleep(.25)
+        for m in mods: s.raw(MOD[m],1)
+        time.sleep(.1);s.seen();s.button(1,1);time.sleep(.15);s.seen()
+        if (x,y)!=(x2,y2):
+            for i in range(1,11): s.move(x+(x2-x)*i/10,y+(y2-y)*i/10);time.sleep(.04)
+            time.sleep(.15);s.seen()
+        s.button(1,0);time.sleep(.15);s.seen()
+        for m in mods: s.raw(MOD[m],0)
+        time.sleep(.25)
+def files(variant,kb=None):
+    """resource files of an installed key map"""
+    f={'reaper-kb.ini':(kb if kb is not None else B.keymap_text(variant)).encode()}
+    for n in os.listdir(ROOT+'/scripts'):
+        if n.endswith('.lua'): f[SCR_DIR+'/'+n]=ROOT+'/scripts/'+n
+    f[SCR_DIR+'/panels']=ROOT+'/dist/panels'+('-dark13' if variant=='dark13' else '')
+    return f
+class TestLab(Lab):
+    about=False;counting=None;still=False;up=None;patience=60
+    def lua(s,code,timeout=20):
+        """at least a minute, and more for the first answer while REAPER starts: on a crowded machine the usual 20 seconds were too short. A REAPER that has ended is noticed at once"""
+        v=super().lua(code,max(timeout,s.patience if s.up is s.p else 90));s.up=s.p;return v
+    def rounds(s,n=2,timeout=3):
+        """waits until REAPER has gone round n times: all running scripts have had their turn, events sent before are handled. False when it stands still (an open menu, a dialog)"""
+        if s.counting is not s.p:          # once per REAPER: takes the file away after the number of rounds that stands in it
+            s.lua('local p=os.getenv("RP_OUT").."/rounds" local n local function f() if n then n=n-1 if n<=0 then n=nil os.remove(p) end else local h=io.open(p) if h then n=tonumber(h:read("a")) h:close() end end reaper.defer(f) end f()');s.counting=s.p
+        p=s.dir+'/rounds';open(p+'.new','w').write(str(n));os.rename(p+'.new',p);ok=wait(lambda:not os.path.exists(p),.4 if s.still else timeout,.01);s.still=not ok;return ok
+    def close_about(s):
+        """the evaluation notice of the fresh profile comes some time after the start: wait for it once, close it with the keyboard"""
+        if not s.about: s.about=wait(lambda:'About REAPER' in s.windows(),6,.1) or True
+        for _ in range(20):
+            if 'About REAPER' not in s.windows(): return True
+            s.xkey('focus:About REAPER','Escape');wait(lambda:'About REAPER' not in s.windows(),1.5)
+        return False
+    def scene(s,mixer=True):
+        """the demo project in exactly the state that the tests expect, whatever lab/scene.lua adds"""
+        super().scene(mixer)
+        s.lua('local r=reaper r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(r.GetTrackMediaItem(r.GetTrack(0,2),1),true) r.SetOnlyTrackSelected(r.GetTrack(0,2)) r.SetEditCurPos(4,false,false) r.GetSet_ArrangeView2(0,true,0,0,0,26) r.UpdateArrange()')
+def lab(offset=0,**k): return TestLab(DISPLAY+offset,**k)
+def installed(offset=0,variant='dark13',more=(),ini=None,**k):
+    """a lab with a real installation of this project, not started yet"""
+    import subprocess
+    r=lab(offset,sws=True,ini={'mixwnd_vis':1,'mixwnd_dock':1,'dockheight':285,'undomaxmem':100,**(ini or {})},**k)
+    p=subprocess.run([sys.executable,'-B',ROOT+'/install.py','install','--variant',variant,'--resource',r.dir,*more],capture_output=True,text=True)
+    if p.returncode: raise RuntimeError(p.stdout+p.stderr)
+    return r
+def edges(r):
+    """where the track list starts, where the arrange view starts, and the top of the arrange view: (x, x, y) on the screen. The project needs a track, scrolled to the top"""
+    return tuple(int(v) for v in r.lua('''local r=reaper local at=function(x,y) local _,i=r.GetThingFromPoint(x,y) return i:match("^%a*") end
+      local a=0 while at(a,185)~="tcp" and a<1900 do a=a+1 end local b=a while at(b,185)~="arrange" and b<1900 do b=b+1 end local c=60 while at(b+300,c)~="arrange" and c<900 do c=c+1 end return a.." "..b.." "..c''').split())
+def double(k,x,y):
+    """a double click; two Keys.click are too slow for one"""
+    k.move(x,y);time.sleep(.2)
+    for _ in range(2): k.button(1,1);time.sleep(.05);k.button(1,0);time.sleep(.06)
+    time.sleep(.2)
+def panel_double(k,x,y):
+    """a double click in one of our panels. They read the mouse once per round, so it must stand still for one"""
+    k.move(x,y);time.sleep(.2);k.seen()
+    t=0
+    for _ in range(2): l=t;t=time.time();k.button(1,1);time.sleep(.01);k.seen(1);e=time.time();k.button(1,0);time.sleep(.01);k.seen(1)          # the two presses must be less than 0.4 s apart
+    time.sleep(.2);k.seen();return e-l<.38          # False: the machine was too slow to be sure of it
+def restart(r,between=None):
+    """quits REAPER the normal way (so that it writes its files), calls between(), starts it again on the same resource folder"""
+    import subprocess
+    r.lua('reaper.Main_SaveProjectEx(0,os.getenv("RP_OUT").."/quit.rpp",0) reaper.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/quit.rpp") reaper.defer(function() reaper.Main_OnCommand(40004,0) end) return 1')
+    try: r.p.wait(15)
+    except subprocess.TimeoutExpired: raise RuntimeError('REAPER does not quit: '+str(r.windows()))
+    if between: between()
+    r.p=subprocess.Popen(r.p.args,cwd=r.dir,env=r.env,stdout=open(r.dir+'/log.txt','w'),stderr=subprocess.STDOUT,start_new_session=True)
+    r.lua('return 1',timeout=25);time.sleep(.3);r.about=False;r.close_about()
+def wait(f,timeout=8,step=.05):
+    end=time.time()+timeout
+    while True:
+        v=f()
+        if v or time.time()>end: return v
+        time.sleep(step)
+class Report:
+    def __init__(s,name): s.name=name;s.ok=0;s.bad=[]
+    def check(s,what,good,info=''):
+        if good: s.ok+=1
+        else: s.bad.append(f'{what}: {info}'.rstrip(': '));print('  FAIL',s.bad[-1])
+        return good
+    def until(s,what,good,info=lambda:'',timeout=5):
+        """for a result that a panel or REAPER brings a moment later: good and info are functions, asked again until good is true or the time is over"""
+        v=wait(good,timeout);return s.check(what,v,'' if v else info())
+    def end(s):
+        import lab
+        for r in lab.LABS: r.faults()
+        for f in dict.fromkeys(lab.FAULTS): s.check('an error in a script',False,f[:600])
+        print(f'{s.name}: {s.ok} ok, {len(s.bad)} failed');return 1 if s.bad else 0

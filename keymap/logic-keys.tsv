@@ -1,0 +1,1276 @@
+# Logic Pro key commands as facts: 11.2 from Apple's user guide pages, 13.0 from the shortcut-mapper project (MIT), which read the same guide.
+version	page	function	key	chord
+11.2	Global Commands	Record	R	r
+11.2	Global Commands	Record/Record Toggle	𝍖 Asterisk (*)	kp:multiply
+11.2	Global Commands	Discard Recording and Return to Last Play Position	Command-Period (.)	cmd+period
+11.2	Global Commands	Record Into Cell	Option-R	alt+r
+11.2	Global Commands	Flashback Capture as Recording	Shift-R	shift+r
+11.2	Global Commands	Play	𝍖 ⌅	kp:enter
+11.2	Global Commands	Pause	𝍖 Period (.)	kp:period
+11.2	Global Commands	Stop	𝍖 0	kp:0
+11.2	Global Commands	Play or Stop	Space bar	space
+11.2	Global Commands	Preview Selection-Based Processing	Option-Shift-Space bar	alt+shift+space
+11.2	Global Commands	Rewind	Comma (,)	comma
+11.2	Global Commands	Forward	Period (.)	period
+11.2	Global Commands	Fast Rewind	Shift-Comma (,)	shift+comma
+11.2	Global Commands	Fast Forward	Shift-Period (.)	shift+period
+11.2	Global Commands	Forward by Transient	Control-Period (.)	ctrl+period
+11.2	Global Commands	Rewind by Transient	Control-Comma (,)	ctrl+comma
+11.2	Global Commands	Play from Left Window Edge	Shift-⌅	shift+kp:enter
+11.2	Global Commands	Go to Left Locator	Control-Shift-Comma (,)	ctrl+shift+comma
+11.2	Global Commands	Go to Right Locator	Control-Shift-Period (.)	ctrl+shift+period
+11.2	Global Commands	Go to Position	Slash (/)	slash
+11.2	Global Commands	Set Punch In Locator by Playhead	Control-Option-Command-I	ctrl+alt+cmd+i
+11.2	Global Commands	Set Punch In Locator by Rounded Playhead	Control-Option-Shift-Command-I	ctrl+alt+shift+cmd+i
+11.2	Global Commands	Set Punch Out Locator by Playhead	Control-Option-Command-O	ctrl+alt+cmd+o
+11.2	Global Commands	Set Punch Out Locator Point by Rounded Playhead	Control-Option-Shift-Command-O	ctrl+alt+shift+cmd+o
+11.2	Global Commands	Set Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	Command-U	cmd+u
+11.2	Global Commands	Set Rounded Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	U	u
+11.2	Global Commands	Play from Selection	Shift-Space bar	shift+space
+11.2	Global Commands	Skip Cycle	𝍖 Equal Sign (=)	kp:equal
+11.2	Global Commands	Move Locators Forward by Cycle Length / Loop Forward by Loop Length	Shift-Command-Period (.)	shift+cmd+period
+11.2	Global Commands	Move Locators Backwards by Cycle Length / Loop Backwards by Loop Length	Shift-Command-Comma (,)	shift+cmd+comma
+11.2	Global Commands	Double Cycle/Loop Length	Option-Shift-Command-Period (.)	alt+shift+cmd+period
+11.2	Global Commands	Halve Cycle/Loop Length	Option-Shift-Command-Comma (,)	alt+shift+cmd+comma
+11.2	Global Commands	Go to Selection Start	Control-↖	ctrl+home
+11.2	Global Commands	Go to Selection End	Control-↘	ctrl+end
+11.2	Global Commands	Go to End of Last Region	Option-↩	alt+enter
+11.2	Global Commands	Go to Beginning	↩	enter
+11.2	Global Commands	Create Marker	Option-Apostrophe (’)	alt+quote
+11.2	Global Commands	Create Marker Without Rounding	Control-Option-Apostrophe (’)	ctrl+alt+quote
+11.2	Global Commands	Create Marker for Region/Marquee Selection	Option-Shift-Apostrophe (’)	alt+shift+quote
+11.2	Global Commands	Delete Marker	Option-Delete	alt+backspace
+11.2	Global Commands	Set Locators by Marker and Enable Cycle	Control-Option-C	ctrl+alt+c
+11.2	Global Commands	Set Locators by Previous Marker and Enable Cycle	Control-Option-Comma (,)	ctrl+alt+comma
+11.2	Global Commands	Set Locators by Next Marker and Enable Cycle	Control-Option-Period (.)	ctrl+alt+period
+11.2	Global Commands	Go to Previous Marker and Set Locators	Option-Comma (,)	alt+comma
+11.2	Global Commands	Go to Next Marker and Set Locators	Option-Period (.)	alt+period
+11.2	Global Commands	Go to Marker Number	Option-Slash (/)	alt+slash
+11.2	Global Commands	Rename Marker	Shift-Apostrophe (’)	shift+quote
+11.2	Global Commands	Go to Marker Number 1	𝍖 1	kp:1
+11.2	Global Commands	Go to Marker Number 2	𝍖 2	kp:2
+11.2	Global Commands	Go to Marker Number 3	𝍖 3	kp:3
+11.2	Global Commands	Go to Marker Number 4	𝍖 4	kp:4
+11.2	Global Commands	Go to Marker Number 5	𝍖 5	kp:5
+11.2	Global Commands	Go to Marker Number 6	𝍖 6	kp:6
+11.2	Global Commands	Go to Marker Number 7	𝍖 7	kp:7
+11.2	Global Commands	Go to Marker Number 8	𝍖 8	kp:8
+11.2	Global Commands	Go to Marker Number 9	𝍖 9	kp:9
+11.2	Global Commands	Go to Marker Number 10	𝍖 Control-0	ctrl+kp:0
+11.2	Global Commands	Go to Marker Number 11	𝍖 Control-1	ctrl+kp:1
+11.2	Global Commands	Go to Marker Number 12	𝍖 Control-2	ctrl+kp:2
+11.2	Global Commands	Go to Marker Number 13	𝍖 Control-3	ctrl+kp:3
+11.2	Global Commands	Go to Marker Number 14	𝍖 Control-4	ctrl+kp:4
+11.2	Global Commands	Go to Marker Number 15	𝍖 Control-5	ctrl+kp:5
+11.2	Global Commands	Go to Marker Number 16	𝍖 Control-6	ctrl+kp:6
+11.2	Global Commands	Go to Marker Number 17	𝍖 Control-7	ctrl+kp:7
+11.2	Global Commands	Go to Marker Number 18	𝍖 Control-8	ctrl+kp:8
+11.2	Global Commands	Go to Marker Number 19	𝍖 Control-9	ctrl+kp:9
+11.2	Global Commands	Toggle Cycle Mode	C	c
+11.2	Global Commands	Toggle Autopunch Mode	Control-Option-Command-P	ctrl+alt+cmd+p
+11.2	Global Commands	Toggle Replace	𝍖 Slash (/)	kp:slash
+11.2	Global Commands	Engage Solo Tracks (Channel Strips) of Selected Regions/Cells	Control-S	ctrl+s
+11.2	Global Commands	Clear/Recall Solo	Option-S	alt+s
+11.2	Global Commands	Mute Off for All	Control-Shift-M	ctrl+shift+m
+11.2	Global Commands	Toggle Cycle Preview	Control-C	ctrl+c
+11.2	Global Commands	Toggle Metronome Click	K	k
+11.2	Global Commands	Toggle Count-in	Shift-K	shift+k
+11.2	Global Commands	Recall Screenset 1	𝍖 1	kp:1
+11.2	Global Commands	Recall Screenset 2	𝍖 2	kp:2
+11.2	Global Commands	Recall Screenset 3	𝍖 3	kp:3
+11.2	Global Commands	Recall Screenset 4	𝍖 4	kp:4
+11.2	Global Commands	Recall Screenset 5	𝍖 5	kp:5
+11.2	Global Commands	Recall Screenset 6	𝍖 6	kp:6
+11.2	Global Commands	Recall Screenset 7	𝍖 7	kp:7
+11.2	Global Commands	Recall Screenset 8	𝍖 8	kp:8
+11.2	Global Commands	Recall Screenset 9	𝍖 9	kp:9
+11.2	Global Commands	Recall Screenset 1x	𝍖 Control-1	ctrl+kp:1
+11.2	Global Commands	Recall Screenset 2x	𝍖 Control-2	ctrl+kp:2
+11.2	Global Commands	Recall Screenset 3x	𝍖 Control-3	ctrl+kp:3
+11.2	Global Commands	Recall Screenset 4x	𝍖 Control-4	ctrl+kp:4
+11.2	Global Commands	Recall Screenset 5x	𝍖 Control-5	ctrl+kp:5
+11.2	Global Commands	Recall Screenset 6x	𝍖 Control-6	ctrl+kp:6
+11.2	Global Commands	Recall Screenset 7x	𝍖 Control-7	ctrl+kp:7
+11.2	Global Commands	Recall Screenset 8x	𝍖 Control-8	ctrl+kp:8
+11.2	Global Commands	Recall Screenset 9x	𝍖 Control-9	ctrl+kp:9
+11.2	Global Commands	Region Inspector Float	Option-Shift-R	alt+shift+r
+11.2	Global Commands	Open Settings	Command-Comma (,)	cmd+comma
+11.2	Global Commands	Open Automation Settings	Option-A	alt+a
+11.2	Global Commands	Open Event List	Command-7	cmd+7
+11.2	Global Commands	Open Main Window	Command-1	cmd+1
+11.2	Global Commands	Open Mixer	Command-2	cmd+2
+11.2	Global Commands	Open Score Editor	Command-5	cmd+5
+11.2	Global Commands	Open Step Sequencer	Command-3	cmd+3
+11.2	Global Commands	Open Transform	Command-9	cmd+9
+11.2	Global Commands	Open Piano Roll	Command-4	cmd+4
+11.2	Global Commands	Open Environment	Command-0	cmd+0
+11.2	Global Commands	Open Project Audio	Command-8	cmd+8
+11.2	Global Commands	Note Repeat	Control-Option-↩	ctrl+alt+enter
+11.2	Global Commands	Spot Erase	Control-Option-Delete	ctrl+alt+backspace
+11.2	Global Commands	Open Audio File Editor	Command-6	cmd+6
+11.2	Global Commands	Show/Hide Musical Typing	Command-K	cmd+k
+11.2	Global Commands	Show/Hide Event Float	Option-E	alt+e
+11.2	Global Commands	Show/Hide Mixer	X	x
+11.2	Global Commands	Show/Hide Smart Controls	B	b
+11.2	Global Commands	Show/Hide Score Editor	N	n
+11.2	Global Commands	Show/Hide Staff Style Window	Control-Option-Shift-S	ctrl+alt+shift+s
+11.2	Global Commands	Show/Hide Score Sets Window	Control-Option-Shift-I	ctrl+alt+shift+i
+11.2	Global Commands	Show/Hide Piano Roll	P	p
+11.2	Global Commands	Show/Hide Step Input Keyboard	Option-Command-K	alt+cmd+k
+11.2	Global Commands	Show/Hide Loop Browser	O	o
+11.2	Global Commands	Show/Hide Library	Y	y
+11.2	Global Commands	Show/Hide Audio File Editor	W	w
+11.2	Global Commands	Show/Hide Quick Help	Shift-Slash (/)	shift+slash
+11.2	Global Commands	Show Detailed Help	Command-Slash (/)	cmd+slash
+11.2	Global Commands	Open in External Sample Editor	Shift-W	shift+w
+11.2	Global Commands	Open Tempo List	Option-Shift-T	alt+shift+t
+11.2	Global Commands	Open Key Command Assignments	Option-K	alt+k
+11.2	Global Commands	Show/Hide Colors	Option-C	alt+c
+11.2	Global Commands	Enter/Exit Full Screen	Control-Command-F	ctrl+cmd+f
+11.2	Global Commands	Open Movie	Option-Command-O	alt+cmd+o
+11.2	Global Commands	Toggle Selected Tracks or Channel Strips Automation Off/Read	Control-Command-O	ctrl+cmd+o
+11.2	Global Commands	Toggle Selected Tracks or Channel Strips Automation Latch/Read	Control-Command-A	ctrl+cmd+a
+11.2	Global Commands	Set All Tracks to Automation Off	Control-Shift-Command-O	ctrl+shift+cmd+o
+11.2	Global Commands	Set All Tracks to Automation Read	Control-Shift-Command-R	ctrl+shift+cmd+r
+11.2	Global Commands	Set All Tracks to Automation Touch	Control-Shift-Command-T	ctrl+shift+cmd+t
+11.2	Global Commands	Set All Tracks to Automation Latch	Control-Shift-Command-L	ctrl+shift+cmd+l
+11.2	Global Commands	Track Automation Event List	Control-Command-E	ctrl+cmd+e
+11.2	Global Commands	Toggle Automation Quick Access	Control-Option-Command-A	ctrl+alt+cmd+a
+11.2	Global Commands	Enable/Disable Groups	Shift-G	shift+g
+11.2	Global Commands	Show/Hide Groups Window	Option-Shift-G	alt+shift+g
+11.2	Global Commands	Create Group for Selected Channel Strips / Tracks	Control-Command-G	ctrl+cmd+g
+11.2	Global Commands	Toggle Hide Group 1	Control-Shift-1	ctrl+shift+1
+11.2	Global Commands	Toggle Hide Group 2	Control-Shift-2	ctrl+shift+2
+11.2	Global Commands	Toggle Hide Group 3	Control-Shift-3	ctrl+shift+3
+11.2	Global Commands	Toggle Hide Group 4	Control-Shift-4	ctrl+shift+4
+11.2	Global Commands	Toggle Hide Group 5	Control-Shift-5	ctrl+shift+5
+11.2	Global Commands	Toggle Hide Group 6	Control-Shift-6	ctrl+shift+6
+11.2	Global Commands	Toggle Hide Group 7	Control-Shift-7	ctrl+shift+7
+11.2	Global Commands	Toggle Hide Group 8	Control-Shift-8	ctrl+shift+8
+11.2	Global Commands	Toggle Hide Group 9	Control-Shift-9	ctrl+shift+9
+11.2	Global Commands	Close Window	Command-W	cmd+w
+11.2	Global Commands	Cycle Through Windows	Command-Grave Accent (`)	cmd+backquote
+11.2	Global Commands	Cycle Through Windows (counter-clockwise)	Shift-Command-Grave Accent (`)	shift+cmd+backquote
+11.2	Global Commands	Select Previous Track	Up Arrow	up
+11.2	Global Commands	Select Next Track	Down Arrow	down
+11.2	Global Commands	Hide Logic Pro	Command-H	cmd+h
+11.2	Global Commands	Hide Others	Option-Command-H	alt+cmd+h
+11.2	Global Commands	Quit	Command-Q	cmd+q
+11.2	Global Commands	New Empty Project	Shift-Command-N	shift+cmd+n
+11.2	Global Commands	New from Template	Command-N	cmd+n
+11.2	Global Commands	Open	Command-O	cmd+o
+11.2	Global Commands	Project Settings	Option-P	alt+p
+11.2	Global Commands	Close Project	Option-Command-W	alt+cmd+w
+11.2	Global Commands	Save	Command-S	cmd+s
+11.2	Global Commands	Save Project as	Shift-Command-S	shift+cmd+s
+11.2	Global Commands	Print	Command-P	cmd+p
+11.2	Global Commands	Import	Command-I	cmd+i
+11.2	Global Commands	Export Selection as MIDI File	Option-Command-E	alt+cmd+e
+11.2	Global Commands	Export Track as Audio File	Command-E	cmd+e
+11.2	Global Commands	Export All Tracks as Audio Files	Shift-Command-E	shift+cmd+e
+11.2	Global Commands	Plug-in Undo	Control-Command-Z	ctrl+cmd+z
+11.2	Global Commands	Plug-in Redo	Control-Shift-Command-Z	ctrl+shift+cmd+z
+11.2	Global Commands	Cycle Through Window Views	Tab	tab
+11.2	Global Commands	Cycle Through Window Views (counter-clockwise)	Shift-Tab	shift+tab
+11.2	Global Commands	Minimize Window	Command-M	cmd+m
+11.2	Global Commands	Minimize All Windows	Option-Command-M	alt+cmd+m
+11.2	Global Commands	Zoom Window	Control-Command-M	ctrl+cmd+m
+11.2	Global Commands	Next Channel Strip Setting of Focused Track	Shift-Right Bracket (])	shift+bracketright
+11.2	Global Commands	Previous Channel Strip Setting of Focused Track	Shift-Left Bracket ([)	shift+bracketleft
+11.2	Global Commands	Copy Channel Strip Setting	Option-Command-C	alt+cmd+c
+11.2	Global Commands	Paste Channel Strip Setting	Option-Command-V	alt+cmd+v
+11.2	Global Commands	Next Patch, Plug-in Setting or Sampler Instrument	Right Bracket (])	bracketright
+11.2	Global Commands	Previous Patch, Plug-in Setting or Sampler Instrument	Left Bracket ([)	bracketleft
+11.2	Global Commands	Toggle Channel Strip Mute	M	m
+11.2	Global Commands	Toggle Channel Strip Solo	S	s
+11.2	Global Commands	Toggle Channel Strip Input Monitoring	Control-I	ctrl+i
+11.2	Global Commands	Toggle Channel Strip Format (mono/stereo)	Control-Shift-S	ctrl+shift+s
+11.2	Global Commands	Show/Hide All Plug-in Windows	V	v
+11.2	Global Commands	Free Tempo Recording	Control-Option-Command-R	ctrl+alt+cmd+r
+11.2	Global Commands	Set Nudge Value to Bar	Control-Option-M	ctrl+alt+m
+11.2	Global Commands	Set Nudge Value to Beat	Control-Option-B	ctrl+alt+b
+11.2	Global Commands	Set Nudge Value to Division	Control-Option-D	ctrl+alt+d
+11.2	Global Commands	Set Nudge Value to Tick	Control-Option-T	ctrl+alt+t
+11.2	Global Commands	Set Nudge Value to SMPTE Frame	Control-Option-F	ctrl+alt+f
+11.2	Global Commands	Set Nudge Value to 0.5 SMPTE Frame	Control-Option-H	ctrl+alt+h
+11.2	Global Commands	Set Nudge Value to Sample	Control-Option-S	ctrl+alt+s
+11.2	Global Commands	Set Nudge Value to 1 ms	Control-Option-1	ctrl+alt+1
+11.2	Global Commands	Set Nudge Value to 10 ms	Control-Option-0	ctrl+alt+0
+11.2	Global Commands	Sustain inserted notes	Hyphen (-)	minus
+11.2	Global Commands	Stop All Cells	Command-↩	cmd+enter
+11.2	Global Commands	Toggle Activation of All Tracks	Control-Option-Shift-A	ctrl+alt+shift+a
+11.2	Tables. Various Editors	Select Same Channels	Shift-H	shift+h
+11.2	Tables. Various Editors	Select Same Articulation	Shift-A	shift+a
+11.2	Tables. Various Editors	Trim Note End to Remove Overlaps to Following Notes (8 Ticks Gap)	Backslash (\)	backslash
+11.2	Tables. Various Editors	Trim Note End to Following Notes (8 Ticks Gap)	Shift-Backslash (\)	shift+backslash
+11.2	Tables. Various Editors	Select Highest Notes	Shift-Up Arrow	shift+up
+11.2	Tables. Various Editors	Select Lowest Notes	Shift-Down Arrow	shift+down
+11.2	Tables. Various Editors	Show Event Position and Length as Time or Bars/Beats	Control-Option-R	ctrl+alt+r
+11.2	Views Showing Time Ruler	Secondary Ruler	Control-Option-Shift-R	ctrl+alt+shift+r
+11.2	Views Showing Time Ruler	Scroll in Play	Control-Grave Accent (`)	ctrl+backquote
+11.2	Views Showing Time Ruler	Show/Hide Global Tracks	G	g
+11.2	Views Showing Time Ruler	Configure Global Tracks	Option-G	alt+g
+11.2	Views Showing Time Ruler	Show Single Global Track On/Off	Control-Option-Command-G	ctrl+alt+cmd+g
+11.2	Views Showing Time Ruler	Show/Hide Arrangement Track	Shift-Command-A	shift+cmd+a
+11.2	Views Showing Time Ruler	Show/Hide Marker Track	Shift-Command-K	shift+cmd+k
+11.2	Views Showing Time Ruler	Show/Hide Movie Track	Shift-Command-O	shift+cmd+o
+11.2	Views Showing Time Ruler	Show/Hide Tempo Track	Shift-Command-T	shift+cmd+t
+11.2	Views Showing Time Ruler	Show/Hide Chord Track	Shift-Command-C	shift+cmd+c
+11.2	Views Showing Time Ruler	Show/Hide Beat Mapping Track	Shift-Command-B	shift+cmd+b
+11.2	Views Showing Time Ruler	Show/Hide Marker Track Only	Apostrophe (’)	quote
+11.2	Views Showing Time Ruler	Transpose Chords +1 Semitone	Option-Shift-Command-Up Arrow	alt+shift+cmd+up
+11.2	Views Showing Time Ruler	Transpose Chords –1 Semitone	Option-Shift-Command-Down Arrow	alt+shift+cmd+down
+11.2	Global Control Surfaces Commands	Open Controller Assignments	Option-Shift-K	alt+shift+k
+11.2	Global Control Surfaces Commands	Learn new Controller Assignment	Command-L	cmd+l
+11.2	Various Windows	Undo	Command-Z	cmd+z
+11.2	Various Windows	Redo	Shift-Command-Z	shift+cmd+z
+11.2	Various Windows	Undo History	Option-Command-Z	alt+cmd+z
+11.2	Various Windows	Cut	Command-X	cmd+x
+11.2	Various Windows	Copy	Command-C	cmd+c
+11.2	Various Windows	Paste	Command-V	cmd+v
+11.2	Various Windows	Select All	Command-A	cmd+a
+11.2	Various Windows	Deselect All	Shift-D	shift+d
+11.2	Various Windows	Invert Selection	Shift-I	shift+i
+11.2	Various Windows	Show Tool Menu	T	t
+11.2	Various Windows	Set Next Tool or Edit Mode	Option-⇟	alt+pagedown
+11.2	Various Windows	Set Previous Tool or Edit Mode	Option-⇞	alt+pageup
+11.2	Various Windows	Zoom Horizontal Out	Command-Left Arrow	cmd+left
+11.2	Various Windows	Zoom Horizontal In	Command-Right Arrow	cmd+right
+11.2	Various Windows	Zoom Vertical Out	Command-Up Arrow	cmd+up
+11.2	Various Windows	Zoom Vertical In	Command-Down Arrow	cmd+down
+11.2	Various Windows	Recall Zoom 1	Control-Option-Command-1	ctrl+alt+cmd+1
+11.2	Various Windows	Recall Zoom 2	Control-Option-Command-2	ctrl+alt+cmd+2
+11.2	Various Windows	Recall Zoom 3	Control-Option-Command-3	ctrl+alt+cmd+3
+11.2	Various Windows	Save as Zoom 1	Control-Option-Shift-Command-1	ctrl+alt+shift+cmd+1
+11.2	Various Windows	Save as Zoom 2	Control-Option-Shift-Command-2	ctrl+alt+shift+cmd+2
+11.2	Various Windows	Save as Zoom 3	Control-Option-Shift-Command-3	ctrl+alt+shift+cmd+3
+11.2	Various Windows	Zoom to Fit Locators, Store Navigation Snapshot	Control-Shift-Z	ctrl+shift+z
+11.2	Various Windows	Toggle Zoom to Fit Selection or All Contents	Z	z
+11.2	Various Windows	Store Navigation Snapshot	Shift-Z	shift+z
+11.2	Various Windows	Navigation: Back	Option-Z	alt+z
+11.2	Various Windows	Navigation: Forward	Option-Shift-Z	alt+shift+z
+11.2	Various Windows	Toggle Zoom Focused Track or Row	Control-Z	ctrl+z
+11.2	Various Windows	Page Up	Page Up (⇞)	pageup
+11.2	Various Windows	Page Down	Page Down (⇟)	pagedown
+11.2	Various Windows	Page Left	Home (↖)	home
+11.2	Various Windows	Page Right	End (↘)	end
+11.2	Various Windows	Catch Playhead Position	Grave Accent (`)	backquote
+11.2	Various Windows	Show/Hide Inspector	I	i
+11.2	Various Windows	Show/Hide Local Inspector	Option-Shift-I	alt+shift+i
+11.2	Various Windows	MIDI Out Toggle	Option-O	alt+o
+11.2	Various Windows	MIDI In Toggle (Step Record)	Option-I	alt+i
+11.2	Various Windows	Increase Last Clicked Parameter by 1	Equal Sign (=)	equal
+11.2	Various Windows	Decrease Last Clicked Parameter by 1	Hyphen (–)	minus
+11.2	Various Windows	Increase Last Clicked Parameter by 10	Shift-Equal Sign (=)	shift+equal
+11.2	Various Windows	Decrease Last Clicked Parameter by 10	Shift-Hyphen (–)	shift+minus
+11.2	Various Windows	Preview	Option-Space bar	alt+space
+11.2	Various Windows	Search and Add Plug-in	Control-Command-P	ctrl+cmd+p
+11.2	Views Showing Automation	Automation: Cycle Through Used Parameters	Command-Y	cmd+y
+11.2	Views Showing Automation	Automation: Display Off	Shift-Command-Y	shift+cmd+y
+11.2	Windows Showing Audio Files	Show Files in Finder	Shift-Command-R	shift+cmd+r
+11.2	Windows Showing Audio Files	Toggle Snap Edits to Zero Crossings	𝍖 Control-0	ctrl+kp:0
+11.2	Windows Showing Audio Files	Add to Tracks	Command-Semicolon (;)	cmd+semicolon
+11.2	Windows Showing Audio Files	Remove Silence from Audio Region	Control-X	ctrl+x
+11.2	Windows Showing Audio Files	Show/Hide Selection-based Processing	Option-Shift-P	alt+shift+p
+11.2	Windows Showing Audio Files	Apply Selection-based Processing Again	Control-Option-P	ctrl+alt+p
+11.2	Main Window Tracks	Extend Track Selection Up	Shift-Up Arrow	shift+up
+11.2	Main Window Tracks	Extend Track Selection Down	Shift-Down Arrow	shift+down
+11.2	Main Window Tracks	Select Previous Region/Cell on Focused Track	Left Arrow	left
+11.2	Main Window Tracks	Select Next Region/Cell on Focused Track	Right Arrow	right
+11.2	Main Window Tracks	Pack Take Folder	Control-Shift-Command-F	ctrl+shift+cmd+f
+11.2	Main Window Tracks	Unpack Take Folder to Existing Tracks	Control-Command-U	ctrl+cmd+u
+11.2	Main Window Tracks	Unpack Take Folder to New Tracks	Control-Shift-Command-U	ctrl+shift+cmd+u
+11.2	Main Window Tracks	Create 1 Track Automation Point at Region Borders	Control-Shift-Command-1	ctrl+shift+cmd+1
+11.2	Main Window Tracks	Create 2 Track Automation Points at Region Borders	Control-Shift-Command-2	ctrl+shift+cmd+2
+11.2	Main Window Tracks	Create 1 Track Automation Point at Every Region Border	Control-Command-1	ctrl+cmd+1
+11.2	Main Window Tracks	Create 2 Track Automation Points at Every Region Border	Control-Command-2	ctrl+cmd+2
+11.2	Main Window Tracks	Delete Redundant Automation Points	Control-Delete	ctrl+backspace
+11.2	Main Window Tracks	Delete Visible Automation on Selected Track	Control-Command-Delete	ctrl+cmd+backspace
+11.2	Main Window Tracks	Delete All Automation on Selected Track	Control-Shift-Command-Delete	ctrl+shift+cmd+backspace
+11.2	Main Window Tracks	Delete Orphaned Automation on Selected Track	Control-Shift-Delete	ctrl+shift+backspace
+11.2	Main Window Tracks	Move Visible Region Data to Track Automation	Control-Command-Up Arrow	ctrl+cmd+up
+11.2	Main Window Tracks	Move Visible Track Automation to Region	Control-Command-Down Arrow	ctrl+cmd+down
+11.2	Main Window Tracks	Move All Region Data to Track Automation	Control-Shift-Command-Up Arrow	ctrl+shift+cmd+up
+11.2	Main Window Tracks	Move All Track Automation to Region	Control-Shift-Command-Down Arrow	ctrl+shift+cmd+down
+11.2	Main Window Tracks	Un/disclose Take Folder	Option-F	alt+f
+11.2	Main Window Tracks	Flatten Take Folder/Cell	Option-Shift-U	alt+shift+u
+11.2	Main Window Tracks	Flatten and Merge Take Folder/Cell	Option-U	alt+u
+11.2	Main Window Tracks	Rename Take or Comp	Shift-T	shift+t
+11.2	Main Window Tracks	Delete Take or Comp	Option-Shift-Delete	alt+shift+backspace
+11.2	Main Window Tracks	Toggle Take Folder Quick Swipe Comping Mode	Option-Q	alt+q
+11.2	Main Window Tracks	Select Previous Take or Comp	Shift-Command-Up Arrow	shift+cmd+up
+11.2	Main Window Tracks	Select Next Take or Comp	Shift-Command-Down Arrow	shift+cmd+down
+11.2	Main Window Tracks	Create Track Stack	Shift-Command-D	shift+cmd+d
+11.2	Main Window Tracks	Create Folder Stack	Shift-Command-F	shift+cmd+f
+11.2	Main Window Tracks	Create Summing Stack	Shift-Command-G	shift+cmd+g
+11.2	Main Window Tracks	Flatten Stack	Shift-Command-U	shift+cmd+u
+11.2	Main Window Tracks	Bounce Regions/Cells in Place	Control-B	ctrl+b
+11.2	Main Window Tracks	Bounce Tracks in Place	Control-Command-B	ctrl+cmd+b
+11.2	Main Window Tracks	Drum Replacement/Doubling	Control-D	ctrl+d
+11.2	Main Window Tracks	Hide/Show Selected Tracks	Control-H	ctrl+h
+11.2	Main Window Tracks	Unhide All Tracks	Control-Shift-H	ctrl+shift+h
+11.2	Main Window Tracks	Toggle Hide View	H	h
+11.2	Main Window Tracks	Toggle Track On	Option-M	alt+m
+11.2	Main Window Tracks	Toggle Track Record Enable	Control-R	ctrl+r
+11.2	Main Window Tracks	Individual Track Zoom In	Control-Option-Command-Down Arrow	ctrl+alt+cmd+down
+11.2	Main Window Tracks	Individual Track Zoom Out	Control-Option-Command-Up Arrow	ctrl+alt+cmd+up
+11.2	Main Window Tracks	Toggle Individual Track Zoom	Control-Option-Command-Z	ctrl+alt+cmd+z
+11.2	Main Window Tracks	Reset Individual Track Zoom	Control-Option-Command-Delete	ctrl+alt+cmd+backspace
+11.2	Main Window Tracks	Individual Track Zoom Reset for All Tracks	Control-Option-Delete	ctrl+alt+backspace
+11.2	Main Window Tracks	Convert Alias to a Region Copy	Control-A	ctrl+a
+11.2	Main Window Tracks	Select All Aliases of Region	Option-Shift-A	alt+shift+a
+11.2	Main Window Tracks	Audio Crossfade Options for Merge	Option-X	alt+x
+11.2	Main Window Tracks	Apply Default Crossfade	Control-Option-X	ctrl+alt+x
+11.2	Main Window Tracks	Apply Last Edited Fade Again	Option-Shift-X	alt+shift+x
+11.2	Main Window Tracks	Join Regions per Tracks / Fill Cell	J	j
+11.2	Main Window Tracks	Cut Section Between Locators (Global)	Control-Command-X	ctrl+cmd+x
+11.2	Main Window Tracks	Insert Silence Between Locators (Global)	Control-Command-I	ctrl+cmd+i
+11.2	Main Window Tracks	Insert Section at Playhead (Global)	Control-Command-V	ctrl+cmd+v
+11.2	Main Window Tracks	Repeat Section Between Locators (Global)	Control-Command-R	ctrl+cmd+r
+11.2	Main Window Tracks	Cut Sections of Selected Arrangement Markers	Option-Command-Delete	alt+cmd+backspace
+11.2	Main Window Tracks	Insert Scenes at Playhead	Command-↘	cmd+end
+11.2	Main Window Tracks	Rename Track	Shift-↩	shift+enter
+11.2	Main Window Tracks	Move Selected Regions to Focused Track	Control-Shift-T	ctrl+shift+t
+11.2	Main Window Tracks	Move Region to Recorded Position	Option-Shift-Command-R	alt+shift+cmd+r
+11.2	Main Window Tracks	Convert Regions to New Regions	Option-Command-R	alt+cmd+r
+11.2	Main Window Tracks	Convert Regions to New Audio Files	Option-Command-F	alt+cmd+f
+11.2	Main Window Tracks	Convert Regions to New Sampler Track	Control-E	ctrl+e
+11.2	Main Window Tracks	Time Stretch Region Length to Locators	Option-Command-L	alt+cmd+l
+11.2	Main Window Tracks	Time Stretch Region Length to Nearest Bar	Option-Command-B	alt+cmd+b
+11.2	Main Window Tracks	Detect Tempo of Selected Region	Option-Shift-Command-T	alt+shift+cmd+t
+11.2	Main Window Tracks	Normalize Region/Cell Gain	Control-Option-G	ctrl+alt+g
+11.2	Main Window Tracks	Apply Normalize Region/Cell Gain Again	Control-G	ctrl+g
+11.2	Main Window Tracks	Add Region/Cell to Loop Library	Control-Shift-O	ctrl+shift+o
+11.2	Main Window Tracks	Apply All Region/Cell Parameters Permanently	Control-N	ctrl+n
+11.2	Main Window Tracks	Apply Quantization Permanently	Control-Q	ctrl+q
+11.2	Main Window Tracks	Convert Loops to Regions	Control-L	ctrl+l
+11.2	Main Window Tracks	Remove Overlaps	Backslash (\)	backslash
+11.2	Main Window Tracks	Trim Region End to Next Region	Shift-Backslash (\)	shift+backslash
+11.2	Main Window Tracks	Trim Regions to Fill within Locators	Option-Backslash (\)	alt+backslash
+11.2	Main Window Tracks	Crop Regions/Cells outside Locators/Playable Range or Marquee Selection	Command-Backslash (\)	cmd+backslash
+11.2	Main Window Tracks	Switch between Live Loops Grid and Tracks View	Option-V	alt+v
+11.2	Main Window Tracks	Show Live Loops Grid only	Option-L	alt+l
+11.2	Main Window Tracks	Show Tracks View only	Option-N	alt+n
+11.2	Main Window Tracks	Show Both, Live Loops Grid and Tracks View	Option-B	alt+b
+11.2	Main Window Tracks	Copy to Live Loops Scene	Command-↖	cmd+home
+11.2	Main Window Tracks	Hide/Show Track Automation	A	a
+11.2	Main Window Tracks	Show/Hide Flex Pitch/Time	Command-F	cmd+f
+11.2	Main Window Tracks	Trim Region Start to Previous Transient	Control-Shift-Left Bracket ([)	ctrl+shift+bracketleft
+11.2	Main Window Tracks	Trim Region Start to Next Transient	Control-Shift-Right Bracket (])	ctrl+shift+bracketright
+11.2	Main Window Tracks	Trim Region End to Previous Transient	Control-Left Bracket ([)	ctrl+bracketleft
+11.2	Main Window Tracks	Trim Region End to Next Transient	Control-Right Bracket (])	ctrl+bracketright
+11.2	Main Window Tracks	Rename Regions/Cells/Scenes	Shift-N	shift+n
+11.2	Main Window Tracks	Name Regions/Cells by Track Name	Option-Shift-N	alt+shift+n
+11.2	Main Window Tracks	Name Tracks by Region/Cell Name	Option-Shift-Command-N	alt+shift+cmd+n
+11.2	Main Window Tracks	Color Regions/Cells by Track Color	Option-Shift-C	alt+shift+c
+11.2	Main Window Tracks	Color Tracks by Region/Cell Color	Option-Shift-Command-C	alt+shift+cmd+c
+11.2	Main Window Tracks	Waveform Vertical Zoom Out	Command-Hyphen (-)	cmd+minus
+11.2	Main Window Tracks	Waveform Vertical Zoom In	Command-Equal Sign (=)	cmd+equal
+11.2	Main Window Tracks	Show/Hide Toolbar	Control-Option-Command-T	ctrl+alt+cmd+t
+11.2	Main Window Tracks	Configure Track Header	Option-T	alt+t
+11.2	Main Window Tracks	Show/Hide Editor	E	e
+11.2	Main Window Tracks	Show/Hide Note Pad	Control-Shift-P	ctrl+shift+p
+11.2	Main Window Tracks	Show/Hide List Editors	D	d
+11.2	Main Window Tracks	Show/Hide Browsers	F	f
+11.2	Main Window Tracks	Show/Hide Output Track	Shift-Command-M	shift+cmd+m
+11.2	Main Window Tracks	Toggle Alignment Guides	Option-Command-G	alt+cmd+g
+11.2	Main Window Tracks	New Track Alternative	Control-Option-Command-N	ctrl+alt+cmd+n
+11.2	Main Window Tracks	Duplicate Track Alternative	Control-Option-Command-D	ctrl+alt+cmd+d
+11.2	Main Window Tracks	Delete Inactive Track Alternatives	Control-Option-Command-Forward Delete	ctrl+alt+cmd+delete
+11.2	Main Window Tracks	Rename Track Alternative	Control-Option-Command-↩︎	ctrl+alt+cmd+enter
+11.2	Main Window Tracks	Show/Hide Inactive Track Alternatives	Control-Option-A	ctrl+alt+a
+11.2	Main Window Tracks	Activate Next Track Alternative	Control-Option-Up Arrow	ctrl+alt+up
+11.2	Main Window Tracks	Activate Previous Track Alternative	Control-Option-Down Arrow	ctrl+alt+down
+11.2	Main Window Tracks	Move to next chord in chord group or create new chord after the last chord	Tab (when Edit Chord dialog is open)	tab
+11.2	Main Window Tracks	Move to previous chord in chord group when Edit Chord dialog is open	Shift-Tab (when Edit Chord dialog is open)	shift+tab
+11.2	Main Windows Tracks and Various Editors	Show/Hide Automation	A	a
+11.2	Main Windows Tracks and Various Editors	New Tracks	Option-Command-N	alt+cmd+n
+11.2	Main Windows Tracks and Various Editors	New Audio Track	Option-Command-A	alt+cmd+a
+11.2	Main Windows Tracks and Various Editors	New Software Instrument Track	Option-Command-S	alt+cmd+s
+11.2	Main Windows Tracks and Various Editors	New Session Player SI Track	Option-Command-P	alt+cmd+p
+11.2	Main Windows Tracks and Various Editors	New External MIDI Track	Option-Command-X	alt+cmd+x
+11.2	Main Windows Tracks and Various Editors	New Track with Duplicate Settings	Command-D	cmd+d
+11.2	Main Windows Tracks and Various Editors	New Track with Duplicate Settings and Content	Option-Shift-Command-D	alt+shift+cmd+d
+11.2	Main Windows Tracks and Various Editors	New Track with Next Channel / MIDI Channel	Control-↩	ctrl+enter
+11.2	Main Windows Tracks and Various Editors	New Track with Same Channel Strip/Instrument	Control-Shift-↩	ctrl+shift+enter
+11.2	Main Windows Tracks and Various Editors	Delete Track	Command-Delete	cmd+backspace
+11.2	Main Windows Tracks and Various Editors	Delete unused Tracks	Option-Command-Delete	alt+cmd+backspace
+11.2	Main Windows Tracks and Various Editors	Search and Select Track	Control-Command-T	ctrl+cmd+t
+11.2	Main Windows Tracks and Various Editors	Import Audio File	Shift-Command-I	shift+cmd+i
+11.2	Main Windows Tracks and Various Editors	Select All Following	Shift-F	shift+f
+11.2	Main Windows Tracks and Various Editors	Select All Following of Same Track/Pitch	Control-Shift-F	ctrl+shift+f
+11.2	Main Windows Tracks and Various Editors	Select All Inside Locators	Shift-L	shift+l
+11.2	Main Windows Tracks and Various Editors	Select Overlapped Regions/Events	Shift-O	shift+o
+11.2	Main Windows Tracks and Various Editors	Select Equal Regions/Events	Shift-E	shift+e
+11.2	Main Windows Tracks and Various Editors	Select Similar Regions/Events	Shift-S	shift+s
+11.2	Main Windows Tracks and Various Editors	Select Same Subpositions	Shift-P	shift+p
+11.2	Main Windows Tracks and Various Editors	Select Muted Regions/Cells/Events	Shift-M	shift+m
+11.2	Main Windows Tracks and Various Editors	Select Same-Colored Regions/Cells/Events	Shift-C	shift+c
+11.2	Main Windows Tracks and Various Editors	Select First, or Shift Marquee Selection Left	Shift-↖	shift+home
+11.2	Main Windows Tracks and Various Editors	Select Last, or Shift Marquee Selection Right	Shift-↘	shift+end
+11.2	Main Windows Tracks and Various Editors	Select Previous Region/Cell/Event or Move Marquee End (or Marquee Point) to Previous Transient	Left Arrow	left
+11.2	Main Windows Tracks and Various Editors	Select Next Region/Cell/Event or Move Marquee End (or Marquee Point) to Next Transient	Right Arrow	right
+11.2	Main Windows Tracks and Various Editors	Toggle Previous Region/Cell/Event or Move Marquee Start (or Extend Marquee Selection) to Previous Transient	Shift-Left Arrow	shift+left
+11.2	Main Windows Tracks and Various Editors	Toggle Next Region/Cell/Event or Move Marquee Start (or Extend Marquee Selection) to Next Transient	Shift-Right Arrow	shift+right
+11.2	Main Windows Tracks and Various Editors	Scroll to Selection	Shift-Grave Accent (`)	shift+backquote
+11.2	Main Windows Tracks and Various Editors	Loop Regions/Cells/Folders On/Off	L	l
+11.2	Main Windows Tracks and Various Editors	Flex/Follow Tempo On/Off	Control-F	ctrl+f
+11.2	Main Windows Tracks and Various Editors	Reverse On/Off	Control-Shift-R	ctrl+shift+r
+11.2	Main Windows Tracks and Various Editors	Quantize Selected Regions/Cells/Events	Q	q
+11.2	Main Windows Tracks and Various Editors	Dequantize	Option-Command-Q	alt+cmd+q
+11.2	Main Windows Tracks and Various Editors	Delete Duplicated MIDI Events	Option-D	alt+d
+11.2	Main Windows Tracks and Various Editors	Paste Replace	Shift-Command-V	shift+cmd+v
+11.2	Main Windows Tracks and Various Editors	Repeat Regions/Cells/Events	Command-R	cmd+r
+11.2	Main Windows Tracks and Various Editors	Set Optimal Region/Cell Lengths Rounded by Bar	Control-Backslash (\)	ctrl+backslash
+11.2	Main Windows Tracks and Various Editors	Convert to MIDI Region/Cell	Control-Option-Command-M	ctrl+alt+cmd+m
+11.2	Main Windows Tracks and Various Editors	Join Regions/Notes	Command-J	cmd+j
+11.2	Main Windows Tracks and Various Editors	Split Regions/Events at Locators or Marquee Selection	Option-Command-T	alt+cmd+t
+11.2	Main Windows Tracks and Various Editors	Split Regions/Events at Playhead Position	Command-T	cmd+t
+11.2	Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event +1 Semitone, Nudge Automation Up 1 Step or Move Marquee Top Up 1 Track	Option-Up Arrow	alt+up
+11.2	Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event -1 Semitone, Nudge Automation Down 1 Step or Move Marquee Top Down 1 Track	Option-Down Arrow	alt+down
+11.2	Main Windows Tracks and Various Editors	Transpose Region/Event +12 Semitone, Nudge Automation Up 10 Steps or Move Marquee Bottom Up 1 Track	Option-Shift-Up Arrow	alt+shift+up
+11.2	Main Windows Tracks and Various Editors	Transpose Region/Event -12 Semitone, Nudge Automation Down 10 Steps or Move Marquee Bottom Down 1 Track	Option-Shift-Down Arrow	alt+shift+down
+11.2	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position (Pickup Clock)	Semicolon (;)	semicolon
+11.2	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position and Select Next Region/Event (Pickup Clock+)	Shift-Semicolon (;)	shift+semicolon
+11.2	Main Windows Tracks and Various Editors	Set Region/Event/Marquee Start to Playhead Position	Command-Left Bracket ([)	cmd+bracketleft
+11.2	Main Windows Tracks and Various Editors	Set Region/Event/Marquee End to Playhead Position	Command-Right Bracket (])	cmd+bracketright
+11.2	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Right by Nudge Value	Option-Right Arrow	alt+right
+11.2	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Left by Nudge Value	Option-Left Arrow	alt+left
+11.2	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Right by Nudge Value	Option-Shift-Right Arrow	alt+shift+right
+11.2	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Left by Nudge Value	Option-Shift-Left Arrow	alt+shift+left
+11.2	Main Windows Tracks and Various Editors	Slip Right by Nudge Value	Control-Option-Right Arrow	ctrl+alt+right
+11.2	Main Windows Tracks and Various Editors	Slip Left by Nudge Value	Control-Option-Left Arrow	ctrl+alt+left
+11.2	Main Windows Tracks and Various Editors	Rotate Right by Nudge Value	Control-Option-Command-Right Arrow	ctrl+alt+cmd+right
+11.2	Main Windows Tracks and Various Editors	Rotate Left by Nudge Value	Control-Option-Command-Left Arrow	ctrl+alt+cmd+left
+11.2	Main Windows Tracks and Various Editors	Open Track Stack	Control-Command-Right Arrow	ctrl+cmd+right
+11.2	Main Windows Tracks and Various Editors	Close Track Stack	Control-Command-Left Arrow	ctrl+cmd+left
+11.2	Main Windows Tracks and Various Editors	Mute Notes/Regions/Cells/Folders On/Off	Control-M	ctrl+m
+11.2	Main Windows Tracks and Various Editors	Unlock SMPTE Position	Command-Page Up (⇞)	cmd+pageup
+11.2	Main Windows Tracks and Various Editors	Lock SMPTE Position	Command-Page Down (⇟)	cmd+pagedown
+11.2	Main Windows Tracks and Various Editors	Toggle Snap to Grid	Command-G	cmd+g
+11.2	Main Windows Tracks and Various Editors	Shuffle Left	Option-Left Bracket ([)	alt+bracketleft
+11.2	Main Windows Tracks and Various Editors	Shuffle Right	Option-Right Bracket (])	alt+bracketright
+11.2	Main Windows Tracks and Various Editors	Bounce	Command-B	cmd+b
+11.2	Main Windows Tracks and Various Editors	Create Time Signature Change	Control-Option-Shift-T	ctrl+alt+shift+t
+11.2	Main Windows Tracks and Various Editors	Create Key Signature Change	Control-Option-Shift-K	ctrl+alt+shift+k
+13.0	Global Commands	Record	R	r
+13.0	Global Commands	Record/Record Toggle	𝍖 Asterisk (*)	kp:multiply
+13.0	Global Commands	Discard Recording and Return to Last Play Position	Command-Period (.)	cmd+period
+13.0	Global Commands	Record Into Cell	Option-R	alt+r
+13.0	Global Commands	Flashback Capture as Recording	Shift-R	shift+r
+13.0	Global Commands	Play	𝍖 Enter (⌅)	kp:enter
+13.0	Global Commands	Pause	𝍖 Period (.)	kp:period
+13.0	Global Commands	Stop	𝍖 0	kp:0
+13.0	Global Commands	Play or Stop	Space bar	space
+13.0	Global Commands	Preview Selection-Based Processing	Option-Shift-Space bar	alt+shift+space
+13.0	Global Commands	Rewind	Comma (,)	comma
+13.0	Global Commands	Forward	Period (.)	period
+13.0	Global Commands	Fast Rewind	Shift-Comma (,)	shift+comma
+13.0	Global Commands	Fast Forward	Shift-Period (.)	shift+period
+13.0	Global Commands	Forward by Transient	Control-Period (.)	ctrl+period
+13.0	Global Commands	Rewind by Transient	Control-Comma (,)	ctrl+comma
+13.0	Global Commands	Play from Left Window Edge	Shift-Enter (⌅)	shift+kp:enter
+13.0	Global Commands	Go to Left Locator	Control-Shift-Comma (,)	ctrl+shift+comma
+13.0	Global Commands	Go to Right Locator	Control-Shift-Period (.)	ctrl+shift+period
+13.0	Global Commands	Go to Position	Slash (/)	slash
+13.0	Global Commands	Set Punch In Locator by Playhead	Control-Option-Command-I	ctrl+alt+cmd+i
+13.0	Global Commands	Set Punch In Locator by Rounded Playhead	Control-Option-Shift-Command-I	ctrl+alt+shift+cmd+i
+13.0	Global Commands	Set Punch Out Locator by Playhead	Control-Option-Command-O	ctrl+alt+cmd+o
+13.0	Global Commands	Set Punch Out Locator Point by Rounded Playhead	Control-Option-Shift-Command-O	ctrl+alt+shift+cmd+o
+13.0	Global Commands	Set Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	Command-U	cmd+u
+13.0	Global Commands	Set Rounded Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	U	u
+13.0	Global Commands	Play from Selection	Shift-Space bar	shift+space
+13.0	Global Commands	Skip Cycle	𝍖 Equal Sign (=)	kp:equal
+13.0	Global Commands	Move Locators Forward by Cycle Length / Loop Forward by Loop Length	Shift-Command-Period (.)	shift+cmd+period
+13.0	Global Commands	Move Locators Backwards by Cycle Length / Loop Backwards by Loop Length	Shift-Command-Comma (,)	shift+cmd+comma
+13.0	Global Commands	Double Cycle/Loop Length	Option-Shift-Command-Period (.)	alt+shift+cmd+period
+13.0	Global Commands	Halve Cycle/Loop Length	Option-Shift-Command-Comma (,)	alt+shift+cmd+comma
+13.0	Global Commands	Go to Selection Start	Control-Home (↖)	ctrl+home
+13.0	Global Commands	Go to Selection End	Control-End (↘)	ctrl+end
+13.0	Global Commands	Go to End of Last Region	Option-Return (↩)	alt+enter
+13.0	Global Commands	Go to Beginning	Return (↩)	enter
+13.0	Global Commands	Create Marker	Option-Apostrophe (’)	alt+quote
+13.0	Global Commands	Create Marker Without Rounding	Control-Option-Apostrophe (’)	ctrl+alt+quote
+13.0	Global Commands	Create Marker for Region/Marquee Selection	Option-Shift-Apostrophe (’)	alt+shift+quote
+13.0	Global Commands	Delete Marker	Option-Delete (⌫)	alt+backspace
+13.0	Global Commands	Set Locators by Marker and Enable Cycle	Control-Option-C	ctrl+alt+c
+13.0	Global Commands	Set Locators by Previous Marker and Enable Cycle	Control-Option-Comma (,)	ctrl+alt+comma
+13.0	Global Commands	Set Locators by Next Marker and Enable Cycle	Control-Option-Period (.)	ctrl+alt+period
+13.0	Global Commands	Go to Previous Marker and Set Locators	Option-Comma (,)	alt+comma
+13.0	Global Commands	Go to Next Marker and Set Locators	Option-Period (.)	alt+period
+13.0	Global Commands	Go to Marker Number	Option-Slash (/)	alt+slash
+13.0	Global Commands	Rename Marker	Shift-Apostrophe (’)	shift+quote
+13.0	Global Commands	Go to Marker Number 1	𝍖 1	kp:1
+13.0	Global Commands	Go to Marker Number 2	𝍖 2	kp:2
+13.0	Global Commands	Go to Marker Number 3	𝍖 3	kp:3
+13.0	Global Commands	Go to Marker Number 4	𝍖 4	kp:4
+13.0	Global Commands	Go to Marker Number 5	𝍖 5	kp:5
+13.0	Global Commands	Go to Marker Number 6	𝍖 6	kp:6
+13.0	Global Commands	Go to Marker Number 7	𝍖 7	kp:7
+13.0	Global Commands	Go to Marker Number 8	𝍖 8	kp:8
+13.0	Global Commands	Go to Marker Number 9	𝍖 9	kp:9
+13.0	Global Commands	Go to Marker Number 10	𝍖 Control-0	ctrl+kp:0
+13.0	Global Commands	Go to Marker Number 11	𝍖 Control-1	ctrl+kp:1
+13.0	Global Commands	Go to Marker Number 12	𝍖 Control-2	ctrl+kp:2
+13.0	Global Commands	Go to Marker Number 13	𝍖 Control-3	ctrl+kp:3
+13.0	Global Commands	Go to Marker Number 14	𝍖 Control-4	ctrl+kp:4
+13.0	Global Commands	Go to Marker Number 15	𝍖 Control-5	ctrl+kp:5
+13.0	Global Commands	Go to Marker Number 16	𝍖 Control-6	ctrl+kp:6
+13.0	Global Commands	Go to Marker Number 17	𝍖 Control-7	ctrl+kp:7
+13.0	Global Commands	Go to Marker Number 18	𝍖 Control-8	ctrl+kp:8
+13.0	Global Commands	Go to Marker Number 19	𝍖 Control-9	ctrl+kp:9
+13.0	Global Commands	Toggle Cycle Mode	C	c
+13.0	Global Commands	Toggle Autopunch Mode	Control-Option-Command-P	ctrl+alt+cmd+p
+13.0	Global Commands	Toggle Replace	𝍖 Slash (/)	kp:slash
+13.0	Global Commands	Engage Solo Tracks (Channel Strips) of Selected Regions/Cells	Control-S	ctrl+s
+13.0	Global Commands	Clear/Recall Solo	Option-S	alt+s
+13.0	Global Commands	Mute Off for All	Control-Shift-M	ctrl+shift+m
+13.0	Global Commands	Toggle Cycle Preview	Control-C	ctrl+c
+13.0	Global Commands	Toggle Metronome Click	K	k
+13.0	Global Commands	Toggle Count-in	Shift-K	shift+k
+13.0	Global Commands	Recall Screenset 1	1	1
+13.0	Global Commands	Recall Screenset 2	2	2
+13.0	Global Commands	Recall Screenset 3	3	3
+13.0	Global Commands	Recall Screenset 4	4	4
+13.0	Global Commands	Recall Screenset 5	5	5
+13.0	Global Commands	Recall Screenset 6	6	6
+13.0	Global Commands	Recall Screenset 7	7	7
+13.0	Global Commands	Recall Screenset 8	8	8
+13.0	Global Commands	Recall Screenset 9	9	9
+13.0	Global Commands	Recall Screenset 1x	Control-1	ctrl+1
+13.0	Global Commands	Recall Screenset 2x	Control-2	ctrl+2
+13.0	Global Commands	Recall Screenset 3x	Control-3	ctrl+3
+13.0	Global Commands	Recall Screenset 4x	Control-4	ctrl+4
+13.0	Global Commands	Recall Screenset 5x	Control-5	ctrl+5
+13.0	Global Commands	Recall Screenset 6x	Control-6	ctrl+6
+13.0	Global Commands	Recall Screenset 7x	Control-7	ctrl+7
+13.0	Global Commands	Recall Screenset 8x	Control-8	ctrl+8
+13.0	Global Commands	Recall Screenset 9x	Control-9	ctrl+9
+13.0	Global Commands	Region Inspector Float	Option-Shift-R	alt+shift+r
+13.0	Global Commands	Open Settings	Command-Comma (,)	cmd+comma
+13.0	Global Commands	Open Automation Settings	Option-A	alt+a
+13.0	Global Commands	Open Event List	Command-7	cmd+7
+13.0	Global Commands	Open Main Window	Command-1	cmd+1
+13.0	Global Commands	Open Mixer	Command-2	cmd+2
+13.0	Global Commands	Open Score Editor	Command-5	cmd+5
+13.0	Global Commands	Open Step Sequencer	Command-3	cmd+3
+13.0	Global Commands	Open Transform	Command-9	cmd+9
+13.0	Global Commands	Open Piano Roll	Command-4	cmd+4
+13.0	Global Commands	Open Environment	Command-0	cmd+0
+13.0	Global Commands	Open Project Audio	Command-8	cmd+8
+13.0	Global Commands	Note Repeat	Control-Option-Return (↩)	ctrl+alt+enter
+13.0	Global Commands	Spot Erase	Control-Option-Delete (⌫)	ctrl+alt+backspace
+13.0	Global Commands	Open Audio File Editor	Command-6	cmd+6
+13.0	Global Commands	Show/Hide Play Surface	Command-K	cmd+k
+13.0	Global Commands	Show/Hide Event Float	Option-E	alt+e
+13.0	Global Commands	Show/Hide Mixer	X	x
+13.0	Global Commands	Show/Hide Smart Controls	Y	y
+13.0	Global Commands	Show/Hide Score Editor	N	n
+13.0	Global Commands	Show/Hide Staff Style Window	Control-Option-Shift-S	ctrl+alt+shift+s
+13.0	Global Commands	Show/Hide Score Sets Window	Control-Option-Shift-I	ctrl+alt+shift+i
+13.0	Global Commands	Show/Hide Piano Roll	P	p
+13.0	Global Commands	Show/Hide Step Input Keyboard	Option-Command-K	alt+cmd+k
+13.0	Global Commands	Show/Hide Browser	B	b
+13.0	Global Commands	Search in Browser	Command-F	cmd+f
+13.0	Global Commands	Show/Hide Assistant	Option-Command-Slash (/)	alt+cmd+slash
+13.0	Global Commands	Show/Hide Audio File Editor	W	w
+13.0	Global Commands	Show/Hide Quick Help	Shift-Slash (/)	shift+slash
+13.0	Global Commands	Show Detailed Help	Command-Slash (/)	cmd+slash
+13.0	Global Commands	Open in External Sample Editor	Shift-W	shift+w
+13.0	Global Commands	Open Tempo List	Option-Shift-T	alt+shift+t
+13.0	Global Commands	Open Key Command Assignments	Option-K	alt+k
+13.0	Global Commands	Show/Hide Colors	Option-C	alt+c
+13.0	Global Commands	Enter/Exit Full Screen	Control-Command-F	ctrl+cmd+f
+13.0	Global Commands	Open Movie	Option-Command-O	alt+cmd+o
+13.0	Global Commands	Toggle Selected Tracks or Channel Strips Automation Off/Read	Control-Command-O	ctrl+cmd+o
+13.0	Global Commands	Toggle Selected Tracks or Channel Strips Automation Latch/Read	Control-Command-A	ctrl+cmd+a
+13.0	Global Commands	Set All Tracks to Automation Off	Control-Shift-Command-O	ctrl+shift+cmd+o
+13.0	Global Commands	Set All Tracks to Automation Read	Control-Shift-Command-R	ctrl+shift+cmd+r
+13.0	Global Commands	Set All Tracks to Automation Touch	Control-Shift-Command-T	ctrl+shift+cmd+t
+13.0	Global Commands	Set All Tracks to Automation Latch	Control-Shift-Command-L	ctrl+shift+cmd+l
+13.0	Global Commands	Track Automation Event List	Control-Command-E	ctrl+cmd+e
+13.0	Global Commands	Toggle Automation Quick Access	Control-Option-Command-A	ctrl+alt+cmd+a
+13.0	Global Commands	Enable/Disable Groups	Shift-G	shift+g
+13.0	Global Commands	Show/Hide Groups Window	Option-Shift-G	alt+shift+g
+13.0	Global Commands	Create Group for Selected Channel Strips/Tracks	Control-Command-G	ctrl+cmd+g
+13.0	Global Commands	Toggle Hide Group 1	Control-Shift-1	ctrl+shift+1
+13.0	Global Commands	Toggle Hide Group 2	Control-Shift-2	ctrl+shift+2
+13.0	Global Commands	Toggle Hide Group 3	Control-Shift-3	ctrl+shift+3
+13.0	Global Commands	Toggle Hide Group 4	Control-Shift-4	ctrl+shift+4
+13.0	Global Commands	Toggle Hide Group 5	Control-Shift-5	ctrl+shift+5
+13.0	Global Commands	Toggle Hide Group 6	Control-Shift-6	ctrl+shift+6
+13.0	Global Commands	Toggle Hide Group 7	Control-Shift-7	ctrl+shift+7
+13.0	Global Commands	Toggle Hide Group 8	Control-Shift-8	ctrl+shift+8
+13.0	Global Commands	Toggle Hide Group 9	Control-Shift-9	ctrl+shift+9
+13.0	Global Commands	Close Window	Command-W	cmd+w
+13.0	Global Commands	Cycle Through Windows	Command-Grave Accent (`)	cmd+backquote
+13.0	Global Commands	Cycle Through Windows (counterclockwise)	Shift-Command-Grave Accent (`)	shift+cmd+backquote
+13.0	Global Commands	Select Previous Track	Up Arrow (↑)	up
+13.0	Global Commands	Select Next Track	Down Arrow (↓)	down
+13.0	Global Commands	Hide Logic Pro	Command-H	cmd+h
+13.0	Global Commands	Hide Others	Option-Command-H	alt+cmd+h
+13.0	Global Commands	Quit	Command-Q	cmd+q
+13.0	Global Commands	New Empty Project	Shift-Command-N	shift+cmd+n
+13.0	Global Commands	New from Template	Command-N	cmd+n
+13.0	Global Commands	Open	Command-O	cmd+o
+13.0	Global Commands	Project Settings	Option-P	alt+p
+13.0	Global Commands	Close Project	Option-Command-W	alt+cmd+w
+13.0	Global Commands	Save	Command-S	cmd+s
+13.0	Global Commands	Save Project as	Shift-Command-S	shift+cmd+s
+13.0	Global Commands	Print	Command-P	cmd+p
+13.0	Global Commands	Import	Command-I	cmd+i
+13.0	Global Commands	Export Selection as MIDI File	Option-Command-E	alt+cmd+e
+13.0	Global Commands	Export Track as Audio File	Command-E	cmd+e
+13.0	Global Commands	Export All Tracks as Audio Files	Shift-Command-E	shift+cmd+e
+13.0	Global Commands	Plug-in Undo	Control-Command-Z	ctrl+cmd+z
+13.0	Global Commands	Plug-in Redo	Control-Shift-Command-Z	ctrl+shift+cmd+z
+13.0	Global Commands	Cycle Through Window Views	Tab (⇥)	tab
+13.0	Global Commands	Cycle Through Window Views (counterclockwise)	Shift-Tab (⇥)	shift+tab
+13.0	Global Commands	Minimize Window	Command-M	cmd+m
+13.0	Global Commands	Minimize All Windows	Option-Command-M	alt+cmd+m
+13.0	Global Commands	Zoom Window	Control-Command-M	ctrl+cmd+m
+13.0	Global Commands	Next Channel Strip Setting of Focused Track	Shift-Right Bracket (])	shift+bracketright
+13.0	Global Commands	Previous Channel Strip Setting of Focused Track	Shift-Left Bracket ([)	shift+bracketleft
+13.0	Global Commands	Copy Channel Strip Setting	Option-Command-C	alt+cmd+c
+13.0	Global Commands	Paste Channel Strip Setting	Option-Command-V	alt+cmd+v
+13.0	Global Commands	Next Patch, Plug-in Setting or Sampler Instrument	Right Bracket (])	bracketright
+13.0	Global Commands	Previous Patch, Plug-in Setting or Sampler Instrument	Left Bracket ([)	bracketleft
+13.0	Global Commands	Toggle Channel Strip Mute	M	m
+13.0	Global Commands	Toggle Channel Strip Solo	S	s
+13.0	Global Commands	Toggle Channel Strip Input Monitoring	Control-I	ctrl+i
+13.0	Global Commands	Toggle Channel Strip Format (mono/stereo)	Control-Shift-S	ctrl+shift+s
+13.0	Global Commands	Show/Hide All Plug-in Windows	V	v
+13.0	Global Commands	Free Tempo Recording	Control-Option-Command-R	ctrl+alt+cmd+r
+13.0	Global Commands	Set Nudge Value to Bar	Control-Option-M	ctrl+alt+m
+13.0	Global Commands	Set Nudge Value to Beat	Control-Option-B	ctrl+alt+b
+13.0	Global Commands	Set Nudge Value to Division	Control-Option-D	ctrl+alt+d
+13.0	Global Commands	Set Nudge Value to Tick	Control-Option-T	ctrl+alt+t
+13.0	Global Commands	Set Nudge Value to SMPTE Frame	Control-Option-F	ctrl+alt+f
+13.0	Global Commands	Set Nudge Value to 0.5 SMPTE Frame	Control-Option-H	ctrl+alt+h
+13.0	Global Commands	Set Nudge Value to Sample	Control-Option-S	ctrl+alt+s
+13.0	Global Commands	Set Nudge Value to 1 ms	Control-Option-1	ctrl+alt+1
+13.0	Global Commands	Set Nudge Value to 10 ms	Control-Option-0	ctrl+alt+0
+13.0	Global Commands	Sustain inserted notes	Hyphen (-)	minus
+13.0	Global Commands	Stop All Cells	Command-Return (↩)	cmd+enter
+13.0	Global Commands	Toggle Activation of All Tracks	Control-Option-Shift-A	ctrl+alt+shift+a
+13.0	Global Control Surfaces Commands	Open Controller Assignments	Option-Shift-K	alt+shift+k
+13.0	Global Control Surfaces Commands	Learn new Controller Assignment	Command-L	cmd+l
+13.0	Various Windows	Undo	Command-Z	cmd+z
+13.0	Various Windows	Redo	Shift-Command-Z	shift+cmd+z
+13.0	Various Windows	Undo History	Control-Option-Command-Z	ctrl+alt+cmd+z
+13.0	Various Windows	Cut	Command-X	cmd+x
+13.0	Various Windows	Copy	Command-C	cmd+c
+13.0	Various Windows	Paste	Command-V	cmd+v
+13.0	Various Windows	Select All	Command-A	cmd+a
+13.0	Various Windows	Deselect All	Shift-D	shift+d
+13.0	Various Windows	Invert Selection	Shift-I	shift+i
+13.0	Various Windows	Show Tool Menu	T	t
+13.0	Various Windows	Set Next Tool or Edit Mode	Option-Page Down (⇟)	alt+pagedown
+13.0	Various Windows	Set Previous Tool or Edit Mode	Option-Page Up (⇞)	alt+pageup
+13.0	Various Windows	Zoom Horizontal Out	Command-Left Arrow (←)	cmd+left
+13.0	Various Windows	Zoom Horizontal In	Command-Right Arrow (→)	cmd+right
+13.0	Various Windows	Zoom Vertical Out	Command-Up Arrow (↑)	cmd+up
+13.0	Various Windows	Zoom Vertical In	Command-Down Arrow (↓)	cmd+down
+13.0	Various Windows	Recall Zoom 1	Control-Option-Command-1	ctrl+alt+cmd+1
+13.0	Various Windows	Recall Zoom 2	Control-Option-Command-2	ctrl+alt+cmd+2
+13.0	Various Windows	Recall Zoom 3	Control-Option-Command-3	ctrl+alt+cmd+3
+13.0	Various Windows	Save as Zoom 1	Control-Option-Shift-Command-1	ctrl+alt+shift+cmd+1
+13.0	Various Windows	Save as Zoom 2	Control-Option-Shift-Command-2	ctrl+alt+shift+cmd+2
+13.0	Various Windows	Save as Zoom 3	Control-Option-Shift-Command-3	ctrl+alt+shift+cmd+3
+13.0	Various Windows	Zoom to Fit Locators, Store Navigation Snapshot	Control-Shift-Z	ctrl+shift+z
+13.0	Various Windows	Toggle Zoom to Fit Selection or All Contents	Z	z
+13.0	Various Windows	Store Navigation Snapshot	Shift-Z	shift+z
+13.0	Various Windows	Navigation: Back	Option-Z	alt+z
+13.0	Various Windows	Navigation: Forward	Option-Shift-Z	alt+shift+z
+13.0	Various Windows	Toggle Zoom Focused Track or Row	Control-Z	ctrl+z
+13.0	Various Windows	Page Up	Page Up (⇞)	pageup
+13.0	Various Windows	Page Down	Page Down (⇟)	pagedown
+13.0	Various Windows	Page Left	Home (↖)	home
+13.0	Various Windows	Page Right	End (↘)	end
+13.0	Various Windows	Catch Playhead Position	Grave Accent (`)	backquote
+13.0	Various Windows	Show/Hide Local Inspector	Option-Shift-I	alt+shift+i
+13.0	Various Windows	Toggle MIDI Out (Note Preview)	Option-O	alt+o
+13.0	Various Windows	Toggle MIDI In (Step Record)	Option-I	alt+i
+13.0	Various Windows	Increase Last Clicked Parameter by 1	Equal Sign (=)	equal
+13.0	Various Windows	Decrease Last Clicked Parameter by 1	Hyphen (–)	minus
+13.0	Various Windows	Increase Last Clicked Parameter by 10	Shift-Equal Sign (=)	shift+equal
+13.0	Various Windows	Decrease Last Clicked Parameter by 10	Shift-Hyphen (–)	shift+minus
+13.0	Various Windows	Preview	Option-Space bar	alt+space
+13.0	Various Windows	Search and Add Plug-in	Control-Command-P	ctrl+cmd+p
+13.0	Windows Showing Audio Files	Show Files in Finder	Shift-Command-R	shift+cmd+r
+13.0	Windows Showing Audio Files	Toggle Snap Edits to Zero Crossings	𝍖 Control-0	ctrl+kp:0
+13.0	Windows Showing Audio Files	Add to Tracks	Command-Semicolon (;)	cmd+semicolon
+13.0	Windows Showing Audio Files	Remove Silence from Audio Region	Control-X	ctrl+x
+13.0	Windows Showing Audio Files	Show/Hide Selection-based Processing	Option-Shift-P	alt+shift+p
+13.0	Windows Showing Audio Files	Apply Selection-based Processing Again	Control-Option-P	ctrl+alt+p
+13.0	Main Windows Tracks and Various Editors	Show/Hide Automation	A	a
+13.0	Main Windows Tracks and Various Editors	New Tracks	Option-Command-N	alt+cmd+n
+13.0	Main Windows Tracks and Various Editors	New Audio Track	Option-Command-A	alt+cmd+a
+13.0	Main Windows Tracks and Various Editors	New Software Instrument Track	Option-Command-S	alt+cmd+s
+13.0	Main Windows Tracks and Various Editors	New Session Player SI Track	Option-Command-P	alt+cmd+p
+13.0	Main Windows Tracks and Various Editors	New External MIDI Track	Option-Command-X	alt+cmd+x
+13.0	Main Windows Tracks and Various Editors	New Track with Duplicate Settings	Command-D	cmd+d
+13.0	Main Windows Tracks and Various Editors	New Track with Duplicate Settings and Content	Option-Shift-Command-D	alt+shift+cmd+d
+13.0	Main Windows Tracks and Various Editors	New Track with Next Channel / MIDI Channel	Control-Return (↩)	ctrl+enter
+13.0	Main Windows Tracks and Various Editors	New Track with Same Channel Strip/Instrument	Control-Shift-Return (↩)	ctrl+shift+enter
+13.0	Main Windows Tracks and Various Editors	Delete Track	Command-Delete (⌫)	cmd+backspace
+13.0	Main Windows Tracks and Various Editors	Delete unused Tracks	Option-Command-Delete (⌫)	alt+cmd+backspace
+13.0	Main Windows Tracks and Various Editors	Search and Select Track	Control-Command-T	ctrl+cmd+t
+13.0	Main Windows Tracks and Various Editors	Import Audio File	Shift-Command-I	shift+cmd+i
+13.0	Main Windows Tracks and Various Editors	Select All Following	Shift-F	shift+f
+13.0	Main Windows Tracks and Various Editors	Select All Following of Same Track/Pitch	Control-Shift-F	ctrl+shift+f
+13.0	Main Windows Tracks and Various Editors	Select All Inside Locators	Shift-L	shift+l
+13.0	Main Windows Tracks and Various Editors	Select Overlapped Regions/Events	Shift-O	shift+o
+13.0	Main Windows Tracks and Various Editors	Select Equal Regions/Events	Shift-E	shift+e
+13.0	Main Windows Tracks and Various Editors	Select Similar Regions/Events	Shift-S	shift+s
+13.0	Main Windows Tracks and Various Editors	Select Same Subpositions	Shift-P	shift+p
+13.0	Main Windows Tracks and Various Editors	Select Muted Regions/Cells/Events	Shift-M	shift+m
+13.0	Main Windows Tracks and Various Editors	Select Same-Colored Regions/Cells/Events	Shift-C	shift+c
+13.0	Main Windows Tracks and Various Editors	Select First, or Shift Marquee Selection Left	Shift-Home (↖)	shift+home
+13.0	Main Windows Tracks and Various Editors	Select Last, or Shift Marquee Selection Right	Shift-End (↘)	shift+end
+13.0	Main Windows Tracks and Various Editors	Select Previous Region/Cell/Event or Move Marquee End (or Marquee Point) to Previous Transient	Left Arrow (←)	left
+13.0	Main Windows Tracks and Various Editors	Select Next Region/Cell/Event or Move Marquee End (or Marquee Point) to Next Transient	Right Arrow (→)	right
+13.0	Main Windows Tracks and Various Editors	Toggle Previous Region/Cell/Event or Move Marquee Start (or Extend Marquee Selection) to Previous Transient	Shift-Left Arrow (←)	shift+left
+13.0	Main Windows Tracks and Various Editors	Toggle Next Region/Cell/Event or Move Marquee Start (or Extend Marquee Selection) to Next Transient	Shift-Right Arrow (→)	shift+right
+13.0	Main Windows Tracks and Various Editors	Scroll to Selection	Shift-Grave Accent (`)	shift+backquote
+13.0	Main Windows Tracks and Various Editors	Loop Regions/Cells/Folder On/Off	Control-L	ctrl+l
+13.0	Main Windows Tracks and Various Editors	Flex On/Off	Control-F	ctrl+f
+13.0	Main Windows Tracks and Various Editors	Reverse On/Off	Control-Shift-R	ctrl+shift+r
+13.0	Main Windows Tracks and Various Editors	Quantize Selected Regions/Cells/Events	Q	q
+13.0	Main Windows Tracks and Various Editors	Dequantize	Option-Command-Q	alt+cmd+q
+13.0	Main Windows Tracks and Various Editors	Delete Duplicated MIDI Events	Option-D	alt+d
+13.0	Main Windows Tracks and Various Editors	Paste Replace	Shift-Command-V	shift+cmd+v
+13.0	Main Windows Tracks and Various Editors	Repeat Regions/Cells/Events	Command-R	cmd+r
+13.0	Main Windows Tracks and Various Editors	Set Optimal Region/Cell Lengths Rounded by Bar	Control-Backslash (\)	ctrl+backslash
+13.0	Main Windows Tracks and Various Editors	Convert to MIDI Region/Cell	Control-Option-Command-M	ctrl+alt+cmd+m
+13.0	Main Windows Tracks and Various Editors	Join Regions/Notes	Command-J	cmd+j
+13.0	Main Windows Tracks and Various Editors	Split Regions/Events at Locators or Marquee Selection	Option-Command-T	alt+cmd+t
+13.0	Main Windows Tracks and Various Editors	Split Regions/Events at Playhead Position	Command-T	cmd+t
+13.0	Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event +1 Semitone, Nudge Automation Up 1 Step or Move Marquee Top Up 1 Track	Option-Up Arrow (↑)	alt+up
+13.0	Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event -1 Semitone, Nudge Automation Down 1 Step or Move Marquee Top Down 1 Track	Option-Down Arrow (↓)	alt+down
+13.0	Main Windows Tracks and Various Editors	Transpose Region/Event +12 Semitone, Nudge Automation Up 10 Steps or Move Marquee Bottom Up 1 Track	Option-Shift-Up Arrow (↑)	alt+shift+up
+13.0	Main Windows Tracks and Various Editors	Transpose Region/Event -12 Semitone, Nudge Automation Down 10 Steps or Move Marquee Bottom Down 1 Track	Option-Shift-Down Arrow (↓)	alt+shift+down
+13.0	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position (Pickup Clock)	Semicolon (;)	semicolon
+13.0	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position and Select Next Region/Event (Pickup Clock+)	Shift-Semicolon (;)	shift+semicolon
+13.0	Main Windows Tracks and Various Editors	Set Region/Event/Marquee Start to Playhead Position	Command-Left Bracket ([)	cmd+bracketleft
+13.0	Main Windows Tracks and Various Editors	Set Region/Event/Marquee End to Playhead Position	Command-Right Bracket (])	cmd+bracketright
+13.0	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Right by Nudge Value	Option-Right Arrow (→)	alt+right
+13.0	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Left by Nudge Value	Option-Left Arrow (←)	alt+left
+13.0	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Right by Nudge Value	Option-Shift-Right Arrow (→)	alt+shift+right
+13.0	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Left by Nudge Value	Option-Shift-Left Arrow (←)	alt+shift+left
+13.0	Main Windows Tracks and Various Editors	Slip Right by Nudge Value	Control-Option-Right Arrow (→)	ctrl+alt+right
+13.0	Main Windows Tracks and Various Editors	Slip Left by Nudge Value	Control-Option-Left Arrow (←)	ctrl+alt+left
+13.0	Main Windows Tracks and Various Editors	Rotate Right by Nudge Value	Control-Option-Command-Right Arrow (→)	ctrl+alt+cmd+right
+13.0	Main Windows Tracks and Various Editors	Rotate Left by Nudge Value	Control-Option-Command-Left Arrow (←)	ctrl+alt+cmd+left
+13.0	Main Windows Tracks and Various Editors	Open Track Stack	Control-Command-Right Arrow (→)	ctrl+cmd+right
+13.0	Main Windows Tracks and Various Editors	Close Track Stack	Control-Command-Left Arrow (←)	ctrl+cmd+left
+13.0	Main Windows Tracks and Various Editors	Mute Notes/Regions/Cells/Folders On/Off	Control-M	ctrl+m
+13.0	Main Windows Tracks and Various Editors	Unlock SMPTE Position	Command-Page Up (⇞)	cmd+pageup
+13.0	Main Windows Tracks and Various Editors	Lock SMPTE Position	Command-Page Down (⇟)	cmd+pagedown
+13.0	Main Windows Tracks and Various Editors	Toggle Snap to Grid	Command-G	cmd+g
+13.0	Main Windows Tracks and Various Editors	Shuffle Left	Option-Left Bracket ([)	alt+bracketleft
+13.0	Main Windows Tracks and Various Editors	Shuffle Right	Option-Right Bracket (])	alt+bracketright
+13.0	Main Windows Tracks and Various Editors	Bounce	Command-B	cmd+b
+13.0	Main Windows Tracks and Various Editors	Create Time Signature Change	Control-Option-Shift-T	ctrl+alt+shift+t
+13.0	Main Windows Tracks and Various Editors	Create Key Signature Change	Control-Option-Shift-K	ctrl+alt+shift+k
+13.0	Tables. Various Editors	Select Same Channels	Shift-H	shift+h
+13.0	Tables. Various Editors	Select Same Articulation	Shift-A	shift+a
+13.0	Tables. Various Editors	Trim Note End to Remove Overlaps to Following Notes (8 Ticks Gap)	Backslash (\)	backslash
+13.0	Tables. Various Editors	Trim Note End to Following Notes (8 Ticks Gap)	Shift-Backslash (\)	shift+backslash
+13.0	Tables. Various Editors	Select Highest Notes	Shift-Up Arrow (↑)	shift+up
+13.0	Tables. Various Editors	Select Lowest Notes	Shift-Down Arrow (↓)	shift+down
+13.0	Tables. Various Editors	Show Event Position and Length as Time or Bars/Beats	Control-Option-R	ctrl+alt+r
+13.0	Views Showing Time Ruler	Secondary Ruler	Control-Option-Shift-R	ctrl+alt+shift+r
+13.0	Views Showing Time Ruler	Scroll in Play	Control-Grave Accent (`)	ctrl+backquote
+13.0	Views Showing Time Ruler	Show/Hide Global Tracks	G	g
+13.0	Views Showing Time Ruler	Configure Global Tracks	Option-G	alt+g
+13.0	Views Showing Time Ruler	Show Single Global Track On/Off	Control-Option-Command-G	ctrl+alt+cmd+g
+13.0	Views Showing Time Ruler	Show/Hide Arrangement Track	Shift-Command-A	shift+cmd+a
+13.0	Views Showing Time Ruler	Show/Hide Marker Track	Shift-Command-K	shift+cmd+k
+13.0	Views Showing Time Ruler	Show/Hide Movie Track	Shift-Command-O	shift+cmd+o
+13.0	Views Showing Time Ruler	Show/Hide Tempo Track	Shift-Command-T	shift+cmd+t
+13.0	Views Showing Time Ruler	Show/Hide Chord Track	Shift-Command-C	shift+cmd+c
+13.0	Views Showing Time Ruler	Show/Hide Beat Mapping Track	Shift-Command-B	shift+cmd+b
+13.0	Views Showing Time Ruler	Show/Hide Marker Track Only	Apostrophe (’)	quote
+13.0	Views Showing Time Ruler	Transpose Chords +1 Semitone	Option-Shift-Command-Up Arrow (↑)	alt+shift+cmd+up
+13.0	Views Showing Time Ruler	Transpose Chords –1 Semitone	Option-Shift-Command-Down Arrow (↓)	alt+shift+cmd+down
+13.0	Views Showing Automation	Automation: Cycle Through Used Parameters	Command-Y	cmd+y
+13.0	Views Showing Automation	Automation: Display Off	Shift-Command-Y	shift+cmd+y
+13.0	Main Window Tracks	Extend Track Selection Up	Shift-Up Arrow (↑)	shift+up
+13.0	Main Window Tracks	Extend Track Selection Down	Shift-Down Arrow (↓)	shift+down
+13.0	Main Window Tracks	Select Previous Region/Cell on Focused Track	Left Arrow (←)	left
+13.0	Main Window Tracks	Select Next Region/Cell on Focused Track	Right Arrow (→)	right
+13.0	Main Window Tracks	Pack Take Folder	Control-Shift-Command-F	ctrl+shift+cmd+f
+13.0	Main Window Tracks	Unpack Take Folder to Existing Tracks	Control-Command-U	ctrl+cmd+u
+13.0	Main Window Tracks	Unpack Take Folder to New Tracks	Control-Shift-Command-U	ctrl+shift+cmd+u
+13.0	Main Window Tracks	Create 1 Track Automation Point at Region Borders	Control-Shift-Command-1	ctrl+shift+cmd+1
+13.0	Main Window Tracks	Create 2 Track Automation Points at Region Borders	Control-Shift-Command-2	ctrl+shift+cmd+2
+13.0	Main Window Tracks	Create 1 Track Automation Point at Every Region Border	Control-Command-1	ctrl+cmd+1
+13.0	Main Window Tracks	Create 2 Track Automation Points at Every Region Border	Control-Command-2	ctrl+cmd+2
+13.0	Main Window Tracks	Delete Redundant Automation Points	Control-Delete (⌫)	ctrl+backspace
+13.0	Main Window Tracks	Delete Visible Automation on Selected Track	Control-Command-Delete (⌫)	ctrl+cmd+backspace
+13.0	Main Window Tracks	Delete All Automation on Selected Track	Control-Shift-Command-Delete (⌫)	ctrl+shift+cmd+backspace
+13.0	Main Window Tracks	Delete Orphaned Automation on Selected Track	Control-Shift-Delete (⌫)	ctrl+shift+backspace
+13.0	Main Window Tracks	Move Visible Region Data to Track Automation	Control-Command-Up Arrow (↑)	ctrl+cmd+up
+13.0	Main Window Tracks	Move Visible Track Automation to Region	Control-Command-Down Arrow (↓)	ctrl+cmd+down
+13.0	Main Window Tracks	Move All Region Data to Track Automation	Control-Shift-Command-Up Arrow (↑)	ctrl+shift+cmd+up
+13.0	Main Window Tracks	Move All Track Automation to Region	Control-Shift-Command-Down Arrow (↓)	ctrl+shift+cmd+down
+13.0	Main Window Tracks	Un/disclose Take Folder	Option-F	alt+f
+13.0	Main Window Tracks	Flatten Take Folder/Cell	Option-Shift-U	alt+shift+u
+13.0	Main Window Tracks	Flatten and Merge Take Folder/Cell	Option-U	alt+u
+13.0	Main Window Tracks	Rename Take or Comp	Shift-T	shift+t
+13.0	Main Window Tracks	Delete Take or Comp	Option-Shift-Delete (⌫)	alt+shift+backspace
+13.0	Main Window Tracks	Toggle Take Folder Quick Swipe Comping Mode	Option-Q	alt+q
+13.0	Main Window Tracks	Select Previous Take or Comp	Shift-Command-Up Arrow (↑)	shift+cmd+up
+13.0	Main Window Tracks	Select Next Take or Comp	Shift-Command-Down Arrow (↓)	shift+cmd+down
+13.0	Main Window Tracks	Create Track Stack	Shift-Command-D	shift+cmd+d
+13.0	Main Window Tracks	Create Folder Stack	Shift-Command-F	shift+cmd+f
+13.0	Main Window Tracks	Create Summing Stack	Shift-Command-G	shift+cmd+g
+13.0	Main Window Tracks	Flatten Stack	Shift-Command-U	shift+cmd+u
+13.0	Main Window Tracks	Bounce Regions/Cells in Place	Control-B	ctrl+b
+13.0	Main Window Tracks	Bounce Tracks in Place	Control-Command-B	ctrl+cmd+b
+13.0	Main Window Tracks	Drum Replacement/Doubling	Control-D	ctrl+d
+13.0	Main Window Tracks	Hide/Show Selected Tracks	Control-H	ctrl+h
+13.0	Main Window Tracks	Unhide All Tracks	Control-Shift-H	ctrl+shift+h
+13.0	Main Window Tracks	Toggle Hide View	H	h
+13.0	Main Window Tracks	Toggle Track On	Option-M	alt+m
+13.0	Main Window Tracks	Toggle Track Record Enable	Control-R	ctrl+r
+13.0	Main Window Tracks	Individual Track Zoom In	Option-Command-Down Arrow (↓)	alt+cmd+down
+13.0	Main Window Tracks	Individual Track Zoom Out	Option-Command-Up Arrow (↑)	alt+cmd+up
+13.0	Main Window Tracks	Toggle Individual Track Zoom	Option-Command-Z	alt+cmd+z
+13.0	Main Window Tracks	Reset Individual Track Zoom	Option-Command-Delete (⌫)	alt+cmd+backspace
+13.0	Main Window Tracks	Individual Track Zoom Reset for All Tracks	Option-Shift-Command-Delete (⌫)	alt+shift+cmd+backspace
+13.0	Main Window Tracks	Convert Alias to a Region Copy	Control-A	ctrl+a
+13.0	Main Window Tracks	Select All Aliases of Region	Option-Shift-A	alt+shift+a
+13.0	Main Window Tracks	Audio Crossfade Options for Merge	Option-X	alt+x
+13.0	Main Window Tracks	Apply Default Crossfade	Control-Option-X	ctrl+alt+x
+13.0	Main Window Tracks	Apply Last Edited Fade Again	Option-Shift-X	alt+shift+x
+13.0	Main Window Tracks	Join Regions per Tracks / Fill Cell	J	j
+13.0	Main Window Tracks	Cut Section Between Locators (Global)	Control-Command-X	ctrl+cmd+x
+13.0	Main Window Tracks	Insert Silence Between Locators (Global)	Control-Command-I	ctrl+cmd+i
+13.0	Main Window Tracks	Insert Section at Playhead (Global)	Control-Command-V	ctrl+cmd+v
+13.0	Main Window Tracks	Repeat Section Between Locators (Global)	Control-Command-R	ctrl+cmd+r
+13.0	Main Window Tracks	Cut Sections of Selected Arrangement Markers	Option-Command-Forward delete (⌦)	alt+cmd+delete
+13.0	Main Window Tracks	Insert Scenes at Playhead	Command-End (↘)	cmd+end
+13.0	Main Window Tracks	Rename Track	Shift-Return (↩)	shift+enter
+13.0	Main Window Tracks	Move Selected Regions to Focused Track	Control-Shift-T	ctrl+shift+t
+13.0	Main Window Tracks	Move Region to Recorded Position	Option-Shift-Command-R	alt+shift+cmd+r
+13.0	Main Window Tracks	Convert Regions to New Regions	Option-Command-R	alt+cmd+r
+13.0	Main Window Tracks	Convert Regions to New Audio Files	Option-Command-F	alt+cmd+f
+13.0	Main Window Tracks	Convert Regions to New Sampler Track	Control-E	ctrl+e
+13.0	Main Window Tracks	Time Stretch Region Length to Locators	Option-Command-L	alt+cmd+l
+13.0	Main Window Tracks	Time Stretch Region Length to Nearest Bar	Option-Command-B	alt+cmd+b
+13.0	Main Window Tracks	Normalize Region/Cell Gain	Control-Option-G	ctrl+alt+g
+13.0	Main Window Tracks	Apply Normalize Region/Cell Gain Again	Control-G	ctrl+g
+13.0	Main Window Tracks	Add Region/Cell to Loop Library	Control-Shift-O	ctrl+shift+o
+13.0	Main Window Tracks	Apply All Region/Cell Parameters Permanently	Control-N	ctrl+n
+13.0	Main Window Tracks	Apply Quantization Permanently	Control-Q	ctrl+q
+13.0	Main Window Tracks	Convert Loops to Regions	Control-Command-L	ctrl+cmd+l
+13.0	Main Window Tracks	Remove Overlaps	Backslash (\)	backslash
+13.0	Main Window Tracks	Trim Region End to Next Region	Shift-Backslash (\)	shift+backslash
+13.0	Main Window Tracks	Trim Regions to Fill within Locators	Option-Backslash (\)	alt+backslash
+13.0	Main Window Tracks	Crop Regions/Cells outside Locators/Playable Range or Marquee Selection	Command-Backslash (\)	cmd+backslash
+13.0	Main Window Tracks	Switch between Live Loops Grid and Tracks View	L	l
+13.0	Main Window Tracks	Show Both, Live Loops Grid and Tracks View	Option-L	alt+l
+13.0	Main Window Tracks	Copy to Live Loops Scene	Command-Home (↖)	cmd+home
+13.0	Main Window Tracks	Hide/Show Track Automation	A	a
+13.0	Main Window Tracks	Show/Hide Flex Pitch/Time	F	f
+13.0	Main Window Tracks	Trim Region Start to Previous Transient	Control-Shift-Left Bracket ([)	ctrl+shift+bracketleft
+13.0	Main Window Tracks	Trim Region Start to Next Transient	Control-Shift-Right Bracket (])	ctrl+shift+bracketright
+13.0	Main Window Tracks	Trim Region End to Previous Transient	Control-Left Bracket ([)	ctrl+bracketleft
+13.0	Main Window Tracks	Trim Region End to Next Transient	Control-Right Bracket (])	ctrl+bracketright
+13.0	Main Window Tracks	Rename Regions/Cells/Scenes	Shift-N	shift+n
+13.0	Main Window Tracks	Name Regions/Cells by Track Name	Option-Shift-N	alt+shift+n
+13.0	Main Window Tracks	Name Tracks by Region/Cell Name	Option-Shift-Command-N	alt+shift+cmd+n
+13.0	Main Window Tracks	Color Regions/Cells by Track Color	Option-Shift-C	alt+shift+c
+13.0	Main Window Tracks	Color Tracks by Region/Cell Color	Option-Shift-Command-C	alt+shift+cmd+c
+13.0	Main Window Tracks	Waveform Vertical Zoom Out	Command-Hyphen (-)	cmd+minus
+13.0	Main Window Tracks	Waveform Vertical Zoom In	Command-Equal Sign (=)	cmd+equal
+13.0	Main Window Tracks	Show/Hide Toolbar	Control-Option-Command-T	ctrl+alt+cmd+t
+13.0	Main Window Tracks	Configure Track Header	Option-T	alt+t
+13.0	Main Window Tracks	Show/Hide Editor	E	e
+13.0	Main Window Tracks	Show/Hide Note Pad	Control-Shift-P	ctrl+shift+p
+13.0	Main Window Tracks	Show/Hide List Editors	D	d
+13.0	Main Window Tracks	Show/Hide Project Files	O	o
+13.0	Main Window Tracks	Show/Hide Output Track	Shift-Command-M	shift+cmd+m
+13.0	Main Window Tracks	Toggle Alignment Guides	Option-Command-G	alt+cmd+g
+13.0	Main Window Tracks	New Track Alternative	Control-Option-Command-N	ctrl+alt+cmd+n
+13.0	Main Window Tracks	Duplicate Track Alternative	Control-Option-Command-D	ctrl+alt+cmd+d
+13.0	Main Window Tracks	Delete Inactive Track Alternatives	Control-Option-Command-Forward Delete (⌦)	ctrl+alt+cmd+delete
+13.0	Main Window Tracks	Rename Track Alternative	Control-Option-Command-Return (↩︎)	ctrl+alt+cmd+enter
+13.0	Main Window Tracks	Show/Hide Inactive Track Alternatives	Control-Option-A	ctrl+alt+a
+13.0	Main Window Tracks	Activate Next Track Alternative	Control-Option-Up Arrow (↑)	ctrl+alt+up
+13.0	Main Window Tracks	Activate Previous Track Alternative	Control-Option-Down Arrow (↓)	ctrl+alt+down
+13.0	Main Window Tracks	Move to next chord in chord group or create new chord after the last chord	Tab (when Edit Chord dialog is open)	tab
+13.0	Main Window Tracks	Move to previous chord in chord group when Edit Chord dialog is open	Shift-Tab (when Edit Chord dialog is open)	shift+tab
+13.0	Live Loops Grid	Queue Cell/Scene Playback	Option-Return (↩)	alt+enter
+13.0	Live Loops Grid	Trigger Cells or Scene	Return (↩)	enter
+13.0	Live Loops Grid	Trigger Focused Scene	Option-Command-Return (↩)	alt+cmd+enter
+13.0	Live Loops Grid	Retrigger Selected Cells or Focused Scene	Control-Command-Return (↩)	ctrl+cmd+enter
+13.0	Live Loops Grid	Insert Empty Scene	Command-Page Down (⇟)	cmd+pagedown
+13.0	Live Loops Grid	Copy Playing Cells Here	Command-Page Up (⇞)	cmd+pageup
+13.0	Live Loops Grid	Select Playing Cells	Shift-P	shift+p
+13.0	Live Loops Grid	Select Next Lower Cell, or Next Track	Down Arrow (↓)	down
+13.0	Live Loops Grid	Select Next Upper Cell, or Previous Track	Up Arrow (↑)	up
+13.0	Live Loops Grid	Extend Cell, or Track Selection Up	Shift-Up Arrow (↑)	shift+up
+13.0	Live Loops Grid	Extend Cell, or Track Selection Down	Shift-Down Arrow (↓)	shift+down
+13.0	Live Loops Grid	Select Previous Scene	Option-Left Arrow (←)	alt+left
+13.0	Live Loops Grid	Select Next Scene	Option-Right Arrow (→)	alt+right
+13.0	Live Loops Grid	Enable Performance Recording On/Off	Control-P	ctrl+p
+13.0	Live Loops Grid	Unpack Take Cell to Existing Scenes	Control-Option-Command-U	ctrl+alt+cmd+u
+13.0	Live Loops Grid	Unpack Take Cell to New Scenes	Control-Option-Shift-Command-U	ctrl+alt+shift+cmd+u
+13.0	Live Loops Grid	Toggle Grid Horizontal Zoom	Control-Option-Z	ctrl+alt+z
+13.0	Mixer	Cycle Through Mixer Modes (Single, Track, All)	Shift-X	shift+x
+13.0	Mixer	Select Audio Channel Strips	Shift-A	shift+a
+13.0	Mixer	Select Instrument Channel Strips	Shift-S	shift+s
+13.0	Mixer	Select Auxiliary Channel Strips	Shift-F	shift+f
+13.0	Mixer	Select Output Channel Strips	Shift-O	shift+o
+13.0	Mixer	Select MIDI Channel Strips	Shift-E	shift+e
+13.0	Mixer	Select Same-Colored Channel Strips	Shift-C	shift+c
+13.0	Mixer	Select Muted Channel Strips	Shift-M	shift+m
+13.0	Mixer	Select Previous (Left) Channel Strip	Left Arrow (←)	left
+13.0	Mixer	Select Next (Right) Channel Strip	Right Arrow (→)	right
+13.0	Mixer	Create New Auxiliary Channel Strip	Control-N	ctrl+n
+13.0	Mixer	Create Tracks for Selected Channel Strips	Control-T	ctrl+t
+13.0	Mixer	Show/Hide Long Faders	Control-Shift-L	ctrl+shift+l
+13.0	Mixer	Show/Hide Grouping	Control-Shift-G	ctrl+shift+g
+13.0	Mixer	Show/Hide Track Icon	Control-Shift-I	ctrl+shift+i
+13.0	Mixer	Show/Hide VCA	Control-Shift-V	ctrl+shift+v
+13.0	Mixer	Show/Hide Track Number	Control-Shift-X	ctrl+shift+x
+13.0	Mixer	Show/Hide Notes	Control-Shift-N	ctrl+shift+n
+13.0	Mixer	Configure Channel Strip Components	Option-X	alt+x
+13.0	Mixer	Apply Channel Strip Configuration User Default	Control-Shift-U	ctrl+shift+u
+13.0	Mixer	Sends on Faders - Cycle Through Sends	Control-Option-Command-S	ctrl+alt+cmd+s
+13.0	MIDI Environment	Clear Cables only	Control-Delete (⌫)	ctrl+backspace
+13.0	MIDI Environment	Object move left	Option-Left Arrow (←)	alt+left
+13.0	MIDI Environment	Object move right	Option-Right Arrow (→)	alt+right
+13.0	MIDI Environment	Object move up	Option-Up Arrow (↑)	alt+up
+13.0	MIDI Environment	Object move down	Option-Down Arrow (↓)	alt+down
+13.0	MIDI Environment	Object Width -1 Pixel	Option-Shift-Left Arrow (←)	alt+shift+left
+13.0	MIDI Environment	Object Width +1 Pixel	Option-Shift-Right Arrow (→)	alt+shift+right
+13.0	MIDI Environment	Object Height -1 Pixel	Option-Shift-Up Arrow (↑)	alt+shift+up
+13.0	MIDI Environment	Object Height +1 Pixel	Option-Shift-Down Arrow (↓)	alt+shift+down
+13.0	MIDI Environment	Show/Hide Cables	Control-C	ctrl+c
+13.0	MIDI Environment	Protect Cabling/Positions	Control-P	ctrl+p
+13.0	MIDI Environment	Define Custom Bank Messages	Shift-I	shift+i
+13.0	MIDI Environment	Select Unused Instruments	Shift-U	shift+u
+13.0	MIDI Environment	Select Cable Destination	Shift-Right Arrow (→)	shift+right
+13.0	MIDI Environment	Select Cable Origin	Shift-Left Arrow (←)	shift+left
+13.0	MIDI Environment	Select Next Object Above	Up Arrow (↑)	up
+13.0	MIDI Environment	Select Next Object Below	Down Arrow (↓)	down
+13.0	MIDI Environment	Select Next Object Left	Left Arrow (←)	left
+13.0	MIDI Environment	Select Next Object Right	Right Arrow (→)	right
+13.0	MIDI Environment	Send Selected Fader Values	Control-V	ctrl+v
+13.0	MIDI Environment	Delete Layer	Command-Delete (⌫)	cmd+backspace
+13.0	MIDI Environment	Cable serially	Control-S	ctrl+s
+13.0	Piano Roll	Toggle Time Handles	Shift-T	shift+t
+13.0	Piano Roll	Define Brush Pattern and Set Brush Tool	Control-Shift-B	ctrl+shift+b
+13.0	Piano Roll	Reset Brush Pattern	Control-Shift-Delete (⌫)	ctrl+shift+backspace
+13.0	Score Editor	Page View	Control-P	ctrl+p
+13.0	Score Editor	Explode Folders	Control-F	ctrl+f
+13.0	Score Editor	Explode Polyphony	Control-X	ctrl+x
+13.0	Score Editor	Hide/Show Instrument Names	Control-Shift-N	ctrl+shift+n
+13.0	Score Editor	Hide/Show Page Rulers	Control-Shift-R	ctrl+shift+r
+13.0	Score Editor	Go to Page	Control-Slash (/)	ctrl+slash
+13.0	Score Editor	Paste Multiple	Option-Shift-Command-V	alt+shift+cmd+v
+13.0	Score Editor	Next Staff	Down Arrow (↓)	down
+13.0	Score Editor	Previous Staff	Up Arrow (↑)	up
+13.0	Score Editor	Force Syncopation	Control-Shift-Y	ctrl+shift+y
+13.0	Score Editor	Defeat Syncopation	Control-Y	ctrl+y
+13.0	Score Editor	Force Interpretation	Control-Shift-I	ctrl+shift+i
+13.0	Score Editor	Defeat Interpretation	Control-I	ctrl+i
+13.0	Score Editor	Stems: Up	Control-Option-Up Arrow (↑)	ctrl+alt+up
+13.0	Score Editor	Stems: Down	Control-Option-Down Arrow (↓)	ctrl+alt+down
+13.0	Score Editor	Stem End: Move Up	Option-Command-Up Arrow (↑)	alt+cmd+up
+13.0	Score Editor	Stem End: Move Down	Option-Command-Down Arrow (↓)	alt+cmd+down
+13.0	Score Editor	Ties: Up	Control-Option-Shift-Up Arrow (↑)	ctrl+alt+shift+up
+13.0	Score Editor	Ties: Down	Control-Option-Shift-Down Arrow (↓)	ctrl+alt+shift+down
+13.0	Score Editor	Beam Selected Notes	Control-B	ctrl+b
+13.0	Score Editor	Unbeam Selected Notes	Control-U	ctrl+u
+13.0	Score Editor	Default Beams	Control-D	ctrl+d
+13.0	Score Editor	Enharmonic Shift: #	Shift-3	shift+3
+13.0	Score Editor	Enharmonic Shift: b	Shift-B	shift+b
+13.0	Score Editor	Reset Note Attributes	Control-Shift-Delete (⌫)	ctrl+shift+backspace
+13.0	Score Editor	Assign MIDI Channels Based on Score Split	Control-Shift-C	ctrl+shift+c
+13.0	Score Editor	Nudge Position Up	Control-Option-Command-Up Arrow (↑)	ctrl+alt+cmd+up
+13.0	Score Editor	Nudge Position Down	Control-Option-Command-Down Arrow (↓)	ctrl+alt+cmd+down
+13.0	Score Editor	Nudge Position Left	Control-Option-Command-Left Arrow (←)	ctrl+alt+cmd+left
+13.0	Score Editor	Nudge Position Right	Control-Option-Command-Right Arrow (→)	ctrl+alt+cmd+right
+13.0	Score Editor	Settings: Global Format	Control-Option-Shift-F	ctrl+alt+shift+f
+13.0	Score Editor	Settings: Numbers and Names	Control-Option-Shift-N	ctrl+alt+shift+n
+13.0	Score Editor	Settings: Guitar Tablature	Control-Option-Shift-G	ctrl+alt+shift+g
+13.0	Score Editor	Settings: Chords and Grids	Control-Option-Shift-C	ctrl+alt+shift+c
+13.0	Score Editor	Settings: Clefs and Signatures	Control-Option-Shift-L	ctrl+alt+shift+l
+13.0	Score Editor	Settings: Extended Layout	Control-Option-Shift-X	ctrl+alt+shift+x
+13.0	Score Editor	Settings: MIDI Meaning	Control-Option-Shift-M	ctrl+alt+shift+m
+13.0	Score Editor	Settings: Score Colors	Control-Option-Shift-O	ctrl+alt+shift+o
+13.0	Score Editor	Insert: Crescendo	Control-Shift-Comma (,)	ctrl+shift+comma
+13.0	Score Editor	Insert: Decrescendo	Control-Shift-Period (.)	ctrl+shift+period
+13.0	Score Editor	Clear main finger	Control-Option-Shift-Delete (⌫)	ctrl+alt+shift+backspace
+13.0	Score Editor	Set main finger 1	Control-Option-Shift-1	ctrl+alt+shift+1
+13.0	Score Editor	Set main finger 2	Control-Option-Shift-2	ctrl+alt+shift+2
+13.0	Score Editor	Set main finger 3	Control-Option-Shift-3	ctrl+alt+shift+3
+13.0	Score Editor	Set main finger 4	Control-Option-Shift-4	ctrl+alt+shift+4
+13.0	Score Editor	Set main finger 5	Control-Option-Shift-5	ctrl+alt+shift+5
+13.0	Event Editor	Select Previous Event	Up Arrow (↑)	up
+13.0	Event Editor	Select Next Event	Down Arrow (↓)	down
+13.0	Event Editor	Length as Absolute Position	Control-Shift-A	ctrl+shift+a
+13.0	Event Editor	Articulation	Control-Shift-D	ctrl+shift+d
+13.0	Event Editor	Relative Position	Control-Shift-R	ctrl+shift+r
+13.0	Event Editor	Duplicate Event and Numerical Edit	Command-D	cmd+d
+13.0	Event Editor	Copy Value to All Following Events	Shift-V	shift+v
+13.0	Step Editor	Create Lane	Option-Command-N	alt+cmd+n
+13.0	Step Editor	Delete Lane	Command-Delete (⌫)	cmd+backspace
+13.0	Step Editor	Copy Lane	Control-C	ctrl+c
+13.0	Step Editor	Paste Lane	Control-V	ctrl+v
+13.0	Step Editor	Toggle Auto Define	Control-A	ctrl+a
+13.0	Step Editor	Select Next Lane	Down Arrow (↓)	down
+13.0	Step Editor	Select Previous Lane	Up Arrow (↑)	up
+13.0	Step Sequencer	Show/Hide Pattern Browser	Option-Shift-B	alt+shift+b
+13.0	Step Sequencer	Repeat Step	Command-R	cmd+r
+13.0	Step Sequencer	Copy Row	Control-C	ctrl+c
+13.0	Step Sequencer	Paste Row	Control-V	ctrl+v
+13.0	Step Sequencer	Paste Steps	Option-Shift-V	alt+shift+v
+13.0	Step Sequencer	Paste Row Settings	Control-Option-Shift-V	ctrl+alt+shift+v
+13.0	Step Sequencer	Paste to New Row	Control-Shift-V	ctrl+shift+v
+13.0	Step Sequencer	Duplicate Row with Next Assignment	Command-D	cmd+d
+13.0	Step Sequencer	Delete Row	Command-Delete (⌫)	cmd+backspace
+13.0	Step Sequencer	Delete Unused Rows	Shift-Command-Delete (⌫)	shift+cmd+backspace
+13.0	Step Sequencer	Clear Step	Control-Delete (⌫)	ctrl+backspace
+13.0	Step Sequencer	Clear Row	Control-Command-Delete (⌫)	ctrl+cmd+backspace
+13.0	Step Sequencer	Clear Pattern	Control-Shift-Command-Delete (⌫)	ctrl+shift+cmd+backspace
+13.0	Step Sequencer	Learn (Add)	Option-Command-L	alt+cmd+l
+13.0	Step Sequencer	Store as Default Pattern Template	Control-Option-Command-D	ctrl+alt+cmd+d
+13.0	Step Sequencer	Revert to Default Pattern Template	Control-Option-Shift-D	ctrl+alt+shift+d
+13.0	Step Sequencer	Transpose +1 Semitone	Option-Up Arrow (↑)	alt+up
+13.0	Step Sequencer	Transpose -1 Semitone	Option-Down Arrow (↓)	alt+down
+13.0	Step Sequencer	Transpose +1 Octave	Option-Shift-Up Arrow (↑)	alt+shift+up
+13.0	Step Sequencer	Transpose -1 Octave	Option-Shift-Down Arrow (↓)	alt+shift+down
+13.0	Step Sequencer	Clear Current Edit Mode Values for Row	Option-Command-Delete (⌫)	alt+cmd+backspace
+13.0	Step Sequencer	Clear Current Edit Mode Values for All Rows	Option-Shift-Command-Delete (⌫)	alt+shift+cmd+backspace
+13.0	Step Sequencer	Randomize Current Edit Mode Values for Selected Rows	Shift-Command-R	shift+cmd+r
+13.0	Step Sequencer	Randomize Current Edit Mode Values for All Rows	Option-Command-R	alt+cmd+r
+13.0	Step Sequencer	Randomize Current Edit Mode Values for Selected Steps	Option-Shift-Command-R	alt+shift+cmd+r
+13.0	Step Sequencer	Select Step Above	Up Arrow (↑)	up
+13.0	Step Sequencer	Select Step Below	Down Arrow (↓)	down
+13.0	Step Sequencer	Select Previous Step	Left Arrow (←)	left
+13.0	Step Sequencer	Select Next Step	Right Arrow (→)	right
+13.0	Step Sequencer	Extend Selection Up	Shift-Up Arrow (↑)	shift+up
+13.0	Step Sequencer	Extend Selection Down	Shift-Down Arrow (↓)	shift+down
+13.0	Step Sequencer	Extend Selection Left	Shift-Left Arrow (←)	shift+left
+13.0	Step Sequencer	Extend Selection Down	Shift-Right Arrow (→)	shift+right
+13.0	Step Sequencer	Live Record	Shift-R	shift+r
+13.0	Step Sequencer	Mono Mode	Control-Shift-Command-M	ctrl+shift+cmd+m
+13.0	Step Sequencer	Rename Row	Shift-Return (↩)	shift+enter
+13.0	Step Sequencer	Select Next Pattern Page	Option-Grave Accent (`)	alt+backquote
+13.0	Step Sequencer	Save Pattern	Shift-Command-P	shift+cmd+p
+13.0	Step Sequencer	Save Template	Shift-Command-T	shift+cmd+t
+13.0	Step Sequencer	Set Pattern Playback Mode to Forward	Control-Option-Right Bracket (])	ctrl+alt+bracketright
+13.0	Step Sequencer	Set Pattern Playback Mode to Reverse	Control-Option-Left Bracket ([)	ctrl+alt+bracketleft
+13.0	Step Sequencer	Set Pattern Playback Mode to Ping Pong	Control-Option-P	ctrl+alt+p
+13.0	Step Sequencer	Set Pattern Playback Mode to Shuffle	Control-Option-Backslash (\)	ctrl+alt+backslash
+13.0	Step Sequencer	Set Pattern Playback Mode to Pendulum	Control-Option-Y	ctrl+alt+y
+13.0	Step Sequencer	Set Pattern Playback Mode to Wander	Control-Option-U	ctrl+alt+u
+13.0	Step Sequencer	Set Pattern Playback Mode to Random	Control-Option-J	ctrl+alt+j
+13.0	Step Sequencer	Rotate Pattern Right	Control-Option-Command-Right Arrow (→)	ctrl+alt+cmd+right
+13.0	Step Sequencer	Rotate Pattern Left	Control-Option-Command-Left Arrow (←)	ctrl+alt+cmd+left
+13.0	Step Sequencer	Solo Row	Control-Shift-S	ctrl+shift+s
+13.0	Step Sequencer	Mute Row	Control-Shift-M	ctrl+shift+m
+13.0	Step Sequencer	Set Row Playback Mode to Forward	Control-Right Bracket (])	ctrl+bracketright
+13.0	Step Sequencer	Set Row Playback Mode to Reverse	Control-Left Bracket ([)	ctrl+bracketleft
+13.0	Step Sequencer	Set Row Playback Mode to Ping Pong	Control-P	ctrl+p
+13.0	Step Sequencer	Set Row Playback Mode to Shuffle	Control-Backslash (\)	ctrl+backslash
+13.0	Step Sequencer	Set Row Playback Mode to Pendulum	Control-Y	ctrl+y
+13.0	Step Sequencer	Set Row Playback Mode to Wander	Control-U	ctrl+u
+13.0	Step Sequencer	Set Row Playback Mode to Random	Control-J	ctrl+j
+13.0	Step Sequencer	Rotate Row Right	Option-Command-Right Arrow (→)	alt+cmd+right
+13.0	Step Sequencer	Rotate Row Left	Option-Command-Left Arrow (←)	alt+cmd+left
+13.0	Step Sequencer	Rotate Values for Current Edit Mode Right	Option-Shift-Right Arrow (→)	alt+shift+right
+13.0	Step Sequencer	Rotate Values for Current Edit Mode Left	Option-Shift-Left Arrow (←)	alt+shift+left
+13.0	Step Sequencer	Increment Loop Start for Row	Control-Option-Equal Sign (=)	ctrl+alt+equal
+13.0	Step Sequencer	Decrement Loop Start for Row	Control-Option-Hyphen (-)	ctrl+alt+minus
+13.0	Step Sequencer	Increment Loop End for Row	Option-Command-Equal Sign (=)	alt+cmd+equal
+13.0	Step Sequencer	Decrement Loop End for Row	Option-Command-Hyphen (-)	alt+cmd+minus
+13.0	Step Sequencer	Show Subrows for Row	Control-Command-Right Arrow (→)	ctrl+cmd+right
+13.0	Step Sequencer	Hide Subrows for Row	Control-Command-Left Arrow (←)	ctrl+cmd+left
+13.0	Step Sequencer	Show Subrows for All Rows	Control-Shift-Command-Right Arrow (→)	ctrl+shift+cmd+right
+13.0	Step Sequencer	Hide Subrows for All Rows	Control-Shift-Command-Left Arrow (←)	ctrl+shift+cmd+left
+13.0	Step Sequencer	Toggle Selected Step	Apostrophe (’)	quote
+13.0	Step Sequencer	Set Global Edit Mode to Steps On/Off	Control-Option-S	ctrl+alt+s
+13.0	Step Sequencer	Set Global Edit Mode to Velocity/Value	Control-Option-V	ctrl+alt+v
+13.0	Step Sequencer	Set Global Edit Mode to Gate	Control-Option-G	ctrl+alt+g
+13.0	Step Sequencer	Set Global Edit Mode to Tie	Control-Option-T	ctrl+alt+t
+13.0	Step Sequencer	Set Global Edit Mode to Note	Control-Option-N	ctrl+alt+n
+13.0	Step Sequencer	Set Global Edit Mode to Octave	Control-Option-O	ctrl+alt+o
+13.0	Step Sequencer	Set Global Edit Mode to Loop Start/End	Control-Option-L	ctrl+alt+l
+13.0	Step Sequencer	Set Global Edit Mode to Note Repeat	Control-Option-R	ctrl+alt+r
+13.0	Step Sequencer	Set Global Edit Mode to Chance	Control-Option-C	ctrl+alt+c
+13.0	Step Sequencer	Set Global Edit Mode to Start Offset	Control-Option-F	ctrl+alt+f
+13.0	Step Sequencer	Set Global Edit Mode to Step Rate	Control-Option-A	ctrl+alt+a
+13.0	Step Sequencer	Set Global Edit Mode to Skip	Control-Option-K	ctrl+alt+k
+13.0	Step Sequencer	Increment Pattern Step Rate	Control-Shift-Equal Sign (=)	ctrl+shift+equal
+13.0	Step Sequencer	Decrement Pattern Step Rate	Control-Shift-Hyphen (-)	ctrl+shift+minus
+13.0	Step Sequencer	Increment Row Step Rate	Control-Equal Sign (=)	ctrl+equal
+13.0	Step Sequencer	Decrement Row Step Rate	Control-Hyphen (-)	ctrl+minus
+13.0	Project Audio	Select Previous Audio File	Up Arrow (↑)	up
+13.0	Project Audio	Select Next Audio File	Down Arrow (↓)	down
+13.0	Project Audio	Rename	Shift-Return (↩)	shift+enter
+13.0	Project Audio	Add Audio File	Control-F	ctrl+f
+13.0	Project Audio	Add Region	Control-R	ctrl+r
+13.0	Project Audio	Delete Files	Command-Delete (⌫)	cmd+backspace
+13.0	Project Audio	Optimize Files	Control-O	ctrl+o
+13.0	Project Audio	Backup Files	Control-B	ctrl+b
+13.0	Project Audio	Copy/Convert Files	Control-K	ctrl+k
+13.0	Project Audio	Select Unused	Shift-U	shift+u
+13.0	Project Audio	Show All Regions	Option-Down Arrow (↓)	alt+down
+13.0	Project Audio	Hide All Regions	Option-Up Arrow (↑)	alt+up
+13.0	Project Audio	Import Region Information	Control-I	ctrl+i
+13.0	Project Audio	Export Region Information	Control-E	ctrl+e
+13.0	Project Audio	Create Group	Control-Command-G	ctrl+cmd+g
+13.0	Audio File Editor	Play/Stop All	Control-Option-Command-Space bar	ctrl+alt+cmd+space
+13.0	Audio File Editor	Play/Stop Region	Control-Shift-Space bar	ctrl+shift+space
+13.0	Audio File Editor	Play/Stop Region to Anchor	Control-Shift-Left Arrow (←)	ctrl+shift+left
+13.0	Audio File Editor	Play/Stop Region from Anchor	Control-Shift-Right Arrow (→)	ctrl+shift+right
+13.0	Audio File Editor	Create Backup	Control-B	ctrl+b
+13.0	Audio File Editor	Revert to Backup	Control-Option-Command-B	ctrl+alt+cmd+b
+13.0	Audio File Editor	Save Selection As	Option-Command-S	alt+cmd+s
+13.0	Audio File Editor	Region -> Selection	Page Up (⇞)	pageup
+13.0	Audio File Editor	Selection -> Region	Page Down (⇟)	pagedown
+13.0	Audio File Editor	Go to Region Start	Control-Option-Left Arrow (←)	ctrl+alt+left
+13.0	Audio File Editor	Go to Region End	Control-Option-Right Arrow (→)	ctrl+alt+right
+13.0	Audio File Editor	Go to Region Anchor	Control-Option-Down Arrow (↓)	ctrl+alt+down
+13.0	Audio File Editor	Go to Previous Transient	Option-Left Arrow (←)	alt+left
+13.0	Audio File Editor	Go to Next Transient	Option-Right Arrow (→)	alt+right
+13.0	Audio File Editor	Set Selection Start to Previous Transient	Shift-Left Arrow (←)	shift+left
+13.0	Audio File Editor	Set Selection Start to Next Transient	Shift-Right Arrow (→)	shift+right
+13.0	Audio File Editor	Set Selection End to Previous Transient	Left Arrow (←)	left
+13.0	Audio File Editor	Set Selection End to Next Transient	Right Arrow (→)	right
+13.0	Audio File Editor	Selection Start and End to Previous Transient	Shift-Command-Left Arrow (←)	shift+cmd+left
+13.0	Audio File Editor	Selection Start and End to Next Transient	Shift-Command-Right Arrow (→)	shift+cmd+right
+13.0	Audio File Editor	Selection Start and End to Previous Transient and Play	Option-Command-Left Arrow (←)	alt+cmd+left
+13.0	Audio File Editor	Selection Start and End to Next Transient and Play	Option-Command-Right Arrow (→)	alt+cmd+right
+13.0	Audio File Editor	Toggle Transient Editing Mode	Control-T	ctrl+t
+13.0	Audio File Editor	Increase Number of Transients	Control-Equal Sign (=)	ctrl+equal
+13.0	Audio File Editor	Decrease Number of Transients	Control-Hyphen (-)	ctrl+minus
+13.0	Audio File Editor	Select All Previous Samples	Control-Option-Shift-Left Arrow (←)	ctrl+alt+shift+left
+13.0	Audio File Editor	Select All Following Samples	Control-Option-Shift-Right Arrow (→)	ctrl+alt+shift+right
+13.0	Audio File Editor	Create New Region	Control-R	ctrl+r
+13.0	Audio File Editor	Normalize	Control-N	ctrl+n
+13.0	Audio File Editor	Change Gain	Control-G	ctrl+g
+13.0	Audio File Editor	Fade In	Control-I	ctrl+i
+13.0	Audio File Editor	Fade Out	Control-O	ctrl+o
+13.0	Audio File Editor	Silence	Control-Delete (⌫)	ctrl+backspace
+13.0	Audio File Editor	Invert	Control-Shift-I	ctrl+shift+i
+13.0	Audio File Editor	Reverse	Control-Shift-R	ctrl+shift+r
+13.0	Audio File Editor	Trim	Control-Shift-T	ctrl+shift+t
+13.0	Audio File Editor	Remove DC Offset	Control-D	ctrl+d
+13.0	Audio File Editor	Time and Pitch Machine	Control-P	ctrl+p
+13.0	Audio File Editor	Search Peak	Shift-P	shift+p
+13.0	Audio File Editor	Search Silence	Shift-S	shift+s
+13.0	Audio File Editor	Lock Position in Track when Moving Anchor	Control-A	ctrl+a
+13.0	Smart Tempo Editor	Tap Tempo - Smart Tempo Editor	T	t
+13.0	Smart Tempo Editor	Tap Tempo (Downbeat)	D	d
+13.0	Smart Tempo Editor	Toggle Metronome Click - Smart Tempo Editor	M	m
+13.0	Smart Tempo Editor	Scroll Left	Left Arrow (←)	left
+13.0	Smart Tempo Editor	Scroll Right	Right Arrow (→)	right
+13.0	Smart Tempo Editor	Select from Start to Playhead	Shift-Left Arrow (←)	shift+left
+13.0	Smart Tempo Editor	Select from Playhead to End	Shift-Right Arrow (→)	shift+right
+13.0	Smart Tempo Editor	Zoom All	Up Arrow (↑)	up
+13.0	Smart Tempo Editor	Center around Playhead	Down Arrow (↓)	down
+13.0	Smart Tempo Editor	Half Tempo	5	5
+13.0	Smart Tempo Editor	Double Tempo	2	2
+13.0	Smart Tempo Editor	Set Average Tempo for Selection	A	a
+13.0	Smart Tempo Editor	Extend First Tempo in Selection to Beginning	Option-Left Arrow (←)	alt+left
+13.0	Smart Tempo Editor	Extend Last Tempo in Selection to End	Option-Right Arrow (→)	alt+right
+13.0	Smart Tempo Editor	Set Downbeat to Playhead Position	Control-D	ctrl+d
+13.0	Library	View Info *	Command-I	cmd+i
+13.0	Library	Splay/Stop Preview *	Option-Space bar	alt+space
+13.0	Library	Clear Applied Tags *	Command-Delete (⌫)	cmd+backspace
+13.0	Library	New Track with Selected Item *	Return (↩)	enter
+13.0	Library	Replace Patch *	Command-Return (↩)	cmd+enter
+13.0	Sampler	Load or Replace Audio File	Control-F	ctrl+f
+13.0	Sampler	New Zone	Control-Z	ctrl+z
+13.0	Sampler	New Group	Control-G	ctrl+g
+13.0	Sampler	Toggle Keyboard/Group/Zone View	Option-V	alt+v
+13.0	Sampler	Shift Selected Zones/Groups Left	Option-Left Arrow (←)	alt+left
+13.0	Sampler	Shift Selected Zones/Groups Right	Option-Right Arrow (→)	alt+right
+13.0	Sampler	Shift Selected Zones/Groups Left (Zones incl. Root Key)	Option-Shift-Left Arrow (←)	alt+shift+left
+13.0	Sampler	Shift Selected Zones/Groups Right (Zones incl. Root Key)	Option-Shift-Right Arrow (→)	alt+shift+right
+13.0	Sampler	Load Multiple Audio Files	Control-O	ctrl+o
+13.0	Sampler	Open in Audio File Editor	Control-W	ctrl+w
+13.0	Sampler	New Mapping	Option-Command-N	alt+cmd+n
+13.0	Sampler	Duplicate Group	Command-D	cmd+d
+13.0	Sampler	Crop Sample	Option-Command-X	alt+cmd+x
+13.0	Sampler	Crop Loop	Option-Shift-Command-X	alt+shift+cmd+x
+13.0	Sampler	Toggle Snap Mode	Command-G	cmd+g
+13.0	Sampler	Vertical Autozoom	Control-Option-Shift-Z	ctrl+alt+shift+z
+13.0	Sampler	Horizontal Autozoom	Control-Option-Z	ctrl+alt+z
+13.0	Sampler	Automap using Current Root Note	Control-Shift-E	ctrl+shift+e
+13.0	Sampler	Preview Selected Zone	Option-Space bar	alt+space
+13.0	Step Input Keyboard	Note “C”	A	a
+13.0	Step Input Keyboard	Note “C#”	W	w
+13.0	Step Input Keyboard	Note “D”	S	s
+13.0	Step Input Keyboard	Note “D#”	E	e
+13.0	Step Input Keyboard	Note “E”	D	d
+13.0	Step Input Keyboard	Note “F”	F	f
+13.0	Step Input Keyboard	Note “F#”	T	t
+13.0	Step Input Keyboard	Note “G”	G	g
+13.0	Step Input Keyboard	Note “G#”	Y	y
+13.0	Step Input Keyboard	Note “A”	H	h
+13.0	Step Input Keyboard	Note “A#”	U	u
+13.0	Step Input Keyboard	Note “B”	J	j
+13.0	Step Input Keyboard	Rest	Space bar	space
+13.0	Step Input Keyboard	Next note will be sharp	Shift-3	shift+3
+13.0	Step Input Keyboard	Next note will be flat	Shift-B	shift+b
+13.0	Step Input Keyboard	Chord Mode	Grave Accent (`)	backquote
+13.0	Step Input Keyboard	Delete - Step Input	Control-Delete (⌫)	ctrl+backspace
+13.0	Step Input Keyboard	Step Backward	Left Arrow (←)	left
+13.0	Step Input Keyboard	Step Forward	Right Arrow (→)	right
+13.0	Step Input Keyboard	Octave - 2	Shift-Z	shift+z
+13.0	Step Input Keyboard	Octave - 1	Z	z
+13.0	Step Input Keyboard	Octave + 1	X	x
+13.0	Step Input Keyboard	Octave + 2	Shift-X	shift+x
+13.0	Step Input Keyboard	1/1 Note	1	1
+13.0	Step Input Keyboard	1/2 Note	2	2
+13.0	Step Input Keyboard	1/4 Note	3	3
+13.0	Step Input Keyboard	1/8 Note	4	4
+13.0	Step Input Keyboard	1/16 Note	5	5
+13.0	Step Input Keyboard	1/32 Note	6	6
+13.0	Step Input Keyboard	1/64 Note	7	7
+13.0	Step Input Keyboard	1/128 Note	8	8
+13.0	Step Input Keyboard	Triplets On/Off	9	9
+13.0	Step Input Keyboard	Dotted note values On/Off	0	0
+13.0	Step Input Keyboard	Velocity 16 (ppp)	C	c
+13.0	Step Input Keyboard	Velocity 32 (pp)	V	v
+13.0	Step Input Keyboard	Velocity 48 (p)	B	b
+13.0	Step Input Keyboard	Velocity 64 (mp)	N	n
+13.0	Step Input Keyboard	Velocity 80 (mf)	M	m
+13.0	Step Input Keyboard	Velocity 96 (f)	Comma (,)	comma
+13.0	Step Input Keyboard	Velocity 112 (ff)	Period (.)	period
+13.0	Step Input Keyboard	Velocity 127 (fff)	Slash (/)	slash
+13.0	Step Input Keyboard	Quantize note starts On/Off	Q	q
+13.0	Smart Controls	Cycle Through Subviews	Control-Shift-O	ctrl+shift+o
+13.0	Tool Menu default	Pencil Tool	P	p
+13.0	Tool Menu default	Eraser Tool	E	e
+13.0	Tool Menu default	Scissors Tool	I	i
+13.0	Tool Menu default	Join Tool	J	j
+13.0	Tool Menu default	Finger Tool	F	f
+13.0	Tool Menu default	Text Tool	Shift-T	shift+t
+13.0	Tool Menu default	Zoom Tool	Y	y
+13.0	Tool Menu default	Solo Tool	S	s
+13.0	Tool Menu default	Mute Tool	M	m
+13.0	Tool Menu default	Quantize Tool	Q	q
+13.0	Tool Menu default	Velocity Tool	V	v
+13.0	Tool Menu default	Automation Select Tool	U	u
+13.0	Tool Menu default	Automation Curve Tool	W	w
+13.0	Tool Menu default	Fade Tool	A	a
+13.0	Tool Menu default	Marquee Tool	R	r
+13.0	Tool Menu default	Flex Tool	X	x
+13.0	Tool Menu default	Brush Tool	B	b
+13.0	Tool Menu default	Layout Tool	L	l
+13.0	Tool Menu default	Voice Separation Tool	Hyphen (-)	minus
+13.0	Tool Menu default	Resize Tool	Z	z
+13.0	Tool Menu default	Camera Tool	C	c
+13.0	Tool Menu default	Crosshair Tool	H	h
+13.0	Tool Menu default	MIDI Thru Tool	Shift-M	shift+m
+13.0	Tool Menu default	Gain Tool	G	g

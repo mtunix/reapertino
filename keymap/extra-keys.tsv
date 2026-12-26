@@ -1,0 +1,11 @@
+# Keys that never reach REAPER because i3 owns them (Control in Logic = Super here), and the extra key that does the same.
+# chord and extra are in Logic's words. tests/check_mapping.py compares this list with ~/.config/i3/config.
+chord	extra
+ctrl+r	ctrl+alt+r
+ctrl+shift+r	ctrl+alt+shift+r
+ctrl+l	ctrl+alt+l
+ctrl+h	ctrl+alt+h
+ctrl+x	ctrl+alt+shift+x
+ctrl+a	ctrl+alt+a
+ctrl+s	ctrl+alt+shift+s
+ctrl+shift+t	ctrl+alt+shift+cmd+t
