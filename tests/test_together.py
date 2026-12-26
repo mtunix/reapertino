@@ -41,7 +41,10 @@ class Desk:
           f' local it=r.CreateNewMIDIItemInProj(T(1),0,2,false) local k=r.GetActiveTake(it) r.SetMediaItemInfo_Value(it,"B_LOOPSRC",1) PE.write(k,PE.decode([==[{PATTERN}]==])) r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(it,true) r.Undo_OnStateChangeEx2(0,"base",-1,-1) r.SetCursorContext(1,nil) r.UpdateArrange()');time.sleep(.5)
     def tab(s,t):
         """a click on the tab of a panel that is covered: Mixer, Step Sequencer, Smart Controls below, the List Editors and the Library at the right edge"""
-        s.k.click(*{'Smart Controls':(470,1072),'Library':(1912,1040)}[t]);ok=wait(lambda:s.shown(t),4);time.sleep(.6);return bool(ok)
+        ok=False
+        for at in {'Smart Controls':((355,1072),(470,1072)),'Library':((1912,1040),)}[t]:          # REAPER sorts the tabs, the other place belongs to the panel in front
+            if not ok: s.k.click(*at);ok=wait(lambda:s.shown(t),4)
+        time.sleep(.6);return bool(ok)
 def covered(T):
     with Desk(T) as d:
         k,L=d.k,d.L;state=lambda:L('return notes(K(1))');steps=lambda:L('return I(1) and hist().." "..notes(K(1)) or "region gone"')
