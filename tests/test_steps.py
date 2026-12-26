@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The step sequencer: engine (scripts/logic_pattern.lua) and panel.
+"""The step sequencer: engine (scripts/reapertino_pattern.lua) and panel.
   python3 tests/test_steps.py engine       thousands of random patterns against tests/pattern_oracle.py, a slow second calculation
   python3 tests/test_steps.py regions      patterns in real regions: tempo maps, stretched, cut, split, looped, pooled, undo, edits by others
   python3 tests/test_steps.py modes        every edit mode, playback mode, row and condition with exact notes
@@ -23,7 +23,7 @@ from fractions import Fraction as F
 from common import *
 import pattern_oracle as O
 PART=(sys.argv+['engine'])[1];VAR=(sys.argv+['']*2)[2] or 'dark13';OUT=sys.argv[3] if len(sys.argv)>3 else None
-SRC=ROOT+'/scripts/logic_pattern.lua'
+SRC=ROOT+'/scripts/reapertino_pattern.lua'
 LUA=f'''local r=reaper local E=dofile([[{SRC}]]) local function T(i) return r.GetTrack(0,i-1) end local function I(i) return r.GetMediaItem(0,i-1) end local function K(i) return r.GetActiveTake(I(i)) end
 local function clear() while r.CountMediaItems(0)>0 do local it=r.GetMediaItem(0,0) r.DeleteTrackMediaItem(r.GetMediaItem_Track(it),it) end end
 local function hex(s) return (s:gsub(".",function(c) return ("%02x"):format(c:byte()) end)) end
@@ -205,7 +205,7 @@ def life(T):
         t=L('clear() '+make(0,16)+'r.SetTempoTimeSigMarker(0,-1,r.TimeMap2_QNToTime(0,3),-1,-1,87,3,4,false) return E.check(K(1),E.read(K(1)))');T.check('a tempo change under the region: still its pattern',t=='ok',t)
         L('r.DeleteTempoTimeSigMarker(0,0)')
         # the region parameters of the inspector work on top of the pattern
-        Q=f'local Q=dofile([[{ROOT}/scripts/logic_region_quantize.lua]]) '
+        Q=f'local Q=dofile([[{ROOT}/scripts/reapertino_region_quantize.lua]]) '
         t=L('clear() '+Q+make()+'local tk=r.GetActiveTake(it) local v={} for k,x in pairs(Q.get(tk)) do v[k]=x end v.velocity=20 Q.set(tk,v) local s=E.check(tk,E.read(tk)) local P=E.read(tk) E.put(P.rows[1],2,"on",true) E.put(P.rows[1],2,"vel",60) E.write(tk,P) return s.." "..E.check(tk,E.read(tk)).." "..Q.get(tk).velocity.." "..dump(it)').split(' ',3);g=Region(t[3])
         T.check('Velocity Offset of the inspector stays and works on new steps too',t[0]==t[1]=='ok' and t[2]=='20' and {(n[0],n[4]) for n in g.notes if n[3]==36}=={(0,120),(240,80),(960,120),(1920,120),(2880,120)},t[:3]+g.notes)
         # a plain region
@@ -256,19 +256,19 @@ class Panel:
     def drag(s,a,b,mods=(),**q): s.k.drag(*s.cell(*a,**q),*s.cell(*b,**q),mods)
     def one(s,what,name,before='base'):
         """exactly one undo step since "before", and undo gives everything back"""
-        T=s.T;T.until(f'{what}: one undo step "{name}"',lambda:s.undo()=='Logic: '+name,s.undo);t=s.text();s.L('r.Undo_DoUndo2(0)');T.until(f'{what}: undo goes one step back',lambda:s.undo()==before,s.undo);s.L('r.Undo_DoRedo2(0)');T.until(f'{what}: redo',lambda:s.text()==t,s.text)
+        T=s.T;T.until(f'{what}: one undo step "{name}"',lambda:s.undo()=='ReaPertino: '+name,s.undo);t=s.text();s.L('r.Undo_DoUndo2(0)');T.until(f'{what}: undo goes one step back',lambda:s.undo()==before,s.undo);s.L('r.Undo_DoRedo2(0)');T.until(f'{what}: redo',lambda:s.text()==t,s.text)
 ROWS8='|'.join(f'id={i+1};kind=note;num={p}:' for i,p in enumerate((36,38,39,42,46,45,50,49)))
 EMPTY='1|len=16;rate=240;mode=fwd;swing=50;div=240;ch=1;seed=5;ids=8;drums=yes|'+ROWS8
 def fill(**k): return '1|len=16;rate=240;mode=fwd;swing=50;div=240;ch=1;seed=5;ids=8;drums=yes|'+'|'.join(x+k.get(f'r{i+1}','') for i,x in enumerate(ROWS8.split('|')))
 def panel(T):
     with installed(variant=VAR,ini={'dockheight':398}) as r:
-        p=Panel(T,r);k=p.k;p.track();k.press('cmd+3');T.until('Ctrl+3 opens the panel',lambda:p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSLOGIC_STEPS"))')=='1',timeout=15);time.sleep(1)
+        p=Panel(T,r);k=p.k;p.track();k.press('cmd+3');T.until('Ctrl+3 opens the panel',lambda:p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))')=='1',timeout=15);time.sleep(1)
         T.check('looking changes nothing: no undo step',p.undo()=='base',p.undo())
         k.click(X0+842,Y0+73+155+14);T.until('Create Pattern makes a region',lambda:p.text().startswith('1|len=16'),p.text);p.n=8
         T.check('with the drum kit: 8 rows, one bar long, at the bar',len(p.rows())==8 and p.L('return V(I(1),"D_LENGTH").." "..V(I(1),"D_POSITION").." "..r.GetTakeName(K(1))')=='2.0 0.0 Pattern',p.text());p.one('create','Create pattern region')
         # clicking and painting
         p.region(EMPTY);p.click(1,1);T.until('a click turns a step on',lambda:p.on(1)==[1],p.text);p.one('click','Add steps');T.check('the region has its note',Region(p.L('return dump(I(1))')).notes==[(0,240,0,36,100)])
-        p.click(1,1);T.until('a second click turns it off',lambda:p.on(1)==[],p.text);T.check('one step again',p.undo()=='Logic: Remove steps',p.undo())
+        p.click(1,1);T.until('a second click turns it off',lambda:p.on(1)==[],p.text);T.check('one step again',p.undo()=='ReaPertino: Remove steps',p.undo())
         p.region(EMPTY);p.drag((4,1),(4,16));T.until('dragging paints all steps on the way',lambda:p.on(4)==list(range(1,17)),p.text);p.one('stroke','Add steps')
         p.drag((4,5),(4,8));T.until('a stroke that begins on a step erases',lambda:p.on(4)==[1,2,3,4,*range(9,17)],p.text)
         p.drag((4,1),(4,2),('alt',));T.until('Alt erases too',lambda:p.on(4)==[3,4,*range(9,17)],p.text)
@@ -288,12 +288,12 @@ def panel(T):
 def buttons(T):
     """rows, headers, bars, edits by others"""
     with installed(variant=VAR,ini={'dockheight':398}) as r:
-        p=Panel(T,r);k=p.k;p.region(fill(r1='1x,5x',r2='5x,13x',r4='1x,2x'));k.press('cmd+3');T.until('open',lambda:p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSLOGIC_STEPS"))')=='1',timeout=15);time.sleep(1.2)
+        p=Panel(T,r);k=p.k;p.region(fill(r1='1x,5x',r2='5x,13x',r4='1x,2x'));k.press('cmd+3');T.until('open',lambda:p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))')=='1',timeout=15);time.sleep(1.2)
         T.check('showing a pattern writes nothing',p.undo()=='base',p.undo());y=lambda n:Y0+73+p.rh()*(n-.5);D=lambda n:Region(p.L('return dump(I(1))')).notes
         k.click(X0+57,y(2));T.until('M mutes the row',lambda:'mute' in p.rows()[1][0],p.text);T.check('its notes are gone',all(q[3]!=38 for q in D(1)));p.one('mute','Mute row');k.click(X0+57,y(2));T.until('and again: not muted',lambda:'mute' not in p.rows()[1][0]);k.click(X0+74,y(4));T.until('S: only this row',lambda:{q[3] for q in D(1)}=={42},lambda:D(1));k.click(X0+74,y(4));T.until('all again',lambda:len({q[3] for q in D(1)})==3)
-        k.click(X0+292,y(1));T.until('x clears the steps of the row',lambda:p.on(1)==[] and p.on(2)==[5,13],p.text);p.one('clear','Clear on/off',p.L('return "x"') and 'Logic: Solo row');k.click(X0+246,y(1));T.until('up: all steps on',lambda:p.on(1)==list(range(1,17)),p.text);k.click(X0+228,y(1));T.until('down: all off',lambda:p.on(1)==[],p.text)
+        k.click(X0+292,y(1));T.until('x clears the steps of the row',lambda:p.on(1)==[] and p.on(2)==[5,13],p.text);p.one('clear','Clear on/off',p.L('return "x"') and 'ReaPertino: Solo row');k.click(X0+246,y(1));T.until('up: all steps on',lambda:p.on(1)==list(range(1,17)),p.text);k.click(X0+228,y(1));T.until('down: all off',lambda:p.on(1)==[],p.text)
         k.click(X0+269,y(5));T.until('the dice roll the steps',lambda:0<len(p.on(5))<16,p.text);k.click(X0+205,Y0+56);T.until('the pattern rotates to the right',lambda:p.on(2)==[6,14] and p.on(4)==[2,3],p.text);k.click(X0+187,Y0+56);T.until('and back',lambda:p.on(2)==[5,13],p.text)
-        k.drag(X0+31,y(4),X0+31,y(2));T.until('a header is dragged to another place',lambda:[q[0]['num'] for q in p.rows()][:4]==['36','42','38','39'],p.text);p.one('move','Move row','Logic: Rotate steps')
+        k.drag(X0+31,y(4),X0+31,y(2));T.until('a header is dragged to another place',lambda:[q[0]['num'] for q in p.rows()][:4]==['36','42','38','39'],p.text);p.one('move','Move row','ReaPertino: Rotate steps')
         panel_double(k,X0+104,y(1));time.sleep(.3);[k.press(q) for q in 'boom'];k.press('enter');T.until('double-click on the name renames the row',lambda:p.rows()[0][0].get('name')=='boom',p.text)
         k.click(X0+7,y(1));time.sleep(.4);p.n=12;x,yy=p.cell(2,3);k.drag(x,yy,x,yy+12);T.until('a subrow: velocity below its row',lambda:p.rows()[0][1].get(3,'').startswith('xv'),p.text);k.click(X0+7,Y0+73+13);p.n=8;time.sleep(.3)
         # somebody else edits the notes
@@ -304,21 +304,21 @@ def buttons(T):
         # locked, frozen
         p.L('r.SetMediaItemInfo_Value(I(1),"C_LOCK",1)');t=p.text();time.sleep(.4);p.click(3,3);time.sleep(.4);T.check('a locked region stays as it is',p.text()==t);p.L('r.SetMediaItemInfo_Value(I(1),"C_LOCK",0)');time.sleep(.3)
         # gone while it is shown; other kinds of regions
-        p.L('r.DeleteTrack(T(1))');time.sleep(.5);T.check('the track is deleted: the panel lives on',p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSLOGIC_STEPS"))')=='1')
+        p.L('r.DeleteTrack(T(1))');time.sleep(.5);T.check('the track is deleted: the panel lives on',p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))')=='1')
         p.track('Bass','local it=r.CreateNewMIDIItemInProj(T(1),0,2) local tk=r.GetActiveTake(it) for i=0,3 do r.MIDI_InsertNote(tk,false,false,i*480,i*480+240,0,40+i,100) end r.MIDI_Sort(tk) r.SetMediaItemSelected(it,true)');k.click(X0+842,Y0+73+155+14);T.until('Convert to Pattern: notes that fit, without a question',lambda:p.text().startswith('1|') and p.state()=='ok' and len(p.rows())==4,p.text);p.one('convert','Convert to pattern region')
 def sound(T):
     """what is heard, notes from the keyboard, the light, the inspector, the browser, files, cost at rest"""
     with installed(variant=VAR,ini={'dockheight':398}) as r:
-        p=Panel(T,r);k=p.k;p.region(fill(r1='1x,5x,9x,13x',r2='5x,13x'));k.press('cmd+3');T.until('open',lambda:p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSLOGIC_STEPS"))')=='1',timeout=15);time.sleep(1.2)
+        p=Panel(T,r);k=p.k;p.region(fill(r1='1x,5x,9x,13x',r2='5x,13x'));k.press('cmd+3');T.until('open',lambda:p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))')=='1',timeout=15);time.sleep(1.2)
         p.L('r.InsertTrackAtIndex(1,true) for i=1,2 do r.TrackFX_AddByName(T(i),"ReaSynth",false,-1) end r.Undo_OnStateChangeEx2(0,"base",-1,-1)');peak=lambda i=1:float(p.L(f'return r.Track_GetPeakInfo(T({i}),0)'));B=lambda x,y=22:k.click(X0+x,Y0+y);time.sleep(.4)
         u0=p.undo();T.check('silent at first',peak()<1e-6,peak());k.move(X0+31,Y0+73+19);time.sleep(.2);k.button(1,1);time.sleep(.05);k.button(1,0);T.until('a click on a row plays its note on this track',lambda:peak()>.001,timeout=3);T.check('and only on this track',peak(2)<1e-6);T.until('the note ends by itself',lambda:peak()<1e-6,peak,4);T.check('hearing is no change',p.undo()==u0,p.undo())
         B(1475);T.until('the preview plays the pattern while the project stands still',lambda:peak()>.001 and p.L('return r.GetPlayState()')=='0',timeout=3);p.click(1,3);T.until('a change while it plays',lambda:3 in p.on(1),p.text);T.check('goes on',peak()>1e-6 or wait(lambda:peak()>.001,3));B(1475);T.until('and stops at once, nothing hangs',lambda:peak()<1e-6,peak,3)
-        B(1475);wait(lambda:peak()>.001,3);k.press('cmd+3');T.until('closing the panel ends it too',lambda:peak()<1e-6 and p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSLOGIC_STEPS"))')!='1',peak,5);T.check('no files are left behind',not [f for f in os.listdir(r.dir+'/Data/LogicLibrary') if f.startswith('steps')]);k.press('cmd+3');time.sleep(1.5)
+        B(1475);wait(lambda:peak()>.001,3);k.press('cmd+3');T.until('closing the panel ends it too',lambda:peak()<1e-6 and p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))')!='1',peak,5);T.check('no files are left behind',not [f for f in os.listdir(r.dir+'/Data/ReaPertino') if f.startswith('steps')]);k.press('cmd+3');time.sleep(1.5)
         # the keyboard: learn, step input, live
         midi=lambda n,v=90,hold=.12:(p.L(f'r.StuffMIDIMessage(0,0x90,{n},{v})'),time.sleep(hold),p.L(f'r.StuffMIDIMessage(0,0x80,{n},0)'),time.sleep(.15))
         p.region(fill());B(290);time.sleep(.3);[midi(n,v) for n,v in((38,50),(42,70),(38,90))];T.until('step input: note after note into the next step',lambda:p.on(2)==[1,3] and p.on(4)==[2] and p.rows()[1][1][3]=='xv90',p.text);B(290);time.sleep(.2)
         p.region(fill());B(1437);p.L('r.GetSet_LoopTimeRange(true,true,0,2,false) r.GetSetRepeat(1) r.SetEditCurPos(0,false,false) r.OnPlayButton()');wait(lambda:float(p.L('return r.GetPlayPosition()'))>.3);p.L('r.StuffMIDIMessage(0,0x90,36,111)');q=float(p.L('return r.GetPlayPosition()'));time.sleep(.1);p.L('r.StuffMIDIMessage(0,0x80,36,0)');time.sleep(.2);p.L('r.OnStopButton()')
-        T.until('live record: the note is where it was played',lambda:len(p.on(1))==1 and abs(p.on(1)[0]-(q/.125+1))<1.6 and 'v111' in p.rows()[0][1][p.on(1)[0]],lambda:f'{q} {p.text()}');T.check('one undo step',p.undo()=='Logic: Record steps',p.undo());B(1437)
+        T.until('live record: the note is where it was played',lambda:len(p.on(1))==1 and abs(p.on(1)[0]-(q/.125+1))<1.6 and 'v111' in p.rows()[0][1][p.on(1)[0]],lambda:f'{q} {p.text()}');T.check('one undo step',p.undo()=='ReaPertino: Record steps',p.undo());B(1437)
         # the light moves with the music, the light goes out
         p.region(fill(r1='1x'));shot=lambda:(r.shot(r.dir+'/s.png'),__import__('PIL.Image',fromlist=['x']).open(r.dir+'/s.png').convert('RGB'))[1]
         def lit(im): o=[];[o.append(i) for i in range(1,17) if (lambda c:min(c)>90)(im.getpixel((int(p.cell(3,i)[0]-20),int(p.cell(3,i,f=0)[1]+p.rh()-7))))];return o
@@ -329,7 +329,7 @@ def sound(T):
         B(253);time.sleep(.4);I=X0+110;n=lambda i:Y0+36+38+10+26*(i-1);k.drag(I+30,n(5),I+30,n(5)-24);T.until('inspector: swing',lambda:re.search(r'swing=(5[1-9]|6\d)',p.text()),p.text);p.one('swing','Swing');k.click(I+7,n(4));T.until('legato',lambda:'legato=yes' in p.text());panel_double(k,I+30,n(5));[k.press(c) for c in '66'];k.press('enter');T.until('a typed number',lambda:'swing=66' in p.text(),p.text);k.click(I+30,n(5),('alt',));T.until('Alt-click: normal',lambda:'swing=50' in p.text(),p.text);B(253);time.sleep(.3)
         # browser: patterns of the program, own ones
         B(226);time.sleep(.4);u=p.undo();k.click(X0+70,Y0+36+37+30);T.until('a click loads a pattern',lambda:'num=70' in p.text() and p.on(1)==[1,5,9,13],p.text);p.one('load','Load pattern Four on the Floor',u)
-        k.click(X0+100,Y0+398-14-14);T.until('Save Pattern asks for a name',lambda:'Save Pattern' in r.windows(),r.windows);r.xkey('focus:Save Pattern');k.press('cmd+a',seen=False);[k.press(c,seen=False) for c in 'mine'];k.press('enter',seen=False);F=r.dir+'/Data/LogicLibrary/patterns.tsv';T.until('and saves it',lambda:os.path.exists(F) and open(F).read().startswith('pattern\tmine\t1|'),lambda:open(F).read() if os.path.exists(F) else r.windows());T.check('without the state of the region',not os.path.exists(F) or '@' not in open(F).read())
+        k.click(X0+100,Y0+398-14-14);T.until('Save Pattern asks for a name',lambda:'Save Pattern' in r.windows(),r.windows);r.xkey('focus:Save Pattern');k.press('cmd+a',seen=False);[k.press(c,seen=False) for c in 'mine'];k.press('enter',seen=False);F=r.dir+'/Data/ReaPertino/patterns.tsv';T.until('and saves it',lambda:os.path.exists(F) and open(F).read().startswith('pattern\tmine\t1|'),lambda:open(F).read() if os.path.exists(F) else r.windows());T.check('without the state of the region',not os.path.exists(F) or '@' not in open(F).read())
         p.region(EMPTY);time.sleep(.3);k.click(X0+70,Y0+36+37+30);T.until('My Patterns: the first one, back in another region',lambda:p.on(1)==[1,5,9,13],p.text);B(226)
         # at rest
         p.L('for i=1,60 do r.InsertTrackAtIndex(i,true) for j=0,9 do r.CreateNewMIDIItemInProj(T(i),j*2,j*2+2,false) end end r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(I(1),true)');time.sleep(1.5)
@@ -337,20 +337,20 @@ def sound(T):
         with_=cost();k.press('cmd+3');time.sleep(1);without=cost();T.check(f'60 tracks, 600 regions: at rest {with_:.1f} % of a core with the panel, {without:.1f} % without it',with_-without<4)
 def errors_of(r):
     """windows of REAPER about an error in a script"""
-    f=r.lua('return reaper.GetExtState("LogicTheme","panel_steps_fault")')          # the toolkit catches a fault and goes on, so it leaves a note
+    f=r.lua('return reaper.GetExtState("ReaPertinoLive","panel_steps_fault")')          # the toolkit catches a fault and goes on, so it leaves a note
     return re.findall(r"'([^']*(?:rror|ReaScript)[^']*)'",r.windows())+([f] if f else [])
 def edges(T):
     """what other hands do while the panel is open: projects, tracks, closing in the middle of a stroke"""
     with installed(variant=VAR,ini={'dockheight':398}) as r:
-        p=Panel(T,r);k=p.k;ON='return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSLOGIC_STEPS"))'
+        p=Panel(T,r);k=p.k;ON='return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))'
         errors=lambda:errors_of(r)
         p.region(fill(r1='1x,5x'));k.press('cmd+3');T.until('open',lambda:p.L(ON)=='1',timeout=15);time.sleep(1.2)
         r.lua(f'reaper.Main_SaveProjectEx(0,"{r.dir}/a.rpp",8)');time.sleep(.5);T.check('a saved project stays clean while the panel shows it',p.L('return r.IsProjectDirty(0)')=='0')
-        t=p.text();r.lua(f'reaper.Main_openProject([[noprompt:{r.dir}/a.rpp]])');time.sleep(1);T.check('saved and opened again: the same pattern',p.text()==t and p.state()=='ok' and p.L('return r.IsProjectDirty(0)')=='0',p.text()+p.state());p.click(1,3);T.until('... and the panel edits it',lambda:p.on(1)==[1,3,5] and p.undo()=='Logic: Add steps',p.text);p.region(fill(r1='1x,5x'))
+        t=p.text();r.lua(f'reaper.Main_openProject([[noprompt:{r.dir}/a.rpp]])');time.sleep(1);T.check('saved and opened again: the same pattern',p.text()==t and p.state()=='ok' and p.L('return r.IsProjectDirty(0)')=='0',p.text()+p.state());p.click(1,3);T.until('... and the panel edits it',lambda:p.on(1)==[1,3,5] and p.undo()=='ReaPertino: Add steps',p.text);p.region(fill(r1='1x,5x'))
         # a stroke that is given up, a panel that is closed in the middle
         t=p.text();u=p.undo();a,b=p.cell(3,2),p.cell(3,9);k.move(*a);time.sleep(.2);k.button(1,1);k.move(*b);time.sleep(.2);k.press('escape',seen=False);time.sleep(.2);k.button(1,0);time.sleep(.4);T.check('Escape gives a stroke up',p.text()==t and p.undo()==u,p.text())
-        k.move(*a);time.sleep(.2);k.button(1,1);k.move(*b);time.sleep(.2);p.L('r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_STEPS"),0)');time.sleep(.6);k.button(1,0);time.sleep(.5)
-        T.check('closed in the middle of a stroke: all of it or nothing, one step at most',(p.text(),p.undo())==(t,u) or p.on(3)==list(range(2,10)) and p.undo()=='Logic: Add steps',f'{p.text()} {p.undo()}')
+        k.move(*a);time.sleep(.2);k.button(1,1);k.move(*b);time.sleep(.2);p.L('r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_STEPS"),0)');time.sleep(.6);k.button(1,0);time.sleep(.5)
+        T.check('closed in the middle of a stroke: all of it or nothing, one step at most',(p.text(),p.undo())==(t,u) or p.on(3)==list(range(2,10)) and p.undo()=='ReaPertino: Add steps',f'{p.text()} {p.undo()}')
         T.check('and the notes are those of the pattern',p.state()=='ok',p.state())
         if p.L(ON)!='1': k.press('cmd+3')
         T.until('open again',lambda:p.L(ON)=='1',timeout=10);time.sleep(1.2)
@@ -366,7 +366,7 @@ def edges(T):
 def keys(T):
     """every key of Logic's list for the Step Sequencer"""
     with installed(variant=VAR,ini={'dockheight':398}) as r:
-        p=Panel(T,r);k=p.k;p.region(EMPTY);k.press('cmd+3');T.until('open',lambda:p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSLOGIC_STEPS"))')=='1',timeout=15);time.sleep(1.2);errors=lambda:errors_of(r)
+        p=Panel(T,r);k=p.k;p.region(EMPTY);k.press('cmd+3');T.until('open',lambda:p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))')=='1',timeout=15);time.sleep(1.2);errors=lambda:errors_of(r)
         p.region(fill(r1='1x,5x',r2='2x'));k.click(X0+200,Y0+73+19);time.sleep(.2);k.press('ctrl+c',seen=False);time.sleep(.2);k.click(X0+200,Y0+73+38+19);time.sleep(.2);k.press('ctrl+v',seen=False);T.until('a row copied and pasted with the keys',lambda:p.on(2)==[1,5],p.text)
         p.region(fill(r1='1x,5x'));p.click(1,5,('shift',));time.sleep(.4);k.press('ctrl+h',seen=False);hid=lambda:r.lua('local n=0 for i=0,reaper.CountTracks(0)-1 do if not reaper.IsTrackVisible(reaper.GetTrack(0,i),false) then n=n+1 end end return n');T.until('Super+H hides the track',lambda:hid()=='1',hid);T.check('... and never clears a step',p.on(1)==[1,5],p.text());k.press('ctrl+shift+h',seen=False);T.until('Super+Shift+H shows it again',lambda:hid()=='0',hid)
         # every key of Logic's list: none makes an error, none leaves notes that are not those of the pattern, one undo step at most
@@ -390,8 +390,8 @@ class Panel2(Panel):
     """a panel that is open already, more to ask, and what happens at a certain moment of the music"""
     def __init__(s,T,r):
         super().__init__(T,r);s.region(EMPTY);s.k.press('cmd+3');T.until('open',s.shown,timeout=15);time.sleep(1.2)
-    def shown(s): return s.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSLOGIC_STEPS"))')=='1'
-    def names(s): return s.L('local o={} for i=1,20 do local x=r.Undo_CanUndo2(0) if not x or x=="base" then break end o[#o+1]=x r.Undo_DoUndo2(0) end for i=1,#o do r.Undo_DoRedo2(0) end return table.concat(o," < ")').replace('Logic: ','')
+    def shown(s): return s.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))')=='1'
+    def names(s): return s.L('local o={} for i=1,20 do local x=r.Undo_CanUndo2(0) if not x or x=="base" then break end o[#o+1]=x r.Undo_DoUndo2(0) end for i=1,#o do r.Undo_DoRedo2(0) end return table.concat(o," < ")').replace('ReaPertino: ','')
     def notes(s,i=1): return Region(s.L(f'return dump(I({i}))')).notes
     def two(s,A,B,n=4,more='',name='Bass'):
         """two pattern regions behind each other on one track, nothing selected"""
@@ -469,7 +469,7 @@ def waits(T):
             x,y=p.cell(1,5);k.move(x,y);time.sleep(.2);k.button(1,1);time.sleep(.15);[(k.move(x,y+q),time.sleep(.05)) for q in(10,20,30)];p.L(code);time.sleep(.3);k.move(x,y+34);time.sleep(.2);k.button(1,0);time.sleep(.5)
         b=fresh('r.SetMediaItemSelected(I(1),true)');drag('r.DeleteTrackMediaItem(T(1),I(1)) r.SetMediaItemSelected(I(1),true) r.UpdateArrange()');T.check('the region is deleted during a drag: the drag is dropped',p.text(1)==b and p.names()=='' and not errors_of(r),p.names()+p.text(1))
         b=fresh('r.SetMediaItemSelected(I(1),true)');panel_double(k,*p.cell(1,5));k.press('6');p.L('r.DeleteTrackMediaItem(T(1),I(1)) r.SetMediaItemSelected(I(1),true) r.UpdateArrange()');time.sleep(.3);k.press('enter',seen=False);time.sleep(.4);T.check('... while a value is typed',p.text(1)==b and p.names()=='' and not errors_of(r),p.names()+p.text(1))
-        p.region(A,'Bass');p.n=2;p.L('local P=E.read(K(1)) r.Undo_BeginBlock2(0) E.put(P.rows[2],3,"on",true) E.write(K(1),P) r.Undo_EndBlock2(0,"Logic: before",4)');time.sleep(.4);drag('r.Undo_DoUndo2(0)');T.check('Undo during a drag: what it began on is gone, so is the drag',p.text()==A and p.names()=='',p.names()+p.text())
+        p.region(A,'Bass');p.n=2;p.L('local P=E.read(K(1)) r.Undo_BeginBlock2(0) E.put(P.rows[2],3,"on",true) E.write(K(1),P) r.Undo_EndBlock2(0,"ReaPertino: before",4)');time.sleep(.4);drag('r.Undo_DoUndo2(0)');T.check('Undo during a drag: what it began on is gone, so is the drag',p.text()==A and p.names()=='',p.names()+p.text())
         p.region(A,'Bass');p.n=2;drag('r.MIDI_InsertNote(K(1),false,false,480,720,0,90,77) r.MIDI_Sort(K(1)) r.Undo_OnStateChangeEx2(0,"other",4,-1)');T.check('notes changed by others during a drag: they stay',any(n[3]==90 for n in p.notes()) and p.undo()=='other' and p.state()=='changed',p.undo()+p.state())
         p.region(A,'Bass');p.n=2;drag('r.SetMediaItemInfo_Value(I(1),"C_LOCK",1)');T.check('locked during a drag: nothing is written',p.text()==A and p.names()=='',p.names()+p.text())
         # another project tab
@@ -528,14 +528,14 @@ def losses(T):
         p.track('Bass','local it=r.CreateNewMIDIItemInProj(T(1),0,2) local tk=r.GetActiveTake(it) for i=0,3 do r.MIDI_InsertNote(tk,false,i%2==1,i*480,i*480+240,0,40+i,100) end r.MIDI_Sort(tk) r.SetMediaItemSelected(it,true)');CONV();T.check('Convert with muted notes: a question first',asks(CO));T.check('... and they do not sound afterwards',{n[3] for n in p.notes()}=={40,42},p.notes())
         # silence behind the notes
         PLAIN=lambda size,loop,n=4:p.track('Bass',f'local it=r.CreateNewMIDIItemInProj(T(1),0,2) local tk=r.GetActiveTake(it) for i=0,{n-1} do r.MIDI_InsertNote(tk,false,false,i*480,i*480+240,0,40+i,100) end r.MIDI_Sort(tk) r.SetMediaItemInfo_Value(it,"B_LOOPSRC",{loop}) r.SetMediaItemInfo_Value(it,"D_LENGTH",{size}) r.SetMediaItemSelected(it,true)')
-        PLAIN(6,0);CONV();q=asks(CO);T.check('Convert: the silent part of a region stays silent',not q and len(p.notes())==4 and p.L('return V(I(1),"B_LOOPSRC").." "..V(I(1),"D_LENGTH")')=='0.0 6.0',f'{q} {p.notes()}');T.check('... the panel offers to fill it',p.state()=='short',p.state());p.n=4;y=Y0+73+34+34;k.click(p.cell(1,2)[0],y);T.until('... an edit does not fill it either',lambda:p.undo()=='Logic: Add steps',p.undo);T.check('... only the one step',len(p.notes())==5 and p.state()=='short',p.notes());AGAIN();T.until('Fill the Region does',lambda:len(p.notes())==15 and p.state()=='ok',lambda:f'{p.notes()} {p.state()}')
+        PLAIN(6,0);CONV();q=asks(CO);T.check('Convert: the silent part of a region stays silent',not q and len(p.notes())==4 and p.L('return V(I(1),"B_LOOPSRC").." "..V(I(1),"D_LENGTH")')=='0.0 6.0',f'{q} {p.notes()}');T.check('... the panel offers to fill it',p.state()=='short',p.state());p.n=4;y=Y0+73+34+34;k.click(p.cell(1,2)[0],y);T.until('... an edit does not fill it either',lambda:p.undo()=='ReaPertino: Add steps',p.undo);T.check('... only the one step',len(p.notes())==5 and p.state()=='short',p.notes());AGAIN();T.until('Fill the Region does',lambda:len(p.notes())==15 and p.state()=='ok',lambda:f'{p.notes()} {p.state()}')
         PLAIN(6,1);CONV();q=asks(CO);T.check('Convert of a looped region: the same notes in every round',not q and len(p.notes())*6/float(p.L('return r.GetMediaItemTake_Source(K(1)) and r.TimeMap2_QNToTime(0,(r.GetMediaSourceLength(r.GetMediaItemTake_Source(K(1)))))'))==12 and p.L('return V(I(1),"B_LOOPSRC")')=='1.0',p.notes())
         PLAIN(5,1);p.L('r.SetMediaItemInfo_Value(I(1),"D_LENGTH",1.3) r.Main_OnCommand(41588,0)' if False else 'local tk=K(1) local ok,s=r.MIDI_GetAllEvts(tk,"") r.MIDI_SetAllEvts(tk,s:sub(1,-13)..string.pack("<i4Bs4",string.unpack("<i4",s,#s-11)-170,0,"\\xB0\\x7B\\0")) r.MIDI_Sort(tk)');time.sleep(.5);n=p.L('local _,_,s=E.events(K(1)) return s.t');CONV();T.check('a looped region whose length is no number of steps: the rounds would shift, a question first',asks(CO),n+p.text())
         # pulled longer, loop off
-        p.region(fill(r1='1x,5x,9x,13x'));p.n=8;p.L('r.SetMediaItemInfo_Value(I(1),"B_LOOPSRC",0) r.SetMediaItemInfo_Value(I(1),"D_LENGTH",4) r.Undo_OnStateChangeEx2(0,"base",4,-1)');time.sleep(.5);T.check('pulled longer with the loop off: noticed',p.state()=='short',p.state());p.k.click(p.cell(1,2)[0],Y0+73+34+17);T.until('an edit',lambda:p.undo()=='Logic: Add steps',p.undo);T.check('... leaves the silent part silent',len(p.notes())==5 and p.state()=='short',p.notes())
+        p.region(fill(r1='1x,5x,9x,13x'));p.n=8;p.L('r.SetMediaItemInfo_Value(I(1),"B_LOOPSRC",0) r.SetMediaItemInfo_Value(I(1),"D_LENGTH",4) r.Undo_OnStateChangeEx2(0,"base",4,-1)');time.sleep(.5);T.check('pulled longer with the loop off: noticed',p.state()=='short',p.state());p.k.click(p.cell(1,2)[0],Y0+73+34+17);T.until('an edit',lambda:p.undo()=='ReaPertino: Add steps',p.undo);T.check('... leaves the silent part silent',len(p.notes())==5 and p.state()=='short',p.notes())
         # own patterns: lines this program cannot read
-        F=r.dir+'/Data/LogicLibrary/patterns.tsv';os.makedirs(os.path.dirname(F),exist_ok=True);text=pat([row(1,60,'1x')]);old='pattern\tnewer\t2|len=16|id=1:1x\n# a line of somebody\npattern\tgood\t'+text+'\nsomething\twithout\r\n';open(F,'w',newline='').write(old)
-        XL=f'local X=dofile([[{ROOT}/scripts/logic_pattern_edit.lua]])(E) ';p.L(XL+f'return tostring(X.save("pattern","mine",E.decode([==[{text}]==])))');T.check('saving a pattern keeps the lines it cannot read, as they are',open(F,newline='').read()==old+'pattern\tmine\t'+text+'\n',open(F,newline='').read())
+        F=r.dir+'/Data/ReaPertino/patterns.tsv';os.makedirs(os.path.dirname(F),exist_ok=True);text=pat([row(1,60,'1x')]);old='pattern\tnewer\t2|len=16|id=1:1x\n# a line of somebody\npattern\tgood\t'+text+'\nsomething\twithout\r\n';open(F,'w',newline='').write(old)
+        XL=f'local X=dofile([[{ROOT}/scripts/reapertino_pattern_edit.lua]])(E) ';p.L(XL+f'return tostring(X.save("pattern","mine",E.decode([==[{text}]==])))');T.check('saving a pattern keeps the lines it cannot read, as they are',open(F,newline='').read()==old+'pattern\tmine\t'+text+'\n',open(F,newline='').read())
         p.L(XL+'X.delete("pattern","mine")');T.check('so does deleting one',open(F,newline='').read()==old,open(F,newline='').read());p.L(XL+f'X.save("pattern","good",E.decode([==[{text.replace("1x","2x")}]==]))');q=open(F,newline='').read();T.check('and replacing one',q.count('\tgood\t')==1 and '2x' in q and all(x in q for x in('newer','# a line of somebody\n','something\twithout\r\n')),q)
         T.check('the list shows only what it can read',p.L(XL+'local o={} for _,q in ipairs(X.load_all()) do o[#o+1]=q.name end return table.concat(o,",")')=='good')
         T.check('no error',not errors_of(r) and p.shown(),errors_of(r))
@@ -556,7 +556,7 @@ def view(T):
         a,b,c,d=head(),head(rate=320),head(mode='pend'),head(rate=480);T.check('a row with its own step rate shows it, also when the rows are low',unlike(a,b)>15 and unlike(b,d)>8,(unlike(a,b),unlike(b,d)));T.check('... and its own playback mode',unlike(a,c)>15,unlike(a,c));T.check('... the name stays',unlike(a.crop((0,0,46,a.height)),b.crop((0,0,46,a.height)))==0)
         # a pattern of a newer version of this program
         note='local it=r.CreateNewMIDIItemInProj(T(1),0,2) local tk=r.GetActiveTake(it) r.MIDI_InsertNote(tk,false,false,0,240,0,60,100) r.MIDI_Sort(tk) %s r.SetMediaItemSelected(it,true)';mid=(X0+600,Y0+150,X0+1100,Y0+300)
-        p.track('Bass',note%'');time.sleep(.4);a=picture(r,mid);p.track('Bass',note%'r.GetSetMediaItemTakeInfo_String(tk,"P_EXT:logic_pattern","2|len=16;x=y|id=1;kind=note;num=60:1x",true)');time.sleep(.4);b=picture(r,mid);T.check('a pattern of a newer version is not called a normal region',unlike(a,b)>100,unlike(a,b));k.click(X0+842,Y0+73+155+14);time.sleep(.6);T.check('... and there is no way to replace it by accident',p.L('return E.text(K(1))').startswith('2|') and p.undo()=='base' and 'Convert' not in str(r.windows()),p.L('return E.text(K(1))'))
+        p.track('Bass',note%'');time.sleep(.4);a=picture(r,mid);p.track('Bass',note%'r.GetSetMediaItemTakeInfo_String(tk,"P_EXT:reapertino_pattern","2|len=16;x=y|id=1;kind=note;num=60:1x",true)');time.sleep(.4);b=picture(r,mid);T.check('a pattern of a newer version is not called a normal region',unlike(a,b)>100,unlike(a,b));k.click(X0+842,Y0+73+155+14);time.sleep(.6);T.check('... and there is no way to replace it by accident',p.L('return E.text(K(1))').startswith('2|') and p.undo()=='base' and 'Convert' not in str(r.windows()),p.L('return E.text(K(1))'))
         # inspector: Row
         p.region(fill(r1='1x,5x,9x',r2='3x'));k.click(X0+253,Y0+22);time.sleep(.4);TAB=lambda n:k.click(X0+10+38+78*(n-1),Y0+36+18);I=X0+130;n=lambda i:Y0+36+38+10+26*(i-1);H=lambda i:k.click(X0+252+180,Y0+73+p.rh()*(i-.5));typed=lambda i,s:(panel_double(k,I,n(i)),[k.press(c) for c in s],k.press('enter'))
         TAB(2);H(1);typed(3,'3');T.until('Row: Loop Start',lambda:p.rows()[0][0].get('a')=='3',p.text);typed(4,'10');T.until('Row: Loop End',lambda:p.rows()[0][0].get('b')=='10',p.text);k.drag(I,n(3),I,n(3)+20);T.until('... with the mouse',lambda:p.rows()[0][0].get('a')=='1' or 'a' not in p.rows()[0][0],p.text);T.check('one step each',p.names()==' < '.join(['Loop of the row']*3),p.names());k.click(X0+117,n(8));T.until('Row: Melodic',lambda:p.rows()[0][0].get('melodic')=='yes',p.text);T.check('the other row has nothing of it',p.rows()[1]==({'id':'2','kind':'note','num':'38'},{3:'x'}),p.text())
@@ -567,13 +567,13 @@ def view(T):
         k.click(X0+117,n(10));T.until('Step: Tie',lambda:'t' in s(),p.text);k.click(X0+117,n(11));T.until('Step: Skip',lambda:'k' in s(),p.text);T.check('notes and pattern agree',p.state()=='ok');k.drag(I,n(2),I,n(2)-30);T.until('... with the mouse',lambda:re.search(r'v(\d+)',s()) and int(re.search(r'v(\d+)',s())[1])>70,p.text);k.click(I,n(2),('alt',));T.until('Alt-click: the normal value',lambda:'v' not in s(),p.text)
         p.region(fill(r1='1x,5x,9x',r2='5x'));k.click(X0+252+319+(w-16)/16*4.5,Y0+73+p.rh()*.5);k.click(X0+252+319+(w-16)/16*4.5,Y0+73+p.rh()*1.5,('shift',));typed(2,'33');T.until('several selected steps: all of them',lambda:s()=='v33' and p.rows()[1][1][5]=='xv33',p.text);k.click(X0+253,Y0+22)
         # a window of its own, not in the docker
-        k.press('cmd+3');T.until('closed',lambda:not p.shown());r.lua('reaper.SetExtState("LogicKeys","place_steps","0 660 398 300 200",true)');k.press('cmd+3');T.until('a window of its own',lambda:p.shown() and "'Step Sequencer'" in str(r.windows()),lambda:r.windows(),15);time.sleep(1.2);p.region(fill(r1='1x,5x',r4='1x',r5='1x'));k.move(5,5);time.sleep(.4)          # rows 4 and 5 differ in their names only
+        k.press('cmd+3');T.until('closed',lambda:not p.shown());r.lua('reaper.SetExtState("ReaPertino","place_steps","0 660 398 300 200",true)');k.press('cmd+3');T.until('a window of its own',lambda:p.shown() and "'Step Sequencer'" in str(r.windows()),lambda:r.windows(),15);time.sleep(1.2);p.region(fill(r1='1x,5x',r4='1x',r5='1x'));k.move(5,5);time.sleep(.4)          # rows 4 and 5 differ in their names only
         row_=lambda n:(300+90,200+int(73+40.6*(n-1))+3,300+232,200+int(73+40.6*n)-3);a,b=picture(r,row_(4)),picture(r,row_(5));T.check('660 pixels wide: closed and open hi-hat have names that differ',unlike(a,b)>25,unlike(a,b));OUT and picture(r).save(OUT+'/view-660.png')
         p.region(pat([row(1,60,'1x,5x',name='Strings of the second verse, left'),row(2,62,'1x',name='Strings of the second verse, right'),*(row(i,60+i,'1x') for i in range(3,9))]));k.move(5,5);time.sleep(.4);T.check('... and so have long names whose ends differ',unlike(picture(r,row_(1)),picture(r,row_(2)))>25,unlike(picture(r,row_(1)),picture(r,row_(2))));p.region(fill(r1='1x,5x'))
         cx=lambda i:300+236+8+(660-252)/16*(i-.5);k.click(cx(9),200+73+20);T.until('a click there',lambda:p.on(1)==[1,5,9],p.text);k.press('right');k.press('quote');T.until('and the keys',lambda:p.on(1)==[1,5,9,10],p.text);k.press('cmd+backspace');T.until('Ctrl+Backspace',lambda:len(p.rows())==7 and p.there(1,1),p.text);k.press('cmd+3');T.until('closed',lambda:not p.shown());k.press('cmd+3');T.until('it comes back as a window of its own',lambda:p.shown() and "'Step Sequencer'" in str(r.windows()),timeout=15)
         T.check('no error',not errors_of(r),errors_of(r))
 MENU='''local function TESTMENU(s)
-  local r = reaper; local want = r.GetExtState("LogicTest", "pick"); if r.GetExtState("LogicTest", "menu") ~= "" then return 0 end r.SetExtState("LogicTest", "menu", s, false); r.SetExtState("LogicTest", "pick", "", false); if want == "REAL" then return gfx.showmenu(s) end
+  local r = reaper; local want = r.GetExtState("ReaPertinoTest", "pick"); if r.GetExtState("ReaPertinoTest", "menu") ~= "" then return 0 end r.SetExtState("ReaPertinoTest", "menu", s, false); r.SetExtState("ReaPertinoTest", "pick", "", false); if want == "REAL" then return gfx.showmenu(s) end
   local n, path, found = 0, {}, 0
   for e in (s .. "|"):gmatch("([^|]*)|") do local first = e:sub(1, 1); local t = e:gsub("^[<>]", ""):gsub("^!", ""); local off = t:sub(1, 1) == "#"; t = t:gsub("^#", "")
     if first == ">" then path[#path + 1] = t .. "/" elseif e == "<" then path[#path] = nil elseif e ~= "" then n = n + 1; if table.concat(path) .. t == want and not off and found == 0 then found = n end if first == "<" then path[#path] = nil end end end
@@ -593,13 +593,13 @@ def entries(s):
     return o
 def menus(T):
     """every menu: each entry does what it says, one undo step or none, Undo gives everything back. REAPER's menu itself is asked in two cases, else a function answers for it"""
-    i=installed(variant='dark13',ini={'dockheight':398});f=i.dir+'/'+SCR_DIR+'/logic_ui.lua';t=open(f).read();assert t.count('gfx.showmenu(s)')==1;open(f,'w').write(t.replace('gfx.showmenu(s)','TESTMENU(s)').replace('local r = reaper\n','local r = reaper\n'+MENU,1))
+    i=installed(variant='dark13',ini={'dockheight':398});f=i.dir+'/'+SCR_DIR+'/reapertino_ui.lua';t=open(f).read();assert t.count('gfx.showmenu(s)')==1;open(f,'w').write(t.replace('gfx.showmenu(s)','TESTMENU(s)').replace('local r = reaper\n','local r = reaper\n'+MENU,1))
     with i as r:
         p=Panel2(T,r);k=p.k;R=fill(r1='1x,2xv50,5xn3',r2='5x,13x',r3='3x',r5='7x');H=lambda n:quick(X0+200,Y0+73+p.rh()*(n-.5));bar=lambda x,y=22:(lambda:quick(X0+x,Y0+y))
         def quick(x,y,b=1,shift=False): k.move(x,y);k.seen();shift and k.raw('Shift_L',1);k.button(b,1);time.sleep(.03);k.seen();k.button(b,0);time.sleep(.02);k.seen();shift and k.raw('Shift_L',0)
         right=lambda x,y:quick(x,y,3);sel5=lambda:quick(*p.cell(1,5),shift=True)
         def menu(go,pick=''):
-            r.lua(f'reaper.SetExtState("LogicTest","pick",[==[{pick}]==],false) reaper.SetExtState("LogicTest","menu","",false)');go();wait(lambda:r.lua('return reaper.GetExtState("LogicTest","menu")')!='',3);return entries(r.lua('return reaper.GetExtState("LogicTest","menu")'))
+            r.lua(f'reaper.SetExtState("ReaPertinoTest","pick",[==[{pick}]==],false) reaper.SetExtState("ReaPertinoTest","menu","",false)');go();wait(lambda:r.lua('return reaper.GetExtState("ReaPertinoTest","menu")')!='',3);return entries(r.lua('return reaper.GetExtState("ReaPertinoTest","menu")'))
         EDIT,FUN,VIEW,ADD=bar(35),bar(105),bar(178),bar(27,53);STEP=lambda:right(*p.cell(1,5));ROW=lambda:right(X0+200,Y0+73+p.rh()*.5);RATE,MODE,LEN=bar(110,53),bar(155,53),bar(1630,53);ONE=lambda n:p.rows()[n-1];A=[36,38,39,42,46,45,50,49];nums=lambda:[int(q[0]['num']) for q in p.rows()]
         def ready(sel=True): p.region(R);sel and sel5();time.sleep(.15)
         # what the entries do: (menu, entry, what is true afterwards)
@@ -639,12 +639,12 @@ def menus(T):
                 for g,l in groups.items():
                     for e in (l if len(l)<13 and not g else l[::max(1,len(l)//2)][:2]):
                         tried+=1;menu(go,e);time.sleep(.12);n=p.names()
-                        if n.count('<') or p.state()!='ok' or errors_of(r): bad.append((e,n,p.state(),errors_of(r)[:1]));r.lua('reaper.SetExtState("LogicTheme","panel_steps_fault","",false)')
+                        if n.count('<') or p.state()!='ok' or errors_of(r): bad.append((e,n,p.state(),errors_of(r)[:1]));r.lua('reaper.SetExtState("ReaPertinoLive","panel_steps_fault","",false)')
                         if n: p.L('r.Undo_DoUndo2(0)');wait(lambda:p.undo()=='base',2);k.seen()
                         if p.text()!=t0: bad.append((e,'Undo does not give it back'));ready()
             T.check(f'{tried} other entries: no error, one step at most, Undo gives all back',not bad and tried>50,bad[:9] or tried)
         if VAR!='all':          # REAPER's own menu, with the keyboard
-            def real(go,n): r.lua('reaper.SetExtState("LogicTest","pick","REAL",false) reaper.SetExtState("LogicTest","menu","",false)');go();wait(lambda:"'menu'" in str(r.windows()),2);time.sleep(.2);[k.press('down',seen=False) for _ in range(n)];k.press('enter',seen=False);time.sleep(.3);k.seen()
+            def real(go,n): r.lua('reaper.SetExtState("ReaPertinoTest","pick","REAL",false) reaper.SetExtState("ReaPertinoTest","menu","",false)');go();wait(lambda:"'menu'" in str(r.windows()),2);time.sleep(.2);[k.press('down',seen=False) for _ in range(n)];k.press('enter',seen=False);time.sleep(.3);k.seen()
             ready(False);m=[e for e,_,_ in menu(MODE)];real(MODE,m.index('Reverse')+1);T.until('the real menu: Reverse is Reverse',lambda:'mode=rev' in p.text().split('|')[1],p.text)
             ready();real(STEP,1);T.until('the real menu of a step: Turn Off',lambda:p.on(1)==[1,2],p.text)
         T.check('no error',not errors_of(r) and p.shown(),errors_of(r))
@@ -692,7 +692,7 @@ def big(T):
         # painting: how often REAPER goes round meanwhile, and the longest work of one round
         k.click(X0+549,Y0+22);time.sleep(1);p.L('_n,_w,_run=0,0,true local a=os.clock() local function f() local b=os.clock() _n=_n+1 _w=math.max(_w,b-a) a=b if _run then r.defer(f) end end r.defer(f)');w=(1358-60)/64;x=X0+319+w*2.5;y=Y0+73+13;u=p.undo();k.move(x,y);time.sleep(.2);p.L('_n,_w=0,0');k.button(1,1);t=time.time()
         for i in range(60): k.move(x,y+i//2-10);time.sleep(.03)
-        t=time.time()-t;a=p.L('return _n.." ".._w*1000').split();k.button(1,0);time.sleep(1.2);b=p.L('_run=false return _n.." ".._w*1000').split();T.check(f'dragging a value: {float(a[0])/t:.0f} rounds a second, at most {float(a[1]):.0f} ms of work in one',float(a[1])<90 and float(a[0])/t>8,(a,t));T.check(f'the end of the stroke in 64 bars: {float(b[1]):.0f} ms',float(b[1])<650 and p.undo()=='Logic: Velocity',(b,p.undo()))
+        t=time.time()-t;a=p.L('return _n.." ".._w*1000').split();k.button(1,0);time.sleep(1.2);b=p.L('_run=false return _n.." ".._w*1000').split();T.check(f'dragging a value: {float(a[0])/t:.0f} rounds a second, at most {float(a[1]):.0f} ms of work in one',float(a[1])<90 and float(a[0])/t>8,(a,t));T.check(f'the end of the stroke in 64 bars: {float(b[1]):.0f} ms',float(b[1])<650 and p.undo()=='ReaPertino: Velocity',(b,p.undo()))
         T.check('no error',not errors_of(r) and p.state()=='ok',errors_of(r))
 def main():
     T=Report('steps '+PART);dict(engine=engine,regions=regions,modes=modes,life=life,convert=convert,panel=panel,buttons=buttons,sound=sound,edges=edges,keys=keys,delete=delete,waits=waits,live=live,losses=losses,view=view,menus=menus,render=render,big=big)[PART](T);return T.end()

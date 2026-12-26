@@ -38,8 +38,8 @@ def look(rep):
         for t,x in(('tempo',977),('time signature',1033)):
             time.sleep(.5);im=shot(r);b=ink(im,x-22,6,x+22,18,90);T(t+': in the middle of its field',b and abs((b[0]+b[2])/2-x)<=1.6,(b,x))
         # the same at rest and after the helper wrote every state: nothing moves
-        r.lua('reaper.SetExtState("LogicKeys","lcd_divisions","1",false)');T('Show Divisions',wait(lambda:params(r)['lgShortPosition']=='2'));time.sleep(.5);im=shot(r);b=ink(im,835,5,972,34,90);T('... the hundredths are complete',b and 104<=b[2]-b[0]<=113 and b[2]<970,b)
-        r.lua('reaper.SetExtState("LogicKeys","lcd_divisions","0",false)')
+        r.lua('reaper.SetExtState("ReaPertino","lcd_divisions","1",false)');T('Show Divisions',wait(lambda:params(r)['lgShortPosition']=='2'));time.sleep(.5);im=shot(r);b=ink(im,835,5,972,34,90);T('... the hundredths are complete',b and 104<=b[2]-b[0]<=113 and b[2]<970,b)
+        r.lua('reaper.SetExtState("ReaPertino","lcd_divisions","0",false)')
         for cmd,v in((40410,3),(40412,4),(40413,5),(40414,6),(40411,1)): r.lua(f'reaper.Main_OnCommand({cmd},0)');T(f'unit {cmd}: caption',wait(lambda:params(r)['lgShortPosition']==str(v)),params(r)['lgShortPosition'])
         r.lua('reaper.Main_OnCommand(42367,0)');T('two units: wide display',wait(lambda:params(r)['lgShortPosition']=='0'));r.lua('reaper.Main_OnCommand(42366,0)');T('one unit again',wait(lambda:params(r)['lgShortPosition']=='1'))
 def click(rep):
@@ -71,8 +71,8 @@ def click(rep):
         for n in('edit','functions','view','snap','drag','tempo','key','chevron'): T(f'{n}: opens a menu',menu(n,'escape') and "'menu'" not in r.windows())
         L('reaper.SetProjectGrid(0,1/4)');wait(lambda:P('lgGrid')=='4')
         for v,g in((1/8,5),(1/16,6),(1/12,12),(1,2),(.3,16),(1/4,4)): L(f'reaper.SetProjectGrid(0,{v})');T(f'grid {v:.3f}: shown',wait(lambda:P('lgGrid')==str(g)),P('lgGrid'))
-        a=P('lgKey');menu('key','down','down','enter');T('key of the project: chosen and shown',wait(lambda:P('lgKey')!=a,4) and L('return select(2,reaper.GetProjExtState(0,"LogicKeys","key"))')==P('lgKey'),P('lgKey'))
-        L('reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSLOGIC_TIMEBASE_TIME"),0)');T('time base: TIME',wait(lambda:P('lgTimebase')=='1'));L('reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSLOGIC_TIMEBASE_BEATS"),0)');T('time base: BEATS',wait(lambda:P('lgTimebase')=='0'))
+        a=P('lgKey');menu('key','down','down','enter');T('key of the project: chosen and shown',wait(lambda:P('lgKey')!=a,4) and L('return select(2,reaper.GetProjExtState(0,"ReaPertino","key"))')==P('lgKey'),P('lgKey'))
+        L('reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_TIMEBASE_TIME"),0)');T('time base: TIME',wait(lambda:P('lgTimebase')=='1'));L('reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_TIMEBASE_BEATS"),0)');T('time base: BEATS',wait(lambda:P('lgTimebase')=='0'))
         L('reaper.Main_OnCommand(41117,0)' if tog(41117)!='1' else 'return 1');T('drag: No Overlap',wait(lambda:P('lgDrag')=='1'),P('lgDrag'));L('reaper.Main_OnCommand(41117,0)')
         # the fields of the display
         k.click(DARK['tempo'],36);time.sleep(.5);[k.press(c) for c in('9','9','enter')];T('tempo: click and type',wait(lambda:float(L('return (reaper.GetProjectTimeSignature2(0))'))==99))

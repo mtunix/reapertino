@@ -4,9 +4,9 @@
   python3 tests/coverage.py run [part of a name ...] [-j 2] [--display 160]    runs parts of run_all.py (without a name: all) and keeps what ran
   python3 tests/coverage.py report [--missing] [--files core ...]              lines per file; --missing: also each line that never ran
   python3 tests/coverage.py report --join                                      also what was measured with an earlier version of a file, for the lines that are the same today
-  python3 tests/coverage.py who logic_core.lua:157                             the parts that ran this line
+  python3 tests/coverage.py who reapertino_core.lua:157                             the parts that ran this line
 
-The project itself is never changed: a recorder (tests/tools/logic_cov.lua) goes into a copy of it, in the folder --data (default $TMPDIR/logic-coverage).
+The project itself is never changed: a recorder (tests/tools/reapertino_cov.lua) goes into a copy of it, in the folder --data (default $TMPDIR/reapertino-coverage).
 A later run adds to the earlier ones, and a part that failed runs twice, both count; what was measured with another version of a file does not count any more.
 
 Three limits: the recorder makes our panels slow, so a part that fails here is no failure of the product (run_all.py tells that), but its lines may be too few.
@@ -15,12 +15,12 @@ import argparse,concurrent.futures as F,difflib,glob,hashlib,json,os,queue,re,sh
 sys.dont_write_bytecode=True
 HERE=os.path.dirname(os.path.abspath(__file__));ROOT=os.path.dirname(HERE);sys.path[:0]=[HERE,HERE+'/tools']
 from run_all import PARTS
-START='reaper.get_action_context()';BAR='menus/logic_control_bar_state.lua'
-def default(): return os.path.join(tempfile.gettempdir(),'logic-coverage')
+START='reaper.get_action_context()';BAR='menus/reapertino_control_bar_state.lua'
+def default(): return os.path.join(tempfile.gettempdir(),'reapertino-coverage')
 def sha(p): return hashlib.sha1(open(p,'rb').read()).hexdigest()
 def sources(root=ROOT):
     """{name: path} of our Lua files"""
-    return {os.path.basename(p):p for p in sorted(glob.glob(root+'/scripts/logic_*.lua'))+[root+'/'+BAR]}
+    return {os.path.basename(p):p for p in sorted(glob.glob(root+'/scripts/reapertino_*.lua'))+[root+'/'+BAR]}
 def copy_project(dst):
     """a copy of the project to change things in"""
     if os.path.exists(dst): shutil.rmtree(dst)
@@ -31,15 +31,15 @@ def swap(path,old,new):
     open(path,'w',encoding='utf-8').write(s.replace(old,new,1))
 def recorded(dst):
     """the copy with the recorder: in the small files of the commands and what writes them, in the helper of the control bar, and in the lab, because some tests load our files themselves"""
-    copy_project(dst);call=f'dofile("{dst}/tests/tools/logic_cov.lua")';n=0
-    for p in [dst+'/keymap/build.py',*glob.glob(dst+'/scripts/logic_*.lua')]:
+    copy_project(dst);call=f'dofile("{dst}/tests/tools/reapertino_cov.lua")';n=0
+    for p in [dst+'/keymap/build.py',*glob.glob(dst+'/scripts/reapertino_*.lua')]:
         if START in open(p,encoding='utf-8').read(): swap(p,START,START+' '+call);n+=1
     if n<100: raise SystemExit(f'coverage: only {n} small command files found')
     p=dst+'/'+BAR;s=open(p,encoding='utf-8').read();open(p,'w',encoding='utf-8').write(call+' '+s)            # on the same line: the numbers stay
     swap(dst+'/lab/lab.py',"BRIDGE=r'''\n",f"BRIDGE=r'''\npcall(function() {call} end)\n");return dst
 def runnable(root,display):
     """{file: [[first, last, [lines]] per function]}"""
-    os.environ['LOGIC_TEST_DISPLAY']=str(display)
+    os.environ['REAPERTINO_TEST_DISPLAY']=str(display)
     from common import lab
     import lines
     with lab() as r:
@@ -72,8 +72,8 @@ def run_part(root,cmd,display,limit,env=(),stop=None):
     """runs one part in its own process group and its own folder for temporary files. Returns (passed, output, seconds); passed is None after the time limit.
     stop(line): True ends it at once"""
     while STOP.is_set(): time.sleep(1)
-    t=time.time();tmp=tempfile.mkdtemp(prefix='logicpart-');late=[]
-    p=subprocess.Popen([sys.executable,'-B','-u',*cmd.split()],cwd=root+'/tests',stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',start_new_session=True,env=dict(os.environ,TMPDIR=tmp,LOGIC_TEST_DISPLAY=str(display),**dict(env)))
+    t=time.time();tmp=tempfile.mkdtemp(prefix='reapertinopart-');late=[]
+    p=subprocess.Popen([sys.executable,'-B','-u',*cmd.split()],cwd=root+'/tests',stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',start_new_session=True,env=dict(os.environ,TMPDIR=tmp,REAPERTINO_TEST_DISPLAY=str(display),**dict(env)))
     RUNNING[p]=tmp,display
     def end(why):
         if why: late.append(why)
@@ -94,7 +94,7 @@ def run_part(root,cmd,display,limit,env=(),stop=None):
         if ending: ending.join()
         tidy(tmp,display);RUNNING.pop(p,None)
     return None if late else p.returncode==0 and not ending,''.join(out),time.time()-t
-def recorder(): return sha(HERE+'/tools/logic_cov.lua')
+def recorder(): return sha(HERE+'/tools/reapertino_cov.lua')
 def last_line(out): return ([l for l in out.strip().split('\n') if ' ok, ' in l][-1:] or out.strip().split('\n')[-1:] or [''])[0]
 def slug(n): return re.sub(r'\W+','_',n)
 def run(a):
@@ -106,12 +106,12 @@ def run(a):
     slots=queue.Queue();[slots.put(i) for i in range(a.j)];bad=[]
     def one(part):
         name,cmd=part;hits=f'{data}/hits/{slug(name)}';shutil.rmtree(hits,ignore_errors=True);os.makedirs(hits);s=slots.get()
-        try: ok,out,sec=run_part(copy,cmd,a.display+10*s,a.limit,{'LOGIC_COV_DIR':hits}.items())
+        try: ok,out,sec=run_part(copy,cmd,a.display+10*s,a.limit,{'REAPERTINO_COV_DIR':hits}.items())
         finally: slots.put(s)
         got={}
         for f in os.listdir(hits):
             for l in open(hits+'/'+f,errors='replace'):
-                m=re.fullmatch(r'(logic_\w+\.lua):(\d+\+?)\n',l)
+                m=re.fullmatch(r'(reapertino_\w+\.lua):(\d+\+?)\n',l)
                 if m and m[1] in now: got.setdefault(m[1],set()).add(-int(m[2][:-1]) if m[2][-1]=='+' else int(m[2]))
         shutil.rmtree(hits);out_file=f'{data}/parts/{slug(name)}.json'
         if os.path.exists(out_file):                         # an earlier try that was not whole, or this one: both count together, as long as the files are the same
@@ -161,7 +161,7 @@ def load(data,join=False):
     return fn,who,parts
 def report(a):
     fn,who,parts=load(a.data,a.join);print(f'{len(parts)} parts'+(', not whole: '+', '.join(n for n,d in parts.items() if not d['passed']) if not all(d['passed'] for d in parts.values()) else ''))
-    lines=lambda f:{x for q in fn[f] for x in q[2]};small=[f for f in fn if len(lines(f))<=4 and f!='logic_menus.lua'];ran=[f for f in small if who.get(f)]
+    lines=lambda f:{x for q in fn[f] for x in q[2]};small=[f for f in fn if len(lines(f))<=4 and f!='reapertino_menus.lua'];ran=[f for f in small if who.get(f)]
     print(f'small files of the commands: {len(ran)} of {len(small)} ran. Never: {" ".join(f[6:-4] for f in small if f not in ran) or "none"}');tot=hit=0
     for f in fn:
         if f in small or a.files and not any(x in f for x in a.files): continue

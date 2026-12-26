@@ -6,7 +6,7 @@
 
 After each command these rules must hold (the names stand in the messages and in the lists below):
   error      no error, no window that does not belong to the command, it ends
-  step       at most one undo step, and its name starts with "Logic: "
+  step       at most one undo step, and its name starts with "ReaPertino: "
   undo       one Undo gives back the project and the level of every track, Redo gives the changed project again
   redo       a command that changed nothing in the project leaves Undo and Redo alone
   rest       it leaves no change behind that the next command would take into its own step
@@ -26,9 +26,9 @@ paste, are prepared (PREP). What a command creates is not judged here: test_resu
 import argparse,collections,json,re,tempfile
 from project import *
 from project import KIT,SNAP
-CORE=open(ROOT+'/scripts/logic_core.lua').read()
+CORE=open(ROOT+'/scripts/reapertino_core.lua').read()
 def commands():
-    """[(name, call, title, part)]: the part is the section of logic_core.lua that holds the function"""
+    """[(name, call, title, part)]: the part is the section of reapertino_core.lua that holds the function"""
     where={};part=''
     for l in CORE.split('\n'):
         m=re.match(r'-- (\w[\w ,]*)[ :-].*-{20,}$',l)
@@ -41,7 +41,7 @@ def commands():
         n,c,t=l.rstrip('\n').split('\t')[:3];o.append((n,c,t,where[re.match(r'\w+',c)[0]]))
     return o
 COMMANDS=commands()
-IN_EDITOR=[n.lower() for n in re.findall(r'^SCR 4 32060 RSLOGIC_(\S+)_MIDI ',B.keymap_text('dark13'),re.M)]
+IN_EDITOR=[n.lower() for n in re.findall(r'^SCR 4 32060 RSREAPERTINO_(\S+)_MIDI ',B.keymap_text('dark13'),re.M)]
 # states with the piano roll open: base state of project.py, and the Lua that goes on from there
 NOTES={
 'notes-none':('one','ed() msel()'),
@@ -65,7 +65,7 @@ function more()
   return table.concat(o,"\n")
 end
 function togs() local o={} for i,id in ipairs(IDS) do o[i]=r.GetToggleCommandStateEx(0,id) end return table.concat(o," ") end
-function exts() local o,i={},0 while true do local ok,k,v=r.EnumProjExtState(0,"LogicKeys",i) if not ok then break end o[#o+1]=k.."="..v i=i+1 end
+function exts() local o,i={},0 while true do local ok,k,v=r.EnumProjExtState(0,"ReaPertino",i) if not ok then break end o[#o+1]=k.."="..v i=i+1 end
   o[#o+1]="render "..r.GetSetProjectInfo(0,"RENDER_SETTINGS",0,false).." "..select(2,r.GetSetProjectInfo_String(0,"RENDER_PATTERN","",false)) o[#o+1]="grid "..table.concat({r.GetSetProjectGrid(0,false)}," ") return table.concat(o,"\n") end
 function keys_at() local h=r.BR_Win32_GetFocus() local w=h while w do if w==r.GetMainHwnd() then return "main window"..(r.GetCursorContext2(true)==2 and ", automation line" or "") end h=w w=r.BR_Win32_GetParent(w) end return h and 'window "'..select(2,r.BR_Win32_GetWindowText(h))..'"' or "nowhere" end
 function now() local t=r.time_precise() local ed=r.MIDIEditor_GetActive() local o=table.concat({snap(),more(),togs(),exts(),ed and "open" or "closed",keys_at()},"\1") local p=r.GetPlayPosition() local e=r.time_precise() return o.."\1"..p.." "..e.." "..(e-t)*1000 end
@@ -79,7 +79,7 @@ function back() clean() if r.GetPlayState()>0 then r.OnStopButton() end
   r.GetSet_LoopTimeRange2(0,true,true,KEEP.l[1],KEEP.l[2],false) r.GetSetRepeatEx(0,KEEP.r) r.GetSet_LoopTimeRange2(0,true,false,KEEP.a,KEEP.b,false) r.SetEditCurPos2(0,KEEP.c,false,false) r.GetSet_ArrangeView2(0,true,0,0,KEEP.v,KEEP.w) r.SetCursorContext(1,nil) r.UpdateArrange() probe() end
 -- a change that no step holds: the next command would take it into its own step. Then an empty step is not empty
 function rest() local a=r.Undo_CanUndo2(0) r.Undo_BeginBlock2(0) r.Undo_EndBlock2(0,"rest",-1) return r.Undo_CanUndo2(0)=="rest" and a~="rest" end
-function clean() for _,k in ipairs{"zoom","zoomed","nudge","solo","midizoom","midi_draw","waveform_zoom","lcd_divisions"} do r.DeleteExtState("LogicKeys",k,true) end for _,k in ipairs{"DeleteTracks","Armed","Mouse","LibrarySearch","LibrarySounds"} do r.DeleteExtState("LogicTheme",k,false) end end
+function clean() for _,k in ipairs{"zoom","zoomed","nudge","solo","midizoom","midi_draw","waveform_zoom","lcd_divisions"} do r.DeleteExtState("ReaPertino",k,true) end for _,k in ipairs{"DeleteTracks","Armed","Mouse","LibrarySearch","LibrarySounds"} do r.DeleteExtState("ReaPertinoLive",k,false) end end
 -- a step that was undone: a command that must not touch the steps has to leave this Redo. "before" first takes in what the preparation changed without a step (a marquee set by a script)
 function probe() r.Undo_OnStateChangeEx("before",-1,-1) r.Undo_BeginBlock2(0) r.AddProjectMarker2(0,false,99,0,"probe",77,0) r.Undo_EndBlock2(0,"probe",8) r.Undo_DoUndo2(0) end
 '''
@@ -97,7 +97,7 @@ LATE=('inspector','library','library_search','loops','new_inst','new_tracks','li
 LONG=LATE+('join','flatten_merge','freeze_on','freeze_off')          # three times the limit: a panel reads its files first, REAPER writes an audio file
 CLEAN={'autopunch':'r.Main_OnCommand(40252,0)','replace':'r.Main_OnCommand(40252,0) if ts(41186)==1 then r.Main_OnCommand(41330,0) end',
  'marker_list':'if ts(40326)==1 then r.Main_OnCommand(40326,0) end','project_bay':'if ts(41157)==1 then r.Main_OnCommand(41157,0) end',
- 'inspector':'run"INSPECTOR"','library':'run"LIBRARY"','library_search':'run"LIBRARY"','loops':'run"LIBRARY"',**dict.fromkeys(('new_inst','new_tracks'),'if r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_LIBRARY"))==1 then run"LIBRARY" end'),
+ 'inspector':'run"INSPECTOR"','library':'run"LIBRARY"','library_search':'run"LIBRARY"','loops':'run"LIBRARY"',**dict.fromkeys(('new_inst','new_tracks'),'if r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"))==1 then run"LIBRARY" end'),
  'tool_next':'run"TOOL_POINTER"','tool_prev':'run"TOOL_POINTER"','setup_undo':'run"SETUP"','mouse_undo':'run"MOUSE"','waveform_zoom':'r.SNM_SetDoubleConfigVar("projpeaksgain",1)','timebase_beats':'r.SNM_SetIntConfigVar("itemtimelock",ITL)','timebase_time':'r.SNM_SetIntConfigVar("itemtimelock",ITL)'}
 CLEAN['smart']='run"SMART"'
 CLEAN.update(dict.fromkeys(('steps',),'run"STEPS"'))
@@ -169,7 +169,7 @@ class Sweep:
             elif x!='LANEREC -1 -1 -1 0' and not x.startswith(('KEYSNAP ','TRACKSEL ')): o.append(re.sub(r'\d+\.\d{10,}',lambda m:f'{float(m[0]):.10f}',x))
         return o
     def parts(s,t):
-        """a snapshot. The cycle is a part of its own: like a selection it is no undo step (undomask 0, see SETTINGS in logic_core.lua)"""
+        """a snapshot. The cycle is a part of its own: like a selection it is no undo step (undomask 0, see SETTINGS in reapertino_core.lua)"""
         o=dict(zip(KEYS_OF,t.split('\1')));l=o['project'].split('\n');o['cycle']=l.pop();o['project']='\n'.join(s.same_text(l));return o
     def ready(s,state,prep):
         """the project in this state; opens it only when the last command left something behind"""
@@ -206,7 +206,7 @@ class Sweep:
             bad+=s.shut(seen,c,state)
         if ms is None: bad.append('does not end');ms='99999'
         x['ms']=float(ms);x['asked']=bool(seen)
-        if c in LATE and not ed: wait(lambda:s.L(f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_{"INSPECTOR" if c=="inspector" else "LISTS" if c[:5]=="lists" else "STEPS" if c=="steps" else "NEW_TRACKS" if c=="new_tracks" else "LIBRARY"}"))')=='1',4)
+        if c in LATE and not ed: wait(lambda:s.L(f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c=="inspector" else "LISTS" if c[:5]=="lists" else "STEPS" if c=="steps" else "NEW_TRACKS" if c=="new_tracks" else "LIBRARY"}"))')=='1',4)
         x['B']=B_=s.parts(s.L('return now()'));bad+=s.shut(seen,c,state)
         if B_['focus']!=A['focus']: wait(lambda:s.L('return keys_at()')==A['focus'],.6);B_['focus']=s.L('return keys_at()')          # a new window takes the keyboard for a moment
         if c.startswith('export_') and not ed:          # what counts is the state after the window was closed
@@ -229,7 +229,7 @@ class Sweep:
         x['bad']=bad;s.open=None
         return x
 RULES='error step rest undo redo locked hidden level playhead playing regions tracks marquee range notes options cycle keys time others'.split()
-SLOWER=float(os.environ.get('LOGIC_SLOWER') or 20)          # a command may take this many times as long as one look at the whole project (now(), about 9 ms), measured in the same run
+SLOWER=float(os.environ.get('REAPERTINO_SLOWER') or 20)          # a command may take this many times as long as one look at the whole project (now(), about 9 ms), measured in the same run
 class Seen:
     """a snapshot taken apart: regions and tracks by their GUID, so that a new or deleted neighbour does not disturb a comparison"""
     def __init__(s,x):
@@ -277,7 +277,7 @@ def judge(c,x,names={}):
     A,B_,U,R=x['A'],x['B'],x.get('U'),x.get('R');o=[('error',b) for b in x['bad']];a,b=A['undo'].split('|'),B_['undo'].split('|');changed=B_['project']!=A['project']
     if U:
         if changed:
-            if not b[0].startswith('Logic: '): o.append(('step',f'the step is called "{b[0]}"'))
+            if not b[0].startswith('ReaPertino: '): o.append(('step',f'the step is called "{b[0]}"'))
             if U['undo'].split('|')[0]!=a[0]: o.append(('step',f'more than one step: "{b[0]}" and "{U["undo"].split("|")[0]}"'))
             for q in('project','level'):
                 d=diff(A,U,q,4)
@@ -386,8 +386,8 @@ RIGHT=[
  ('freeze_on','options','playing','Transport: Play','the lamp of Play, see above'),
  ('freeze_off','locked','','gone','the audio file, REAPER locks it, makes way for the regions'),
  ('freeze_off','others','','gone','the audio file, see above'),
- ('hide_tracks hide_view unhide_all','redo','','makes a step "Logic: Hide tracks"','decided: Undo shows a track again that was hidden by mistake. H too: REAPER notes its change in any case, and would give it to the next command'),
- ('automation_view','redo','','makes a step "Logic: Show/hide automation"','decided: REAPER notes that a line was switched in any case, without a step of ours the next command gets "(Unknown action)"'),
+ ('hide_tracks hide_view unhide_all','redo','','makes a step "ReaPertino: Hide tracks"','decided: Undo shows a track again that was hidden by mistake. H too: REAPER notes its change in any case, and would give it to the next command'),
+ ('automation_view','redo','','makes a step "ReaPertino: Show/hide automation"','decided: REAPER notes that a line was switched in any case, without a step of ours the next command gets "(Unknown action)"'),
  ('delete_tracks','locked','','gone','the track goes with everything on it'),
  (' '.join(FROM_CYCLE),'hidden','','','a section of the song has all its tracks'),
  ('automation_read_all automation_touch_all automation_latch_all','hidden','','AUTOMODE','all tracks'),
@@ -399,7 +399,7 @@ RIGHT=[
  ('cut_section insert_silence','marquee','marquee','','the marquee stays on its content'),
  ('copy cut delete crop split_locators','regions','marquee','','with a marquee this is the selection'),
  ('track_zoom_focus track_zoom_toggle track_zoom_reset track_zoom_reset_all stack_open stack_close zoom_toggle','rest','','TRACKHEIGHT|BUSCOMP','heights belong to the track in REAPER: the same happens after dragging one with the mouse, and Undo does not bring them back'),
- (NOTE_SELECT,'redo','notes-.*','makes a step "(Logic: Select notes|MIDI editor: )','MANUAL: in the piano roll REAPER still counts selections'),
+ (NOTE_SELECT,'redo','notes-.*','makes a step "(ReaPertino: Select notes|MIDI editor: )','MANUAL: in the piano roll REAPER still counts selections'),
  (NOTE_SELECT,'notes','notes-.*','','selecting notes is what it is for'),
  ('midi_paste paste_replace midi_split_locators midi_to_playhead_next','notes','notes-.*','','the new notes, both parts or the next note are selected'),
  ('nudge_left nudge_right shuffle_left shuffle_right to_playhead to_playhead_next paste_replace','level','automation','','automation moves and is copied with its region, REAPER\'s option'),

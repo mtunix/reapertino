@@ -1,4 +1,4 @@
-# Manual
+# ReaPertino: Manual
 
 Everything in detail. For a short overview and the installation in a few steps see the [README](README.md), for the keys see [KEYS.md](KEYS.md). In this manual Command is Ctrl, Option is Alt, Control is Super.
 
@@ -6,8 +6,8 @@ Everything in detail. For a short overview and the installation in a few steps s
 
 First build it, because the finished theme is not part of this repository. You need Python 3.11 or newer and Pillow (`sudo apt install python3-pil`). This takes about 2 minutes.
 
-       git clone https://github.com/mtunix/reaper-logic-theme.git
-       cd reaper-logic-theme
+       git clone https://github.com/mtunix/reapertino.git
+       cd reapertino
        python3 build.py
 
 Then install it:
@@ -32,14 +32,16 @@ The first installation is Classic. For the Logic 13 look and keys add `--variant
 | `--no-startup` | nothing is added to `Scripts/__startup.lua`. The control bar buttons then never light up, and track icons only appear after you use one of the icon commands. The inspector does not open with REAPER, key `I` opens it |
 | `--wait` | wait until no REAPER is running |
 
-**Undo:** close REAPER, then `python3 install.py uninstall`. REAPER looks and works as it did before the first installation (not like an older version of this theme), and changes you made since then stay. A toolbar or menu of this project that you added something to stays too, and uninstall names it, because its Logic buttons no longer work.
-Keep the folder `~/.config/REAPER/LogicPro-Backups` until you have uninstalled.
+**Undo:** close REAPER, then `python3 install.py uninstall`. REAPER looks and works as it did before the first installation (not like an older version of ReaPertino), and changes you made since then stay. A toolbar or menu of this project that you added something to stays too, and uninstall names it, because those buttons no longer work.
+Keep the folder `~/.config/REAPER/ReaPertino-Backups` until you have uninstalled.
+
+**From the time before the name:** until 26 December 2026 the project was called "Logic look and keys for REAPER". Install ReaPertino as usual: it replaces that version and takes over your settings, favourites and own shortcuts. The old folder `LogicPro-Backups` stays.
 
 ## What it changes
 
 - Theme, toolbars, menus, menu colours, keys, mouse actions, and a few settings such as region titles, track height and middle C as C3.
 - One marked block at the top of `Scripts/__startup.lua`. It starts the small scripts that light up the control bar buttons and show the track icons. Your own lines stay.
-- The icon pictures go to `Data/track_icons/Logic`.
+- The icon pictures go to `Data/track_icons/ReaPertino`.
 - Existing projects keep their own track height, ruler height and ruler units. Colours and the look of the regions change in all projects at once.
 - **Dockers:** docker 1 moves to the left for the inspector, docker 2 to the right for the library. Windows you keep in them move along, and the installer names them. The Media Explorer and the list of markers and regions open at the right too, unless you have put them somewhere else.
 - All meters go up to +18 dB (`vumaxvol`). In the mixer the part above 0 dB holds the peak field.
@@ -106,7 +108,7 @@ In Dark 13 it is the Browser of Logic 13, in Classic the Library of Logic 11.
 - **The three dots** hold the rest: one list instead of columns, plug-in names, sorting, more sound folders (Add Location...), and a list of the views at the side.
 - Tracks with audio regions refuse sounds, because an instrument would silence the audio. Right-click the sound and choose New Track with Patch. Frozen tracks refuse sounds and effects.
 - Decent Sampler presets with key switches ("KS") are left out, they crash the plug-in.
-- Favourites and folders are in `~/.config/REAPER/Data/LogicLibrary`. They stay after an uninstall.
+- Favourites and folders are in `~/.config/REAPER/Data/ReaPertino`. They stay after an uninstall.
 - **Decent Sampler can hang REAPER while rendering**, about once in 20 to 75 renders in our tests. It also happened without the Library changing sounds. Save before you render.
 
 ## Loops
@@ -136,7 +138,7 @@ The most important knobs of the selected track without opening a plug-in: `Y` (`
 - **Prepared controls** for Surge XT, Diva, Hive, Dexed, Vital, Odin2, TAL-U-No-LX, Six Sines, Surge XT Effects, the Dragonfly reverbs, CHOWTapeModel and REAPER's own plug-ins. Decent Sampler and sfizz show the knobs of the sound that is loaded. Every other plug-in gets a choice by the names of its parameters, marked `Automatic`.
 - **Turn:** drag up and down, with Shift or Ctrl in small steps, or use the mouse wheel. Double-click to type a value, Alt-click for the default. One drag is one undo step. A dim knob is not heard now, because another setting is off: its help text says which one.
 - **Your own knobs:** right-click a control, or open the inspector with the button at the left. `Learn`: click a control, then move a knob in the window of the plug-in; the bar above says what to do next, `Done` ends it. The name of a mapping opens the list of all parameters. One control can turn up to 8 parameters, each with its own range or turned round. This is kept with the plug-in in the project, also when it moves to another place or track, or the track is duplicated.
-- **For all projects:** click the name of the plug-in and choose `Save as Standard`. The files are in `~/.config/REAPER/Data/LogicSmartControls` and stay after an uninstall.
+- **For all projects:** click the name of the plug-in and choose `Save as Standard`. The files are in `~/.config/REAPER/Data/ReaPertinoSmartControls` and stay after an uninstall.
 - **Compare** switches between the sound before you turned the first knob here and the sound with your changes.
 - **EQ** shows ReaEQ as a curve. Drag the points; the wheel over a point changes its width. Right-click a point to turn its band on or off. With several ReaEQs on a strip, the button beside `EQ` chooses one.
 - **Automation:** in Touch or Latch a drag is written while the project plays. In Read and Trim a line decides, so its knob does not turn. A small sign beside the value marks a control with an automation line, right-click shows or hides the line.
@@ -215,7 +217,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 - The pictures are only displayed. Nothing is written into your projects unless you choose an icon yourself.
 - **Choose one:** Functions > Assign Track Icon... **Back to automatic:** Functions > Track Icon by Name. **Switch all off or on:** View > Track Icons by Name.
 - In the mixer they appear above the pan knob when it is about 450 pixels high or more, see Mixer.
-- The words are in `scripts/logic_track_names.lua`. Install again after changing them.
+- The words are in `scripts/reapertino_track_names.lua`. Install again after changing them.
 
 ## Good to know
 
@@ -282,12 +284,12 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 | `build.py` | builds all of it, into `dist/` |
 | `theme/` | the look. `palettes/*.toml` holds the colours. `python3 theme/build.py` builds both versions (1 to 2 minutes) |
 | `keymap/` | `mapping.tsv` holds the keys. `python3 keymap/build.py` builds the key maps and KEYS.md |
-| `scripts/` | Logic commands that REAPER lacks |
+| `scripts/` | commands from Logic that REAPER lacks |
 | `menus/`, `swell/` | toolbars, icons, menu colours |
-| `panels/` | pictures for the inspector and library, `python3 panels/build.py`. The panels themselves are `scripts/logic_panel_*.lua` |
+| `panels/` | pictures for the inspector and library, `python3 panels/build.py`. The panels themselves are `scripts/reapertino_panel_*.lua` |
 | `trackicons/` | draws the track icons. `python3 trackicons/build.py`, then build the theme |
 | `ci/`, `.github/` | the tests at GitHub, after each push: all of `tests/` on Linux, a short one on macOS and Windows. They fetch REAPER and SWS from their makers |
-| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 215 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
+| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 216 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
 | `docs/development/` | background, and the plan for the tests |
 
 After a change: build, close REAPER, install again.

@@ -38,12 +38,12 @@ MAIN=[
 ('a','tsel(5)','env(5,"Volume")~=nil and vis(env(5,"Volume"))','1'),('a','','env(5,"Volume") and vis(env(5,"Volume")) or "0"','0'),
 ('cmd+right','Z=r.GetHZoomLevel()','r.GetHZoomLevel()>Z',True),('cmd+left','','math.abs(r.GetHZoomLevel()-Z)<Z*.05',True),
 ('cmd+down','Z=tcp()','tcp()>Z',True),('cmd+up','','tcp()<=Z+4',True),
-('ctrl+alt+shift+cmd+1','','select(2,r.GetProjExtState(0,"LogicKeys","zoom1"))~=""',True),
+('ctrl+alt+shift+cmd+1','','select(2,r.GetProjExtState(0,"ReaPertino","zoom1"))~=""',True),
 ('alt+up','sel(I(3,1))','r.GetMediaItemTakeInfo_Value(r.GetActiveTake(I(3,1)),"D_PITCH")',1),('shift+cmd+d','tsel(8,9) N=r.CountTracks(0)','r.CountTracks(0)-N',1),('shift+cmd+u','','r.CountTracks(0)-N',0),
 ('alt+quote','r.SetEditCurPos(5.1,false,false)','select(2,r.CountProjectMarkers(0))',2),('ctrl+kp:1','r.AddProjectMarker2(0,false,12,0,"",11,0)','cur()',12),('backquote','X=ts(40036)','ts(40036)~=X',True),('kp:slash','X=ts(41186)','ts(41186)~=X',True),
 ('ctrl+alt+cmd+p','','ts(40076)',1),('ctrl+alt+cmd+p','','ts(40076)',0),
 ('cmd+g','X=ts(1157)','ts(1157)==1-X',True),('ctrl+h','tsel(2)','tv(2,"B_SHOWINTCP")',0),
-('d','','ts(r.NamedCommandLookup("_RSLOGIC_LISTS"))',1),('d','','ts(r.NamedCommandLookup("_RSLOGIC_LISTS"))',0),('p','sel(I(1,1))','r.MIDIEditor_GetActive()~=nil',True),
+('d','','ts(r.NamedCommandLookup("_RSREAPERTINO_LISTS"))',1),('d','','ts(r.NamedCommandLookup("_RSREAPERTINO_LISTS"))',0),('p','sel(I(1,1))','r.MIDIEditor_GetActive()~=nil',True),
 ]
 MIDI=[
 ('right','msel(0)','nsel()','1'),('shift+right','','nsel()','1 2'),
@@ -63,7 +63,7 @@ MIDI=[
 ('u','msel(1)','table.concat({loc()}," ")','14.0 16.0'),('cmd+u','msel(1)','math.abs(select(1,loc())-(14+1152/960*.5))<.001',True),
 ('p','','r.MIDIEditor_GetActive()',None),
 ]
-DARK=[('b','','r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_LIBRARY"))',1),('b','','r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_LIBRARY"))',0),('ctrl+alt+l','sel(I(3,1))','its(3)','6+8 14+6 22+6'),('i','','r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_INSPECTOR"))',1),('i','','r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_INSPECTOR"))',0),('m','','tv(3,"B_MUTE")',1)]
+DARK=[('b','','r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"))',1),('b','','r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"))',0),('ctrl+alt+l','sel(I(3,1))','its(3)','6+8 14+6 22+6'),('i','','r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_INSPECTOR"))',1),('i','','r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_INSPECTOR"))',0),('m','','tv(3,"B_MUTE")',1)]
 def run(rep,name,verbose):
     rows={'main':MAIN,'midi':MIDI,'docked':MIDI,'dark13':DARK}[name]
     with lab({'main':0,'midi':1,'docked':2,'dark13':3}[name],files=files('dark13' if name=='dark13' else 'classic'),ini={'undomaxmem':256},sws=name=='dark13') as r:
@@ -265,7 +265,7 @@ def flow(rep):
         k.click(500,276);p('cmd+d');time.sleep(.5);p('shift+enter');time.sleep(.5);[p(x) for x in'new'];p('enter');T('Rename after duplicating takes the duplicate',name(3)+'..","..'+name(4),'Chill Vocal Sequences,new')
         p('cmd+backspace');T('Delete Track selects the neighbour','r.CountTracks(0).." "..trk()','12 4')
         p('shift+cmd+d');T('a new stack has a name and is selected','trk().." "..'+name(4),'4 Stack 1');T('... and monitors nothing','tv(4,"I_RECMON")','0.0');p('cmd+z');time.sleep(.4)
-        L('r.SetExtState("LogicTheme","Tip",tostring(r.time_precise()),false)');T('the helper takes a hint away after three seconds','r.GetExtState("LogicTheme","Tip")','',8)
+        L('r.SetExtState("ReaPertinoLive","Tip",tostring(r.time_precise()),false)');T('the helper takes a hint away after three seconds','r.GetExtState("ReaPertinoLive","Tip")','',8)
         T('no mouse text under the track list','select(2,r.get_config_var_string("help"))','65536')
         L('while r.CountTrackMediaItems(T(5))>1 do local x=I(5,1) if P(x)==10 then x=I(5,2) end r.DeleteTrackMediaItem(T(5),x) end r.UpdateArrange()');k.click(500,364);k.click(1200,376);p('delete');p('delete');T('Delete twice: only the region goes','r.CountTracks(0).." "..r.CountTrackMediaItems(T(5))','12 0')
         def menu(x,y,n):
@@ -317,7 +317,7 @@ def harm(rep):
         mk='(function() local o={} for i=0,r.CountProjectMarkers(0)-1 do local _,g,p,_,n=r.EnumProjectMarkers2(0,i) if not g then o[#o+1]=n.."@"..p end end return table.concat(o," ") end)()'
         L('for i=9,1,-1 do r.DeleteProjectMarker(0,i,false) end r.SetEditCurPos(27,false,false)')
         pick(1230,332,79);T('Create Empty MIDI Region, picked with the mouse','its(4)','10+2')
-        L('r.SetExtState("LogicTheme","Mouse","1230 332",false) r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_REGION_HERE"),0)');T('... not on top of a region','its(4)','10+2')
+        L('r.SetExtState("ReaPertinoLive","Mouse","1230 332",false) r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_REGION_HERE"),0)');T('... not on top of a region','its(4)','10+2')
         pick(618+edges(r)[1],157,209);T('Create Marker, picked with the mouse',mk,'@12.0');L('for i=9,1,-1 do r.DeleteProjectMarker(0,i,false) end r.AddProjectMarker2(0,false,8,0,"A",1,0) r.AddProjectMarker2(0,false,20,0,"B",1,0)')
         pick(1700,157,266,-64);T('Delete Marker: two with the same number',mk,'A@8.0')
         k.click(500,276);k.press('cmd+backspace',1.2);T('Ctrl+Backspace held: one track','r.CountTracks(0)','11');p('cmd+z');T('... one undo step','r.CountTracks(0)','12')
@@ -384,7 +384,7 @@ def logic(rep):
         p('alt+slash');time.sleep(.6);word('1');T('Alt+/ asks for the number of the marker','cur()','8.0')
         src='math.floor(r.GetSetProjectInfo(0,"RENDER_SETTINGS",0,false))..(select(2,r.GetSetProjectInfo_String(0,"RENDER_PATTERN","",false)))';L('r.GetSetProjectInfo(0,"RENDER_SETTINGS",32,true) r.GetSetProjectInfo_String(0,"RENDER_PATTERN","mix",true) tsel(3,5)');p('cmd+e');rep.check('Ctrl+E opens the render window',wait(lambda:'Render to File' in r.windows(),6),r.windows());time.sleep(.5);T('... for the selected tracks',src,'3$track');p('escape');T('... afterwards the source is your own again',src,'32mix')
         # the search field of the library
-        new();m='r.GetMediaTrackInfo_Value(T(3),"B_MUTE").." "..ts(r.NamedCommandLookup("_RSLOGIC_LIBRARY")).." "..r.CountMediaItems(0)';n=L('return r.CountMediaItems(0)')
+        new();m='r.GetMediaTrackInfo_Value(T(3),"B_MUTE").." "..ts(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY")).." "..r.CountMediaItems(0)';n=L('return r.CountMediaItems(0)')
         for w in('opens the library','again, with the keys in the tracks'):
             k.click(900,300);L('tsel(3)');p('cmd+f');time.sleep(2);[p(x) for x in 'mm'];p('m');p('backspace');T('Ctrl+F, '+w+': the letters go into the search',m,'0.0 1 '+n);p('escape')
         k.click(900,300);p('b');T('... and the library closes',m,'0.0 0 '+n)
@@ -425,17 +425,17 @@ def session(rep):
         k.raw('Alt_L',1);[k.raw('Down',d) for _ in range(6) for d in(1,0)];k.raw('Alt_L',0);T('Alt+Down six times without a pause: the marquee gets a track smaller each time','rs()','9:8+10');T('... and no region is transposed',pitch,was);L('rz()')
         L('r.Undo_BeginBlock() r.SetMediaTrackInfo_Value(T(1),"D_VOL",.2) r.Undo_EndBlock("vol",-1) r.Undo_DoUndo2(0) rz({3,8,10}) r.SetCursorContext(1,nil)');r.xkey('focus:REAPER v7');p('escape');T('Escape clears the marquee','rs()','');time.sleep(.4);T('... without a step, Redo stays','tostring(r.Undo_CanRedo2(0))','vol')
         # marker list and project bay leave the keyboard to the tracks
-        for ch,n,t in(('d','r.NamedCommandLookup("_RSLOGIC_LISTS")','list editors'),('o',41157,'project bay')):
+        for ch,n,t in(('d','r.NamedCommandLookup("_RSREAPERTINO_LISTS")','list editors'),('o',41157,'project bay')):
             r.xkey('focus:REAPER v7');k.click(900,640);p(ch);T(f'{ch.upper()} opens the {t}',f'ts({n})','1');time.sleep(.6);p('space');T('... Space plays',state,'1');p('space');T('... and stops',state,'0');p(ch);T(f'... {ch.upper()} closes it',f'ts({n})','0')
         # the library closes with its own key, wherever the keyboard is
-        lib='ts(r.NamedCommandLookup("_RSLOGIC_LIBRARY")).." "..r.GetExtState("LogicKeys","panel_library")'
+        lib='ts(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY")).." "..r.GetExtState("ReaPertino","panel_library")'
         for n in range(3):
             k.click(500,276);p('b');T('B opens the library',lib,'1 1');time.sleep(1.2);k.click(1690,209);time.sleep(.5);p('b');T('... after a click in its list B closes it',lib,'0 0');time.sleep(1.2);T('... and it stays closed',lib,'0 0')
         # keys that a panel hands on. A busy machine asks for Ctrl when it is up again: 1 to 26 can only come from Ctrl with a letter, but 8, 9 and 13 are Backspace, Tab and Enter
-        SENT='(function() local U=dofile(reaper.GetResourcePath().."/Scripts/Logic Pro/logic_ui.lua") local f,cap,o=reaper.CF_SendActionShortcut,gfx.mouse_cap,{} reaper.CF_SendActionShortcut=function(_,_,k,c) o[#o+1]=k..":"..c return true end for _,x in ipairs{%s} do gfx.mouse_cap=x[2] U.to_reaper(x[1]) end reaper.CF_SendActionShortcut=f gfx.mouse_cap=cap return table.concat(o," ") end)()'
+        SENT='(function() local U=dofile(reaper.GetResourcePath().."/Scripts/ReaPertino/reapertino_ui.lua") local f,cap,o=reaper.CF_SendActionShortcut,gfx.mouse_cap,{} reaper.CF_SendActionShortcut=function(_,_,k,c) o[#o+1]=k..":"..c return true end for _,x in ipairs{%s} do gfx.mouse_cap=x[2] U.to_reaper(x[1]) end reaper.CF_SendActionShortcut=f gfx.mouse_cap=cap return table.concat(o," ") end)()'
         T('Ctrl+Z, Ctrl+A and Ctrl+Y in a panel, Ctrl still down or up already: the same keys',SENT%'{26,4},{26,0},{1,4},{1,0},{25,0}','90:4 90:4 65:4 65:4 89:4');T('... Backspace, Tab, Enter and Space stay what they are',SENT%'{8,0},{9,0},{13,0},{32,0}','8:0 9:0 13:0 32:0');T('... Super with a letter is not Ctrl and Super',SENT%'{18,32},{24,32},{8,32},{18,36},{18,40}','82:32 88:32 72:32 82:36 82:40');T('... Backspace with Ctrl is not Ctrl+H, Super+I and Super+M are not Tab and Enter',SENT%'{8,4},{8,36},{8,44},{8,40},{9,32},{13,32}','8:4 8:36 8:44 72:40 73:32 77:32');T('... letters, with Shift, with Ctrl and Shift',SENT%'{122,0},{90,8},{26,12}','90:0 90:8 90:12')
         # a machine that needs long to load the files of the panel: it closed and opened again
-        slow=r.dir+'/'+SCR_DIR+'/logic_sounds.lua';text=open(slow).read();open(slow,'w').write('local t=reaper.time_precise() while reaper.time_precise()-t<1.6 do end\n'+text)
+        slow=r.dir+'/'+SCR_DIR+'/reapertino_sounds.lua';text=open(slow).read();open(slow,'w').write('local t=reaper.time_precise() while reaper.time_precise()-t<1.6 do end\n'+text)
         p('b');T('a slow machine: B opens the library',lib,'1 1',9);time.sleep(2);k.click(500,276);p('b');time.sleep(2.5);T('... B closes it, it does not come back',lib,'0 0');open(slow,'w').write(text);time.sleep(1.2)
         if L('return '+lib)!='0 0': p('b');time.sleep(1.2)
         p('b');T('the next B opens it',lib,'1 1');time.sleep(1.2);k.click(500,276);p('b');T('... and B from the tracks closes it',lib,'0 0');time.sleep(.6)

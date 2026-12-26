@@ -19,7 +19,7 @@ LOOK=r'''
 local function area(h) local ok,a,b,c,d=r.BR_Win32_GetWindowRect(h) return string.format("%d %d %d %d",a,b,c,d) end
 local function kids(h,f) local c=r.BR_Win32_GetWindow(h,5) while c do if f(c)==true then return true end c=r.BR_Win32_GetWindow(c,2) end end
 local function title(h) return select(2,r.BR_Win32_GetWindowText(h)) end
-local ids=function(n) return r.NamedCommandLookup("_RSLOGIC_"..n) end
+local ids=function(n) return r.NamedCommandLookup("_RSREAPERTINO_"..n) end
 function find(want,h) local res kids(h or r.GetMainHwnd(),function(c) if title(c)==want then res=c return true end if title(c)=="REAPER_dock" then res=find(want,c) if res then return true end end end)
   return res or not h and r.BR_Win32_FindWindowEx("0","0","",want,false,true) or nil end
 local function seen(h) return h~=nil and r.BR_Win32_IsWindowVisible(h) end
@@ -61,7 +61,7 @@ end
 function look()
   local f=r.BR_Win32_GetFocus() local h,main=f,f==nil for _=1,12 do if not h then break end if h==r.GetMainHwnd() then main=true break end h=r.BR_Win32_GetParent(h) end
   local mode=0 for i=1,r.CountTracks(0) do mode=math.max(mode,r.GetTrackAutomationMode(T(i))) end
-  local id=ids"CONTROL_BAR" return table.concat({snap(),lamps(),geo(),tostring(main)..(f and title(f) or ""),r.GetExtState("LogicTheme","Cursor")==tostring(r.GetCursorPosition()) and "1" or "0",r.GetPlayState(),mode,r.GetProjectStateChangeCount(0),r.MIDIEditor_GetActive() and 1 or 0,r.GetGlobalAutomationOverride().." "..ts(40917)},"\1")
+  local id=ids"CONTROL_BAR" return table.concat({snap(),lamps(),geo(),tostring(main)..(f and title(f) or ""),r.GetExtState("ReaPertinoLive","Cursor")==tostring(r.GetCursorPosition()) and "1" or "0",r.GetPlayState(),mode,r.GetProjectStateChangeCount(0),r.MIDIEditor_GetActive() and 1 or 0,r.GetGlobalAutomationOverride().." "..ts(40917)},"\1")
 end
 '''
 EXTRA=('lamps','geo','focus','helper','play','mode','count','editor','bypass')
@@ -305,7 +305,7 @@ class Walk:
         same=old['project']==new['project'] and hidden(old)==hidden(new)
         if not walk and not writing and not ours:
             if old['bypass']!=new['bypass']: pass          # all automation bypassed, the output in mono: stands in no text
-            elif same and re.match(r'Logic: (Show/hide automation|Cycle through used automation)\|',new['undo']) and shown(old)!=shown(new): pass          # decided: a step when a line was really switched, REAPER notes it in any case
+            elif same and re.match(r'ReaPertino: (Show/hide automation|Cycle through used automation)\|',new['undo']) and shown(old)!=shown(new): pass          # decided: a step when a line was really switched, REAPER notes it in any case
             elif same and new['undo']!=old['undo']:          # also when the locators or the view changed: they are no part of the undo history
                 notes=[x for x in diff(old,new,'select') if ' note ' in x] if '1' in(old['editor'],new['editor']) else []
                 if not notes and st[0]!='keys' and not(st[0]=='double' and st[1][0] in('head','strip','bar','row','inspector')): bad.append(('empty step',f'nothing changed, but Undo|Redo was {old["undo"]} and is {new["undo"]}'))          # a switch pressed twice did change something
@@ -358,7 +358,7 @@ class Walk:
 TOGGLES='''IDS={40364,1157,40036,41186,40078,41297,41157,40326,40041,1156,40310,40311,41117,50124,40605,40377,41589,40251,40768,40906,40271,50125,40072,41046,40145,40651,1155,40070,42618,42616,41077,40075,42323,43485,43487,40076,41819,ids"INSPECTOR",ids"LIBRARY",r.NamedCommandLookup"_S&M_SHOW_NOTES_VIEW",r.NamedCommandLookup"_SWS_AWCOUNTRECTOG"}
 function state() local o={} for i,c in ipairs(IDS) do o[i]=ts(c) end return table.concat(o," ") end
 function back(s) local i=0 for v in s:gmatch("%S+") do i=i+1 v=math.floor(tonumber(v)) if v>=0 and ts(IDS[i])>=0 and ts(IDS[i])~=v then r.Main_OnCommand(IDS[i],0) end end
-  for _,k in ipairs{"zoom","zoomed","nudge","solo"} do r.SetExtState("LogicKeys",k,"",false) end end
+  for _,k in ipairs{"zoom","zoomed","nudge","solo"} do r.SetExtState("ReaPertino",k,"",false) end end
 '''
 def draw(seed,n):
     """the steps of a random session"""
@@ -573,11 +573,11 @@ def song(s):
     S('click the first track',s.track(1),'trk()',1)
     old=s.lua('return '+COLOUR);S('the track section of the inspector, a colour',lambda:(k.click(209,209),time.sleep(.6),k.click(183,275),time.sleep(.6),k.click(18,305),time.sleep(.3)),COLOUR+'~="'+old+'"','true')
     S('... Undo','cmd+z',COLOUR,old);S('... Redo','shift+cmd+z',COLOUR+'~="'+old+'"','true');S('click the track again',s.track(1),'trk()',1)
-    icon='select(2,r.GetSetMediaTrackInfo_String(T(1),"P_EXT:logic_icon","",false))'
+    icon='select(2,r.GetSetMediaTrackInfo_String(T(1),"P_EXT:reapertino_icon","",false))'
     S('no icon, by the menu of the inspector',menu(203,308,'down','down','enter'),icon,'none');S('... the icon follows the name again',menu(203,308,'down','enter'),icon,'')
     S('the tempo in the display',display(977,33,'96'),'r.Master_GetTempo()','96.0');S('the time signature',display(1033,33,'3/4'),'table.concat({r.TimeMap_GetTimeSigAtTime(0,0)}," ",1,2)','3 4');S('... back to 4/4',display(1033,33,'4/4'),'table.concat({r.TimeMap_GetTimeSigAtTime(0,0)}," ",1,2)','4 4')
     S('... and 120',display(977,33,'120'),'r.Master_GetTempo()','120.0')
-    S('the key: D major',menu(1033,51,'down','down','down','enter'),'select(2,r.GetProjExtState(0,"LogicKeys","key"))',2,rules=False)
+    S('the key: D major',menu(1033,51,'down','down','down','enter'),'select(2,r.GetProjExtState(0,"ReaPertino","key"))',2,rules=False)
     S('K switches the click on','k','ts(40364)',1);S('... and off','k','ts(40364)',0)
     S('record on the drums',lambda:record(s,(36,38,36)),'(function() local n=select(2,r.MIDI_CountEvts(r.GetActiveTake(I(1,1)))) return n.." "..r.CountTrackMediaItems(T(1)) end)()','3 1')
     S('U: the cycle around the region, whole bars','u','table.concat({loc()}," ").." "..r.GetSetRepeat(-1)','0.0 2.0 1')

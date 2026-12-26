@@ -3,7 +3,7 @@
 Control bar, groups from the left: views, editors, transport, LCD, modes, count-in + metronome, project windows. On narrow windows the outer groups disappear.
 Below it the row that Logic has above the tracks: menus and view buttons at the left, tools in the middle, snap, drag and zoom at the right. It is part of the
 transport because only here a row can follow the width of the window and show values ("1/16 Note"); a toolbar of REAPER can do neither.
-REAPER cannot tell a theme whether an action is on. `menus/logic_control_bar_state.lua` therefore writes the states into the theme parameters
+REAPER cannot tell a theme whether an action is on. `menus/reapertino_control_bar_state.lua` therefore writes the states into the theme parameters
 of STATES and VALUES; without it these buttons work but always look switched off. Play, pause, record and cycle need no script (without it, play stays lit while paused)."""
 import math,subprocess
 from PIL import ImageFont
@@ -29,25 +29,25 @@ BASES=['BEATS','TIME']       # what happens to regions when the tempo changes. L
 GRIDS=['Grid','Bar','1/1 Note','1/2 Note','1/4 Note','1/8 Note','1/16 Note','1/32 Note','1/64 Note','1/128 Note','1/2 Triplet','1/4 Triplet','1/8 Triplet','1/16 Triplet','1/32 Triplet','Frames','Own Value']
 DRAGS=['Overlap','No Overlap','X-Fade','Shuffle','Shuffle All']
 # button: icon, action, accessibility text, theme parameter that shows its state
-VIEWS=[('library','_RSLOGIC_LIBRARY','Library: sounds, plug-ins, channel strip settings','lgLibrary'),('inspector','_RSLOGIC_INSPECTOR','Inspector: region, track and channel strips','lgInspector'),('help',40605,'Action list, key commands','lgActions'),('toolbar',41297,'Show or hide the toolbar','lgToolbar')]
+VIEWS=[('library','_RSREAPERTINO_LIBRARY','Library: sounds, plug-ins, channel strip settings','lgLibrary'),('inspector','_RSREAPERTINO_INSPECTOR','Inspector: region, track and channel strips','lgInspector'),('help',40605,'Action list, key commands','lgActions'),('toolbar',41297,'Show or hide the toolbar','lgToolbar')]
 # REAPER's own buttons show the state, but some work differently from Logic's (and from our keys): play ignores the cycle, stop jumps back, record wants an armed
 # track, rewind goes to the start. So a see-through button with our command lies on top of them
-OVER={'rew':('_RSLOGIC_REWIND','Rewind by a bar'),'fwd':('_RSLOGIC_FORWARD','Forward by a bar'),'stop':('_RSLOGIC_STOP','Stop, again: go to the start'),'play':('_RSLOGIC_PLAY_ONLY','Play'),'rec':('_RSLOGIC_RECORD','Record')}
+OVER={'rew':('_RSREAPERTINO_REWIND','Rewind by a bar'),'fwd':('_RSREAPERTINO_FORWARD','Forward by a bar'),'stop':('_RSREAPERTINO_STOP','Stop, again: go to the start'),'play':('_RSREAPERTINO_PLAY_ONLY','Play'),'rec':('_RSREAPERTINO_RECORD','Record')}
 PENCIL=('pencil',40153,'Open the MIDI editor','lgEditor')
-EDITORS=[('smart','_RSLOGIC_SMART','Smart Controls: the most important knobs of the track','lgSmart'),('mixer',40078,'Mixer','lgMixer')]
-MODE=[('replace','_RSLOGIC_REPLACE','Replace: new recordings cut away what lies under them','lgReplace'),('tuner','_RSLOGIC_TUNER','Tuner for the selected audio track','lgTuner'),('solo',40340,'Clear all solos','lgSolo')]
+EDITORS=[('smart','_RSREAPERTINO_SMART','Smart Controls: the most important knobs of the track','lgSmart'),('mixer',40078,'Mixer','lgMixer')]
+MODE=[('replace','_RSREAPERTINO_REPLACE','Replace: new recordings cut away what lies under them','lgReplace'),('tuner','_RSREAPERTINO_TUNER','Tuner for the selected audio track','lgTuner'),('solo',40340,'Clear all solos','lgSolo')]
 CLICK=[('count','_SWS_AWCOUNTRECTOG','Count-in before recording','lgCountIn'),('metro',40364,'Metronome','lgMetronome')]
-RIGHT=[('list','_RSLOGIC_LISTS','List editors: events, markers, tempo, time signatures','lgLists'),('notes','_S&M_SHOWNOTESHELP','Note pad: notes of the project','lgNotes'),('loop','_RSLOGIC_LOOPS','Loops','lgLoops'),('files','_RSLOGIC_PROJECT_BAY','Project bay','lgBay')]
+RIGHT=[('list','_RSREAPERTINO_LISTS','List editors: events, markers, tempo, time signatures','lgLists'),('notes','_S&M_SHOWNOTESHELP','Note pad: notes of the project','lgNotes'),('loop','_RSREAPERTINO_LOOPS','Loops','lgLoops'),('files','_RSREAPERTINO_PROJECT_BAY','Project bay','lgBay')]
 # the row above the tracks: icon, action, text, parameter, size of the icon
 T_VIEW=[('grid',40145,'Show the grid','lgGridLines',14),('rows',40651,'Show names on regions','lgNames',15)]
-T_AUTO=[('automation','_RSLOGIC_AUTOMATION_VIEW','Show automation of all tracks','lgAutomation',16),('crossfade',40041,'Crossfade regions that overlap','lgCrossfade',14)]
+T_AUTO=[('automation','_RSREAPERTINO_AUTOMATION_VIEW','Show automation of all tracks','lgAutomation',16),('crossfade',40041,'Crossfade regions that overlap','lgCrossfade',14)]
 T_CATCH=[('catch',40036,'Catch playhead: the view follows during playback','lgCatch',14)]
-T_TOOLS=[('pointer','_RSLOGIC_TOOL_POINTER','Pointer tool','lgPointer',13),('marquee',42616,'Marquee tool: drag in the arrange view selects','lgMarquee',12),('razor',42618,'Razor tool: drag in the arrange view marks a range','lgRazor',14)]
+T_TOOLS=[('pointer','_RSREAPERTINO_TOOL_POINTER','Pointer tool','lgPointer',13),('marquee',42616,'Marquee tool: drag in the arrange view selects','lgMarquee',12),('razor',42618,'Razor tool: drag in the arrange view marks a range','lgRazor',14)]
 T_SNAP=[('power',1157,'Snap on or off','lgSnap',14)]
-T_WAVE=[('wave','_RSLOGIC_WAVEFORM_ZOOM','Waveform zoom: show quiet audio larger','lgWave',15)]
+T_WAVE=[('wave','_RSREAPERTINO_WAVEFORM_ZOOM','Waveform zoom: show quiet audio larger','lgWave',15)]
 T_FIT=[('fitv',40110,'Tracks as low as possible, again: back',None,13),('fith',40295,'Show the whole project',None,13)]
 T_ZOOM=[('zoomv',40112,40111,'tracks'),('zoomh',1011,1012,'time')]          # arrows, zoom out, zoom in
-MENUS=[('Edit','_RSLOGIC_MENU_EDIT',53),('Functions','_RSLOGIC_MENU_FUNCTIONS',85),('View','_RSLOGIC_MENU_VIEW',58)]
+MENUS=[('Edit','_RSREAPERTINO_MENU_EDIT',53),('Functions','_RSREAPERTINO_MENU_FUNCTIONS',85),('View','_RSREAPERTINO_MENU_VIEW',58)]
 STATES=[b[3] for g in(VIEWS,[PENCIL],EDITORS,MODE,CLICK,RIGHT,T_VIEW,T_AUTO,T_CATCH,T_TOOLS,T_SNAP,T_WAVE) for b in g if b[3]]+[PAUSED,MINUS,BEAT2]
 VALUES={SHORT:len(UNITS)-1,DIGITS:6,KEY:23,BASE:1,GRID:len(GRIDS)-1,DRAG:len(DRAGS)-1}      # parameter: largest value
 
@@ -210,11 +210,11 @@ def build(c):
         for n,x in(('sep1',0),('sep2',TEMPO),('sep3',TEMPO+SIG)): e=custom(n);add(e,at(x,7,1,28));flat(e,p['lcd_line'])
         field('trans.bpm.edit',at(3,2.5,TEMPO-5,15),4);label('l_tempo','TEMPO',at(3,cy,TEMPO-5,11),1,dim)
         for i,t in enumerate(BASES): label(f'base{i}',t,f'{BASE}{{0}}=={i} {at(4,19,TEMPO-7,12)} [0]',1,p['lcd_text'])
-        add(custom('lcdtempo','','_RSLOGIC_MENU_TEMPO','Tempo: tap, time base of the project','cb_lcdfield'),at(4,17,TEMPO-7,24))
+        add(custom('lcdtempo','','_RSREAPERTINO_MENU_TEMPO','Tempo: tap, time base of the project','cb_lcdfield'),at(4,17,TEMPO-7,24))
         field('trans.curtimesig',at(TEMPO+3,6-(k.f==1),SIG-5,15),4)      # at 100% REAPER draws the time signature 1 px lower than the tempo
         for i,t in enumerate(KEYS): label(f'key{i}',t,f'{KEY}{{0}}=={i} {at(TEMPO+4,22,SIG-7,15)} [0]',4,p['lcd_text'])
-        add(custom('lcdkey','','_RSLOGIC_LCD_KEY','Key of the project','cb_lcdfield'),at(TEMPO+4,20,SIG-7,18))
-        add(custom('lcdmenu','','_RSLOGIC_MENU_LCD','What the display shows, big clock, project settings','cb_chevron'),at(TEMPO+SIG,0,CHEV,LCD_H))
+        add(custom('lcdkey','','_RSREAPERTINO_LCD_KEY','Key of the project','cb_lcdfield'),at(TEMPO+4,20,SIG-7,18))
+        add(custom('lcdmenu','','_RSREAPERTINO_MENU_LCD','What the display shows, big clock, project settings','cb_chevron'),at(TEMPO+SIG,0,CHEV,LCD_H))
         # right of the LCD
         rl=lambda x0:(lambda dx,w:f'+ [lx{{0}}] + [lw{{0}}] [{k(x0+dx)} {k(GY)} {k(w)} {k(GH)}]')
         group('mode',MODE,rl(LG),ALL)
@@ -250,11 +250,11 @@ def build(c):
         y=-sum(WR);text('l_snap','Snap:',R_(y,30),0,(168,168,168));part('snap',T_SNAP,lambda dx,w,y=y+32:R_(y+dx,w));y+=32+26+3
         add(custom('tg_grid','',0,'','cb_t_group'),R_(y,114))
         for i,t in enumerate(GRIDS): text(f'grid{i}',t,f'{GRID}{{0}}=={i} {R_(y,114)} [0]')
-        add(custom('m_snap','','_RSLOGIC_MENU_SNAP','Snap value','cb_m_snap'),R_(y,114))
+        add(custom('m_snap','','_RSREAPERTINO_MENU_SNAP','Snap value','cb_m_snap'),R_(y,114))
         y=-sum(WR)+WR[0]+10;more=cond(NOTOOLS);text('l_drag','Drag:',f'{more} {R_(y,30)} [0]',0,(168,168,168));y+=30
         add(custom('tg_drag','',0,'','cb_t_group'),f'{more} {R_(y,92)} [0]')
         for i,t in enumerate(DRAGS): text(f'drag{i}',t,f'{DRAG}{{0}}=={i} {more} {R_(y,92)} [0] [0]')
-        add(custom('m_drag','','_RSLOGIC_MENU_DRAG','What happens when regions overlap','cb_m_drag'),f'{more} {R_(y,92)} [0]')
+        add(custom('m_drag','','_RSREAPERTINO_MENU_DRAG','What happens when regions overlap','cb_m_drag'),f'{more} {R_(y,92)} [0]')
         y+=92+8;part('wave',T_WAVE,lambda dx,w,y=y:R_(y+dx,w),more);y+=TW(T_WAVE)+8;part('fit',T_FIT,lambda dx,w,y=y:R_(y+dx,w),more)
         zoom=cond(ALLR);Z_=lambda x,w:f'{zoom} + [w] [{k(-RX-2*ZW+x)} {k(TY)} {k(w)} {k(TH)}] [0]';add(custom('tg_zoom','',0,'','cb_t_well'),Z_(0,2*ZW))
         for i,(n,out,into,what) in enumerate(T_ZOOM):

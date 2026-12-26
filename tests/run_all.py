@@ -6,7 +6,7 @@
 Uses the displays N to N+9 for the first and N+10 to N+19 for the second REAPER (default 160 to 179), your own display and REAPER stay untouched."""
 import argparse,concurrent.futures as F,os,queue,subprocess,sys,time
 HERE=os.path.dirname(os.path.abspath(__file__))
-PARTS=[('mapping','check_mapping.py'),('theme files','test_theme.py'),('tools','test_tools.py'),('panels','test_panels.py'),('menus files','check_menus.py files'),('menus lab','check_menus.py lab'),('installer files','test_install.py files'),('installer systems','test_install.py systems'),('installer lab','test_install.py lab'),('installer trouble','test_install.py trouble'),('installer upgrade','test_install.py upgrade'),('installer again','test_install.py again'),('installer menu bar','test_install.py menubar'),('installer startup','test_install.py startup'),
+PARTS=[('mapping','check_mapping.py'),('theme files','test_theme.py'),('tools','test_tools.py'),('panels','test_panels.py'),('menus files','check_menus.py files'),('menus lab','check_menus.py lab'),('installer files','test_install.py files'),('installer systems','test_install.py systems'),('installer lab','test_install.py lab'),('installer trouble','test_install.py trouble'),('installer upgrade','test_install.py upgrade'),('installer new name','test_install.py named'),('installer again','test_install.py again'),('installer menu bar','test_install.py menubar'),('installer startup','test_install.py startup'),
  *((f'inspector {n}',f'test_inspector.py {n}') for n in('start','mouse','slots','odd','quantize','values','pieces','settings','parts','look','look classic')),
  *((f'freeze {n}',f'test_freeze.py {n}') for n in('act','look','look classic')),
  *((f'new tracks {n}',f'test_newtracks.py {n}') for n in('engine','load','meanwhile','busy','sounds','library','window','modal','handover','look','look classic','wm','bare')),
@@ -27,7 +27,7 @@ def main():
     def run(part):
         n,cmd=part;s=slots.get();t=time.time()
         try:
-            try: r=subprocess.run([sys.executable,'-B',*cmd.split()],cwd=HERE,capture_output=True,text=True,timeout=900,env=dict(os.environ,LOGIC_TEST_DISPLAY=str(a.display+10*s)));ok,out=r.returncode==0,r.stdout+r.stderr
+            try: r=subprocess.run([sys.executable,'-B',*cmd.split()],cwd=HERE,capture_output=True,text=True,timeout=900,env=dict(os.environ,REAPERTINO_TEST_DISPLAY=str(a.display+10*s)));ok,out=r.returncode==0,r.stdout+r.stderr
             except subprocess.TimeoutExpired as e: ok,out=False,'took longer than 900 s\n'+(e.stdout or b'').decode()
         finally: slots.put(s)
         last=[l for l in out.strip().split('\n') if ' ok, ' in l][-1:] or out.strip().split('\n')[-1:]

@@ -99,12 +99,12 @@ def images(c):
                 p=lambda r,b=0:(x+r*math.sin(math.radians(a+b)),y-r*math.cos(math.radians(a+b)))
                 v,z=p(4);d.line([(x,y),p(6.5)],g,1);[d.line([(v,z),(v+1.8*math.sin(math.radians(a+b)),z-1.8*math.cos(math.radians(a+b)))],g,.7) for b in(-60,60)]
         return f
-    for n in(0,1): c.img('logic_freeze'+'_on'*n+'.png',18,BH,flake(n))      # one state: pictures without an action
-    c.states('logic_freeze_do.png',18,BH,lambda d,u,i:i and d.rect(0,0,18,BH,(255,255,255,26) if i==1 else (0,0,0,60),r=4))      # only shows the mouse
+    for n in(0,1): c.img('reapertino_freeze'+'_on'*n+'.png',18,BH,flake(n))      # one state: pictures without an action
+    c.states('reapertino_freeze_do.png',18,BH,lambda d,u,i:i and d.rect(0,0,18,BH,(255,255,255,26) if i==1 else (0,0,0,60),r=4))      # only shows the mouse
     buttons(c,'track_phase_norm',18,BH,phase(0));buttons(c,'track_phase_inv',18,BH,phase(1))
     key(c,'track_mono','Mono',34,BH,'lr',p['accent'],W,9.5);key(c,'track_stereo','Mono',34,BH,'lr',size=9.5)
     # volume pill: groove, transparent slider background, round thumb
-    c.img('logic_pill.png',24,BH,lambda d,u:d.rect(0,0,24,BH,L['well'],r=BH/2),(10,8,10,8))
+    c.img('reapertino_pill.png',24,BH,lambda d,u:d.rect(0,0,24,BH,L['well'],r=BH/2),(10,8,10,8))
     c.img('tcp_volbg.png',24,BH,lambda d,u:None)
     c.img('tcp_volthumb.png',T,BH,lambda d,u:cap(c,d,u))
     # meter: strip of 8 bands (unlit, lit | unlit, lit second colour | record armed | clipped), drawn along the pill
@@ -139,16 +139,16 @@ def images(c):
             if kind=='last':d.poly([(6,7.5),(12,7.5),(9,11.5)],p['header']+(255,))
         return f
     for n,q in(('off',''),('on','on'),('last','last')):c.states(f'track_folder_{n}.png',18,16,role(q))
-    for n,q in zip(('','_sel'),L['frame']): c.img(f'logic_frame{n}.png',24,24,lambda d,u,q=q:d.rect(0,0,24,24,q,r=6),(7,7,7,7))
-    if L['band']: c.img('logic_corner.png',7,7,lambda d,u:(d.rect(0,0,7,7,L['band']),d.rect(0,0,14,14,CLEAR,r=7)))      # the first track of a stack has a round corner
+    for n,q in zip(('','_sel'),L['frame']): c.img(f'reapertino_frame{n}.png',24,24,lambda d,u,q=q:d.rect(0,0,24,24,q,r=6),(7,7,7,7))
+    if L['band']: c.img('reapertino_corner.png',7,7,lambda d,u:(d.rect(0,0,7,7,L['band']),d.rect(0,0,14,14,CLEAR,r=7)))      # the first track of a stack has a round corner
     # icons, one set for each background: header, selected header, frame of a stack. The mixer uses the first two (mcp.py), or its own second one
     for suf,bg in grounds(c)+([('_strip',p['icon_strip'])] if 'icon_strip' in p else []):
         for n in symbols.ART:
-            for k in kit.SCALES: c._put(f'logic_sym{suf}_{n}.png',k,symbols.picture(n,bg,k))
+            for k in kit.SCALES: c._put(f'reapertino_sym{suf}_{n}.png',k,symbols.picture(n,bg,k))
         for n in symbols.MIXER if '_st' not in suf else ():
-            for k in kit.SCALES: c._put(f'logic_sym{suf}_m_{n}.png',k,symbols.picture(n,bg,k,True))
-    fade(c,'logic_fade.png',p['header']);fade(c,'logic_fade_sel.png',p['header_sel'])
-    if L['band']: fade(c,'logic_fade_band.png',L['band'])
+            for k in kit.SCALES: c._put(f'reapertino_sym{suf}_m_{n}.png',k,symbols.picture(n,bg,k,True))
+    fade(c,'reapertino_fade.png',p['header']);fade(c,'reapertino_fade_sel.png',p['header_sel'])
+    if L['band']: fade(c,'reapertino_fade_band.png',L['band'])
     c.img('tcp_recinput.png',24,BH,lambda d,u:d.rect(0,0,24,BH,L['well'],r=4),(6,6,6,6))
     for n in('tcp_namebg','tcp_main_namebg','tcp_main_namebg_sel'):c.img(n+'.png',12,12,lambda d,u:None)
     def divider(more):          # line between pinned tracks (master) and the rest, with a small grip centred under the pan knobs
@@ -262,7 +262,7 @@ def layout(c,T):
             a(half('lg_ft',f'h<{k(33)} - h {k(2)} h<{k(51)} - h {k(9)} {k(42)}'))      # half of its height, never lower than the icon
             a(f'set lg_fd - - lg_my {k(2)} lg_ft');a(f'set lg_ft h<{k(51)} . lg_fd{{0}}<0 - lg_my {k(2)} .')      # and not up to the edge of the track
             for n,_ in zip(('','_sel'),L['frame']):
-                on='' if band else '!track_selected [0] ' if n else '?track_selected [0] ';el('frame'+n,'logic_frame'+n);a(f'set {T}.custom.frame{n} folderstate!=1 [0] {on}{low}+ [lg_fx lg_my lg_fw] * [0 lg_ft 0 lg_ft] [0 -1 0 2]')
+                on='' if band else '!track_selected [0] ' if n else '?track_selected [0] ';el('frame'+n,'reapertino_frame'+n);a(f'set {T}.custom.frame{n} folderstate!=1 [0] {on}{low}+ [lg_fx lg_my lg_fw] * [0 lg_ft 0 lg_ft] [0 -1 0 2]')
             a(f'set {T}.foldercomp folderstate!=1 [0] {low}+ + [lg_fx lg_my] ?lg_ic{{0}} [{k(9)}] * [lg_fw] 0.5 {q(-9,-9,18,18)}')
             if band:
                 # the header of a stack is a little lighter, and so is a band beside its tracks. The selection is much lighter, also on the header of a stack
@@ -270,7 +270,7 @@ def layout(c,T):
                 flat('body',f'folderstate!=1 [0] ?track_selected [0] + [0 0 w h] * [1 0 -1] {x}',full(band))
                 flat('band',f'folderdepth<1 [0] + [{k(S+1)} 0 0 h] * [0 0 lg_d] {k(STEP)}',full(band))
                 for j in range(1,DEEP): flat(f'rail{j}',f'lg_d{{0}}<={j} [0] [{k(S)+k(STEP)*j} 0 {k(1)} h]',full(L['line2']))
-                el('corner','logic_corner');a(f'set {T}.custom.corner !lg_first{{0}} [0] folderstate==1 [0] folderdepth<1 [0] + * [1] {x} [0 0 {k(7)} {k(7)}]')
+                el('corner','reapertino_corner');a(f'set {T}.custom.corner !lg_first{{0}} [0] folderstate==1 [0] folderdepth<1 [0] + * [1] {x} [0 0 {k(7)} {k(7)}]')
             else:
                 rail='[0 0 0 0 255 255 255 80]'
                 a(f'set lg_nar folderstate==1 w<{k(210)} 1 0 0')      # no room for the line beside the arrow
@@ -291,13 +291,13 @@ def layout(c,T):
             a(f"set {v} {' '.join(hide)} {T}.custom.tile")
             for i,n in enumerate(symbols.ART):
                 if master and n!='audio': continue
-                n=f'sym{suf}_{n}';el(n,'logic_'+n);a(f'set {T}.custom.{n} lg_key{{0}}=={i+1} {v} [0]');icon.append(n)
+                n=f'sym{suf}_{n}';el(n,'reapertino_'+n);a(f'set {T}.custom.{n} lg_key{{0}}=={i+1} {v} [0]');icon.append(n)
         # name
         a(f'set lg_nr ?lg_one{{0}} ?lg_pw{{0}} - lg_px {k(3)} - w {k(3)} - w {k(9)}')
         a(f'set {T}.label {low}?lg_one{{0}} + + [lg_x lg_mid] [lg_fz] {q(86,-8,0,16)} + [lg_x lg_y] {q(0,2,0,16)}')
         a(f'set {T}.label + . - [0 0 lg_nr] [0 0 {T}.label{{0}}]')
         for j,suf in enumerate(('','_sel',*(['_band'] if band and not master else []))):      # a long name fades out
-            el('fade'+suf,'logic_fade'+suf);pos=f'+ [lg_nr {T}.label{{1}} 0 {T}.label{{3}}] {q(-10,0,10,0)}'
+            el('fade'+suf,'reapertino_fade'+suf);pos=f'+ [lg_nr {T}.label{{1}} 0 {T}.label{{3}}] {q(-10,0,10,0)}'
             a(f"set {T}.custom.fade{suf} {low}{T}.label{{2}}<{k(32)} [0] lg_lit{{0}}=={j} {pos} [0]")
         a(f"set {T}.label.color [{rgba(p['text'])} 0 0 0 0]");a(f'set {T}.label.font [{k.font(4)}]');a(f'set {T}.label.margin [0 0 0 0 0]')
         # M S R I
@@ -305,10 +305,10 @@ def layout(c,T):
             a(f'set {T}.{n} {low}+ [lg_x lg_by] {q(dx,0,18,BH)}')
         if not master:      # two pictures, the script tells which one (lg_frozen), and one area for the mouse on top. With two buttons a click gets lost when they change places under it
             for n,on in(('freeze','?lg_frozen{0} [0] '),('freeze_on','!lg_frozen{0} [0] '),('freeze_do','')):
-                a(f"custom {T}.custom.{n} '' "+("0 ''" if on else "_RSLOGIC_FREEZE_CLICK 'Freeze: play the track from an audio file, to save processing power. Click again to get its regions and plug-ins back'")+f" 'logic_{n}'")
+                a(f"custom {T}.custom.{n} '' "+("0 ''" if on else "_RSREAPERTINO_FREEZE_CLICK 'Freeze: play the track from an audio file, to save processing power. Click again to get its regions and plug-ins back'")+f" 'reapertino_{n}'")
                 a(f'set {T}.custom.{n} {low}!lg_fz{{0}} [0] {on}+ [lg_x lg_by] {q(84,0,18,BH)}')
         # pill, thumb, level line, pan
-        el('pill','logic_pill')
+        el('pill','reapertino_pill')
         on=low+'!lg_pw{0} [0] + [lg_px lg_by lg_pw] '
         a(f'set {T}.custom.pill {on}{q(0,0,0,BH)}');a(f'set {T}.meter {on}[{k(7)} {k(BH)-k(1)-k(2)} {-2*k(7)} {k(1)+k(2)}]');a(f'set {T}.meter.vu.div [0 -2 0 {k(1)}]')      # the last row is for the gain reduction, else it takes the place of the level
         a(f'set {T}.volume {on}{q(3,0,-6,BH)}');a(f'set {T}.volume.fadermode [-1]')

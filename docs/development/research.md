@@ -1,4 +1,4 @@
-# A Logic Pro look and Logic keys for REAPER: research
+# ReaPertino: research
 
 Date: 2026-12-23. REAPER 7.86 (Linux, X11), SWS 2.14.0.7, i3, one 1920x1080 screen at 100%.
 This is where the project started. The first plan, the prototype and the drafts are in the history of the repository (`PLAN.md`, `evidence/`).

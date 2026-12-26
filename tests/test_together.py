@@ -5,9 +5,9 @@ covered: a panel or piano roll behind another tab never gets a key. redo: Smart 
 import sys,time
 from common import *
 S=ROOT+'/scripts/'
-CODE=f'''r=reaper PE=dofile("{S}logic_pattern.lua") SE=dofile("{S}logic_smart_engine.lua")
+CODE=f'''r=reaper PE=dofile("{S}reapertino_pattern.lua") SE=dofile("{S}reapertino_smart_engine.lua")
 function T(i) return r.GetTrack(0,i-1) end function I(i) return r.GetMediaItem(0,i-1) end function K(i) return r.GetActiveTake(I(i)) end
-function CMD(n) r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_"..n),0) end function ON(n) return r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_"..n)) end
+function CMD(n) r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_"..n),0) end function ON(n) return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_"..n)) end
 function hist() return tostring(r.Undo_CanUndo2(0)).." | "..tostring(r.Undo_CanRedo2(0)) end
 function find(title) local n=0 local function look(h) while h and n<9999 do n=n+1 local _,s=r.BR_Win32_GetWindowText(h) if s==title then return h end local c=r.BR_Win32_GetWindow(h,5) local q=c and look(c) if q then return q end h=r.BR_Win32_GetWindow(h,2) end end return look(r.BR_Win32_GetWindow(r.GetMainHwnd(),0)) end
 function rect(title) local h=find(title) if not h then return "" end local _,a,b,c,d=r.BR_Win32_GetWindowRect(h) return a.." "..math.min(b,d).." "..c.." "..math.max(b,d).." "..tostring(r.BR_Win32_IsWindowVisible(h)) end
@@ -46,7 +46,7 @@ def covered(T):
     with Desk(T) as d:
         k,L=d.k,d.L;state=lambda:L('return notes(K(1))');steps=lambda:L('return I(1) and hist().." "..notes(K(1)) or "region gone"')
         def knob(): q=d.rect('Smart Controls');k.drag(839,855,839,825);time.sleep(.5)
-        d.project();T.check('the pattern has 14 notes',state().startswith('14 notes'),state());DONE=('Logic: Delete regions','Logic: Delete tracks','Cut items')
+        d.project();T.check('the pattern has 14 notes',state().startswith('14 notes'),state());DONE=('ReaPertino: Delete regions','ReaPertino: Delete tracks','Cut items')
         for keys in(('delete',),('cmd+backspace',),('cmd+x',),('up','quote')):
             for hand in(True,False):          # with a click into the panel in front, and right after the click on its tab
                 d.project();d.see('Smart Controls');d.see('Step Sequencer');k.click(595,805);time.sleep(.3)
@@ -82,7 +82,7 @@ def redo(T):
             for i in range(3): L('r.Undo_DoUndo2(0)');time.sleep(.5)
             k.click(1100,155);time.sleep(1);h=d.hist();n=left();T.check(what+': after three times Undo and a click all three Redo steps are there',n==3 and h=='the change | volume 1',(h,n))
             t='local n=0 for i=1,r.CountTracks(0) do for _,b in ipairs(SE.layout(T(i)).blocks) do if b.source=="own" and b.groups[1][1].label=="MINE" then n=n+1 end end end return n';n=int(float(L(t)));T.check('... and the layout is where the plug-in is',n==(2 if 'duplicate' in what else 1),n)
-            L('r.Undo_BeginBlock2(0) r.SetMediaTrackInfo_Value(T(1),"D_PAN",.5) r.Undo_EndBlock2(0,"pan",-1)');time.sleep(1.2);L('r.Main_SaveProjectEx(0,os.getenv("RP_OUT").."/m.rpp",0) r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/m.rpp")');time.sleep(1);L(f'SE=dofile("{S}logic_smart_engine.lua")');n=int(float(L(t)));T.check('... also after saving and opening',n==(2 if 'duplicate' in what else 1),n)
+            L('r.Undo_BeginBlock2(0) r.SetMediaTrackInfo_Value(T(1),"D_PAN",.5) r.Undo_EndBlock2(0,"pan",-1)');time.sleep(1.2);L('r.Main_SaveProjectEx(0,os.getenv("RP_OUT").."/m.rpp",0) r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/m.rpp")');time.sleep(1);L(f'SE=dofile("{S}reapertino_smart_engine.lua")');n=int(float(L(t)));T.check('... also after saving and opening',n==(2 if 'duplicate' in what else 1),n)
 def stall(T):
     import test_loops as TL
     def fill(r): TL.library(r.dir+'/home/Samples/Pack');TL.probe(r)

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The right-click menus: opens each with the mouse, clicks every entry once and looks at what it did.  test_context_menus.py [classic|dark13] [menu, e.g. Media] [entry]
-LOGIC_MENU_OUT: folder with reaper-menu.ini, if not dist/. LOGIC_MENU_PICTURES: folder for a picture of each open menu"""
+REAPERTINO_MENU_OUT: folder with reaper-menu.ini, if not dist/. REAPERTINO_MENU_PICTURES: folder for a picture of each open menu"""
 from common import *
 import re,subprocess
 sys.path.insert(0,ROOT);import install as I
-OUT=os.environ.get('LOGIC_MENU_OUT',ROOT+'/dist');PICS=os.environ.get('LOGIC_MENU_PICTURES')
+OUT=os.environ.get('REAPERTINO_MENU_OUT',ROOT+'/dist');PICS=os.environ.get('REAPERTINO_MENU_PICTURES')
 ROW,LINE,EDGE=19,8,4                                   # heights in a menu at 100 %
 STATE=r'''local r=reaper local o={} local function p(k,v) o[#o+1]=k.."="..tostring(v) end local floor=math.floor
 local function I(it) local t=r.GetActiveTake(it) if not t then return "empty" end local n=t and r.TakeIsMIDI(t) and select(2,r.MIDI_CountEvts(t)) or 0 local v=function(k) return r.GetMediaItemInfo_Value(it,k) end
@@ -46,7 +46,7 @@ CASES={
  'Move>To Playhead':(field(POS),),'Move>To Focused Track':(undo('focused track'),tr(5)),'Move>Shuffle Left':(undo(''),),'Move>Shuffle Right':(undo(''),),'Trim>Region Start to Playhead':(both(field(POS),field(LEN)),at(16)),'Trim>Region End to Playhead':(field(LEN),at(16)),
  'Trim>Region End to Next Region':(field(LEN),),'Trim>Crop Outside Locators or Marquee':(field(LEN),loc(15,17)),'Trim>Remove Overlaps':(undo(''),'r.SetMediaItemPosition(r.GetTrackMediaItem(r.GetTrack(0,2),0),10,true) '),
  'Time Stretch>To Locators':(both(field(LEN),field(RATE)),loc(14,18)),'Time Stretch>To Nearest Bar':(both(field(LEN),field(RATE)),'r.SetMediaItemLength(r.GetSelectedMediaItem(0,0),4.3,true) '),
- 'Bounce Regions in Place':(field(TAKES),),'Convert>Convert to New Audio File':(num('items',-1),halves),'Convert>Convert Loops to Regions':(num('items',1),'r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_LOOP_REGION"),0) '),'MIDI>Separate by Note Pitch':(more('items',3),),'MIDI>Separate by MIDI Channel':(num('tracks',2),'r.MIDI_SetNote(r.GetActiveTake(r.GetSelectedMediaItem(0,0)),3,nil,nil,nil,nil,2,nil,nil,false) '),
+ 'Bounce Regions in Place':(field(TAKES),),'Convert>Convert to New Audio File':(num('items',-1),halves),'Convert>Convert Loops to Regions':(num('items',1),'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_LOOP_REGION"),0) '),'MIDI>Separate by Note Pitch':(more('items',3),),'MIDI>Separate by MIDI Channel':(num('tracks',2),'r.MIDI_SetNote(r.GetActiveTake(r.GetSelectedMediaItem(0,0)),3,nil,nil,nil,nil,2,nil,nil,false) '),
  'Folder>Next Take':(field(CUR),two),'Folder>Previous Take':(field(CUR),two),'Folder>Delete Take':(field_is(TAKES,'2'),two),'Folder>Flatten':(field_is(TAKES,'1'),two),'Folder>Flatten and Merge':(field_is(TAKES,'1'),two),
  'Folder>Pack Take Folder':(both(num('items',-1),field_is(TAKES,'2')),halves),'Folder>Unpack Take Folder to New Tracks':(more('tracks'),two),
  'Name and Color>Rename Regions...':(win('Rename region'),),'Name and Color>Name Regions by Track Name':(field_is(NAME,'Chill Vocal Sequences'),other),'Name and Color>Name Tracks by Region Name':(ch('names'),other),'Name and Color>Region Color...':(win('olor'),),
@@ -69,9 +69,9 @@ CASES={
  'ruler':{'Set Locators by Marker':(ch('loc'),at(17)),'Create Marker':(ch('markers'),),'Create Marker for Selection':(ch('markers'),),'Rename Marker...':(win('arker'),at(8)),'Delete Marker':(ch('markers'),at(8)),'Marker List...':(win('List Editors'),),'Tempo or Signature Change...':(win('empo'),),
  'Global Tracks>Show All':(ch('42323'),),'Global Tracks>Marker Track':(ch('43485'),),'Global Tracks>Arrangement Track':(ch('43487'),),'Global Tracks>Tempo Track':(ch('41046'),),
  'Ruler Shows>Bars':(val('41916',1),do(40365)),'Ruler Shows>Bars and Beats':(val('40367',1),),'Ruler Shows>Minutes and Seconds':(val('43204',1),),'Ruler Shows>SMPTE Time':(val('40370',1),),'Ruler Shows>Samples':(val('40369',1),)}},
-'Empty TCP context':{'below the tracks':{'New Tracks...':T['New Tracks...'],'New Audio Track':T['New Audio Track'],'New Software Instrument Track':T['New Software Instrument Track'],'Paste':(num('tracks',1),tr(2)+do(40210)),'Unhide All Tracks':T['Unhide All Tracks'],'Toggle Hide View':(num('visible',1),tr(8)+'r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_HIDE_TRACKS"),0) '),'Show Output Track':(ch('40075'),)}},
+'Empty TCP context':{'below the tracks':{'New Tracks...':T['New Tracks...'],'New Audio Track':T['New Audio Track'],'New Software Instrument Track':T['New Software Instrument Track'],'Paste':(num('tracks',1),tr(2)+do(40210)),'Unhide All Tracks':T['Unhide All Tracks'],'Toggle Hide View':(num('visible',1),tr(8)+'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_HIDE_TRACKS"),0) '),'Show Output Track':(ch('40075'),)}},
 'Mixer context':{'beside the strips':{'New Tracks...':T['New Tracks...'],'New Audio Track':T['New Audio Track'],'New Software Instrument Track':T['New Software Instrument Track'],'Show Output Track':(ch('41209'),),'Stereo Out at the Right':(ch('40389'),),'Show Plug-ins':(ch('40549'),),'Show Sends':(ch('40557'),),'Show Track Icons':(ch('40903'),),
- 'Toggle Hide View':(num('visible',1),tr(8)+'r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_HIDE_TRACKS"),0) '),'Unhide All Tracks':T['Unhide All Tracks'],'Dock Mixer':(ch('40083'),),'Show Mixer':(ch('40078'),)}},
+ 'Toggle Hide View':(num('visible',1),tr(8)+'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_HIDE_TRACKS"),0) '),'Unhide All Tracks':T['Unhide All Tracks'],'Dock Mixer':(ch('40083'),),'Show Mixer':(ch('40078'),)}},
 'Envelope point context':{'point':(E:={'Copy Selected Points':(more('points'),do(40332),at(14)+do(42398)),'Cut Selected Points':(val('points',1),do(40332)),'Delete Selected Points':(val('points',1),do(40332)),'Select All Points':(lambda b,a,w:a['psel']==a['points']!='0',do(40331)),'Select Points Inside Locators':(lambda b,a,w:a['psel']=='1',do(40331)+loc(8,10)),
  'Delete Redundant Points':(num('points',-1),),'Bypass Automation':(ch('act'),),'Own Lane':(ch('vis'),),'Hide Lane':(ch('vis'),)})|{'Set Value...':(win('nvelope'),),'Delete Point':(num('points',-1),),**{'Curve>'+n:(lambda b,a,w,i=i:f'9.00/1.00/{i}' in a['curve'],do(40331)) for i,n in enumerate(('Linear','Hold','S-Curve','Fast Start','Fast End','Bezier')) if i}|{'Curve>Linear':(lambda b,a,w:a['undo']=='' or 'shape' in a['undo'],do(40331))}}},
 'Envelope context':{'line':E|{'Create Point':(num('points',1),)}|{'Curve>'+n:(lambda b,a,w,i=i:f'/{i} ' in a['curve']+' ',do(40331)) for i,n in enumerate(('Linear','Hold','S-Curve','Fast Start','Fast End','Bezier'))}},

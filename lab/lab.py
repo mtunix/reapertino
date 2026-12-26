@@ -3,7 +3,7 @@
 
   from lab import Lab
   with Lab(display=120, size=(1920,1080)) as r:
-      r.install_theme('dist/ColorThemes/LogicClassic.ReaperThemeZip')   # copy + load
+      r.install_theme('dist/ColorThemes/ReaPertinoClassic.ReaperThemeZip')   # copy + load
       r.scene()                       # demo project (tracks, folder, items, FX, sends, envelope, markers)
       print(r.lua('return reaper.GetAppVersion()'))
       r.keys('ctrl+m'); r.shot('/tmp/x.png')
@@ -63,7 +63,7 @@ class Lab:
         for _ in range(50):
             if os.path.exists(f'/tmp/.X11-unix/X{n}'):break
             time.sleep(.1)
-        s.env=dict(os.environ,DISPLAY=s.d,RP_OUT=s.dir,LOGIC_FAULTS=s.dir+'/faults.txt')
+        s.env=dict(os.environ,DISPLAY=s.d,RP_OUT=s.dir,REAPERTINO_FAULTS=s.dir+'/faults.txt')
         for v in('VST_PATH','VST3_PATH','LV2_PATH','CLAP_PATH','LADSPA_PATH'): s.env[v]=s.dir+'/novst'
         s.env.pop('WAYLAND_DISPLAY',None)
         # own empty HOME: no scan of ~/.vst3 (yabridge would start Wine), nothing written to the real home

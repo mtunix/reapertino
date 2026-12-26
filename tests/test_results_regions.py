@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The exact result of every command of the section "regions" of scripts/logic_core.lua.
+"""The exact result of every command of the section "regions" of scripts/reapertino_core.lua.
 
   test_results_regions.py [part ...] [-v] [-k text]      parts: see PARTS at the end; without a name all, one after the other. -k: only cases with this text in the name
 
@@ -45,7 +45,7 @@ function region(it,tname)
   for _,k in ipairs{{"D_FADEINLEN_AUTO","ai"},{"D_FADEOUTLEN_AUTO","ao"}} do if g(k[1])>1e-7 then add(k[2]..num(g(k[1]))) end end
   if g"I_GROUPID">0 then local G=math.floor(g"I_GROUPID") if not GROUPS[G] then GROUPS.n=GROUPS.n+1 GROUPS[G]=string.char(64+GROUPS.n) end add("grp"..GROUPS[G]) end
   if g"D_VOL"~=1 then add("vol"..num(g"D_VOL")) end if g"C_LOCK">0 then add"lock" end if g"B_MUTE">0 then add"mute" end if g"I_CUSTOMCOLOR"~=0 then local R,G,B=r.ColorFromNative(math.floor(g"I_CUSTOMCOLOR")&0xFFFFFF) add("color"..R.."."..G.."."..B) end
-  if g"B_LOOPSRC"~=0 then add"loop" end local _,lp=r.GetSetMediaItemInfo_String(it,"P_EXT:logic_loop","",false) if lp~="" then add"looped" end
+  if g"B_LOOPSRC"~=0 then add"loop" end local _,lp=r.GetSetMediaItemInfo_String(it,"P_EXT:reapertino_loop","",false) if lp~="" then add"looped" end
   if a and r.TakeIsMIDI(a) then local z={} local n0=select(2,r.MIDI_CountEvts(a)) local round=g"B_LOOPSRC">0 and (r.GetMediaSourceLength(r.GetMediaItemTake_Source(a))) or 1e9          -- in quarter notes: a loop repeats by them, also over a change of tempo
     for pass=0,round<1e9 and math.ceil(qn(p+l)/round)+1 or 0 do if n0>300 then break end for i=0,n0-1 do local _,s,mu,x,y,c,q=r.MIDI_GetNote(a,i) x,y=r.TimeMap2_QNToTime(0,r.MIDI_GetProjQNFromPPQPos(a,x)+pass*round),r.TimeMap2_QNToTime(0,r.MIDI_GetProjQNFromPPQPos(a,y)+pass*round) if y>p+1e-4 and x<p+l-1e-4 then z[#z+1]={math.max(x,p),math.min(y,p+l),q} end end end
     table.sort(z,function(x,y) if x[1]~=y[1] then return x[1]<y[1] end return x[3]<y[3] end) for i,x in ipairs(z) do z[i]=num(x[1]).."-"..num(x[2])..":"..x[3] end add("n["..table.concat(z," ").."]") end
@@ -112,7 +112,7 @@ def run(rep,p,c,verbose):
     # a command that changes nothing must leave Undo and Redo alone also when something changed right before that is no step yet, as a click on a region: REAPER would take it into a step of the command. The pan of the master stands for it
     *first,last=c['command'].split();who=c['name'];t=time.time()
     S='\2'
-    a=p.lua(f'''r.OnStopButton() if r.MIDIEditor_GetActive() then r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),2) end for _,k in ipairs{{"zoom","zoomed","nudge","solo"}} do r.SetExtState("LogicKeys",k,"",false) end r.SetExtState("LogicTheme","DeleteTracks","",false)
+    a=p.lua(f'''r.OnStopButton() if r.MIDIEditor_GetActive() then r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),2) end for _,k in ipairs{{"zoom","zoomed","nudge","solo"}} do r.SetExtState("ReaPertino",k,"",false) end r.SetExtState("ReaPertinoLive","DeleteTracks","",false)
       r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/r_{c['world']}.rpp") r.SetCursorContext(1,nil)
       r.Undo_BeginBlock2(0) {c['prep']} r.UpdateArrange() r.Undo_EndBlock2(0,"prep",-1) r.Undo_BeginBlock2(0) r.SetMediaTrackInfo_Value(r.GetMasterTrack(0),"D_PAN",.25) r.Undo_EndBlock2(0,"more",-1) r.Undo_DoUndo2(0)
       {' '.join(go(x) for x in first)} r.GetSet_ArrangeView2(0,true,0,0,0,30) {c['also']} {'r.SetMediaTrackInfo_Value(r.GetMasterTrack(0),"D_PAN",.1)' if c['undo'] is None else ''}
@@ -139,7 +139,7 @@ def run(rep,p,c,verbose):
     if c['undo'] is None:
         rep.check(f'{who}: nothing changed, Undo and Redo as before',s1['undo']==s0['undo'] and not diff(s0,s1),(s1['undo'],diff(s0,s1)))
     else:
-        u=f"Logic: {c['undo']}" if c['undo'][0]!='=' else c['undo'][1:]
+        u=f"ReaPertino: {c['undo']}" if c['undo'][0]!='=' else c['undo'][1:]
         rep.check(f'{who}: undo step',s1['undo'].split('|')[0]==u,s1['undo'])
         p.undo();x=parts(p.lua('return snap()'));rep.check(f'{who}: one Undo gives back everything',not diff(s0,x) and x['undo'].split('|')[0]==s0['undo'].split('|')[0],(x['undo'],diff(s0,x)))
         p.redo();y=parts(p.lua('return snap()'));rep.check(f'{who}: Redo',not diff(s1,y),diff(s1,y))
@@ -276,7 +276,7 @@ case(T_,'Trim to Transient: Snap on does not pull the border to the grid','trim_
 M='move'
 AUTO='trackenv(1,{0,1},{9,.5},{10,.5},{30,1}) '          # a dip under the second region: it has to go with it
 DIP=lambda *at,tr=1:f'local e=env({tr},"Volume") local m=r.GetEnvelopeScalingMode(e) local function v(t) return r.ScaleFromEnvelopeMode(m,(select(2,r.Envelope_Evaluate(e,t,0,0)))) end for _,a in ipairs{{{",".join(map(str,at))}}} do if math.abs(v(a+1.02)-.5)+math.abs(v(a+1.98)-.5)>.004 or v(a+.1)<.52 or v(a+3)<.51 then return "the dip is not at "..(a+1)..": "..v(a+.1).." "..v(a+1.02).." "..v(a+1.98).." "..v(a+3) end end return ""'
-ND=lambda v:f'r.SetExtState("LogicKeys","nudge","{v}",false) '
+ND=lambda v:f'r.SetExtState("ReaPertino","nudge","{v}",false) '
 case(M,'Nudge by a beat: several regions of two tracks, what is beside them stays','nudge_beat nudge_right','sel(I(1,2),I(3,1))',{'Keys':J(m(2),m('*8.5'),m(14)),'Vox':J(V('*2.5'),V(8,off=2),V(14,off=4))},'Nudge')
 for v,d in(('bar',2),('tick',2/3840),('frame',1/30),('1ms',.001),('10ms',.01)):
     case(M,f'Nudge Right: {v}',f'nudge_{v} nudge_right','sel(I(3,2))',{'Vox':J(V(2),V(f'*{8+d:.9f}',off=2),V(14,off=4))},'Nudge')
@@ -457,10 +457,10 @@ case(A_,'Take Folder: takes, for the whole project','take_folder',T3+'if ts(4043
 case(A_,'Time base TIME: a change of tempo does not move regions','timebase_time','',check='local v=r.SNM_GetIntConfigVar("itemtimelock",-9) r.SetTempoTimeSigMarker(0,-1,5,-1,-1,60,0,0,false) v=v+P(I(3,2)) return v==8 and "" or "itemtimelock "..v')
 case(A_,'Time base BEATS: they move with it','timebase_beats','r.SNM_SetIntConfigVar("itemtimelock",0)',check='local v=r.SNM_GetIntConfigVar("itemtimelock",-9) r.SetTempoTimeSigMarker(0,-1,5,-1,-1,60,0,0,false) v=v+P(I(3,2)) return near(v,12) and "" or "itemtimelock "..v')
 case(A_,'Pointer: both tools are off','tool_pointer','',also='if ts(42618)==0 then r.Main_OnCommand(42618,0) end',check='return ts(42616)==0 and ts(42618)==0 and "" or "still on"')
-case(A_,'Display: divisions on','lcd_divisions','r.SetExtState("LogicKeys","lcd_divisions","0",false)',check='return r.GetExtState("LogicKeys","lcd_divisions")=="1" and "" or "off"')
-case(A_,'Display: divisions off','lcd_divisions','r.SetExtState("LogicKeys","lcd_divisions","1",false)',check='return r.GetExtState("LogicKeys","lcd_divisions")=="0" and "" or "on"')
+case(A_,'Display: divisions on','lcd_divisions','r.SetExtState("ReaPertino","lcd_divisions","0",false)',check='return r.GetExtState("ReaPertino","lcd_divisions")=="1" and "" or "off"')
+case(A_,'Display: divisions off','lcd_divisions','r.SetExtState("ReaPertino","lcd_divisions","1",false)',check='return r.GetExtState("ReaPertino","lcd_divisions")=="0" and "" or "on"')
 PG='local g=tonumber((select(2,r.get_config_var_string("projpeaksgain")))) '
-case(A_,'Waveform Zoom: on','waveform_zoom','r.SNM_SetDoubleConfigVar("projpeaksgain",1) r.SetExtState("LogicKeys","waveform_zoom","",false)',check=PG+'return near(g,3) and "" or "gain "..g')
+case(A_,'Waveform Zoom: on','waveform_zoom','r.SNM_SetDoubleConfigVar("projpeaksgain",1) r.SetExtState("ReaPertino","waveform_zoom","",false)',check=PG+'return near(g,3) and "" or "gain "..g')
 case(A_,'Waveform Zoom: off','waveform_zoom','r.SNM_SetDoubleConfigVar("projpeaksgain",5)',check=PG+'return near(g,1) and "" or "gain "..g')
 case(A_,'Waveform Zoom: on again, as high as before','waveform_zoom waveform_zoom','r.SNM_SetDoubleConfigVar("projpeaksgain",5)',check=PG+'r.SNM_SetDoubleConfigVar("projpeaksgain",1) return near(g,5) and "" or "gain "..g')
 NAMES="""local o,n={},0 for i=1,r.CountTrackMediaItems(T(3)) do local tk=r.GetActiveTake(I(3,i)) local q=r.GetTakeName(tk) if r.TakeIsMIDI(tk) then n=n+select(2,r.MIDI_CountEvts(tk)) end
@@ -516,7 +516,7 @@ def rename(rep,p):
     k=Keys(p.r.d);shown=lambda:'Rename' in p.r.windows();names='local o={} for i=1,3 do o[i]=r.GetTakeName(r.GetActiveTake(I(1,i))) end return table.concat(o,"|").."|"..(r.Undo_CanUndo2(0) or "nil")'
     p.lua('r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/r_song.rpp") r.Undo_BeginBlock2(0) S(I(1,2),"C_LOCK",1) sel(I(1,1),I(1,2),I(1,3)) r.Undo_EndBlock2(0,"prep",-1) r.defer(function() run"RENAME_REGIONS" end)')
     ok=wait(shown,6);w=p.r.windows();time.sleep(.3);[k.press(x) for x in('cmd+a','v','1','enter')];wait(lambda:not shown(),4)
-    rep.check('Rename Regions: a locked one keeps its name and is not counted',ok and 'Rename 2 regions' in w and wait(lambda:p.lua(names)=='v1|Keys|v2|Logic: Rename regions',3),p.lua(names)+w)
+    rep.check('Rename Regions: a locked one keeps its name and is not counted',ok and 'Rename 2 regions' in w and wait(lambda:p.lua(names)=='v1|Keys|v2|ReaPertino: Rename regions',3),p.lua(names)+w)
     p.lua('r.Undo_DoUndo2(0) sel(I(1,2)) r.defer(function() run"RENAME_REGIONS" end)');time.sleep(1);w=p.r.windows();no='Rename' not in w
     if not no: k.press('escape')
     rep.check('Rename Regions: only a locked one: it does not ask',no and p.lua(names)=='Keys|Keys|Keys|prep',(w,p.lua(names)))

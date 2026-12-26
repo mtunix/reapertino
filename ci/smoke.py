@@ -4,10 +4,10 @@ Installs the theme into a fresh resource folder, starts the real REAPER with it,
 The tests in tests/ go much further, but they need Linux."""
 import glob,os,re,shutil,subprocess,sys,time
 HERE=os.path.dirname(os.path.abspath(__file__));ROOT=os.path.dirname(HERE);OUT=os.path.abspath(sys.argv[1]);VARIANT=(sys.argv[2:] or ['dark13'])[0]
-NAME={'classic':'LogicClassic','dark13':'LogicDark13'}[VARIANT];EXE=OUT+{'linux':'/reaper/reaper','darwin':'/reaper/REAPER.app/Contents/MacOS/REAPER','win32':'/reaper/reaper.exe'}[sys.platform]
+NAME={'classic':'ReaPertinoClassic','dark13':'ReaPertinoDark13'}[VARIANT];EXE=OUT+{'linux':'/reaper/reaper','darwin':'/reaper/REAPER.app/Contents/MacOS/REAPER','win32':'/reaper/reaper.exe'}[sys.platform]
 RES=f'{OUT}/resource {VARIANT}';SHOTS=OUT+'/shots';BAD=[];OK=0        # a space in the name, as in "Application Support"
 BRIDGE=re.search(r"BRIDGE=r'''(.*?)'''",open(ROOT+'/lab/lab.py',encoding='utf-8').read(),re.S)[1].replace('os.rename(','os.remove(out.."/res.txt") os.rename(')
-PANELS=dict(library='_RSLOGIC_LIBRARY',loops='_RSLOGIC_LOOPS',smart='_RSLOGIC_SMART',steps='_RSLOGIC_STEPS',lists='_RSLOGIC_LISTS',newtracks='_RSLOGIC_NEW_TRACKS')
+PANELS=dict(library='_RSREAPERTINO_LIBRARY',loops='_RSREAPERTINO_LOOPS',smart='_RSREAPERTINO_SMART',steps='_RSREAPERTINO_STEPS',lists='_RSREAPERTINO_LISTS',newtracks='_RSREAPERTINO_NEW_TRACKS')
 def check(what,good,info=''):
     global OK
     if good: OK+=1;print('  ok  ',what,flush=True)
@@ -19,7 +19,7 @@ def read(p):
     except OSError: return b''
 class Reaper:
     def start(s):
-        env=dict(os.environ,RP_OUT=RES,LOGIC_FAULTS=RES+'/faults.txt');s.p=subprocess.Popen([EXE,'-newinst','-cfgfile',os.path.join(RES,'reaper.ini'),'-nosplash'],cwd=RES,env=env,stdout=open(OUT+'/log.txt','ab'),stderr=subprocess.STDOUT)
+        env=dict(os.environ,RP_OUT=RES,REAPERTINO_FAULTS=RES+'/faults.txt');s.p=subprocess.Popen([EXE,'-newinst','-cfgfile',os.path.join(RES,'reaper.ini'),'-nosplash'],cwd=RES,env=env,stdout=open(OUT+'/log.txt','ab'),stderr=subprocess.STDOUT)
     def lua(s,code,timeout=40,first=False):
         ask=time.time()+5
         r=RES+'/res.txt'
@@ -125,7 +125,7 @@ def loops():
     for n in('Drum Beat 120bpm.wav','sub folder/Bass Line 120bpm Am.wav',"sub folder/it's ümlaut 120bpm.wav"):
         os.makedirs(os.path.dirname(f'{d}/{n}'),exist_ok=True)
         with wave.open(f'{d}/{n}','wb') as f: f.setparams((1,2,44100,0,'NONE',''));f.writeframes(w.tobytes())
-    write(RES+'/Data/LogicLibrary/folders.txt',(d+'\n').encode())
+    write(RES+'/Data/ReaPertino/folders.txt',(d+'\n').encode())
 def installer(*a): return subprocess.run([sys.executable,'-B',ROOT+'/install.py',*a,'--resource',RES],capture_output=True,text=True,encoding='utf-8',errors='replace')
 def main():
     shutil.rmtree(RES,ignore_errors=True);ini=b'[REAPER]\nloadlastproj=19\nnewprojdo=0\nsplash=0\nverchk=0\nwnd_x=0\nwnd_y=0\nwnd_w=1600\nwnd_h=1000\nwnd_state=0\nmixwnd_vis=1\nmixwnd_dock=1\ndockheight=300\n'
@@ -139,10 +139,10 @@ def main():
         p=installer('install','--variant',VARIANT);check('the installer sees that REAPER is running',p.returncode==2 and 'running' in p.stderr,p.stdout+p.stderr)
         t=r.lua('return reaper.GetLastColorThemeFile()');check('the theme is loaded',NAME in t,t)
         check('SWS is there',r.lua('return reaper.CF_GetSWSVersion and reaper.CF_GetSWSVersion("") or ""'))
-        ids=re.findall(r'^SCR \d+ \d+ (RSLOGIC_\S+)',read(f'{ROOT}/dist/KeyMaps/{NAME}.ReaperKeyMap').decode(),re.M);miss=r.lua('local o="" for n in ("'+' '.join(ids)+'"):gmatch("%S+") do if reaper.NamedCommandLookup("_"..n)==0 then o=o..n.." " end end return o')
+        ids=re.findall(r'^SCR \d+ \d+ (RSREAPERTINO_\S+)',read(f'{ROOT}/dist/KeyMaps/{NAME}.ReaperKeyMap').decode(),re.M);miss=r.lua('local o="" for n in ("'+' '.join(ids)+'"):gmatch("%S+") do if reaper.NamedCommandLookup("_"..n)==0 then o=o..n.." " end end return o')
         check(f'all {len(ids)} commands are known',len(ids)>200 and not miss,miss)
         print('       fonts:',r.lua('gfx.init("font test",60,60) local o="" for _,n in ipairs{"Inter Medium","Inter","Noto Mono"} do gfx.setfont(1,n,14) local _,f=gfx.getfont() o=o..n.." -> "..tostring(f).." ("..gfx.measurestr("Hamburgefonts")..")  " end gfx.quit() return o'))
-        print('       names of keys:',r.lua('local o={} for _,c in ipairs{"_RSLOGIC_SELECT_ALL","_RSLOGIC_NEW_AUDIO","43487","40175","41051","40078","_RSLOGIC_PLAY","_RSLOGIC_ZOOM_SAVE_3"} do local id=tonumber(c) or reaper.NamedCommandLookup(c) for n=0,reaper.CountActionShortcuts(0,id)-1 do local _,d=reaper.GetActionShortcutDesc(0,id,n) o[#o+1]=d end end return table.concat(o,"  ")'))
+        print('       names of keys:',r.lua('local o={} for _,c in ipairs{"_RSREAPERTINO_SELECT_ALL","_RSREAPERTINO_NEW_AUDIO","43487","40175","41051","40078","_RSREAPERTINO_PLAY","_RSREAPERTINO_ZOOM_SAVE_3"} do local id=tonumber(c) or reaper.NamedCommandLookup(c) for n=0,reaper.CountActionShortcuts(0,id)-1 do local _,d=reaper.GetActionShortcutDesc(0,id,n) o[#o+1]=d end end return table.concat(o,"  ")'))
         try: r.lua(open(ROOT+'/lab/scene.lua',encoding='utf-8').read(),60);check('the demo project is made',r.lua('return reaper.CountTracks(0)')=='12',r.lua('return reaper.CountTracks(0)'))
         except RuntimeError as e: check('the demo project is made',False,e)
         time.sleep(1);tidy();time.sleep(1);shot('tracks')
@@ -150,16 +150,16 @@ def main():
             r.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("{c}"),0) return 1');time.sleep(4);shot(n);f=read(RES+'/faults.txt').decode('utf-8','replace');check(f'panel {n}: no error',not f,f)
             if f: os.remove(RES+'/faults.txt')
             if n=='loops':
-                f=RES+'/Data/LogicLibrary/loops.txt';end=time.time()+25
+                f=RES+'/Data/ReaPertino/loops.txt';end=time.time()+25
                 while time.time()<end and 'ümlaut' not in read(f).decode('utf-8','replace'): time.sleep(.5)
                 t=read(f).decode('utf-8','replace');check('the search finds the three loops, their kind, tempo and key',sum(x in t for x in('Drum Beat','Bass Line','ümlaut'))==3 and '\tdrums\t120\t' in t and '\tbass\t120\t' in t,t or 'no list');shot('loops')
             if n=='newtracks': r.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("{c}"),0) return 1')
-        for c in('_RSLOGIC_PLAY','_RSLOGIC_STOP'): r.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("{c}"),0) return 1');time.sleep(1.5)
-        r.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSLOGIC_STOP"),0) return 1');tidy();keys(r)
+        for c in('_RSREAPERTINO_PLAY','_RSREAPERTINO_STOP'): r.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("{c}"),0) return 1');time.sleep(1.5)
+        r.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_STOP"),0) return 1');tidy();keys(r)
         check('still running at the end',r.lua('return 1')=='1')
     except (RuntimeError,TimeoutError) as e: shot('error');check('REAPER answers',False,f'{e}\nwindows: {windows()}\nlog: '+read(OUT+'/log.txt').decode('utf-8','replace')[-1200:])
     finally: r.stop()
     p=installer('uninstall');check('uninstall',p.returncode==0,p.stdout+p.stderr);left=[f for f in before if f not in('reaper.ini',) and read(os.path.join(RES,f))!=before[f]]
-    check('the own files are back',not left,left);rest=[f for f in glob.glob(RES+'/**',recursive=True) if re.search(r'Logic(Dark|Classic)|Logic Pro/',f) and 'Backups' not in f];check('nothing of the theme is left',not rest,rest[:8])
+    check('the own files are back',not left,left);rest=[f for f in glob.glob(RES+'/**',recursive=True) if re.search(r'ReaPertino(Dark|Classic)|Scripts.ReaPertino|reapertino_',f) and 'Backups' not in f];check('nothing of the theme is left',not rest,rest[:8])
     print(f'smoke test {sys.platform} {VARIANT}: {OK} ok, {len(BAD)} failed'+(': '+', '.join(BAD) if BAD else ''));return bool(BAD)
 if __name__=='__main__': sys.exit(main())

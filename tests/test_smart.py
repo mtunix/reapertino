@@ -6,7 +6,7 @@ installed), late [name ...] (plug-ins that tell REAPER old values), heard [name 
 The real plug-ins see your home folder read-only, with a copy of ~/.u-he in its place: some of them find it without HOME and write there."""
 from common import *
 import re,shutil,struct
-REAL=os.path.expanduser('~');ENGINE=os.environ.get('SMART_ENGINE') or ROOT+'/scripts/logic_smart_engine.lua'
+REAL=os.path.expanduser('~');ENGINE=os.environ.get('SMART_ENGINE') or ROOT+'/scripts/reapertino_smart_engine.lua'
 VST3=['Surge XT','Surge XT Effects','Dexed','Vital','Odin2','TAL-U-NO-LX-V2','Six Sines','DragonflyEarlyReflections','DragonflyHallReverb','DragonflyPlateReverb','DragonflyRoomReverb','CHOWTapeModel','u-he/Diva','u-he/Hive','DecentSampler','sfizz','Cardinal']
 # helpers inside REAPER: E the engine, T(i) track i, ctl(label) a control of the layout of track 1, shown(L) the layout as a text
 LUA='''local r=reaper local function T(i) return i==0 and r.GetMasterTrack(0) or r.GetTrack(0,i-1) end
@@ -29,7 +29,7 @@ def test_plugins(T,only):
     with r:
         L=lambda c,t=60:r.lua(LUA+c,timeout=t);r.lua(f'E=dofile("{ENGINE}") reaper.InsertTrackAtIndex(0,true)')
         have=dict(l.split('\t')[::-1] for l in L('local o,i={},0 while true do local ok,n=r.EnumInstalledFX(i) if not ok then break end i=i+1 o[#o+1]=n.."\\t"..E.key(n) end return table.concat(o,"\\n")').split('\n'))
-        for keys,n in [l.split('\t') for l in L('local o={} for _,s in ipairs(dofile("'+ROOT+'/scripts/logic_smart_sets.lua")) do local n=0 for _,g in ipairs(s.groups) do for i=2,#g do if not g[i].live then n=n+1 end end end o[#o+1]=s.keys.."\\t"..n end return table.concat(o,"\\n")').split('\n')]:
+        for keys,n in [l.split('\t') for l in L('local o={} for _,s in ipairs(dofile("'+ROOT+'/scripts/reapertino_smart_sets.lua")) do local n=0 for _,g in ipairs(s.groups) do for i=2,#g do if not g[i].live then n=n+1 end end end o[#o+1]=s.keys.."\\t"..n end return table.concat(o,"\\n")').split('\n')]:
             k=next((k for k in keys.split() if k in have),None)
             if not k: print('  not installed, skipped:',keys);continue
             if only and not any(o.lower() in have[k].lower() for o in only): continue
@@ -54,7 +54,7 @@ def test_engine(T):
         ck('looking changes nothing',name()==n and L('return r.GetProjectStateChangeCount(0)')==before,(name(),before))
         eq('ReaEQ: only the bands that are on',L('local f for _,b in ipairs(E.chain(T(1))) do if b.key=="reaeq" then f=b end end local l=lay() local a=E.sign(T(1),l) r.TrackFX_SetNamedConfigParm(T(1),f.fx,"BANDENABLED4","1") r.TrackFX_SetNamedConfigParm(T(1),f.fx,"BANDENABLED1","0") local s=shown():match("%[ReaEQ.-%] (.-) %[") local b=E.sign(T(1),l) r.TrackFX_SetNamedConfigParm(T(1),f.fx,"BANDENABLED4","0") r.TrackFX_SetNamedConfigParm(T(1),f.fx,"BANDENABLED1","1") return tostring(a~=b).." "..s'),'true Low Shelf: Frequency,Gain Bell 2: Frequency,Gain High Shelf: Frequency,Gain High Pass: Frequency,Bandwidth Output: Volume')
         # turning
-        eq('a turn is one step with its name',L('return tostring(E.jump(T(1),ctl("Threshold"),.25))')+' '+name(),'true Logic: Threshold');time.sleep(.8);eq('... and REAPER adds none',name(),'Logic: Threshold')
+        eq('a turn is one step with its name',L('return tostring(E.jump(T(1),ctl("Threshold"),.25))')+' '+name(),'true ReaPertino: Threshold');time.sleep(.8);eq('... and REAPER adds none',name(),'ReaPertino: Threshold')
         eq('the same value again is none',L('return tostring(E.jump(T(1),ctl("Threshold"),.25))'),'false')
         undo();eq('undo brings it back',L('return ("%.3f"):format(E.get(T(1),ctl("Threshold")))')+' '+name(),'0.500 '+n);redo();eq('redo too',L('return ("%.3f"):format(E.get(T(1),ctl("Threshold")))'),'0.250')
         eq('the curve: half way is an eighth',L('local c=ctl("Ratio") E.jump(T(1),c,.5) return ("%.4f %.3f "):format(E.raw(T(1),c.main),E.get(T(1),c))..E.shown(T(1),c)'),'0.1250 0.500 13.4 :1')
@@ -85,19 +85,19 @@ def test_engine(T):
         eq('back to the prepared one',L('local c,b=ctl("Ratio") local a=E.reset(T(1),b) c,b=ctl("Ratio") return tostring(a)..b.source..tostring(E.own_text(T(1))=="")..tostring(E.reset(T(1),b))'),'truepreparedtruefalse')
         # damaged and foreign texts
         for bad in('','1;','2;F \'a','1;F','1;C x;M y;G','1;F \'a \'reacomp 1;G \'T;C \'L zzz nan;M \'q \'q x nan inf','1;F \'a \'reacomp 1;G;C;M;;;;','1;F \'a \'reacomp 1;G \'T;C \'%ZZ%4 - 1 \';M \'0:_Threshold \'Threshold 1 -5 7 9'): 
-            q=L(f'r.GetSetMediaTrackInfo_String(T(1),"P_EXT:logic_smart",[==[{bad}]==],true) local l=lay() E.sign(T(1),l) for _,b in ipairs(l.blocks) do for _,g in ipairs(b.groups) do for _,c in ipairs(g) do E.get(T(1),c) E.shown(T(1),c) end end end return #l.blocks');eq('damaged text '+bad[:30],q,'5')
-        L('r.GetSetMediaTrackInfo_String(T(1),"P_EXT:logic_smart","",true)')
+            q=L(f'r.GetSetMediaTrackInfo_String(T(1),"P_EXT:reapertino_smart",[==[{bad}]==],true) local l=lay() E.sign(T(1),l) for _,b in ipairs(l.blocks) do for _,g in ipairs(b.groups) do for _,c in ipairs(g) do E.get(T(1),c) E.shown(T(1),c) end end end return #l.blocks');eq('damaged text '+bad[:30],q,'5')
+        L('r.GetSetMediaTrackInfo_String(T(1),"P_EXT:reapertino_smart","",true)')
         # numbers and lengths that nobody writes
         G='local g for _,b in ipairs(E.chain(T(1))) do if b.key=="reacomp" then g=b.guid end end g=g:gsub("[^%w._-]",function(c) return ("%%%02X"):format(c:byte()) end) '
-        eq('numbers without an end are left out, and the layout can be edited',L(G+"""local o={} for _,w in ipairs{"1e999","-1e999","1e300","0","2.9"} do r.GetSetMediaTrackInfo_String(T(1),"P_EXT:logic_smart","1;F '"..g.." 'reacomp "..w..";G 'T;C 'Loud knob "..w.." ';M '0:_Threshold 'Threshold "..w.." 0 1 .5",true)
+        eq('numbers without an end are left out, and the layout can be edited',L(G+"""local o={} for _,w in ipairs{"1e999","-1e999","1e300","0","2.9"} do r.GetSetMediaTrackInfo_String(T(1),"P_EXT:reapertino_smart","1;F '"..g.." 'reacomp "..w..";G 'T;C 'Loud knob "..w.." ';M '0:_Threshold 'Threshold "..w.." 0 1 .5",true)
 local c,b=ctl("Loud") o[#o+1]=tostring(E.edit(T(1),b,function(gs) E.at(gs,c).label="Q" end))..tostring(ctl("Q")~=nil) end return table.concat(o," ")"""),' '.join(['truetrue']*5))
-        eq('forty thousand controls are not read',L(G+"""local s="1;F '"..g.." 'reacomp;G 'T"..(";C '"..("x"):rep(400).." knob 1 '"..(";M '0:_Threshold 'Threshold 1 0 1 .5"):rep(9)):rep(40000) r.GetSetMediaTrackInfo_String(T(1),"P_EXT:logic_smart",s,true)
+        eq('forty thousand controls are not read',L(G+"""local s="1;F '"..g.." 'reacomp;G 'T"..(";C '"..("x"):rep(400).." knob 1 '"..(";M '0:_Threshold 'Threshold 1 0 1 .5"):rep(9)):rep(40000) r.GetSetMediaTrackInfo_String(T(1),"P_EXT:reapertino_smart",s,true)
 local t0=r.time_precise() local L=lay() local d=r.time_precise()-t0 local b for _,q in ipairs(L.blocks) do if q.key=="reacomp" then b=q end end local n,m,w=0,0,0 for _,g in ipairs(b.groups) do n=n+#g for _,c in ipairs(g) do m=math.max(m,#c.maps) w=math.max(w,#c.label) end end return b.source..(d<.5 and " quick " or " slow "..d).." "..n.." "..m.." "..w"""),'own quick  64 8 300')
-        L('r.GetSetMediaTrackInfo_String(T(1),"P_EXT:logic_smart","",true)')
+        L('r.GetSetMediaTrackInfo_String(T(1),"P_EXT:reapertino_smart","",true)')
         # standards
         q=L('local c,b=ctl("Threshold") E.edit(T(1),b,function(gs) E.at(gs,c).label="Std" table.remove(gs,3) end) c,b=ctl("Std") local a,why=E.save_standard(b) E.reset(T(1),b) c,b=ctl("Std") return tostring(a)..tostring(why).." "..b.source.." "..tostring(ctl("Std")~=nil).." "..tostring(ctl("Std",1,2)~=nil)');eq('a standard for all projects',q,'truenil standard true true')
-        eq('the file is whole, nothing else is left',str(sorted(os.listdir(r.dir+'/Data/LogicSmartControls'))),"['reacomp.txt']")
-        open(r.dir+'/Data/LogicSmartControls/reacomp.txt','w').write("1;F ' 'reacomp 1;\nG 'X");eq('a damaged file counts as none',L('r.SetExtState("LogicTheme","SmartStandards","x",false) return select(2,ctl("Threshold")).source'),'prepared')
+        eq('the file is whole, nothing else is left',str(sorted(os.listdir(r.dir+'/Data/ReaPertinoSmartControls'))),"['reacomp.txt']")
+        open(r.dir+'/Data/ReaPertinoSmartControls/reacomp.txt','w').write("1;F ' 'reacomp 1;\nG 'X");eq('a damaged file counts as none',L('r.SetExtState("ReaPertinoLive","SmartStandards","x",false) return select(2,ctl("Threshold")).source'),'prepared')
         eq('and goes away',L('local a=E.remove_standard("reacomp") return tostring(a)..select(2,ctl("Threshold")).source'),'trueprepared')
         # states, containers, missing plug-ins
         eq('bypassed, offline',L('r.TrackFX_SetEnabled(T(1),4,false) r.TrackFX_SetOffline(T(1),0,true) local o={} for _,b in ipairs(lay().blocks) do local n=0 for _,g in ipairs(b.groups) do n=n+#g end o[#o+1]=b.state..n end local c=ctl("Square") o[#o+1]=tostring(E.get(T(1),c))..tostring(E.set(T(1),c,.4))..tostring(E.jump(T(1),c,.4)) r.TrackFX_SetEnabled(T(1),4,true) r.TrackFX_SetOffline(T(1),0,false) return table.concat(o," ")'),'offline10 ok9 ok2 ok0 bypassed10 nilfalsefalse')
@@ -106,7 +106,7 @@ local t0=r.time_precise() local L=lay() local d=r.time_precise()-t0 local b for 
         eq('learn hears the next touch, also of the same parameter',L('local t=T(1) r.TrackFX_SetParamNormalized(t,0,2,.1) local s=E.listen() local a=E.heard(s) r.TrackFX_SetParamNormalized(t,0,2,.15) local _,f,p=E.heard(s) r.TrackFX_SetParamNormalized(t,1,3,.3) local _,g,q=E.heard(s) return tostring(a)..f..p..g..q'),'nil0213');time.sleep(.8)
         # compare
         q=L('local t=T(1) local l=lay() local a=E.compare_state(t,l) local x=E.raw(t,ctl("Square").main) E.jump(t,ctl("Square"),.77) l=lay() local b=E.compare_state(t,l) E.compare(t,l) local c,v=E.compare_state(t,l),E.raw(t,ctl("Square").main) E.compare(t,l) local d,w=E.compare_state(t,l),E.raw(t,ctl("Square").main) return table.concat({b,c,tostring(math.abs(v-x)<1e-6),d,("%.2f"):format(w)}," ")');eq('compare: to the old sound and back',q,'edited before true edited 0.77')
-        eq('... each is one step',name(),'Logic: Compare: with the changes');undo();eq('... undo goes to the old sound',L('return ("%.2f"):format(E.raw(T(1),ctl("Square").main))')!='0.77',True)
+        eq('... each is one step',name(),'ReaPertino: Compare: with the changes');undo();eq('... undo goes to the old sound',L('return ("%.2f"):format(E.raw(T(1),ctl("Square").main))')!='0.77',True)
         eq('another preset: nothing to compare any more',L('E=dofile("'+ENGINE+'") local t=T(1) r.TrackFX_SetParamNormalized(t,0,ctl("Square").main.p,.4) E.jump(t,ctl("Square"),.6) local a=E.compare_state(t,lay()) for p=0,r.TrackFX_GetNumParams(t,0)-4 do if p~=ctl("Square").main.p then r.TrackFX_SetParamNormalized(t,0,p,.33) end end local b=E.compare_state(t,lay()) return a.."/"..b.."/"..tostring(E.compare(t,lay()))'),'edited//false')
         # changes of several knobs, with the old sound in between and another track
         comp=lambda c:L('local t=T(1) local function j(n,v) return tostring(E.jump(t,ctl(n),v)) end local function st() return E.compare_state(t,lay()) end local function at() return ("%.2f/%.2f/%.2f"):format(E.raw(t,ctl("Square").main),E.raw(t,ctl("Saw").main),E.raw(t,ctl("Triangle").main)) end local function cmp() E.compare(t,lay()) return st().." "..at() end '+c)
@@ -159,9 +159,9 @@ def test_panel(T):
             k.move(x,y);sl(.25);[k.raw(MOD[m],1) for m in mods];sl(.1);k.seen();k.button(1,1);sl(.12);k.seen()
             for i in range(1,11): k.move(x+(x2-x)*i/10,y+(y2-y)*i/10);sl(.03)
             k.seen();sl(hold);k.button(1,0);sl(.12);k.seen();[k.raw(MOD[m],0) for m in mods];sl(.1)
-        first=name();ck('showing it changes nothing',first.startswith('Add FX'),first);ck('not even the state of the project',L('return r.GetSetMediaTrackInfo_String(T(1),"P_EXT:logic_smart","",false) and "y" or "n"')=='n')
+        first=name();ck('showing it changes nothing',first.startswith('Add FX'),first);ck('not even the state of the project',L('return r.GetSetMediaTrackInfo_String(T(1),"P_EXT:reapertino_smart","",false) and "y" or "n"')=='n')
         # turning
-        drag(THRESH,ONE,THRESH,ONE-45,hold=1.2);near('drag up turns up',val('Threshold'),.75);sl(.9);ck('one step with a name, also after a long hold',name()=='Logic: Threshold',name());L('r.Undo_DoUndo2(0)');sl(.3)
+        drag(THRESH,ONE,THRESH,ONE-45,hold=1.2);near('drag up turns up',val('Threshold'),.75);sl(.9);ck('one step with a name, also after a long hold',name()=='ReaPertino: Threshold',name());L('r.Undo_DoUndo2(0)');sl(.3)
         ck('undo takes the whole drag back',name()==first and abs(val('Threshold')-.5)<1e-3,(name(),val('Threshold')));L('r.Undo_DoRedo2(0)');sl(.3);near('redo',val('Threshold'),.75)
         drag(THRESH,ONE,THRESH,ONE+90,('shift',));near('Shift: a tenth',val('Threshold'),.70,.006);drag(THRESH,ONE,THRESH,ONE-90,('cmd',));near('Ctrl: a tenth',val('Threshold'),.75,.006)
         n=name();v=val('Threshold');k.click(THRESH,ONE);sl(.8);ck('a click changes nothing',val('Threshold')==v and name()==n)
@@ -170,41 +170,41 @@ def test_panel(T):
         # the wheel
         k.move(KNEE,ONE);sl(.3)
         for _ in range(5): k.button(4,1);k.button(4,0);sl(.08)
-        sl(.9);v=val('Knee');ck('the wheel turns up',.05<v<.2,v);ck('... in one step',name()=='Logic: Knee',name());L('r.Undo_DoUndo2(0)');sl(.3);ck('... that goes back at once',val('Knee')==0,val('Knee'))
+        sl(.9);v=val('Knee');ck('the wheel turns up',.05<v<.2,v);ck('... in one step',name()=='ReaPertino: Knee',name());L('r.Undo_DoUndo2(0)');sl(.3);ck('... that goes back at once',val('Knee')==0,val('Knee'))
         # a switch
-        k.click(KNEE,TWO);ck('a switch goes on',val('Auto Release')==1,val('Auto Release'));ck('... one step',name()=='Logic: Auto Release',name());k.click(KNEE,TWO);ck('... and off',val('Auto Release')==0)
+        k.click(KNEE,TWO);ck('a switch goes on',val('Auto Release')==1,val('Auto Release'));ck('... one step',name()=='ReaPertino: Auto Release',name());k.click(KNEE,TWO);ck('... and off',val('Auto Release')==0)
         # typing
         twice(k,THRESH,ONE);k.press('minus');[k.press(c) for c in '12'];k.press('enter');sl(.3);T.until('a typed value',lambda:L('return E.shown(T(1),(ctl("Threshold")))')=='-12.0 dB',lambda:L('return E.shown(T(1),(ctl("Threshold")))'))
         n=name();twice(k,THRESH,ONE);[k.press(c) for c in 'xyz'];k.press('enter');sl(.3);ck('nonsense changes nothing',name()==n and L('return E.shown(T(1),(ctl("Threshold")))')=='-12.0 dB')
         twice(k,THRESH,ONE);k.press('5');k.press('escape');ck('Escape leaves it',L('return E.shown(T(1),(ctl("Threshold")))')=='-12.0 dB')
         # rename in place, with a key that is a command elsewhere
-        twice(k,RATIO,821);[k.press(c) for c in 'mix'];k.press('enter');T.until('a new name by double-click',lambda:L('return tostring(ctl("mix")~=nil)')=='true');ck('... one step',name()=='Logic: Rename control Ratio',name());ck('no key got through',L('return tostring(r.GetMediaTrackInfo_Value(T(1),"B_MUTE"))')=='0.0');L('r.Undo_DoUndo2(0)');sl(.5)
+        twice(k,RATIO,821);[k.press(c) for c in 'mix'];k.press('enter');T.until('a new name by double-click',lambda:L('return tostring(ctl("mix")~=nil)')=='true');ck('... one step',name()=='ReaPertino: Rename control Ratio',name());ck('no key got through',L('return tostring(r.GetMediaTrackInfo_Value(T(1),"B_MUTE"))')=='0.0');L('r.Undo_DoUndo2(0)');sl(.5)
         # keys that are not used go to REAPER
         k.click(1700,1040);k.press('m');T.until('M mutes the track',lambda:L('return r.GetMediaTrackInfo_Value(T(1),"B_MUTE")')=='1.0');k.press('m')
         # compare
-        k.click(COMPARE,BAR);near('Compare: the old sound',val('Threshold'),.5,.001);ck('... one step',name().startswith('Logic: Compare'),name());k.click(COMPARE,BAR);T.until('... and back',lambda:L('return E.shown(T(1),(ctl("Threshold")))')=='-12.0 dB')
+        k.click(COMPARE,BAR);near('Compare: the old sound',val('Threshold'),.5,.001);ck('... one step',name().startswith('ReaPertino: Compare'),name());k.click(COMPARE,BAR);T.until('... and back',lambda:L('return E.shown(T(1),(ctl("Threshold")))')=='-12.0 dB')
         # changes from outside, other tracks
         r.shot(r.dir+'/a.png');L('r.TrackFX_SetParamNormalized(T(1),0,ctl("Square").main.p,.9)');sl(.5);r.shot(r.dir+'/b.png');T.check('a change in the plug-in shows',changed(r.dir+'/a.png',r.dir+'/b.png',(355,835,418,900)));sl(.6)
         L('r.SetOnlyTrackSelected(T(2))');sl(.6);r.shot(r.dir+'/c.png');T.check('another track, without plug-ins',changed(r.dir+'/b.png',r.dir+'/c.png',(355,835,418,900)));L('r.SetOnlyTrackSelected(T(1))');sl(.6)
         # master
         L('r.TrackFX_AddByName(T(0),"ReaLimit",false,-1)');sl(.5);k.click(MASTER,BAR);sl(.5);keep('m');n=val('Threshold',1,0);drag(1025,857,1025,857+40);sl(.2);ck('the knobs of the master',val('Threshold',1,0)!=n or val('Ceiling',1,0)!=1,(n,val('Threshold',1,0),val('Ceiling',1,0)));k.click(TRACK,BAR);sl(.4)
-        ck('the master is a step too',name().startswith('Logic: '),name())
+        ck('the master is a step too',name().startswith('ReaPertino: '),name())
         # two parameters on one, learn
         k.click(INSPECTOR,BAR);sl(.4);k.click(1134,ONE);sl(.2);k.click(499,800);sl(.4)          # Threshold of ReaComp, Learn
         L('r.TrackFX_SetParamNormalized(T(1),2,4,.31)');sl(.6);T.until('Learn: the control turns what was moved',lambda:L('local _,b=ctl("Knee") local c=b.groups[1][1] return b.source.." "..c.main.name.." "..c.main.f.key').startswith('own '),lambda:L('local _,b=ctl("Knee") return b.source'))
-        q=L('local _,b=ctl("Knee") local c=b.groups[1][1] return c.main.f.key.." "..c.main.p');ck('... the right one',q=='readelay 4',q);ck('... with its step',name().startswith('Logic: Assign '),name())
-        k.click(499,800);sl(.3);n=name();L('r.TrackFX_SetParamNormalized(T(1),2,5,.61)');sl(1);ck('Learn again ends it',not name().startswith('Logic: Assign') or name()==n,name())
+        q=L('local _,b=ctl("Knee") local c=b.groups[1][1] return c.main.f.key.." "..c.main.p');ck('... the right one',q=='readelay 4',q);ck('... with its step',name().startswith('ReaPertino: Assign '),name())
+        k.click(499,800);sl(.3);n=name();L('r.TrackFX_SetParamNormalized(T(1),2,5,.61)');sl(1);ck('Learn again ends it',not name().startswith('ReaPertino: Assign') or name()==n,name())
         L('r.Undo_DoUndo2(0) r.Undo_DoUndo2(0)');sl(.6)
         # choosing from the list
         k.click(1134,ONE);sl(.2);k.click(330,828);sl(.6);keep('l');[k.press(c) for c in 'knee'];sl(.3);keep('k');k.press('enter');sl(.5);T.until('a parameter chosen from the list',lambda:L('local n=0 for _,b in ipairs(lay().blocks) do if b.key=="reacomp" then for _,g in ipairs(b.groups) do for _,c in ipairs(g) do if c.main.name=="Knee" then n=n+1 end end end end end return n')=='2',lambda:L('return shown()'))
         # invert, range
-        k.click(326,889);sl(.4);q=L('for _,b in ipairs(lay().blocks) do if b.key=="reacomp" then local m=b.groups[1][1].main return m.lo.." "..m.hi end end');ck('Invert',q in('1 0','1.0 0.0'),q);ck('... one step',name().startswith('Logic: Invert'),name())
-        k.click(326,889);sl(.4);drag(360,859,360,814);sl(.3);q=L('for _,b in ipairs(lay().blocks) do if b.key=="reacomp" then local m=b.groups[1][1].main return ("%.2f"):format(m.lo) end end');ck('a range by dragging',q=='0.25',q);ck('... one step',name().startswith('Logic: Range'),name())
+        k.click(326,889);sl(.4);q=L('for _,b in ipairs(lay().blocks) do if b.key=="reacomp" then local m=b.groups[1][1].main return m.lo.." "..m.hi end end');ck('Invert',q in('1 0','1.0 0.0'),q);ck('... one step',name().startswith('ReaPertino: Invert'),name())
+        k.click(326,889);sl(.4);drag(360,859,360,814);sl(.3);q=L('for _,b in ipairs(lay().blocks) do if b.key=="reacomp" then local m=b.groups[1][1].main return ("%.2f"):format(m.lo) end end');ck('a range by dragging',q=='0.25',q);ck('... one step',name().startswith('ReaPertino: Range'),name())
         # the equalizer
         k.click(INSPECTOR,BAR);k.click(EQ,BAR);sl(.4);keep('q');k.click(1077,914);sl(1.2);T.until('ReaEQ from the button',lambda:'ReaEQ' in L('return shown()'),lambda:L('return shown()'));q=L('local o={} for _,b in ipairs(E.chain(T(1))) do o[#o+1]=b.fx..b.key end return table.concat(o," ")');ck('... after the instrument',q=='0reasynth 1reaeq 2reacomp 3readelay',q)
         x=lambda f:257+__import__('math').log(f/20)/__import__('math').log(1000)*1615
         eq=lambda p:L(f'local s=select(2,r.TrackFX_FormatParamValueNormalized(T(1),1,{p},r.TrackFX_GetParamNormalized(T(1),1,{p}),"")) return s')
-        r.shot(r.dir+'/e.png');before=[eq(3),eq(4)];drag(round(x(300)),848,round(x(300))+162,798);sl(.7);ck('a point of the curve is dragged',eq(3)!=before[0] and float(eq(4).split()[0])>4,(before,eq(3),eq(4)));ck('... both in one step',name()=='Logic: EQ Bell',name());L('r.Undo_DoUndo2(0)');sl(.3);ck('... undone together',[eq(3),eq(4)]==before,(eq(3),eq(4),before))
+        r.shot(r.dir+'/e.png');before=[eq(3),eq(4)];drag(round(x(300)),848,round(x(300))+162,798);sl(.7);ck('a point of the curve is dragged',eq(3)!=before[0] and float(eq(4).split()[0])>4,(before,eq(3),eq(4)));ck('... both in one step',name()=='ReaPertino: EQ Bell',name());L('r.Undo_DoUndo2(0)');sl(.3);ck('... undone together',[eq(3),eq(4)]==before,(eq(3),eq(4),before))
         # the FX chain, as the button in the control bar did before
         k.click(CHAIN,BAR);T.until('the FX chain opens',lambda:L('return r.TrackFX_GetChainVisible(T(1))')!='-1');r.xkey('focus:REAPER v7');k.click(CHAIN,BAR);T.until('... and closes',lambda:L('return r.TrackFX_GetChainVisible(T(1))')=='-1')
 def test_more(T):
@@ -217,7 +217,7 @@ def test_more(T):
             k.move(x,y);sl(.25);k.button(1,1);sl(.15);k.button(1,0);sl(.7)
             for q in keys: k.press(q,seen=False);sl(.12)
             sl(.5)
-        menu(290,774,'down','down','down','enter');ck('the menu of a plug-in: Bypass',L('return tostring(r.TrackFX_GetEnabled(T(1),0))')=='false' and name()=='Logic: Bypass ReaSynth',name());k.click(255,774);sl(.4);ck('its switch turns it on again',L('return tostring(r.TrackFX_GetEnabled(T(1),0))')=='true')
+        menu(290,774,'down','down','down','enter');ck('the menu of a plug-in: Bypass',L('return tostring(r.TrackFX_GetEnabled(T(1),0))')=='false' and name()=='ReaPertino: Bypass ReaSynth',name());k.click(255,774);sl(.4);ck('its switch turns it on again',L('return tostring(r.TrackFX_GetEnabled(T(1),0))')=='true')
         # scrolling beside the knobs
         grab('a');k.move(900,1040);sl(.2);n=name()
         for _ in range(4): k.button(5,1);k.button(5,0);sl(.05)
@@ -226,18 +226,18 @@ def test_more(T):
         sl(.4);grab('c');ck('... and back',not changed(r.dir+'/a.png',r.dir+'/c.png',(240,790,1900,1010)))
         # learning new knobs from the menu of a plug-in
         menu(290,774,*(['down']*6),'enter');L('r.TrackFX_SetParamNormalized(T(1),0,ctl("Decay").main.p,.4)');sl(.9);keep('learn');ck('Learn says that a knob is there already',L('return lay().blocks[1].source')=='prepared')
-        L('r.TrackFX_SetParamNormalized(T(1),1,6,.3)');T.until('... and makes one for another parameter',lambda:'My Controls:' in L('return shown()'),lambda:L('return shown()'));ck('... in one step',name().startswith('Logic: Add control'),name());keep('learn2');k.click(1826,BAR);sl(.3);L('r.TrackFX_SetParamNormalized(T(1),1,7,.3)');sl(.6);ck('Done ends it',L('local n=0 for _,g in ipairs(lay().blocks[2].groups) do if g.title=="My Controls" then n=n+#g end end return n')=='1' and not name().startswith('Logic: Add'),(name(),L('return shown()')));L('r.Undo_DoUndo2(0)');sl(.4);L('r.Undo_DoUndo2(0)');sl(.6)
+        L('r.TrackFX_SetParamNormalized(T(1),1,6,.3)');T.until('... and makes one for another parameter',lambda:'My Controls:' in L('return shown()'),lambda:L('return shown()'));ck('... in one step',name().startswith('ReaPertino: Add control'),name());keep('learn2');k.click(1826,BAR);sl(.3);L('r.TrackFX_SetParamNormalized(T(1),1,7,.3)');sl(.6);ck('Done ends it',L('local n=0 for _,g in ipairs(lay().blocks[2].groups) do if g.title=="My Controls" then n=n+#g end end return n')=='1' and not name().startswith('ReaPertino: Add'),(name(),L('return shown()')));L('r.Undo_DoUndo2(0)');sl(.4);L('r.Undo_DoUndo2(0)');sl(.6)
         # the strip behind the track
         k.click(436,702);sl(.3);k.press('down',seen=False);sl(.1);k.press('enter',seen=False);sl(.8);keep('send');n=L('local c=ctl("Room Size",1,2) return E.raw(T(2),c.main)');k.move(1000,900);r.xkey('focus:REAPER v7')
         grab('d');ck('the send target instead of the master',changed(r.dir+'/c.png',r.dir+'/d.png',(280,690,460,714)) and name()!='x');k.click(TRACK,BAR);sl(.4)
         # numbers of the equalizer
         k.click(EQ,BAR);sl(.4);keep('eq');q=lambda p:L(f'return select(2,r.TrackFX_FormatParamValueNormalized(T(1),3,{p},r.TrackFX_GetParamNormalized(T(1),3,{p}),""))')
-        twice(k,852,1015);[k.press(c) for c in '440'];k.press('enter');sl(.5);ck('a frequency is typed',q(3).startswith('440'),q(3));ck('... one step',name()=='Logic: Bell Frequency',name())
+        twice(k,852,1015);[k.press(c) for c in '440'];k.press('enter');sl(.5);ck('a frequency is typed',q(3).startswith('440'),q(3));ck('... one step',name()=='ReaPertino: Bell Frequency',name())
         k.move(852,1015);sl(.2);k.button(1,1);sl(.1);[(k.move(852,1015-d),sl(.04)) for d in(5,10,20)];k.button(1,0);sl(.4);ck('... and dragged',not q(3).startswith('440'),q(3))
         k.click(CONTROLS,BAR);sl(.3)
         # the standard for all projects, by the menu: a file of its own, another track with this plug-in has it at once; then away with it
-        import glob;std=lambda:[os.path.basename(f) for f in glob.glob(r.dir+'/**/LogicSmartControls/*',recursive=True)]
-        L('r.Undo_BeginBlock2(0) E.edit(T(1),lay().blocks[1],function(gs) gs[1][1].label="Mine" end) r.Undo_EndBlock2(0,"mine",-1)');sl(.8);n=name();menu(290,774,*(['down']*7),'enter');keep('standard');ck('Save as Standard writes one file, and the track follows it in one step',std()==['reasynth.txt'] and name()=='Logic: Use the standard controls of ReaSynth',(std(),name()));L('r.Undo_DoUndo2(0)');sl(.3);ck('... undone: its own controls again',name()==n and '[ReaSynth own' in L('return shown()'),name());L('r.Undo_DoRedo2(0)');sl(.3)
+        import glob;std=lambda:[os.path.basename(f) for f in glob.glob(r.dir+'/**/ReaPertinoSmartControls/*',recursive=True)]
+        L('r.Undo_BeginBlock2(0) E.edit(T(1),lay().blocks[1],function(gs) gs[1][1].label="Mine" end) r.Undo_EndBlock2(0,"mine",-1)');sl(.8);n=name();menu(290,774,*(['down']*7),'enter');keep('standard');ck('Save as Standard writes one file, and the track follows it in one step',std()==['reasynth.txt'] and name()=='ReaPertino: Use the standard controls of ReaSynth',(std(),name()));L('r.Undo_DoUndo2(0)');sl(.3);ck('... undone: its own controls again',name()==n and '[ReaSynth own' in L('return shown()'),name());L('r.Undo_DoRedo2(0)');sl(.3)
         ck('... another track with this plug-in has it',L('local t=T(3) or (function() r.InsertTrackAtIndex(2,true) return T(3) end)() r.TrackFX_AddByName(t,"ReaSynth",false,-1) E.standards=nil return lay(3).blocks[1].groups[1][1].label')=='Mine',L('return shown(3)'))
         # a container and a plug-in that is not here
         L('''local t=T(1) while r.TrackFX_GetCount(t)>0 do r.TrackFX_Delete(t,0) end r.TrackFX_AddByName(t,"Container",false,-1) r.TrackFX_AddByName(t,"ReaComp",false,-1) r.TrackFX_AddByName(t,"ReaGate",false,-1)
@@ -262,7 +262,7 @@ def test_edges(T):
         L('r.SetTrackAutomationMode(T(1),0)');sl(.6)
         # states
         L('r.TrackFX_SetEnabled(T(1),1,false)');sl(.7);v=val('Ratio');hold(RATIO,ONE,(-10,-30));k.button(1,0);k.seen();sl(.2);ck('a bypassed plug-in can be turned',val('Ratio')!=v)
-        k.click(872,774);sl(.5);ck('its switch turns it on',L('return tostring(r.TrackFX_GetEnabled(T(1),1))')=='true');ck('... one step',name().startswith('Logic: Bypass'),name())
+        k.click(872,774);sl(.5);ck('its switch turns it on',L('return tostring(r.TrackFX_GetEnabled(T(1),1))')=='true');ck('... one step',name().startswith('ReaPertino: Bypass'),name())
         L('r.TrackFX_SetOffline(T(1),1,true)');sl(.9);keep('offline');n=name();hold(THRESH,ONE,(-10,-30));k.button(1,0);k.seen();sl(.3);ck('offline: nothing turns, nothing breaks',name()==n and not fault(),name());L('r.TrackFX_SetOffline(T(1),1,false)');sl(.9)
         # the track goes away while a knob is held
         L('r.SetOnlyTrackSelected(T(1)) r.InsertTrackAtIndex(2,true)');sl(.6);hold(THRESH,ONE,(-10,-20));L('r.Undo_BeginBlock2(0) r.DeleteTrack(T(1)) r.Undo_EndBlock2(0,"del",-1)');sl(.3);k.move(THRESH,ONE-60);sl(.2);k.button(1,0);sl(.6);ck('the track is deleted while a knob is held',not fault() and L('return r.CountTracks(0)')=='2');keep('none')
@@ -288,7 +288,7 @@ def test_hold(T):
         WINDOW_OF='local function look(h,n) while h and n<400 do if select(2,r.BR_Win32_GetWindowText(h)):find("Smart Controls") and r.BR_Win32_GetWindow(h,5)==nil then return h end local c=r.BR_Win32_GetWindow(h,5) if c then local f=look(c,n+1) if f then return f end end h=r.BR_Win32_GetWindow(h,2) n=n+1 end end local h=look(r.BR_Win32_GetWindow(r.GetMainHwnd(),0),0) '
         ways=[('nothing happens',None,None),('another track by script',lambda:L('r.SetOnlyTrackSelected(T(2))'),None),('another track by key',way_key,None),('no track',lambda:L('r.Main_OnCommand(40297,0)'),None),
               ('the panel is closed with its key',panel,panel),('the panel is closed with its tab',lambda:L(WINDOW_OF+'assert(h,"no window") r.BR_Win32_SendMessage(h,16,0,0)'),panel),
-              ('another panel covers it',lambda:L('r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_STEPS"),0)'),lambda:L('r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_STEPS"),0)')),
+              ('another panel covers it',lambda:L('r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_STEPS"),0)'),lambda:L('r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_STEPS"),0)')),
               ('another project tab',lambda:L('r.Main_OnCommand(40859,0)'),None),('the plug-in moves to another track',lambda:L('r.TrackFX_CopyToTrack(T(1),FX,T(2),0,true)'),lambda:L('r.TrackFX_CopyToTrack(T(2),0,T(1),FX,true)')),
               ('its place in the chain changes',lambda:L('r.TrackFX_CopyToTrack(T(1),FX,T(1),0,true)'),lambda:L('r.TrackFX_CopyToTrack(T(1),0,T(1),FX,true)'))]
         for what,x,y,fx,p,mid in(('Threshold',834,ONE,1,'ctl("Threshold").main.p',.5),('EQ point',PT,848,3,'4',.25)):
@@ -324,7 +324,7 @@ def test_fine(T):
             for a,b in to: k.move(x+a,y+b);sl(wait)
             k.seen();k.button(1,0);sl(.1);k.seen()
         def fresh(): L('RR=(RR or .3)+.01 E.jump(T(1),ctl("Ratio"),RR) E.jump(T(1),ctl("Knee"),.4) r.Undo_DoUndo2(0)');sl(.7);return steps()
-        n=fresh();ck('there is something to redo',n.endswith('/ Logic: Knee'),n)
+        n=fresh();ck('there is something to redo',n.endswith('/ ReaPertino: Knee'),n)
         go(SQUARE,ONE,(0,5),(0,30),(0,60));sl(1.2);ck('a knob at its end, dragged further: no step, Redo stays',steps()==n and val('Square')==0,(n,steps()))
         go(KNEE,ONE,(0,0),(1,0),(0,0));sl(1.2);ck('a knob that is only touched: no step, Redo stays',steps()==n,(n,steps()))
         k.move(SQUARE,ONE);sl(.3)
@@ -410,7 +410,7 @@ def test_samplers(T):
     ds=lambda *n:'<?xml version="1.0" encoding="UTF-8"?>\n<DecentSampler><ui width="812" height="375"><tab name="main">'+''.join(f'<labeled-knob x="{i*90}" y="75" label="{q}" type="float" minValue="0" maxValue="1" value="0.5"><binding type="amp" level="instrument" position="0" parameter="AMP_VOLUME"/></labeled-knob>' for i,q in enumerate(n))+'</tab></ui><groups><group><sample path="a.wav" rootNote="60" loNote="0" hiNote="127"/></group></groups></DecentSampler>'
     open(d+'/one.dspreset','w').write(ds('Bow','Air'));open(d+'/two.dspreset','w').write(ds('Hammer','Lid','Tone'))
     with r:
-        L=lambda c,t=60:r.lua(LUA+c,timeout=t);r.lua(f'E=dofile("{ENGINE}") SND=dofile("{ROOT}/scripts/logic_sounds.lua") reaper.InsertTrackAtIndex(0,true)')
+        L=lambda c,t=60:r.lua(LUA+c,timeout=t);r.lua(f'E=dofile("{ENGINE}") SND=dofile("{ROOT}/scripts/reapertino_sounds.lua") reaper.InsertTrackAtIndex(0,true)')
         for plug,kind,ext,sets in(('sfizz','sfz','sfz',(('one',('Controls: Brightness,Room,Warm Air',)),)),('DecentSampler','ds','dspreset',(('one',('Bow','Air')),('two',('Hammer','Lid','Tone'))))):
             if L(f'local t=T(1) while r.TrackFX_GetCount(t)>0 do r.TrackFX_Delete(t,0) end return r.TrackFX_AddByName(t,"{plug}",false,-1)')!='0': print('  not installed, skipped:',plug);continue
             L('LAYOUT=lay() SIGN=E.sign(T(1),LAYOUT)')
@@ -580,7 +580,7 @@ def test_records(T,seeds=('1','2','3')):
                 elif w=='open' and panel and R.random()<.4: L(f'r.Main_SaveProjectEx(0,"{r.dir}/m.rpp",0) r.Main_openProject("noprompt:{r.dir}/m.rpp")');r.lua(f'E=dofile("{ENGINE}") E.watch()');past[:]=[copy(now)];ahead.clear();log.append('save and open')
                 else: continue
                 if panel:
-                    TEXTS='local o={tostring(r.Undo_CanUndo2(0))..tostring(r.Undo_CanRedo2(0))} for i=1,r.CountTracks(0) do o[#o+1]=select(2,r.GetSetMediaTrackInfo_String(T(i),"P_EXT:logic_smart","",false)) end return table.concat(o,"|")'          # a change of a track without a step would cost Redo at the next click
+                    TEXTS='local o={tostring(r.Undo_CanUndo2(0))..tostring(r.Undo_CanRedo2(0))} for i=1,r.CountTracks(0) do o[#o+1]=select(2,r.GetSetMediaTrackInfo_String(T(i),"P_EXT:reapertino_smart","",false)) end return table.concat(o,"|")'          # a change of a track without a step would cost Redo at the next click
                     b=L(TEXTS);L('E.watch()');a=L(TEXTS)
                     if a!=b: return f'the watch made a step: {b} -> {a}',log
                 if not panel and step<steps-1: continue

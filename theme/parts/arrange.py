@@ -50,7 +50,7 @@ misc_dpi_translate 174 200''')
     # cursors, selections
     cur=cursor(c)      # the playhead that runs is white and two pixels wide; REAPER blinks between the two colours, so both are the same
     C('col_cursor',cur);C('col_cursor2',cur);C('playcursor_color',W);R('playcursor_drawmode',dm(1));C('mouseitem_color',W);R('mouseitem_mode',dm(.25))
-    C('col_tl_bgsel',W);R('timesel_drawmode',dm(.03));C('col_tl_bgsel2',CYCLE if dark else p['cycle'])      # also the outline of the playhead's handle; menus/logic_control_bar_state.lua turns it grey while Cycle is off
+    C('col_tl_bgsel',W);R('timesel_drawmode',dm(.03));C('col_tl_bgsel2',CYCLE if dark else p['cycle'])      # also the outline of the playhead's handle; menus/reapertino_control_bar_state.lua turns it grey while Cycle is off
     C('marquee_fill',W);R('marquee_drawmode',dm(.15));C('marquee_outline',(210,210,210));C('marqueezoom_fill',p['accent']);R('marqueezoom_drawmode',dm(.2));C('marqueezoom_outline',p['accent'])
     C('areasel_fill',W);R('areasel_drawmode',dm(.17));C('areasel_outline',W);R('areasel_outlinemode',dm(.5))
     C('linkedlane_fill',p['accent']);R('linkedlane_fillmode',dm(.14));C('linkedlane_outline',p['accent']);R('linkedlane_outlinemode',dm(.9))

@@ -42,7 +42,7 @@ A recorder in a copy of the project noted every line that ran. The parts that ne
 
 | File | Lines run | Not run |
 |---|---|---|
-| Commands (`logic_core.lua`) | 1519 of 1543, 98 % | 24 |
+| Commands (`reapertino_core.lua`) | 1519 of 1543, 98 % | 24 |
 | Helper for the control bar | 240 of 240, 100 % | 0 |
 | Inspector | 777 of 864, 90 % | 87 |
 | Library, the panel | 638 of 720, 89 % | 82 |
@@ -97,7 +97,7 @@ One table-driven test, `tests/test_sweep.py`, instead of hundreds of single ones
 - **States of the project (10):** nothing selected; one region; several regions on two tracks; a locked region; regions with takes and take automation; hidden and closed-stack tracks; volume line and automation items; a looped and shortened MIDI region; a marquee; while playing.
 - **After each command the test checks rules that always hold:**
   1. no error window and no script error
-  2. at most one undo step, named "Logic: ..."
+  2. at most one undo step, named "ReaPertino: ..."
   3. one Undo gives back exactly the project from before (track, region and automation data compared as text)
   4. a command that changed nothing leaves Undo and Redo alone
   5. locked regions and tracks that are not visible are unchanged

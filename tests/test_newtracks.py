@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The New Tracks window (scripts/logic_newtracks.lua makes the tracks, scripts/logic_panel_newtracks.lua is the window).
+"""The New Tracks window (scripts/reapertino_newtracks.lua makes the tracks, scripts/reapertino_panel_newtracks.lua is the window).
   test_newtracks.py engine|load|sounds|window|modal|handover|look [classic]|wm|bare
 engine: what each choice makes, exactly, and one step for Undo; load: instruments that take long, that fail, that are stopped; sounds: a favorite of the Library; window: every field with mouse and keys;
 modal: nothing happens when it is cancelled, the keyboard comes and goes back; look: places and centred text at 100, 150 and 200%, both looks; wm: under i3 with a private
@@ -7,7 +7,7 @@ configuration (skipped without i3); bare: without SWS, without instruments, with
 from project import *
 from PIL import Image
 import itertools,json,re,subprocess
-MOD=ROOT+'/scripts/logic_newtracks.lua'
+MOD=ROOT+'/scripts/reapertino_newtracks.lua'
 # an interface with eight inputs and six outputs, two MIDI outputs, and instruments of our own. "Slow" needs a third of a second, "Broken" is in REAPER's list but does not start
 FAKE=r'''if not FAKED then FAKED=true local r=reaper INS,OUTS,MIDIS,DEVICE=8,6,{[0]="Prophet Rev2",[2]="MIDI Mix 4"},"Scarlett 18i8 USB"
 r.GetNumAudioInputs=function() return INS end r.GetNumAudioOutputs=function() return OUTS end r.GetInputChannelName=function(i) return i<INS and "Analog In "..i+1 or nil end r.GetOutputChannelName=function(i) return i<OUTS and "Line Out "..i+1 or nil end
@@ -31,11 +31,11 @@ def engine():
         def make(o,n=1,base='',load='one',at=3):
             """the tracks that come out, from the saved project with track `at` selected"""
             p.load(load);L(f'tsel({at}) r.Main_OnCommand(40914,0) r.Undo_BeginBlock2(0) r.AddProjectMarker2(0,false,99,0,"redo",77,0) r.Undo_EndBlock2(0,"redo",8) r.Undo_DoUndo2(0)');a=p.snap()
-            res=L(f'r.SetExtState("LogicKeys","new_tracks","{base}",false) local o=NT.read() for k,v in pairs({o}) do o[k]=v end local j=NT.start(o,{n}) while NT.step(j) do end return tostring(j.fault).." "..r.CountTracks(0)')
+            res=L(f'r.SetExtState("ReaPertino","new_tracks","{base}",false) local o=NT.read() for k,v in pairs({o}) do o[k]=v end local j=NT.start(o,{n}) while NT.step(j) do end return tostring(j.fault).." "..r.CountTracks(0)')
             f,m=res.rsplit(' ',1);new=int(m)-12;return f,new,[L(f'return info({at+1+i})') for i in range(max(0,new))],a,p.snap()
         def same(what,o,w,n=1,step=None,**k):
             f,new,got,a,b=make(o,n,**k);ck(f'{what}: made',f=='nil' and new==len(w),(f,new));[ck(f'{what}: track {i+1}',g==x,f'got {g} wanted {x}') for i,(g,x) in enumerate(zip(got,w))]
-            if step: ck(f'{what}: one step with its name',b['undo']==f'Logic: {step}|nil',b['undo'])
+            if step: ck(f'{what}: one step with its name',b['undo']==f'ReaPertino: {step}|nil',b['undo'])
             p.undo();c=p.snap();ck(f'{what}: one Undo takes back all',not diff(a,c) and not diff(a,c,'view') and c['undo'].startswith('nil|'),(diff(a,c),diff(a,c,'view'),c['undo']))
             p.redo();d=p.snap();q=[x for x in diff(b,d,most=99) if not re.search(' REC |LANEREC -1 -1 -1 0|<FXCHAIN$|\\+ >$',x)];ck(f'{what}: Redo brings them again',not q,q);return b
         same('audio','{kind="audio"}',[want('Audio 1')],step='New audio track')
@@ -73,13 +73,13 @@ def engine():
         T.until('60 tracks: the new ones are in view',lambda:L('local _,_,_,h=0 local y=tv(71,"I_TCPY") return tostring(y>=0 and tv(73,"I_TCPY")+tv(73,"I_TCPH")<=925)')=='true',lambda:L('return tv(71,"I_TCPY").." "..tv(73,"I_TCPY")'))
         L('r.Undo_DoUndo2(0) tsel(30) r.Main_OnCommand(40914,0) local o=NT.read() o.kind="audio" local j=NT.start(o,40) while NT.step(j) do end');T.until('more new ones than fit: the first one is in view',lambda:L('local y=tv(31,"I_TCPY") return tostring(y>=0 and y+tv(31,"I_TCPH")<=925 and select(2,r.GetTrackName(T(31)))=="Audio 1")')=='true',lambda:L('return tv(31,"I_TCPY").." "..tv(70,"I_TCPY").." "..r.CountTracks(0)'))
         # what is remembered
-        rt=lambda c:L('r.SetExtState("LogicKeys","new_tracks","",false) local o=NT.read() '+c+' NT.write(o) local n=NT.read() local d={} for k,v in pairs(o) do if n[k]~=v then d[#d+1]=k.."="..tostring(n[k]) end end table.sort(d) return table.concat(d," ").."/"..r.GetExtState("LogicKeys","new_tracks")')
+        rt=lambda c:L('r.SetExtState("ReaPertino","new_tracks","",false) local o=NT.read() '+c+' NT.write(o) local n=NT.read() local d={} for k,v in pairs(o) do if n[k]~=v then d[#d+1]=k.."="..tostring(n[k]) end end table.sort(d) return table.concat(d," ").."/"..r.GetExtState("ReaPertino","new_tracks")')
         ck('nothing chosen, nothing written',rt('')=='/',rt(''))
         q=rt('o.kind="audio" o.stereo=true o.input=4 o.input_up=false o.arm=true o.monitor=true o.out="hw" o.out_ch=2 o.inst="fx:VST3i: A;b=c%d (Ü)" o.inst_name="A;b=c%d" o.library=false o.dest=2 o.dest_name="MIDI Mix 4" o.channel=7 o.details=false');ck('everything comes back',q.startswith('/kind=') or q.startswith('/') and 'kind=audio' in q,q)
-        rd=lambda s,k:L(f'r.SetExtState("LogicKeys","new_tracks",{json.dumps(s)},false) local o=NT.read() return tostring(o.{k})')
+        rd=lambda s,k:L(f'r.SetExtState("ReaPertino","new_tracks",{json.dumps(s)},false) local o=NT.read() return tostring(o.{k})')
         for s,k,w in(('input=8','input','0'),('input=7','input','7'),('stereo=1;input=7','input','0'),('input=-1','input','-1'),('input=x','input','0'),('out=hw;out_ch=5','out','main'),('out=hw;out_ch=4','out','hw'),('out=zz','out','main'),('kind=drummer','kind','inst'),('dest=1;dest_name=MIDI Mix 4','dest','2'),('dest=2;dest_name=Gone','dest','-1'),('channel=99','channel','0'),('inst=rubbish','inst',''),('nonsense=1;;==;kind=midi','kind','midi')): q=rd(s,k);ck(f'remembered {s}: {k}',q==w,q)
-        q=L('INS=0 r.SetExtState("LogicKeys","new_tracks","",false) local o=NT.read() o.input=5 o.kind="audio" local a=NT.input_name(o) local j=NT.start(o,3) while NT.step(j) do end INS=8 return a.." "..tv(71,"I_RECINPUT").." "..NT.enough(o,3)');ck('a closed device: the numbers go on',q.startswith('Input 6 5.0') or q.startswith('Input 6'),q)
-        q=L('INS=1 r.SetExtState("LogicKeys","new_tracks","stereo=1",false) local o=NT.read() INS=8 return tostring(o.stereo)');ck('one input: no stereo',q=='false',q)
+        q=L('INS=0 r.SetExtState("ReaPertino","new_tracks","",false) local o=NT.read() o.input=5 o.kind="audio" local a=NT.input_name(o) local j=NT.start(o,3) while NT.step(j) do end INS=8 return a.." "..tv(71,"I_RECINPUT").." "..NT.enough(o,3)');ck('a closed device: the numbers go on',q.startswith('Input 6 5.0') or q.startswith('Input 6'),q)
+        q=L('INS=1 r.SetExtState("ReaPertino","new_tracks","stereo=1",false) local o=NT.read() INS=8 return tostring(o.stereo)');ck('one input: no stereo',q=='false',q)
         q=L('local o={} for _,s in ipairs{false,true} do local l=NT.inputs(s) o[#o+1]=#l..":"..l[1][2]..":"..l[#l][1].."="..l[#l][2] end INS=5 o[#o+1]=#NT.inputs(true) INS=8 o[#o+1]=#NT.midi_outputs()..NT.midi_outputs()[2][1]..NT.midi_outputs()[2][2] return table.concat(o,"/")');ck('names of the inputs',q=='8:Input 1: Analog In 1:7=Input 8: Analog In 8/4:Input 1-2: Analog In 1 / Analog In 2:6=Input 7-8: Analog In 7 / Analog In 8/2/22MIDI Mix 4',q)
         q=L('local o={kind="audio",input=6,input_up=true,stereo=false} local a=NT.enough(o,4) o.stereo=true local b=NT.enough(o,4) o.input_up=false local c=NT.enough(o,4) o.kind="inst" return a..b..c..NT.enough(o,4)');ck('how many get an input',q=='2144',q)
         # the same place as the command New audio track, everywhere, also in stacks within stacks and below closed ones, and the window knows the stack
@@ -101,10 +101,10 @@ def load():
         L=lambda c,**k:p.lua(KITN+c,**k);L(FAKE+f'NT=dofile("{MOD}")')
         def begin(inst,n,at=5): p.load('one');L(f'tsel(2,{at}) r.SetTrackSelected(T({at}),true) r.Undo_BeginBlock2(0) r.AddProjectMarker2(0,false,99,0,"redo",77,0) r.Undo_EndBlock2(0,"redo",8) r.Undo_DoUndo2(0)');a=p.snap();L(f'O=NT.read() O.kind="inst" O.inst="fx:VST3i: {inst} (Test)" O.inst_name="{inst}" J=NT.start(O,{n})');return a
         step=lambda:L('local a=NT.step(J) return tostring(a).." "..J.done.." "..tostring(J.fault)')
-        a=begin('Slow One',3);s=[step() for _ in range(4)];b=p.snap();ck('one track for each round',s==['true 0 nil','true 1 nil','true 2 nil','false 3 nil'],s);ck('one step for all',b['undo']=='Logic: New software instrument tracks (3)|nil',b['undo']);ck('three instruments',L('local o={} for i=1,r.CountTracks(0) do if select(2,r.GetTrackName(T(i))):find("^Inst") then o[#o+1]=r.TrackFX_GetCount(T(i)) end end return table.concat(o)')=='111')
+        a=begin('Slow One',3);s=[step() for _ in range(4)];b=p.snap();ck('one track for each round',s==['true 0 nil','true 1 nil','true 2 nil','false 3 nil'],s);ck('one step for all',b['undo']=='ReaPertino: New software instrument tracks (3)|nil',b['undo']);ck('three instruments',L('local o={} for i=1,r.CountTracks(0) do if select(2,r.GetTrackName(T(i))):find("^Inst") then o[#o+1]=r.TrackFX_GetCount(T(i)) end end return table.concat(o)')=='111')
         v=L('local o={} for i=3,5 do o[#o+1]=("%d%d"):format(r.GetMediaTrackInfo_Value(T(i),"I_RECARM"),r.GetMediaTrackInfo_Value(T(i),"B_AUTO_RECARM")) end r.SetOnlyTrackSelected(T(4)) for i=3,5 do o[#o+1]=("%d"):format(r.GetMediaTrackInfo_Value(T(i),"I_RECARM")) end r.SetOnlyTrackSelected(T(3)) return table.concat(o," ")');ck('the selected one is armed, the next one when it is selected',v=='11 01 01 0 1 0',v)
         q=L('local o={} for i=1,r.CountTracks(0) do for g in select(2,r.GetTrackStateChunk(T(i),"",false)):gmatch("FXID ({[^}]*})") do o[#o+1]=g end end return table.concat(o," ")').split();ck('each plug-in has a number of its own',len(q)>=3 and len(set(q))==len(q),q);p.undo();c=p.snap();ck('one Undo takes back all',not diff(a,c) and c['undo'].startswith('nil|'),(diff(a,c),c['undo']));p.redo();ck('Redo',L('return r.CountTracks(0)')=='15')
-        a=begin('Slow One',1);q=step();b=p.snap();ck('a single one: one round, one step',q=='false 1 nil' and b['undo']=='Logic: New software instrument track|nil',(q,b['undo']))
+        a=begin('Slow One',1);q=step();b=p.snap();ck('a single one: one round, one step',q=='false 1 nil' and b['undo']=='ReaPertino: New software instrument track|nil',(q,b['undo']))
         a=begin('Slow One',4);step();step();step();q=L('return r.CountTracks(0).." "..tostring(r.Undo_CanUndo2(0))');ck('in between: no step',q=='14 nil',q);L('NT.stop(J)');c=p.snap();ck('stopped: as before',not any(diff(a,c,x) for x in('project','view','select','undo')),[diff(a,c,x) for x in('project','view','select','undo')]);ck('... it stays stopped',step().startswith('false'));ck('... no tracks',L('return r.CountTracks(0)')=='12')
         a=begin('Broken',2);q=step();c=p.snap();ck('an instrument that does not start: says so',q=='false 0 Broken could not be loaded. Nothing was created.',q);ck('... everything as before, Redo too',not any(diff(a,c,x) for x in('project','view','select','undo')),[diff(a,c,x) for x in('project','view','select','undo')])
         for at in(5,7):
@@ -116,8 +116,8 @@ def load():
         p.load('one');q=L('''local calls={} local S={find=function(id) return id=="a|b;c" and {name="Warm Pad",id=id} or nil end,load=function(t,e) r.TrackFX_AddByName(t,"ReaSynth",false,-1) return true end}
           local o=NT.read() o.kind="inst" o.inst="sound:a|b;c" o.inst_name="Warm Pad" local j=NT.start(o,2,S) while NT.step(j) do end local a=info(4):match("^[^|]*").."/"..info(5):match("^[^|]*").."/"..r.TrackFX_GetCount(T(5)) o.inst="sound:x" j=NT.start(o,2,S) while NT.step(j) do end
           S.load=function() return false,"Its samples are missing." end o.inst="sound:a|b;c" local k=NT.start(o,2,S) while NT.step(k) do end return a.."|"..j.fault.."|"..k.fault.."|"..r.CountTracks(0)''');ck('a favorite',q=='Warm Pad/Warm Pad/1|Warm Pad is no longer in the Library. Nothing was created.|Its samples are missing. Nothing was created.|14',q)
-        q=L('local a={} local real=r.Main_OnCommand r.Main_OnCommand=function(i) a[#a+1]=r.ReverseNamedCommandLookup(i) or i end local function f(o) a={} r.DeleteExtState("LogicTheme","StepsNew",false) NT.after(o) return table.concat(a," ")..r.GetExtState("LogicTheme","StepsNew") end local o={f{kind="inst",library=true},f{kind="inst",library=false,audio_library=true},f{kind="audio",library=true},f{kind="audio",audio_library=true},f{kind="midi",library=true,audio_library=true},f{kind="pattern"},f{kind="pattern",library=true}} r.Main_OnCommand=real r.DeleteExtState("LogicTheme","StepsNew",false) return table.concat(o,"/")')
-        ck('what opens afterwards',q=='RSLOGIC_LIBRARY///RSLOGIC_LIBRARY//RSLOGIC_STEPS1/RSLOGIC_LIBRARY RSLOGIC_STEPS1',q)
+        q=L('local a={} local real=r.Main_OnCommand r.Main_OnCommand=function(i) a[#a+1]=r.ReverseNamedCommandLookup(i) or i end local function f(o) a={} r.DeleteExtState("ReaPertinoLive","StepsNew",false) NT.after(o) return table.concat(a," ")..r.GetExtState("ReaPertinoLive","StepsNew") end local o={f{kind="inst",library=true},f{kind="inst",library=false,audio_library=true},f{kind="audio",library=true},f{kind="audio",audio_library=true},f{kind="midi",library=true,audio_library=true},f{kind="pattern"},f{kind="pattern",library=true}} r.Main_OnCommand=real r.DeleteExtState("ReaPertinoLive","StepsNew",false) return table.concat(o,"/")')
+        ck('what opens afterwards',q=='RSREAPERTINO_LIBRARY///RSREAPERTINO_LIBRARY//RSREAPERTINO_STEPS1/RSREAPERTINO_LIBRARY RSREAPERTINO_STEPS1',q)
     return T.end()
 FINDW='local function find(t) local n,o=0,nil local function look(h) while h and not o and n<9999 do n=n+1 if select(2,r.BR_Win32_GetWindowText(h))==t then o=h return end local c=r.BR_Win32_GetWindow(h,5) if c then look(c) end h=r.BR_Win32_GetWindow(h,2) end end look(r.BR_Win32_GetWindow(r.GetMainHwnd(),0)) return o end '
 class Window:
@@ -126,7 +126,7 @@ class Window:
     AT=dict(details=(40,163),left=(162,220),format=(31,220),input=(200,220),up=(60,250),row2=(60,270),row3=(60,290),row4=(60,310),right=(478,220),right_up=(380,250),number=(350,352),cancel=(496,352),create=(584,352))
     def __init__(s,r,T,fake=FAKE,scale=1):
         s.r,s.T,s.k=r,T,scale
-        if fake: p=f'{r.dir}/{SCR_DIR}/logic_core.lua';t=open(p).read();open(p,'w').write(fake+t)
+        if fake: p=f'{r.dir}/{SCR_DIR}/reapertino_core.lua';t=open(p).read();open(p,'w').write(fake+t)
         r.close_about();r.scene();s.K=Keys(r.d,r);s.K.numlock();s.L('if ts(ids"INSPECTOR")==1 then run"INSPECTOR" end ');time.sleep(1.2);s.L('r.Main_SaveProjectEx(0,os.getenv("RP_OUT").."/a.rpp",0) r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/a.rpp")');s.main()
     def L(s,c,**k): return s.r.lua(KITN_+c,**k)
     def main(s): s.L('r.BR_Win32_SetFocus(r.GetMainHwnd()) r.SetCursorContext(1,nil)')
@@ -149,10 +149,10 @@ class Window:
         s.K.press('enter');s.T.check(f'{what}: the window closes',s.gone(15));got=[s.L(f'return info({4+i})') for i in range(s.tracks()-n)]
         s.T.check(f'{what}: made',got==want_,f'got {got} wanted {want_}')
         if step and 'pattern' in step:         # the Step Sequencer makes the pattern, a step of its own
-            s.T.until(f'{what}: the pattern',lambda:s.L('return undo()')=='Logic: Create pattern region',lambda:s.L('return undo()'));s.L('r.Undo_DoUndo2(0)')
-        if step: q=s.L('return undo()');s.T.check(f'{what}: the step',q=='Logic: '+step,q)
+            s.T.until(f'{what}: the pattern',lambda:s.L('return undo()')=='ReaPertino: Create pattern region',lambda:s.L('return undo()'));s.L('r.Undo_DoUndo2(0)')
+        if step: q=s.L('return undo()');s.T.check(f'{what}: the step',q=='ReaPertino: '+step,q)
         s.L('if ts(ids"LIBRARY")==1 then run"LIBRARY" end if ts(ids"STEPS")==1 then run"STEPS" end r.Undo_DoUndo2(0) tsel(3) r.Main_OnCommand(40914,0)');s.T.check(f'{what}: one Undo',s.tracks()==n,s.tracks());time.sleep(1.1);s.main()
-KITN_=KIT+KITN+FINDW+'local ids=function(n) return r.NamedCommandLookup("_RSLOGIC_"..n) end '
+KITN_=KIT+KITN+FINDW+'local ids=function(n) return r.NamedCommandLookup("_RSREAPERTINO_"..n) end '
 def window(var='dark13'):
     T=Report(f'new tracks window {var}');ck=T.check
     with installed(0,variant=var,ini={'dockheight':398,'undomask':0}) as r:
@@ -188,9 +188,9 @@ def window(var='dark13'):
         for x in['tab']*4+['space']: K.press(x)
         T.until('... Tab and Space open them',lambda:w.rect()[3]-w.rect()[1]==376,w.rect);K.press('escape');w.gone();time.sleep(1.1);w.main()
         # slow instruments: progress, stop
-        w.L('r.SetExtState("LogicKeys","new_tracks","inst=fx:VST3i%3A Slow One (Test);inst_name=Slow One;library=0",false)');w.open();K.press('9',seen=False);K.press('enter',seen=False);time.sleep(1.6)
+        w.L('r.SetExtState("ReaPertino","new_tracks","inst=fx:VST3i%3A Slow One (Test);inst_name=Slow One;library=0",false)');w.open();K.press('9',seen=False);K.press('enter',seen=False);time.sleep(1.6)
         n=w.tracks();ck('slow instruments come one after the other',12<n<21,n);im=w.picture();blue=[x for x in range(16,460) if im.getpixel((x,360))[2]>150 and im.getpixel((x,360))[0]<90];ck('... a bar shows how far it is',10<len(blue)<300,len(blue));K.press('escape',seen=False);T.until('Escape stops: nothing is left',lambda:w.tracks()==12 and w.L('return undo()')=='nil',lambda:(w.tracks(),w.L('return undo()')));ck('... the window is still open',bool(w.rect()))
-        K.press('2');K.press('enter');ck('... and it works again',w.gone(8) and w.tracks()==14 and w.L('return undo()')=='Logic: New software instrument tracks (2)',(w.tracks(),w.L('return undo()')));w.L('r.Undo_DoUndo2(0) tsel(3)');time.sleep(1.1);w.main()
+        K.press('2');K.press('enter');ck('... and it works again',w.gone(8) and w.tracks()==14 and w.L('return undo()')=='ReaPertino: New software instrument tracks (2)',(w.tracks(),w.L('return undo()')));w.L('r.Undo_DoUndo2(0) tsel(3)');time.sleep(1.1);w.main()
         w.open();K.press('9',seen=False);K.press('enter',seen=False);time.sleep(1.2);w.L('run"NEW_TRACKS"');T.until('its command while it loads: closed, nothing is left',lambda:not w.rect() and w.tracks()==12 and w.L('return undo()')=='nil',lambda:(w.rect(),w.tracks(),w.L('return undo()')))
         ck('no script error','ReaScript' not in r.windows(),r.windows())
     return T.end()
@@ -198,7 +198,7 @@ def modal(var='dark13'):
     T=Report(f'new tracks modal {var}');ck=T.check
     with installed(0,variant=var,ini={'dockheight':398}) as r:
         w=Window(r,T);K=w.K;L=w.L
-        look=lambda:L(SNAP+'local f=io.open(r.GetResourcePath().."/reaper-extstate.ini") local s=f and f:read("a") or "" if f then f:close() end return snap().."\\1"..r.IsProjectDirty(0).." "..r.GetProjectStateChangeCount(0).." "..r.GetExtState("LogicKeys","new_tracks").." "..tostring(s:find("newtracks") or s:find("new_tracks"))')
+        look=lambda:L(SNAP+'local f=io.open(r.GetResourcePath().."/reaper-extstate.ini") local s=f and f:read("a") or "" if f then f:close() end return snap().."\\1"..r.IsProjectDirty(0).." "..r.GetProjectStateChangeCount(0).." "..r.GetExtState("ReaPertino","new_tracks").." "..tostring(s:find("newtracks") or s:find("new_tracks"))')
         L('r.Undo_BeginBlock2(0) r.AddProjectMarker2(0,false,99,0,"redo",77,0) r.Undo_EndBlock2(0,"redo",8) r.Undo_DoUndo2(0)');a=look()
         for what,keys,end in(('Escape',[],'escape'),('its own key',[],'cmd+alt+n'),('everything changed, then Cancel',['right','right','7','@row2','@row3','@row4','@format','@up','@details','@midi','tab','space'],None),('Escape after changes',['@audio','@row4','tab','tab'],'escape')):
             w.open()
@@ -230,7 +230,7 @@ def look(var='dark13'):
         with installed(0,variant=var,ini={'dockheight':398},**({} if k==1 else {'scale':k})) as r:
             w=Window(r,T,scale=k);K=w.K;S=lambda v:round(v*k);R=.75 if k==1 else 1.3          # how far from the middle
             def state(s,*keys):
-                w.L(f'r.SetExtState("LogicKeys","new_tracks","{s}",false)');w.open()
+                w.L(f'r.SetExtState("ReaPertino","new_tracks","{s}",false)');w.open()
                 for x in keys: w.click(x[1:]) if x[0]=='@' else K.press(x)
                 K.move(5,5);K.seen(3);return w.picture()
             def shut(): K.press('escape');w.gone();time.sleep(1.1);w.main()
@@ -300,11 +300,11 @@ def bare():
     """REAPER without SWS and without instruments; then without an audio device. The window is found by what the screen shows"""
     T=Report('new tracks bare');ck=T.check
     for what,fake in(('without SWS and instruments','do local r=reaper r.EnumInstalledFX=function() return false end end\n'),('without an audio device','do local r=reaper r.GetNumAudioInputs=function() return 0 end r.GetNumAudioOutputs=function() return 0 end r.GetAudioDeviceInfo=function() return false,"" end r.GetInputChannelName=function() return nil end r.GetOutputChannelName=r.GetInputChannelName end\n')):
-        r=installed(0,ini={'dockheight':398});p=f'{r.dir}/{SCR_DIR}/logic_core.lua';t=open(p).read();open(p,'w').write(fake+t)
+        r=installed(0,ini={'dockheight':398});p=f'{r.dir}/{SCR_DIR}/reapertino_core.lua';t=open(p).read();open(p,'w').write(fake+t)
         for f in os.listdir(r.dir+'/UserPlugins'):
             if 'sws' in f: os.remove(f'{r.dir}/UserPlugins/{f}')
         with r:
-            r.close_about();K=Keys(r.d,r);K.numlock();L=lambda c:r.lua(KIT+KITN+c);ck(f'{what}: SWS is not there',L('return tostring(r.BR_Win32_GetFocus)')=='nil');there=lambda:'New Tracks' in r.windows();cmd='r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_NEW_TRACKS"),0)'
+            r.close_about();K=Keys(r.d,r);K.numlock();L=lambda c:r.lua(KIT+KITN+c);ck(f'{what}: SWS is not there',L('return tostring(r.BR_Win32_GetFocus)')=='nil');there=lambda:'New Tracks' in r.windows();cmd='r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_NEW_TRACKS"),0)'
             for n in(0,1):                       # an empty project, then one with a track
                 L(cmd);ck(f'{what}, {n} tracks: opens',wait(there,5));K.seen(3);[K.press(x) for x in((),('right','right'))[n==0]+('2',)];K.press('enter');ck(f'... two tracks',wait(lambda:not there(),5) and L('return r.CountTracks(0)')==str(2*n+2),(r.windows(),L('return r.CountTracks(0)')));time.sleep(1.2)
             ck(f'{what}: names and inputs',[L(f'return info({i})').split(' I_RECMON')[0] for i in(1,2,3,4)]==[f'Audio {i}|I_RECINPUT={v}' for i,v in((1,0),(3,0),(4,1),(2,1))],[L(f'return info({i})') for i in(1,2,3,4)])
@@ -317,12 +317,12 @@ def sounds():
     T=Report('new tracks sounds');ck=T.check
     r=installed(0,ini={'dockheight':398,'undomask':0});presets(r)
     with r:
-        w=Window(r,T,fake='');K=w.K;SND=f'S=S or dofile("{r.dir}/{SCR_DIR}/logic_sounds.lua") '
-        q=w.L(SND+'S.scan(true) while S.version==0 or S.step(.5) do if not S.step(.5) then break end end local n="none" for _,e in ipairs(S.list or S.all or {}) do if e.name=="Test Bass" then S.set_favorite(e.id,true) n=e.id end end return n',timeout=60);ck('the favorite is there',os.path.exists(r.dir+'/Data/LogicLibrary/favorites.txt'),q)
+        w=Window(r,T,fake='');K=w.K;SND=f'S=S or dofile("{r.dir}/{SCR_DIR}/reapertino_sounds.lua") '
+        q=w.L(SND+'S.scan(true) while S.version==0 or S.step(.5) do if not S.step(.5) then break end end local n="none" for _,e in ipairs(S.list or S.all or {}) do if e.name=="Test Bass" then S.set_favorite(e.id,true) n=e.id end end return n',timeout=60);ck('the favorite is there',os.path.exists(r.dir+'/Data/ReaPertino/favorites.txt'),q)
         w.main();w.open();w.click('left');ck('a menu',wait(lambda:"'menu'" in r.windows(),3));[(K.press(x,seen=False),time.sleep(.3)) for x in('down','down','right','down','enter')];K.seen(3);n=w.tracks();a=w.L('return r.CountTracks(0).." "..tostring(r.Undo_CanUndo2(0))')
-        st='return select(2,r.GetTrackName(T(%d))).."|"..r.TrackFX_GetCount(T(%d)).."|"..tostring(select(2,r.GetSetMediaTrackInfo_String(T(%d),"P_EXT:logic_sound","",false))~="")'
+        st='return select(2,r.GetTrackName(T(%d))).."|"..r.TrackFX_GetCount(T(%d)).."|"..tostring(select(2,r.GetSetMediaTrackInfo_String(T(%d),"P_EXT:reapertino_sound","",false))~="")'
         for m in('2','1'):
-            w.open() if not w.rect() else None;K.press(m);K.press('enter');ck(f'{m}: closes',w.gone(20));got=[w.L(st%(i,i,i)) for i in range(4,4+int(m))];ck(f'{m}: with the sound, its name, known to the Library',got==['Test Bass|1|true']*int(m) and w.tracks()==n+int(m),got);q=w.L('return undo()');ck('... one step',q=='Logic: New software instrument track'+('s (2)' if m=='2' else ''),q)
+            w.open() if not w.rect() else None;K.press(m);K.press('enter');ck(f'{m}: closes',w.gone(20));got=[w.L(st%(i,i,i)) for i in range(4,4+int(m))];ck(f'{m}: with the sound, its name, known to the Library',got==['Test Bass|1|true']*int(m) and w.tracks()==n+int(m),got);q=w.L('return undo()');ck('... one step',q=='ReaPertino: New software instrument track'+('s (2)' if m=='2' else ''),q)
             w.L('if ts(ids"LIBRARY")==1 then run"LIBRARY" end r.Undo_DoUndo2(0) tsel(3)');ck('... one Undo',w.L('return r.CountTracks(0).." "..tostring(r.Undo_CanUndo2(0))')==a,(a,w.L('return r.CountTracks(0).." "..tostring(r.Undo_CanUndo2(0))')));time.sleep(1.2);w.main()
         ck('no script error','ReaScript' not in r.windows(),r.windows())
     return T.end()
@@ -333,15 +333,15 @@ def handover(var='dark13'):
         w=Window(r,T);K=w.K
         on=lambda:w.L('return ts(ids"STEPS")')
         def front(): return w.L('local h=find("Step Sequencer") return tostring(h~=nil and r.BR_Win32_IsWindowVisible(h))')
-        def pats(): return w.L('local o={} for i=0,r.CountMediaItems(0)-1 do local x=r.GetMediaItem(0,i) local k=r.GetActiveTake(x) if k and select(2,r.GetSetMediaItemTakeInfo_String(k,"P_EXT:logic_pattern","",false))~="" then o[#o+1]=math.floor(r.GetMediaTrackInfo_Value(r.GetMediaItemTrack(x),"IP_TRACKNUMBER"))..":"..string.format("%.2f",r.GetMediaItemInfo_Value(x,"D_POSITION"))..":"..tostring(r.IsMediaItemSelected(x)) end end return table.concat(o," ")')
+        def pats(): return w.L('local o={} for i=0,r.CountMediaItems(0)-1 do local x=r.GetMediaItem(0,i) local k=r.GetActiveTake(x) if k and select(2,r.GetSetMediaItemTakeInfo_String(k,"P_EXT:reapertino_pattern","",false))~="" then o[#o+1]=math.floor(r.GetMediaTrackInfo_Value(r.GetMediaItemTrack(x),"IP_TRACKNUMBER"))..":"..string.format("%.2f",r.GetMediaItemInfo_Value(x,"D_POSITION"))..":"..tostring(r.IsMediaItemSelected(x)) end end return table.concat(o," ")')
         def go(what,at,n='1',select=True,where='4:2.00:true'):
             """the first region of track 2 is selected (or none), the playhead stands in bar 2, track 3 is selected: the new one becomes track 4"""
             w.L(f'r.SelectAllMediaItems(0,false) tsel(3) r.Main_OnCommand(40914,0) r.SetEditCurPos({at},false,false) if {str(select).lower()} then r.SetMediaItemSelected(r.GetTrackMediaItem(T(2),0),true) end');time.sleep(.6);w.main()
             c0=w.L('return r.CountMediaItems(0)');n0=w.tracks();w.open();w.click('pattern');K.press(n);K.press('enter');w.gone(15)
             ok=wait(lambda:pats()==where,5);time.sleep(.8);ck(f'{what}: one pattern on the new track, in the bar of the playhead, selected',ok and pats()==where and w.tracks()==n0+int(n),(pats(),w.tracks()-n0))
             ck(f'{what}: no other region was made or changed',int(w.L('return r.CountMediaItems(0)'))==int(c0)+1,(c0,w.L('return r.CountMediaItems(0)')))
-            ck(f'{what}: the panel is open and in front',on()=='1' and front()=='true',(on(),front()));ck(f'{what}: the wish is used up',w.L('return r.GetExtState("LogicTheme","StepsNew")')=='')
-            u=w.L('return undo()');ck(f'{what}: its own step',u.startswith('Logic: Create pattern region'),u)
+            ck(f'{what}: the panel is open and in front',on()=='1' and front()=='true',(on(),front()));ck(f'{what}: the wish is used up',w.L('return r.GetExtState("ReaPertinoLive","StepsNew")')=='')
+            u=w.L('return undo()');ck(f'{what}: its own step',u.startswith('ReaPertino: Create pattern region'),u)
             w.L('r.Undo_DoUndo2(0)');time.sleep(.3);ck(f'{what}: Undo takes the pattern',pats()=='' and w.tracks()==n0+int(n),(pats(),w.tracks()-n0));w.L('r.Undo_DoUndo2(0)');time.sleep(.8);ck(f'{what}: Undo again takes the tracks, no new pattern comes',w.tracks()==n0 and pats()=='',(w.tracks()-n0,pats()))
         if on()=='1': w.L('run"STEPS"');time.sleep(1)
         go('the panel is closed',2.7);go('the panel is open',2.7);go('three tracks',2.7,'3');go('nothing selected',2.7,select=False)
@@ -369,11 +369,11 @@ def library(var='dark13'):
                 w.open();[K.press(x) for x in(['2'] if how=='two' else [])];K.press('enter');w.gone()
             wait(lambda:w.tracks()>n,5);return n
         def good(what,how,page='sounds',text=''):
-            n=new(how);ok=wait(lambda:see().get('page')==page and front()=='true' and lamps()=='1 0',5);time.sleep(.5);q=see();ck(f'{what}, {how}: the instruments in front',ok and q['page']==page and q['text']==text and int(q['rows'])>=0 and front()=='true' and lamps()=='1 0',(q,front(),lamps()));ck('... the wish is used up',L('return r.GetExtState("LogicTheme","LibrarySounds")')=='')
+            n=new(how);ok=wait(lambda:see().get('page')==page and front()=='true' and lamps()=='1 0',5);time.sleep(.5);q=see();ck(f'{what}, {how}: the instruments in front',ok and q['page']==page and q['text']==text and int(q['rows'])>=0 and front()=='true' and lamps()=='1 0',(q,front(),lamps()));ck('... the wish is used up',L('return r.GetExtState("ReaPertinoLive","LibrarySounds")')=='')
             c=L('return r.GetCursorContext2(true)..(find("Library")==r.BR_Win32_GetFocus() and "library" or "")');ck('... the keyboard stays with the tracks','library' not in c,c);ck('... on the new track',L('return trk()')=='4' and w.tracks()>n,L('return trk()'));L('r.Undo_DoUndo2(0) tsel(3) r.Main_OnCommand(40914,0)');time.sleep(.3)
         HOW=('NEW_INST','one')
         for page in('sounds','fx','all'):
-            for how in HOW: shut();L(f'r.SetExtState("LogicKeys","library_page","{page}",true)');good(f'closed, last view {page}',how)
+            for how in HOW: shut();L(f'r.SetExtState("ReaPertino","library_page","{page}",true)');good(f'closed, last view {page}',how)
         # the loops: searched, a loop chosen, it plays
         shut();L('run"LOOPS"');wait(lambda:see().get('rows')=='8',12);time.sleep(.5)
         for i,how in enumerate(HOW+('two',)):
@@ -385,25 +385,25 @@ def library(var='dark13'):
         # covered by another tab
         for page in('loops','sounds'):
             for how in HOW:
-                shut();view(page) if page=='loops' else (L('r.SetExtState("LogicKeys","library_page","sounds",true)'),view('sounds'));L('if ts(ids"LISTS")~=1 then run"LISTS" end');wait(lambda:front()=='false',5);ck(f'(covered: {page})',front()=='false',front());good(f'covered, {page}',how);L('if ts(ids"LISTS")==1 then run"LISTS" end');time.sleep(1.2);L('if ts(ids"LISTS")==1 then run"LISTS" end');time.sleep(1)
+                shut();view(page) if page=='loops' else (L('r.SetExtState("ReaPertino","library_page","sounds",true)'),view('sounds'));L('if ts(ids"LISTS")~=1 then run"LISTS" end');wait(lambda:front()=='false',5);ck(f'(covered: {page})',front()=='false',front());good(f'covered, {page}',how);L('if ts(ids"LISTS")==1 then run"LISTS" end');time.sleep(1.2);L('if ts(ids"LISTS")==1 then run"LISTS" end');time.sleep(1)
         # a window of its own, the main window or another one over it
-        shut();place=L('return r.GetExtState("LogicKeys","place_library")');L('r.SetExtState("LogicKeys","place_library","0 300 700 200 150",true)')
+        shut();place=L('return r.GetExtState("ReaPertino","place_library")');L('r.SetExtState("ReaPertino","place_library","0 300 700 200 150",true)')
         for page in('sounds','loops'):
             for how in HOW: view(page);ck('(it floats)',L('return r.DockIsChildOfDock(find("Library"))')=='-1');good(f'floating, {page}',how)
-        shut();L(f'r.SetExtState("LogicKeys","place_library","{place}",true)')
+        shut();L(f'r.SetExtState("ReaPertino","place_library","{place}",true)')
         # an audio track gets the effects, that is what the Library follows a recording with; nothing is opened that is not wanted
-        L('r.SetExtState("LogicKeys","new_tracks","kind=audio;audio_library=1",false)');view('loops');good('an audio track with Open Library','one','fx')
-        L('r.SetExtState("LogicKeys","new_tracks","kind=inst;library=0",false)');shut();new('one');time.sleep(1.5);ck('without Open Library it stays closed, no wish is left',lamps()=='0 0' and L('return r.GetExtState("LogicTheme","LibrarySounds")')=='',lamps())
+        L('r.SetExtState("ReaPertino","new_tracks","kind=audio;audio_library=1",false)');view('loops');good('an audio track with Open Library','one','fx')
+        L('r.SetExtState("ReaPertino","new_tracks","kind=inst;library=0",false)');shut();new('one');time.sleep(1.5);ck('without Open Library it stays closed, no wish is left',lamps()=='0 0' and L('return r.GetExtState("ReaPertinoLive","LibrarySounds")')=='',lamps())
         TL.faults(T,L);ck('no script error','ReaScript' not in r.windows(),r.windows())
     return T.end()
 def busy(var='dark13'):
     """the same through the real window, with a slow instrument"""
-    T=Report('new tracks busy');ck=T.check;r=installed(0,variant=var,ini={'dockheight':398,'undomask':0,'projmaxlen':0});p=f'{r.dir}/{SCR_DIR}/logic_ui.lua'
+    T=Report('new tracks busy');ck=T.check;r=installed(0,variant=var,ini={'dockheight':398,'undomask':0,'projmaxlen':0});p=f'{r.dir}/{SCR_DIR}/reapertino_ui.lua'
     s=open(p).read();a='function U.say(text, bad, seconds) ';assert s.count(a)==1;open(p,'w').write(s.replace(a,a+'if text then r.SetExtState("NT","said",text,false) end '))
     with r:
         w=Window(r,T);K=w.K;L=w.L;said=lambda:L('return r.GetExtState("NT","said")');ours=lambda:L('local o={} for i=1,r.CountTracks(0) do local _,s=r.GetTrackName(T(i)) if s:find("^Inst") then o[#o+1]=i..":"..r.TrackFX_GetCount(T(i)) end end return table.concat(o," ")')
-        hist=lambda:L('return tostring(r.Undo_CanUndo2(0)).."|"..tostring(r.Undo_CanRedo2(0))');raw=lambda:'ReaScript' not in r.windows() and not RAW.search(said());ALL='4:1 5:1 6:1 7:1 8:1 9:1';SIX='Logic: New software instrument tracks (6)|nil'
-        L('r.SetExtState("LogicKeys","new_tracks","inst=fx:VST3i%3A Slow One (Test);inst_name=Slow One;library=0",false)')
+        hist=lambda:L('return tostring(r.Undo_CanUndo2(0)).."|"..tostring(r.Undo_CanRedo2(0))');raw=lambda:'ReaScript' not in r.windows() and not RAW.search(said());ALL='4:1 5:1 6:1 7:1 8:1 9:1';SIX='ReaPertino: New software instrument tracks (6)|nil'
+        L('r.SetExtState("ReaPertino","new_tracks","inst=fx:VST3i%3A Slow One (Test);inst_name=Slow One;library=0",false)')
         def begin(ready=2,pre=''):
             if w.rect(): K.press('escape');K.press('escape');w.gone(3)
             time.sleep(1.1);L('r.Main_OnCommand(1016,0) while r.EnumProjects(1) do r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/a.rpp") r.Main_OnCommand(40860,0) end r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/a.rpp") tsel(3) r.Main_OnCommand(40914,0) r.SetMediaTrackInfo_Value(T(1),"D_VOL",.7) r.Undo_OnStateChangeEx2(0,"mine",-1,-1) r.SetExtState("NT","said","",false) N0=r.CountTracks(0) '+pre)
@@ -452,7 +452,7 @@ def meanwhile():
         ours=lambda:L('local o={} for i=1,r.CountTracks(0) do local _,s=r.GetTrackName(T(i)) if s:find("^Inst") then o[#o+1]=i..":"..r.TrackFX_GetCount(T(i)) end end return table.concat(o," ")')
         hist=lambda:L('return tostring(r.Undo_CanUndo2(0)).."|"..tostring(r.Undo_CanRedo2(0))')
         VOL='r.SetMediaTrackInfo_Value(T(1),"D_VOL",.5) r.Undo_OnStateChangeEx2(0,"%s",-1,-1)'
-        STEP='Logic: New software instrument tracks (%d)|nil'
+        STEP='ReaPertino: New software instrument tracks (%d)|nil'
         def good(what,n=4,places=None,step=None):
             f=end();q=ours();ck(f'{what}: no message',f=='nil',f);ck(f'{what}: the tracks are there, with their instrument',q==(places or ' '.join(f'{4+i}:1' for i in range(n))),q);h=hist();ck(f'{what}: one step for them',h==(step or STEP%n),h)
         # Undo and Redo of an older step: they do what they say, the tracks that they take along are made again
@@ -465,8 +465,8 @@ def meanwhile():
         for w,c in(('with the command of REAPER','r.SetOnlyTrackSelected(J.tracks[%d]) r.Main_OnCommand(40005,0)'),('by a script','r.DeleteTrack(J.tracks[%d])')):
             begin(4);L(c%1);good(f'the first one deleted {w}',3);begin(4);L(c%3);good(f'the last one deleted {w}',3)
             begin(2);L(c%1);good(f'the only one so far deleted {w}',3)
-            begin(3,n=3);L('for i=2,1,-1 do '+c.replace('%d','i')+' end');good(f'all so far deleted {w}',1,step='Logic: New software instrument track|nil')
-        begin(4);L('for i=3,1,-1 do r.SetOnlyTrackSelected(J.tracks[i]) r.Main_OnCommand(40005,0) end r.DeleteTrack(T(1))');good('all of them and another track deleted',1,places='3:1',step='Logic: New software instrument track|nil')
+            begin(3,n=3);L('for i=2,1,-1 do '+c.replace('%d','i')+' end');good(f'all so far deleted {w}',1,step='ReaPertino: New software instrument track|nil')
+        begin(4);L('for i=3,1,-1 do r.SetOnlyTrackSelected(J.tracks[i]) r.Main_OnCommand(40005,0) end r.DeleteTrack(T(1))');good('all of them and another track deleted',1,places='3:1',step='ReaPertino: New software instrument track|nil')
         begin(3);L('r.SetOnlyTrackSelected(T(3)) r.Main_OnCommand(40005,0)');good('the track above them deleted',4,places='3:1 4:1 5:1 6:1')
         # moved: the others follow the last one
         begin(3);L('r.SetOnlyTrackSelected(J.tracks[2]) r.ReorderSelectedTracks(12,0) r.Undo_OnStateChangeEx2(0,"moved",-1,-1)');f=end();q=ours();ck('one is moved: nothing is lost',f=='nil' and len(q.split())==4 and '0' not in [x.split(':')[1] for x in q.split()],(f,q))

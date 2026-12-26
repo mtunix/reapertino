@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track icons: one flat symbol per instrument, dist/track_icons/Logic/<key>.png (transparent, only the symbol). All drawings are original.
+"""Track icons: one flat symbol per instrument, dist/track_icons/ReaPertino/<key>.png (transparent, only the symbol). All drawings are original.
 
   python3 -B trackicons/build.py                  write the icons
   python3 -B trackicons/build.py --sheet x.png    also draw a contact sheet on tiles in track colours, at the real sizes, enlarged
@@ -16,9 +16,9 @@ import argparse,math,os
 from contextlib import contextmanager
 from PIL import Image,ImageDraw,ImageFilter,ImageFont
 HERE=os.path.dirname(os.path.abspath(__file__))
-OUT=os.path.join(os.path.dirname(HERE),'dist','track_icons','Logic')
+OUT=os.path.join(os.path.dirname(HERE),'dist','track_icons','ReaPertino')
 CANVAS=(128,128)
-INK=(20,20,20);ALPHA=215      # like the sound wave of the theme (logic_wave.png)
+INK=(20,20,20);ALPHA=215      # like the sound wave of the theme (reapertino_wave.png)
 BOX=22
 # ---- geometry
 def bez(a,b,c,d,n=18): return [tuple(a[i]*(1-t)**3+3*b[i]*t*(1-t)**2+3*c[i]*t*t*(1-t)+d[i]*t**3 for i in(0,1)) for t in(j/n for j in range(1,n+1))]

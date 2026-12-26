@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mapping.tsv -> dist/KeyMaps/LogicClassic.ReaperKeyMap and LogicDark13.ReaperKeyMap, scripts/logic_*.lua, KEYS.md
+"""mapping.tsv -> dist/KeyMaps/ReaPertinoClassic.ReaperKeyMap and ReaPertinoDark13.ReaperKeyMap, scripts/reapertino_*.lua, KEYS.md
 
   python3 keymap/build.py            writes everything
   python3 keymap/build.py --check    only says whether the files are up to date
@@ -16,9 +16,9 @@ import csv,os,sys
 sys.dont_write_bytecode=True
 HERE=os.path.dirname(os.path.abspath(__file__));ROOT=os.path.dirname(HERE)
 ACTIONS=ROOT+'/keymap/reaper-7.86-actions.tsv'
-VARIANTS={'classic':('LogicClassic','11.2'),'dark13':('LogicDark13','13.0')}
+VARIANTS={'classic':('ReaPertinoClassic','11.2'),'dark13':('ReaPertinoDark13','13.0')}
 MAIN,MIDI,LIST=0,32060,32061
-FOLDER='Logic Pro'                     # under REAPER's Scripts folder
+FOLDER='ReaPertino'                    # under REAPER's Scripts folder
 PASS='40401'
 # arrange commands that work in the arrange window only: these groups without the exceptions, and these actions
 ONLY_GROUPS={'Regions: select','Regions: edit','Takes'}
@@ -102,7 +102,7 @@ WHEELS=[('wheel','989','40432','scroll up and down'),('shift+wheel','977','40660
 SCRIPT_IN_MIDI=None
 # factory keys that never fire on Linux (Shift+digit arrives as a character, see code()) but would stand in the menus instead of Logic's Alt+Up and Alt+Down
 DEAD=[(5,48,'Shift+0'),(5,57,'Shift+9')]
-def script_id(name,sec): return '_RSLOGIC_'+name.upper()+{MAIN:'',MIDI:'_MIDI',LIST:'_LIST'}[sec]
+def script_id(name,sec): return '_RSREAPERTINO_'+name.upper()+{MAIN:'',MIDI:'_MIDI',LIST:'_LIST'}[sec]
 def keymap(variant,acts=None):
     """returns [(chord, command, section, why)], sorted, one per key and section"""
     acts=acts or actions();ver=VARIANTS[variant][1];fac,_=factory(acts)
@@ -130,8 +130,8 @@ def keymap(variant,acts=None):
             put(s,r['chord'],cmd,r['action_name'])
             if s==MAIN and arrange_only(r): only|={norm(r['chord']),norm(extra.get(r['chord'],r['chord']))}
             if s==MAIN and r['chord'] in extra: put(s,extra[r['chord']],cmd,r['action_name']+' (extra key, i3 owns the first one)')
-    put(MAIN,'escape',script_id('clear_marquee',MAIN),'Logic: Clear marquee')       # Esc must not throw the cycle range away. REAPER's own action makes an undo step, and Redo would be lost
-    put(MAIN,'cmd+delete',script_id('delete_tracks',MAIN),'Logic: Delete track (like Ctrl+Backspace)');only.add('cmd+delete')
+    put(MAIN,'escape',script_id('clear_marquee',MAIN),'ReaPertino: Clear marquee')       # Esc must not throw the cycle range away. REAPER's own action makes an undo step, and Redo would be lost
+    put(MAIN,'cmd+delete',script_id('delete_tracks',MAIN),'ReaPertino: Delete track (like Ctrl+Backspace)');only.add('cmd+delete')
     put(MIDI,'up',PASS,'track above');put(MIDI,'down',PASS,'track below')
     put(LIST,'up','40414','Navigate: Select previous note');put(LIST,'down','40413','Navigate: Select next note')
     for ch,a,b,why in WHEELS: put(MAIN,ch,a,why);put(MIDI,ch,b,why)
@@ -148,7 +148,7 @@ def keymap(variant,acts=None):
     return out
 def norm(ch): m,k=split(ch);return '+'.join([x for x in('ctrl','alt','shift','cmd') if x in m]+[k])
 split_norm=norm
-def scripts_used(km): return sorted({(c,s) for s in km for c,_ in km[s].values() if c.startswith('_RSLOGIC_')})
+def scripts_used(km): return sorted({(c,s) for s in km for c,_ in km[s].values() if c.startswith('_RSREAPERTINO_')})
 SEC_NAME={MAIN:'Main',MIDI:'MIDI Editor',LIST:'MIDI Event List Editor'}
 def keymap_text(variant,acts=None):
     acts=acts or actions();km=keymap(variant,acts);L=[]
@@ -157,7 +157,7 @@ def keymap_text(variant,acts=None):
     for n,r in S.items():
         for s in(MAIN,MIDI,LIST):
             i=script_id(n,s)
-            if s==MAIN or s==MIDI and n.startswith('midi_') or (i,s) in set(scripts_used(km)): L.append(f'SCR 4 {s} {i[1:]} "Logic: {r["title"]}" "{FOLDER}/logic_{n}.lua"');have.add((i,s))
+            if s==MAIN or s==MIDI and n.startswith('midi_') or (i,s) in set(scripts_used(km)): L.append(f'SCR 4 {s} {i[1:]} "ReaPertino: {r["title"]}" "{FOLDER}/reapertino_{n}.lua"');have.add((i,s))
     for x in scripts_used(km):
         if x not in have: raise ValueError(f'no script for {x}')
     for s in km:
@@ -166,15 +166,15 @@ def keymap_text(variant,acts=None):
     L+=[f'KEY {f} {c} 0 {MAIN}\t\t # Main : {n} : DISABLED DEFAULT, never fires on Linux' for f,c,n in DEAD]
     return '\n'.join(L)+'\n'
 def wrapper(name,call,title):
-    return f'''-- Logic: {title}. Written by keymap/build.py, do not edit.
+    return f'''-- ReaPertino: {title}. Written by keymap/build.py, do not edit.
 local _, file, S = reaper.get_action_context()
-local L = dofile(file:match("^(.*[/\\\\])") .. "logic_core.lua"); L.begin()
+local L = dofile(file:match("^(.*[/\\\\])") .. "reapertino_core.lua"); L.begin()
 L.{call}
 '''
 def outputs():
     acts=actions();o={}
     for v,(n,_) in VARIANTS.items(): o[f'dist/KeyMaps/{n}.ReaperKeyMap']=keymap_text(v,acts)
-    for r in load('scripts.tsv'): o[f'scripts/logic_{r["name"]}.lua']=wrapper(r['name'],r['call'],r['title'])
+    for r in load('scripts.tsv'): o[f'scripts/reapertino_{r["name"]}.lua']=wrapper(r['name'],r['call'],r['title'])
     import keys_md
     o['KEYS.md']=keys_md.text()
     return o
@@ -188,7 +188,7 @@ def main():
         if '--check' in sys.argv:
             if not os.path.exists(f) or open(f,encoding='utf-8').read()!=t: bad.append(p)
         else: os.makedirs(os.path.dirname(f),exist_ok=True);open(f,'w',encoding='utf-8').write(t)
-    old=[f for f in os.listdir(ROOT+'/scripts') if f.startswith('logic_') and 'scripts/'+f not in o and written(f)]
+    old=[f for f in os.listdir(ROOT+'/scripts') if f.startswith('reapertino_') and 'scripts/'+f not in o and written(f)]
     if '--check' in sys.argv: print('out of date: '+', '.join(bad+old) if bad+old else 'up to date');return bool(bad+old)
     for f in old: os.remove(ROOT+'/scripts/'+f)
     print(f'{len(o)} files written')

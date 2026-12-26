@@ -1,7 +1,7 @@
 """Pictures and colours of the Smart Controls, see features() in panels/build.py
 
   knob_l, knob_m, knob_s   the knob in three sizes, one picture per place of the pointer. The light comes from above and stays there while the knob turns
-  ticks_* / lit_*          the scale around it, dark and lit; the panel copies single lines out of the lit one (sc_tick in logic_panel_smart.lua counts the same way)"""
+  ticks_* / lit_*          the scale around it, dark and lit; the panel copies single lines out of the lit one (sc_tick in reapertino_panel_smart.lua counts the same way)"""
 import math
 from PIL import Image,ImageChops,ImageDraw,ImageFilter
 PRE='sc_'

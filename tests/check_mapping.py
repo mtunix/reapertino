@@ -20,11 +20,11 @@ def i3_keys():
 def main():
     rep=Report('mapping');T=rep.check;rows=B.load('mapping.tsv');acts=B.actions();S={r['name']:r for r in B.load('scripts.tsv')};logic=B.load('logic-keys.tsv')
     so=os.path.expanduser('~/.config/REAPER/UserPlugins/reaper_sws-x86_64.so');sws=open(so,'rb').read() if os.path.exists(so) else None      # only read
-    core=open(ROOT+'/scripts/logic_core.lua').read();keys={(r['version'],r['page'],B.norm(r['chord'])) for r in logic}
+    core=open(ROOT+'/scripts/reapertino_core.lua').read();keys={(r['version'],r['page'],B.norm(r['chord'])) for r in logic}
     for n,r in enumerate(rows):
         w=f'{r["variant"]} {r["section"]} {r["chord"]} {r["logic_function"][:40]}';a=r['action'];s=B.MAIN if r['section']=='main' else B.MIDI
         T(w+': fields',r['variant'] in('both','classic','dark13') and r['section'] in('main','midi') and r['grade'] in('same','close','partial') and all(r[k] for k in('group','logic_function','chord','action','action_name')),r)
-        if a[0]=='@': T(w+': script',a[1:] in S and r['action_name']=='Logic: '+S[a[1:]]['title'],a)
+        if a[0]=='@': T(w+': script',a[1:] in S and r['action_name']=='ReaPertino: '+S[a[1:]]['title'],a)
         elif a.isdigit(): T(w+': action',(s,a) in acts and acts[s,a][0]==r['action_name'],(a,acts.get((s,a))))
         else: T(w+': SWS action',sws is None or a.encode() in sws,a)
         if r['grade']!='same': T(w+': a weak match is explained',bool(r['note']) or 'Velocity' in r['action_name'] or 'velocity' in r['action_name'])
@@ -32,7 +32,7 @@ def main():
             for v in(['11.2','13.0'] if r['variant']=='both' else ['11.2' if r['variant']=='classic' else '13.0']):
                 k=B.norm(r['chord']);T(f'{w}: Logic {v} has this key',(v,r['logic_page'],k) in keys or 'Screenset' in r['logic_function'] and (v,r['logic_page'],'kp:'+k) in keys)
     for r in S.values(): T(f'script {r["name"]}: function exists',re.search(r'function L\.'+r['call'].split('(')[0]+r'\(',core),r['call'])
-    used={r['action'][1:] for r in rows if r['action'][0]=='@'}|{'setup','setup_undo','mouse','mouse_undo','nothing','clear_marquee'}|set(re.findall(r'@(\w+)/',open(ROOT+'/menus/build.py').read()+open(ROOT+'/menus/context_menus.py').read()))|{x.lower() for x in re.findall(r"'_RSLOGIC_(\w+)'",open(ROOT+'/theme/parts/transport.py').read())}|{x.lower() for x in re.findall(r'_RSLOGIC_(\w+)',open(ROOT+'/theme/parts/tcp.py').read())}|{x.lower() for x in re.findall(r'"_RSLOGIC_(\w+)", "',core)};T('every script is used',set(S)==used,set(S)^used)
+    used={r['action'][1:] for r in rows if r['action'][0]=='@'}|{'setup','setup_undo','mouse','mouse_undo','nothing','clear_marquee'}|set(re.findall(r'@(\w+)/',open(ROOT+'/menus/build.py').read()+open(ROOT+'/menus/context_menus.py').read()))|{x.lower() for x in re.findall(r"'_RSREAPERTINO_(\w+)'",open(ROOT+'/theme/parts/transport.py').read())}|{x.lower() for x in re.findall(r'_RSREAPERTINO_(\w+)',open(ROOT+'/theme/parts/tcp.py').read())}|{x.lower() for x in re.findall(r'"_RSREAPERTINO_(\w+)", "',core)};T('every script is used',set(S)==used,set(S)^used)
     i3=i3_keys();extra={r['chord']:r['extra'] for r in B.load('extra-keys.tsv')}
     for v in B.VARIANTS:
         try: km=B.keymap(v,acts)

@@ -86,7 +86,7 @@ class Project:
             s._open('demo');s.lua(c+' r.UpdateArrange()');s.lua(f'r.Main_SaveProjectEx(0,os.getenv("RP_OUT").."/{n}.rpp",0)')
     def _open(s,n):
         s.lua(f'''r.OnStopButton() if r.MIDIEditor_GetActive() then r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),2) end
-          for _,k in ipairs{{"zoom","zoomed","nudge","solo"}} do r.SetExtState("LogicKeys",k,"",false) end r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/{n}.rpp") r.SetCursorContext(1,nil)''')
+          for _,k in ipairs{{"zoom","zoomed","nudge","solo"}} do r.SetExtState("ReaPertino",k,"",false) end r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/{n}.rpp") r.SetCursorContext(1,nil)''')
     def load(s,n):
         """a saved state. The razor areas and the selection come from the file, Undo and Redo are empty"""
         s._open('one' if n==PLAYING else n)

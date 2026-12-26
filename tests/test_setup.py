@@ -3,7 +3,7 @@
 from common import *
 from test_scripts import KIT
 import re
-core=open(ROOT+'/scripts/logic_core.lua').read()
+core=open(ROOT+'/scripts/reapertino_core.lua').read()
 MOUSE=re.findall(r'\{"(MM_CTX_\w+)", (\d+), "([^"]+)"',core);SETTINGS=re.findall(r'\{"(\w+)", (-?\d+), -?\d+, "',core[core.index('local SETTINGS'):core.index('local MOUSE')])
 def main():
     rep=Report('setup')

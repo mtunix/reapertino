@@ -11,8 +11,8 @@ from common import *
 KIT=r'''
 local r=reaper
 function near(a,b,d) return math.abs(a-b)<(d or 1e-4) end
-function run(n) local c=r.NamedCommandLookup("_RSLOGIC_"..n); if c==0 then error("no command "..n) end r.Main_OnCommand(c,0) end
-function mrun(n) local c=r.NamedCommandLookup("_RSLOGIC_"..n.."_MIDI"); if c==0 then error("no command "..n) end r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),c) end
+function run(n) local c=r.NamedCommandLookup("_RSREAPERTINO_"..n); if c==0 then error("no command "..n) end r.Main_OnCommand(c,0) end
+function mrun(n) local c=r.NamedCommandLookup("_RSREAPERTINO_"..n.."_MIDI"); if c==0 then error("no command "..n) end r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),c) end
 function T(i) return r.GetTrack(0,i-1) end
 function I(t,i) return r.GetTrackMediaItem(T(t),i-1) end
 function P(it) return r.GetMediaItemInfo_Value(it,"D_POSITION") end
@@ -42,7 +42,7 @@ function clicks() local p=os.getenv("RP_OUT").."/clicks.wav" local f=io.open(p,"
   local it=I(12,1) r.SetMediaItemTake_Source(r.GetActiveTake(it),r.PCM_Source_CreateFromFile(p)) r.Main_OnCommand(40047,0) end
 function ed() run"PIANO_ROLL_OPEN" end function nn(i) local _,s,m,a,b=r.MIDI_GetNote(mt(),i) return a.." "..b end
 '''
-UNDO=lambda n:f' eq(undo(),"Logic: {n}","undo step") r.Undo_DoUndo2(0)'
+UNDO=lambda n:f' eq(undo(),"ReaPertino: {n}","undo step") r.Undo_DoUndo2(0)'
 CASES={
 'arrange':[
 ('U takes the selected region','run"CYCLE_SELECTION" local a,b=loc() eq(a,14) eq(b,20) eq(r.GetSetRepeat(-1),1)'),
@@ -127,7 +127,7 @@ CASES={
 ('cycle from selected notes','run"PIANO_ROLL_OPEN" msel(1,2) mrun"CYCLE_SELECTION" local a,b=loc() eq(a,14+900/960*.5) eq(b,14+2400/960*.5) eq(r.GetSetRepeat(-1),1)'),
 ('highest and lowest notes','run"PIANO_ROLL_OPEN" local tk=mt() local _,s,m,a,b,c,p=r.MIDI_GetNote(tk,0) r.MIDI_InsertNote(tk,true,false,a,b,0,p+12,90,false) msel(0,1) mrun"MIDI_HIGHEST" local o={} for i=0,1 do local _,z,_,_,_,_,q=r.MIDI_GetNote(tk,i) if z then o[#o+1]=q end end eq(table.concat(o," "),p+12) msel(0,1) mrun"MIDI_LOWEST" o={} for i=0,1 do local _,z,_,_,_,_,q=r.MIDI_GetNote(tk,i) if z then o[#o+1]=q end end eq(table.concat(o," "),p)'),
 ('following notes','run"PIANO_ROLL_OPEN" msel(9) mrun"MIDI_FOLLOWING" eq(nsel(),"9 10 11")'),
-('half way to the grid','run"PIANO_ROLL_OPEN" local tk,e=mt(),r.MIDIEditor_GetActive() local g0,s0=r.MIDI_GetGrid(tk) r.MIDIEditor_OnCommand(e,41003) r.MIDIEditor_OnCommand(e,41011) local function at(i) local _,_,_,a,b=r.MIDI_GetNote(tk,i) return a,b-a end local a0,l0=at(1) local x0=at(2) local base=math.floor(a0/240+.5)*240 r.MIDI_SetNote(tk,1,true,nil,base+40,base+40+l0,nil,nil,nil,false) msel(1) mrun"MIDI_QUANTIZE_HALF" local a,l=at(1) eq(a,base+20) eq(l,l0) eq(at(2),x0) eq(undo(),"Logic: Quantize notes half way") for i=1,6 do mrun"MIDI_QUANTIZE_HALF" end eq(at(1),base) r.Undo_BeginBlock2(0) r.SetEditCurPos(5,false,false) r.SetMediaItemInfo_Value(I(1,1),"B_MUTE",1) r.Undo_EndBlock2(0,"mark",-1) mrun"MIDI_QUANTIZE_HALF" eq(undo(),"mark")'),
+('half way to the grid','run"PIANO_ROLL_OPEN" local tk,e=mt(),r.MIDIEditor_GetActive() local g0,s0=r.MIDI_GetGrid(tk) r.MIDIEditor_OnCommand(e,41003) r.MIDIEditor_OnCommand(e,41011) local function at(i) local _,_,_,a,b=r.MIDI_GetNote(tk,i) return a,b-a end local a0,l0=at(1) local x0=at(2) local base=math.floor(a0/240+.5)*240 r.MIDI_SetNote(tk,1,true,nil,base+40,base+40+l0,nil,nil,nil,false) msel(1) mrun"MIDI_QUANTIZE_HALF" local a,l=at(1) eq(a,base+20) eq(l,l0) eq(at(2),x0) eq(undo(),"ReaPertino: Quantize notes half way") for i=1,6 do mrun"MIDI_QUANTIZE_HALF" end eq(at(1),base) r.Undo_BeginBlock2(0) r.SetEditCurPos(5,false,false) r.SetMediaItemInfo_Value(I(1,1),"B_MUTE",1) r.Undo_EndBlock2(0,"mark",-1) mrun"MIDI_QUANTIZE_HALF" eq(undo(),"mark")'),
 ('MIDI Draw','run"PIANO_ROLL_OPEN" local it=r.GetMediaItemTake_Item(mt()) local function h() local _,c=r.GetItemStateChunk(it,"",false) return tonumber(c:match("\\nVELLANE %S+ (%d+)")) end if h()<=20 then mrun"MIDI_DRAW" end r.Undo_BeginBlock2(0) r.SetMediaItemInfo_Value(it,"B_MUTE",1) r.Undo_EndBlock2(0,"mark",-1) local a=h() mrun"MIDI_DRAW" eq(h(),0) mrun"MIDI_DRAW" eq(h(),a) eq(undo(),"mark") eq(r.GetMediaItemTake_Item(mt())==it,true) r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),2)'),
 ('zoom in the piano roll','run"PIANO_ROLL_OPEN" msel(1,2) mrun"ZOOM_TOGGLE" mrun"ZOOM_TOGGLE" r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),2)'),
 ],
@@ -170,18 +170,18 @@ CASES={
 ('Z shows the regions with their tracks, and goes back','r.GetSet_ArrangeView2(0,true,0,0,1,25) local h=tv(3,"I_TCPH") r.SetMediaTrackInfo_Value(T(5),"I_HEIGHTOVERRIDE",60) r.TrackList_AdjustWindows(false) run"ZOOM_TOGGLE" if tv(3,"I_TCPH")<h*2 then error(tv(3,"I_TCPH")) end sel(I(5,1)) run"ZOOM_TOGGLE" eq(tv(3,"I_TCPH"),h) eq(tv(5,"I_HEIGHTOVERRIDE"),60) run"ZOOM_TOGGLE" eq(tv(3,"I_TCPH"),h) if tv(5,"I_TCPH")<h*2 then error("5") end run"ZOOM_TOGGLE" eq(tv(5,"I_HEIGHTOVERRIDE"),60) eq(tv(3,"I_HEIGHTOVERRIDE"),0)'),
 ('pages','r.GetSet_ArrangeView2(0,true,0,0,4,10) local function v() local a,b=r.GetSet_ArrangeView2(0,false,0,0,0,0) return string.format("%.1f %.1f",a,b) end run"PAGE_RIGHT" eq(v(),"10.0 16.0") run"PAGE_LEFT" run"PAGE_LEFT" eq(v(),"0.0 6.0") for _=1,8 do r.Main_OnCommand(40111,0) end local y=tv(1,"I_TCPY") run"PAGE_DOWN" local d=y-tv(1,"I_TCPY") if d<150 then error(d) end run"PAGE_UP" eq(tv(1,"I_TCPY"),y)'),
 ('scroll to the selection','r.GetSet_ArrangeView2(0,true,0,0,0,5) run"SCROLL_TO_SELECTION" local a,b=r.GetSet_ArrangeView2(0,false,0,0,0,0) if a<13 or a>14 or not near(b-a,5,.1) then error(a.." "..b) end eq(trk(),"3")'),
-('external MIDI track','local n=r.CountTracks(0) run"NEW_MIDI" eq(r.CountTracks(0),n+1) local t=r.GetSelectedTrack(0,0) eq(r.GetMediaTrackInfo_Value(t,"I_RECINPUT"),4096|63<<5) eq(r.GetMediaTrackInfo_Value(t,"I_RECMON"),1) eq(undo(),"Logic: New external MIDI track")'),
+('external MIDI track','local n=r.CountTracks(0) run"NEW_MIDI" eq(r.CountTracks(0),n+1) local t=r.GetSelectedTrack(0,0) eq(r.GetMediaTrackInfo_Value(t,"I_RECINPUT"),4096|63<<5) eq(r.GetMediaTrackInfo_Value(t,"I_RECMON"),1) eq(undo(),"ReaPertino: New external MIDI track")'),
 ('tools','run"TOOL_NEXT" eq(ts(42616),1) run"TOOL_NEXT" eq(ts(42618),1) eq(ts(42616),0) run"TOOL_NEXT" eq(ts(42618),0) run"TOOL_PREV" eq(ts(42618),1) run"TOOL_POINTER" eq(ts(42618),0)'),
 ],
 'notes':[
-('nudge by the nudge value','ed() msel(1,2) local a={r.MIDI_GetNote(mt(),1)} run"NUDGE_BEAT" mrun"MIDI_NUDGE_RIGHT" eq(nn(1),(a[4]+960).." "..(a[5]+960)) eq(undo(),"Logic: Nudge notes")'),
+('nudge by the nudge value','ed() msel(1,2) local a={r.MIDI_GetNote(mt(),1)} run"NUDGE_BEAT" mrun"MIDI_NUDGE_RIGHT" eq(nn(1),(a[4]+960).." "..(a[5]+960)) eq(undo(),"ReaPertino: Nudge notes")'),
 ('nudge the length','ed() msel(1) local a={r.MIDI_GetNote(mt(),1)} run"NUDGE_TICK" mrun"MIDI_NUDGE_LONGER" eq(nn(1),a[4].." "..a[5]+1) run"NUDGE_BEAT" mrun"MIDI_NUDGE_SHORTER" eq(nn(1),a[4].." "..a[5]+1)'),
 ('not in front of the region','ed() msel(0,1) run"NUDGE_BAR" mrun"MIDI_NUDGE_LEFT" eq(nn(0),"0.0 600.0") msel() r.Undo_OnStateChange("mark") local u=undo() mrun"MIDI_NUDGE_LEFT" eq(undo(),u)'),
 ('following of the same pitch','ed() msel(1) local tk=mt() local p=select(7,r.MIDI_GetNote(tk,1)) mrun"MIDI_FOLLOWING_PITCH" for i=0,11 do local _,s,_,_,_,_,q=r.MIDI_GetNote(tk,i) eq(s,q==p and i>=1,"note "..i) end'),
 ('same channel, same place, similar','ed() local tk=mt() r.MIDI_SetNote(tk,2,nil,nil,nil,nil,3) r.MIDI_SetNote(tk,5,nil,nil,nil,nil,3) msel(2) mrun"MIDI_CHANNEL" eq(nsel(),"2 5") msel(0) r.MIDI_InsertNote(tk,false,false,3840,3900,0,60,90) mrun"MIDI_SUBPOSITION" local a=nsel() if not a:find("^0 ") then error(a) end r.MIDI_InsertNote(tk,false,false,10,20,9,60,90) r.MIDI_InsertNote(tk,false,false,30,40,9,72,90) msel(1) mrun"MIDI_SIMILAR" for i=0,14 do local _,s,_,_,_,_,q=r.MIDI_GetNote(tk,i) eq(s,q%12==0,"note "..i) end'),
 ('overlapped notes','ed() local tk=mt() local _,_,_,a,b,c,p=r.MIDI_GetNote(tk,4) r.MIDI_InsertNote(tk,false,false,a+10,b+10,c,p,90) mrun"MIDI_OVERLAPPED" eq(nsel(),"4 5")'),
 ('first and last note','ed() msel(4,5) mrun"MIDI_LAST" eq(nsel(),"11") mrun"MIDI_FIRST" eq(nsel(),"0")'),
-('split at the locators','ed() msel(1) setloc(14.5,14.6) mrun"MIDI_SPLIT_LOCATORS" eq(nn(1),"900.0 960.0") eq(nn(2),"960.0 1152.0") eq(nn(3),"1152.0 1500.0") eq(undo(),"Logic: Split notes at locators")'),
+('split at the locators','ed() msel(1) setloc(14.5,14.6) mrun"MIDI_SPLIT_LOCATORS" eq(nn(1),"900.0 960.0") eq(nn(2),"960.0 1152.0") eq(nn(3),"1152.0 1500.0") eq(undo(),"ReaPertino: Split notes at locators")'),
 ('to the playhead, then the next note','ed() msel(1) r.SetEditCurPos(14.6,false,false) mrun"MIDI_TO_PLAYHEAD_NEXT" eq(nn(1),"1152.0 1752.0") eq(nsel(),"2")'+UNDO('Move notes to playhead, select next')+' eq(nn(1),"900.0 1500.0")'),
 ('nothing selected: nothing happens','ed() msel() r.Undo_OnStateChange("mark") local u=undo() for _,c in ipairs{"MIDI_FOLLOWING_PITCH","MIDI_CHANNEL","MIDI_SIMILAR","MIDI_SUBPOSITION","MIDI_NUDGE_LONGER","MIDI_SPLIT_LOCATORS","MIDI_TO_PLAYHEAD_NEXT"} do mrun(c) end eq(undo(),u) eq(nsel(),"")'),
 ],
@@ -192,7 +192,7 @@ CASES={
 ('remove overlaps: three regions, the middle one not selected','local a,b,c=I(3,1),I(3,2),I(3,3) r.SetMediaItemInfo_Value(a,"D_POSITION",4) r.SetMediaItemInfo_Value(b,"D_POSITION",7) r.SetMediaItemInfo_Value(c,"D_POSITION",8) r.UpdateArrange() sel(a,c) run"REMOVE_OVERLAPS" local o={} for i=1,r.CountTrackMediaItems(T(3)) do o[i]={P(I(3,i)),L(I(3,i))} end table.sort(o,function(x,y) return x[1]<y[1] end) for i=2,#o do local gap=o[i][1]-o[i-1][1]-o[i-1][2] if math.abs(gap)>1e-4 then error("gap or overlap "..gap.." "..its(3)) end end eq(seltxt():match("7"),nil)'),
 ('selections leave hidden tracks alone','r.SetMediaTrackInfo_Value(T(12),"B_SHOWINTCP",0) for _,t in ipairs{3,12} do r.SetMediaItemInfo_Value(I(t,1),"B_MUTE",1) end local function none(c) sel(I(3,1)) r.SetMediaItemInfo_Value(I(12,1),"D_POSITION",8.1) run(c) if r.IsMediaItemSelected(I(12,1)) then error(c) end end none"SELECT_FOLLOWING" none"SELECT_MUTED" none"SELECT_SUBPOSITION" none"SELECT_COLOR" r.SetMediaTrackInfo_Value(T(12),"B_SHOWINTCP",1) sel(I(3,1)) run"SELECT_FOLLOWING" eq(r.IsMediaItemSelected(I(12,1)),true)'),
 ('flatten and merge: each region by itself, not the locked one','for i=1,3 do r.AddTakeToMediaItem(I(3,i)) end r.SetMediaItemInfo_Value(I(3,3),"C_LOCK",1) sel(I(3,1),I(3,2),I(3,3)) run"FLATTEN_MERGE" eq(its(3),"6+6 14+6 22+6") eq(r.CountTakes(I(3,1)),1) eq(r.CountTakes(I(3,2)),1) eq(r.CountTakes(I(3,3)),2) eq(r.GetMediaItemInfo_Value(I(3,3),"C_LOCK"),1) eq(r.CountSelectedMediaItems(0),3)'),
-('a track gets no black colour from a region without one','r.SetMediaTrackInfo_Value(T(3),"I_CUSTOMCOLOR",0) sel(I(3,1)) r.SetMediaItemInfo_Value(I(3,1),"I_CUSTOMCOLOR",0) run"COLOR_TRACKS" eq(tv(3,"I_CUSTOMCOLOR"),0) eq(undo()=="Logic: Color tracks by region color",false)'),
+('a track gets no black colour from a region without one','r.SetMediaTrackInfo_Value(T(3),"I_CUSTOMCOLOR",0) sel(I(3,1)) r.SetMediaItemInfo_Value(I(3,1),"I_CUSTOMCOLOR",0) run"COLOR_TRACKS" eq(tv(3,"I_CUSTOMCOLOR"),0) eq(undo()=="ReaPertino: Color tracks by region color",false)'),
 ('delete automation takes automation items along, others stay','tsel(3) r.Main_OnCommand(40406,0) local e=env(3,"Volume") r.InsertAutomationItem(e,-1,4,4) tsel(5) r.Main_OnCommand(40406,0) local f=env(5,"Volume") local k=r.InsertAutomationItem(f,-1,4,4) r.GetSetAutomationItemInfo(f,0,"D_UISEL",1,true) tsel(3) run"AUTOMATION_DEL_ALL" eq(r.CountAutomationItems(e),0) eq(r.CountAutomationItems(f),1) eq(r.GetSetAutomationItemInfo(f,0,"D_UISEL",0,false),1)'),
 ('Z goes back after scrolling','r.SetMediaTrackInfo_Value(T(3),"I_HEIGHTOVERRIDE",94) r.TrackList_AdjustWindows(false) r.GetSet_ArrangeView2(0,true,0,0,1,25) sel(I(3,2)) run"ZOOM_TOGGLE" if tv(3,"I_HEIGHTOVERRIDE")==94 then error("no zoom") end local a,b=r.GetSet_ArrangeView2(0,false,0,0,0,0) r.GetSet_ArrangeView2(0,true,0,0,a+1,b+1) run"ZOOM_TOGGLE" eq(tv(3,"I_HEIGHTOVERRIDE"),94) a,b=r.GetSet_ArrangeView2(0,false,0,0,0,0) if not near(a,1,.1) then error(a) end'),
 ('Z after another zoom keeps the first heights','r.SetMediaTrackInfo_Value(T(3),"I_HEIGHTOVERRIDE",94) r.TrackList_AdjustWindows(false) sel(I(3,2)) run"ZOOM_TOGGLE" r.GetSet_ArrangeView2(0,true,0,0,2,40) run"ZOOM_TOGGLE" run"ZOOM_TOGGLE" eq(tv(3,"I_HEIGHTOVERRIDE"),94)'),
@@ -210,7 +210,7 @@ def group(rep,name,verbose):
         for n,code in CASES[name]:
             t=r.lua(KIT+f'''
               if r.MIDIEditor_GetActive() then r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),2) end
-              r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/demo.rpp") r.SetExtState("LogicKeys","zoom","",false) r.SetExtState("LogicKeys","zoomed","",false) r.SetExtState("LogicKeys","nudge","",false) r.Undo_OnStateChange("base")
+              r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/demo.rpp") r.SetExtState("ReaPertino","zoom","",false) r.SetExtState("ReaPertino","zoomed","",false) r.SetExtState("ReaPertino","nudge","",false) r.Undo_OnStateChange("base")
               NOTE="" local ok,e=xpcall(function() {code} end,function(e) return tostring(e) end) return (ok and "ok " or "bad ")..tostring(ok and NOTE or e)''',timeout=60)
             rep.check(n,t.startswith('ok'),t[4:])
             if verbose and len(t)>3 and t.startswith('ok'): print('  note',n,t[3:])

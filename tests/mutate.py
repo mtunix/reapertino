@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Would a test notice a mistake? Puts one small mistake at a time into a copy of a Lua file and runs the test parts that ran this line.
 
-  python3 tests/mutate.py [--count 60] [--seed 1] [--files logic_core.lua] [--functions changing|name ...] [--parts scripts behaviour] [--skip "behaviour logic" ...]
+  python3 tests/mutate.py [--count 60] [--seed 1] [--files reapertino_core.lua] [--functions changing|name ...] [--parts scripts behaviour] [--skip "behaviour logic" ...]
                           [-j 2] [--display 160] [--minutes 60] [--first results] [--json FILE]
   python3 tests/mutate.py --list                                    only shows the mistakes it would make
   python3 tests/mutate.py --from FILE.json --with "test_new.py x"   the mistakes that nobody noticed in an earlier run once more, with a new test file
@@ -96,7 +96,7 @@ def known():
             if l.strip() and not l.startswith('#'): f,fn,b,a,why=l.rstrip('\n').split('\t');o[f,fn,b.strip(),a.strip()]=why
     return o
 def compiles(ms,texts,display):
-    os.environ['LOGIC_TEST_DISPLAY']=str(display)
+    os.environ['REAPERTINO_TEST_DISPLAY']=str(display)
     from common import lab
     with lab() as r:
         for m in ms:
@@ -117,7 +117,7 @@ def fingerprint():
     return h.hexdigest()
 def main():
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--count',type=int,default=60);p.add_argument('--seed',type=int,default=1);p.add_argument('--files',nargs='+',default=['logic_core.lua']);p.add_argument('--functions',nargs='+',help='changing, or parts of names')
+    p.add_argument('--count',type=int,default=60);p.add_argument('--seed',type=int,default=1);p.add_argument('--files',nargs='+',default=['reapertino_core.lua']);p.add_argument('--functions',nargs='+',help='changing, or parts of names')
     p.add_argument('--parts',nargs='+',default=['scripts','behaviour'],help='parts of names from run_all.py');p.add_argument('--skip',nargs='*',default=[]);p.add_argument('-j',type=int,default=2);p.add_argument('--display',type=int,default=160)
     p.add_argument('--minutes',type=float,default=0,help='no new mistake after this time');p.add_argument('--data',default=V.default());p.add_argument('--json');p.add_argument('--list',action='store_true')
     p.add_argument('--from',dest='old');p.add_argument('--with',dest='extra',action='append',default=[],metavar='"test_x.py part"',help='a test that is not in run_all.py or not measured yet: runs for every mistake')

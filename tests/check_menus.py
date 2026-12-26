@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The toolbars, their menus and the right-click menus: files without REAPER, then every command and shortcut in a real REAPER.  check_menus.py [files] [lab]
-test_context_menus.py clicks every entry of the right-click menus. LOGIC_MENU_OUT: folder of a private build"""
+test_context_menus.py clicks every entry of the right-click menus. REAPERTINO_MENU_OUT: folder of a private build"""
 from common import *
 import difflib,re
 sys.path.insert(0,ROOT);import install as I
-FREE={x[8:].strip().lower() for x in open(ROOT+'/dist/KeyMaps/LogicClassic.ReaperKeyMap').read().split() if re.match('RSLOGIC_('+I.ALWAYS.replace(' ','$')+')',x)}      # scripts that are registered without our keys too
+FREE={x[len(I.ID[0])+1:].strip().lower() for x in open(ROOT+'/dist/KeyMaps/ReaPertinoClassic.ReaperKeyMap').read().split() if re.match('RSREAPERTINO_('+I.ALWAYS.replace(' ','$')+')',x)}      # scripts that are registered without our keys too
 MAIN_MENUS=[f'Floating toolbar {i}' for i in range(2,7)];MIDI_MENUS=[f'Floating MIDI toolbar {i}' for i in range(1,6)]
 # menu entries that have no key in Logic's key set nor in REAPER's: every other entry has to show one
 KEYLESS={'Markers and Regions','Heal Splits','Region Settings...','Region Color...','Assign Track Color...','Grid','Region Names','Navigator','Zoom to Whole Project','Spectral View',
@@ -15,7 +15,7 @@ KEYLESS_MIDI={'Quantize...','Humanize...','Transpose...','Reverse','Invert','Lin
 # the same for the right-click menus, without their submenu REAPER
 KEYLESS_CLICK={'Marker List...','Create Marker','Rename Marker...','Delete Marker','Stereo Out at the Right','Separate by Note Pitch','Separate by MIDI Channel','Region Color...','Assign Track Color...','Assign Track Icon...','Track Icon by Name','Read','Touch','Latch','Write','Freeze Track','Unfreeze Track','Create MIDI Region','Show Output Track','Show Plug-ins','Show Sends','Show Track Icons','Dock Mixer',
  'Bars','Bars and Beats','Minutes and Seconds','SMPTE Time','Samples','Set Value...','Create Point','Linear','Hold','S-Curve','Fast Start','Fast End','Bezier','Delete Point','Copy Selected Points','Cut Selected Points','Delete Selected Points','Select All Points','Select Points Inside Locators','Bypass Automation','Own Lane','Hide Lane','Humanize...'}
-OUT=os.environ.get('LOGIC_MENU_OUT')
+OUT=os.environ.get('REAPERTINO_MENU_OUT')
 def built(rel): return OUT+rel[4:] if OUT and rel.startswith('dist/') else ROOT+'/'+rel        # a private build of menus/build.py
 def sections(rel):
     o={}
@@ -30,7 +30,7 @@ def shortcuts(v,sec,cmd,acts,fac,km):
     return [c for c,(x,_) in km[v][sec].items() if x==cmd]+[c for c,ids in fac[sec].items() if cmd in ids and c not in km[v][sec]]
 def test_files():
     rep=Report('menus files');T=rep.check;acts=B.actions();fac,_=B.factory(acts);km={v:B.keymap(v,acts) for v in B.VARIANTS}
-    BARS=set(re.findall(r"'(_RSLOGIC_\w+)'",open(ROOT+'/theme/parts/transport.py').read()));menu=sections(I.MENUS[True]);plain=sections(I.MENUS[False]);bar={n:menu.pop(n) for n in BAR};click={n:(menu.pop(n),plain.pop(n)) for n in CLICK};T('both files have the same toolbars, the menu bar is only in the one with keys',list(menu)==list(plain) and set(MAIN_MENUS+MIDI_MENUS)<set(menu),(list(menu),list(plain)))
+    BARS=set(re.findall(r"'(_RSREAPERTINO_\w+)'",open(ROOT+'/theme/parts/transport.py').read()));menu=sections(I.MENUS[True]);plain=sections(I.MENUS[False]);bar={n:menu.pop(n) for n in BAR};click={n:(menu.pop(n),plain.pop(n)) for n in CLICK};T('both files have the same toolbars, the menu bar is only in the one with keys',list(menu)==list(plain) and set(MAIN_MENUS+MIDI_MENUS)<set(menu),(list(menu),list(plain)))
     own={v:{x.split()[3] for x in open(f'{ROOT}/dist/KeyMaps/{n}.ReaperKeyMap') if x.startswith('SCR')} for v,n in I.VARIANTS.items()}
     # what the scripts wrap: such a REAPER command must not stand in a menu, because the key runs the script
     wrapped={m for r in B.load('scripts.tsv') for m in re.findall(r'\b4\d{4}\b',r['call'])}|{'40697','40035','41115','40717','40012','41295','40636'}
@@ -53,7 +53,7 @@ def test_files():
             nr+=x[0]!='-1'
             if nr==10 and x[0]!='-1': T(n+': a group ends with the tenth entry, the last one that REAPER numbers',i+1==len(items) or items[i+1][0]=='-1',x)
     for n,items in plain.items():
-        for a,t,_ in items: T(f'without keys: {n}: {t}: an action of REAPER, or a script that is registered without keys too',a=='-1' or (sec_of(n),a) in acts or a[9:].lower() in FREE and a[1:] in own['classic'],a)
+        for a,t,_ in items: T(f'without keys: {n}: {t}: an action of REAPER, or a script that is registered without keys too',a=='-1' or (sec_of(n),a) in acts or a[14:].lower() in FREE and a[1:] in own['classic'],a)
     # menu bar: REAPER's own menus, entry by entry
     import importlib.util as U
     x=U.spec_from_file_location('menus_build',ROOT+'/menus/build.py');MB=U.module_from_spec(x);x.loader.exec_module(MB)
@@ -61,7 +61,7 @@ def test_files():
     for n in BAR:
         T(n+': as many entries as REAPER has',len(bar[n])==len(native[n]))
         for i,((a,t,_),(x,y,_)) in enumerate(zip(bar[n],native[n])):
-            k=MB.KEYED.get(x);T(f'{n}: entry {i} {y}: the same'+(', but with the script of the key' if k else ''),t==y and a==('_RSLOGIC_'+k.upper() if k else x),(a,t))
+            k=MB.KEYED.get(x);T(f'{n}: entry {i} {y}: the same'+(', but with the script of the key' if k else ''),t==y and a==('_RSREAPERTINO_'+k.upper() if k else x),(a,t))
             if k: T(f'{n}: {t}: every look shows a key, REAPER\'s number has none',all(shortcuts(v,B.MAIN,a,acts,fac,km) and not shortcuts(v,B.MAIN,x,acts,fac,km) for v in km),a)
     # right-click menus: known commands, submenus closed, REAPER's complete menu at the end
     native=sections(NATIVE_CLICK);T('right-click menus: those that REAPER was asked for',list(native)==list(CLICK),list(native))
@@ -69,28 +69,28 @@ def test_files():
         s=sec_of(n)
         for m,items in zip(('with keys','without keys'),two):
             codes=[a for a,*_ in items];i=next(i for i,x in enumerate(items) if x[:2]==['-2','REAPER']);k=m=='with keys' and not s
-            T(f"{n}, {m}: ends with REAPER's menu, entry by entry",[x[:2] for x in items[i+1:-1]]==[['_RSLOGIC_'+MB.KEYED[a].upper() if k and a in MB.KEYED else a,t] for a,t,_ in native[n]] and codes[-1]=='-3')
+            T(f"{n}, {m}: ends with REAPER's menu, entry by entry",[x[:2] for x in items[i+1:-1]]==[['_RSREAPERTINO_'+MB.KEYED[a].upper() if k and a in MB.KEYED else a,t] for a,t,_ in native[n]] and codes[-1]=='-3')
             level=0
             for a in codes: level+=(a=='-2')-(a=='-3');assert level>=0
             T(f'{n}, {m}: every submenu ends, none is empty',level==0 and not any(a=='-2' and b in('-1','-3') for a,b in zip(codes,codes[1:])))
             T(f'{n}, {m}: no two lines in a row, none at an end',not any(a=='-1' and b in('-1','-3') for a,b in zip(codes,codes[1:])) and codes[0]!='-1')
             for a,t,_ in items[:i]:
                 if a in('-1','-2','-3'): continue
-                T(f'{n}, {m}: {t}: the command exists',(s,a) in acts or a in [x[0] for x in native[n]] or a[:5]=='_S&M_' or a[1:] in own['classic'] and a[1:] in own['dark13'] and (m=='with keys' or a[9:].lower() in FREE),a)
+                T(f'{n}, {m}: {t}: the command exists',(s,a) in acts or a in [x[0] for x in native[n]] or a[:5]=='_S&M_' or a[1:] in own['classic'] and a[1:] in own['dark13'] and (m=='with keys' or a[14:].lower() in FREE),a)
                 if m=='with keys':
                     if not s: T(f'{n}: {t}: runs the script of the key, not what it wraps',a not in wrapped or t.startswith('Region S'),a)
                     none=t in KEYLESS_CLICK and (n,t)!=('Empty TCP context','Show Output Track')
                     for v in km: q=shortcuts(v,s,a if a[:5]!='_S&M_' else a[1:],acts,fac,km) or shortcuts(v,s,a,acts,fac,km);T(f'{n}: {t}: {v}: '+('has no key, take it off the list' if none else 'shows a key'),bool(q)!=none,q)
-    T('right-click on a region: Delete takes regions only',[(a,b) for (a,t,_) in click['Media item context'][0][:5] for (b,u,_) in click['Media item context'][1][:5] if t==u=='Delete']==[('_RSLOGIC_DELETE','40006')])
-    T('Automation: button, menu and key run the same',[a for l in menu.values() for a,t,_ in l if t=='Automation']==['_RSLOGIC_AUTOMATION_VIEW'] and '_RSLOGIC_AUTOMATION_VIEW' in BARS and all(km[v][B.MAIN]['a'][0]=='_RSLOGIC_AUTOMATION_VIEW' for v in km))
+    T('right-click on a region: Delete takes regions only',[(a,b) for (a,t,_) in click['Media item context'][0][:5] for (b,u,_) in click['Media item context'][1][:5] if t==u=='Delete']==[('_RSREAPERTINO_DELETE','40006')])
+    T('Automation: button, menu and key run the same',[a for l in menu.values() for a,t,_ in l if t=='Automation']==['_RSREAPERTINO_AUTOMATION_VIEW'] and '_RSREAPERTINO_AUTOMATION_VIEW' in BARS and all(km[v][B.MAIN]['a'][0]=='_RSREAPERTINO_AUTOMATION_VIEW' for v in km))
     # the menus that our buttons show: the entries of the toolbars above, all commands registered
-    x=U.spec_from_file_location('mb2',ROOT+'/menus/build.py');M2=U.module_from_spec(x);x.loader.exec_module(M2);T('logic_menus.lua is up to date',open(ROOT+'/scripts/logic_menus.lua').read()==M2.menu_table(M2.actions(),M2.scripts()))
+    x=U.spec_from_file_location('mb2',ROOT+'/menus/build.py');M2=U.module_from_spec(x);x.loader.exec_module(M2);T('reapertino_menus.lua is up to date',open(ROOT+'/scripts/reapertino_menus.lua').read()==M2.menu_table(M2.actions(),M2.scripts()))
     for n,b in M2.MENUS.items():
-        q='_RSLOGIC_'+n.upper()+('_MIDI' if b[0] else '');T(f'{n}: stands behind a button and is registered',(any(a==q for l in menu.values() for a,*_ in l) or q in BARS) and all(q[1:] in own[v] for v in own),q)
-    T('menus and scripts of the control bar are registered without our keys too',all(a[9:].lower() in FREE for a in BARS) and M2.ALWAYS==FREE,(sorted(FREE^M2.ALWAYS),sorted(BARS)))
+        q='_RSREAPERTINO_'+n.upper()+('_MIDI' if b[0] else '');T(f'{n}: stands behind a button and is registered',(any(a==q for l in menu.values() for a,*_ in l) or q in BARS) and all(q[1:] in own[v] for v in own),q)
+    T('menus and scripts of the control bar are registered without our keys too',all(a[14:].lower() in FREE for a in BARS) and M2.ALWAYS==FREE,(sorted(FREE^M2.ALWAYS),sorted(BARS)))
     for n in('menu_lcd','menu_tempo'):
         for x in M2.entries(M2.MENUS[n][1],0,M2.actions(),M2.scripts(),both=True): T(f'{n}: {x and x[1]}: the action exists',x is None or (0,x[0]) in acts or (str(0),x[0]) in M2.actions() or x[0][1:] in own['classic'],x)
-    T('without our keys every script in a menu is there itself, has a command of REAPER instead, or is left out',all(x[0][9:].lower() in FREE or x[2]!=x[0] for n,b in M2.MENUS.items() for x in M2.entries(b[1],b[0],M2.actions(),M2.scripts(),both=True) if x and x[0][0]=='_'))
+    T('without our keys every script in a menu is there itself, has a command of REAPER instead, or is left out',all(x[0][14:].lower() in FREE or x[2]!=x[0] for n,b in M2.MENUS.items() for x in M2.entries(b[1],b[0],M2.actions(),M2.scripts(),both=True) if x and x[0][0]=='_'))
     e=[t for a,t,_ in menu['Floating toolbar 2'] if a!='-1'];T('the Edit menu starts as in Logic',e[:10]==['Undo','Redo','Undo History...','Cut','Copy','Paste','Delete','Select All','Deselect All','Invert Selection'],e)
     b=[a for a,t,_ in menu['Floating toolbar 1'] if t.startswith('Split')];T('the button Split does the same as its key',b==[km[v][B.MAIN]['cmd+t'][0] for v in ('classic',)] and '40012' in [a for a,*_ in plain['Floating toolbar 1']],b)
     # icons: the same names and sizes for both looks, nothing missing, nothing too much
@@ -101,7 +101,7 @@ def test_files():
         d=built(d);sets[v]={os.path.relpath(os.path.join(p,f),d) for p,_,fs in os.walk(d) for f in fs};T(v+': every icon in three sizes and no other files',sets[v]=={q+f for f in used for q in('','150/','200/')},sets[v]^{q+f for f in used for q in('','150/','200/')})
         for f in sorted(used):
             w=[Image.open(f'{d}/{q}{f}').size for q in('','150/','200/')];T(f'{v}: {f}: sizes',w[0][1]==30 and w[0][0]%3==0 and ('indent' in f or all(y==(3*round(w[0][0]//3*k),30*k) for y,k in zip(w[1:],(1.5,2)))),w)
-    im=[Image.open(built(d)+'/logic_catch_s.png').convert('RGB').getpixel((75,5)) for d in I.ICONS.values()];T('the two looks have their own blue',im==[(39,110,184),(0,104,181)],im)
+    im=[Image.open(built(d)+'/reapertino_catch_s.png').convert('RGB').getpixel((75,5)) for d in I.ICONS.values()];T('the two looks have their own blue',im==[(39,110,184),(0,104,181)],im)
     return rep.end()
 def export(r,row):
     """what REAPER has in its menu bar, through "Customize menus/toolbars > Import/Export > Export current menu". row: place in the list of menus"""
@@ -136,7 +136,7 @@ def test_lab():
             choose(43402,'8');choose(43402,'7');T(f'{v}: Delete takes the regions, not the tracks',state()=='0 0' and r.lua('return reaper.CountTracks(0)')=='12',state())
             choose(43402,'down','enter');T(f'{v}: Undo',state().endswith(f' {n}'),state())
             # the same menu as our button shows it, chosen with the arrow keys from the end
-            e=[t for a,t,_ in menu['Floating toolbar 2'] if a!='-1'];mine='reaper.NamedCommandLookup("_RSLOGIC_MENU_EDIT")';up=lambda x:['up']*(len(e)-e.index(x))+['enter']
+            e=[t for a,t,_ in menu['Floating toolbar 2'] if a!='-1'];mine='reaper.NamedCommandLookup("_RSREAPERTINO_MENU_EDIT")';up=lambda x:['up']*(len(e)-e.index(x))+['enter']
             choose(mine,*up('Select All'));T(f'{v}: our menu: Select All',state()==f'{n} {n}',state());u=r.lua('return reaper.Undo_CanUndo2(0)')
             choose(mine,'escape');T(f'{v}: our menu: Escape leaves no undo step',r.lua('return reaper.Undo_CanUndo2(0)')==u);choose(mine,*up('Mute On/Off'));T(f'{v}: our menu: Mute',r.lua('return reaper.GetMediaItemInfo_Value(reaper.GetMediaItem(0,0),"B_MUTE")')=='1.0')
             choose(mine,'down','enter');T(f'{v}: our menu: Undo',r.lua('return reaper.GetMediaItemInfo_Value(reaper.GetMediaItem(0,0),"B_MUTE")')=='0.0')

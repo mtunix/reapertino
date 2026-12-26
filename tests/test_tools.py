@@ -52,7 +52,7 @@ T.check('a line that has moved keeps what was measured, a changed one does not',
 T.check('all our files can be read',n==len(src)>200,(n,len(src)))
 with tempfile.TemporaryDirectory() as d:
     before={q:V.sha(q) for q in [*src.values(),V.ROOT+'/lab/lab.py',V.ROOT+'/keymap/build.py']};c=V.recorded(d+'/copy');new=V.sources(c)
-    T.check('the recorder goes into the copy, the project stays',all(V.sha(q)==s for q,s in before.items()) and sum('logic_cov.lua' in open(q,encoding='utf-8').read() for q in new.values())>240 and 'logic_cov.lua' in open(c+'/lab/lab.py').read())
+    T.check('the recorder goes into the copy, the project stays',all(V.sha(q)==s for q,s in before.items()) and sum('reapertino_cov.lua' in open(q,encoding='utf-8').read() for q in new.values())>240 and 'reapertino_cov.lua' in open(c+'/lab/lab.py').read())
     T.check('the numbers of the lines stay',all(open(q,encoding='utf-8').read().count('\n')==open(new[f],encoding='utf-8').read().count('\n') for f,q in src.items()))
     import subprocess
     p=subprocess.run([sys.executable,'-B',c+'/tests/check_mapping.py'],capture_output=True,text=True);T.check('the copy passes the check of the key map',p.returncode==0,p.stdout[-300:]+p.stderr[-300:])

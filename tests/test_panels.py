@@ -9,8 +9,8 @@ def main():
     rep=Report('panels');T=rep.until
     with installed(variant='dark13',ini={'diskcheck':0,'dockheight':398}) as r:
         r.close_about();r.scene();k=Keys(r.d,r);k.numlock();L=lambda c:r.lua(FIND+c)
-        cmd=lambda n:L(f'r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_{n.upper()}"),0)')
-        lamp=lambda n:L(f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_{n.upper()}"))')=='1'
+        cmd=lambda n:L(f'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_{n.upper()}"),0)')
+        lamp=lambda n:L(f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{n.upper()}"))')=='1'
         seen=lambda t:L(f'local h=find("{t}") return tostring(h~=nil and r.BR_Win32_IsWindowVisible(h))')=='true'
         there=lambda t:L(f'return tostring(find("{t}")~=nil)')=='true'
         par=lambda p:L(f'for i=0,400 do local n,_,v=r.ThemeLayout_GetParameter(i) if not n then break end if n=="{p}" then return v end end return "?"')

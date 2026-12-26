@@ -13,10 +13,12 @@ def run(d,*a):
 def tree(d):
     o={}
     for p,ds,fs in os.walk(d):
-        if I.BACKUPS in ds: ds.remove(I.BACKUPS)
+        for x in(I.BACKUPS,I.Before.BACKUPS):
+            if x in ds: ds.remove(x)
         for x in ds: o[os.path.relpath(os.path.join(p,x),d)+'/']=''
         for f in fs: q=os.path.join(p,f);o[os.path.relpath(q,d)]=(open(q,'rb').read(),os.stat(q).st_mode&0o777,os.path.islink(q))
     return o
+OURS=re.compile('(?i)reapertino|logic')                       # names of this project, today's and those before 2026-12-26
 INI='[REAPER]\nfoo=1\nvstpath=/home/x/ä;b\ncustommenu=33\ntransflags=4\nlabelitems2=7\nLastThemeFN5=/old/My.ReaperTheme\n\n[verchk]\nlastt=5\nvst path=x=y\n'
 KB='KEY 1 188 40044 0\nKEY 9 77 _MYSCRIPT 0\t\t # Main : Ctrl+M : mine\nKEY 1 81 40001 32060\nKEY 25 123 41000 0\nACT 0 0 "abc" "Custom: x y" 40044 40001\nSCR 4 0 RSabc "Custom: my.lua" "my.lua"\n'
 MENU='[Main item context]\nitem_0=1 a\n\n[Main toolbar]\nitem_0=40044 mine\ntitle=Mine\n\n[Floating toolbar 9]\nitem_0=3 c\n'
@@ -27,7 +29,7 @@ WORLDS={'nearly empty':{'reaper.ini':b'[reaper]\n'},'typical':BASE,'CRLF':crlf,'
  'strange bytes':{'reaper.ini':bytes(range(1,256)).replace(b'[',b'')+b'\n[reaper]\nx=\xff\xfe\n','reaper-kb.ini':b'\xef\xbb\xbfKEY 1 66 40044 0\nKEY\nKEY x y z\n\n\n'},'empty files':{'reaper.ini':b'','reaper-kb.ini':b'','reaper-menu.ini':b'','Scripts/__startup.lua':b''}}
 @contextlib.contextmanager
 def world(files):
-    with tempfile.TemporaryDirectory(prefix='logicinstall-') as d:
+    with tempfile.TemporaryDirectory(prefix='reapertinoinstall-') as d:
         for k,v in files.items(): os.makedirs(os.path.dirname(os.path.join(d,k)),exist_ok=True);open(os.path.join(d,k),'wb').write(v)
         yield d
 rd=lambda d,p:open(os.path.join(d,p),'rb').read()
@@ -41,7 +43,7 @@ def test_files():
             c,o=run(d,'install');b=tree(d);T(n+': install',c==0 and b!=a,o)
             for p in('reaper.ini','reaper-kb.ini','reaper-menu.ini','Scripts/__startup.lua'):
                 l=I.lines(rd(d,p));T(f'{n}: {p} has one kind of line end',n=='strange bytes' or len({x[len(x.rstrip(chr(13)+chr(10))):] for x in l if x.endswith('\n')})==1)
-            i=I.Ini(rd(d,'reaper.ini'));T(n+': settings',all(i.get(*I.place(k))==str(v) for k,v,h,_ in I.PREFS if h=='set') and i.get('reaper','lastthemefn5').endswith('LogicClassic.ReaperThemeZip'))
+            i=I.Ini(rd(d,'reaper.ini'));T(n+': settings',all(i.get(*I.place(k))==str(v) for k,v,h,_ in I.PREFS if h=='set') and i.get('reaper','lastthemefn5').endswith('ReaPertinoClassic.ReaperThemeZip'))
             c,o=run(d,'status');T(n+': status',c==0 and 'All parts are in place' in o,o)
             c,o=run(d,'install');T(n+': install twice changes nothing',c==0 and tree(d)==b,o)
             c,o=run(d,'uninstall');T(n+': uninstall gives every byte back',c==0 and tree(d)==a,[k for k in set(a)|set(tree(d)) if a.get(k)!=tree(d).get(k)])
@@ -52,36 +54,36 @@ def test_files():
         T('other keys and actions stay','KEY 25 123 41000 0' in kb and 'ACT 0 0 "abc"' in kb and 'RSabc' in kb)
         T('bits are added',i.get('reaper','custommenu')=='33' and i.get('reaper','transflags')=='7',(i.get('reaper','custommenu'),i.get('reaper','transflags')))
         m=rd(d,'reaper-menu.ini').decode();T('menus are merged by section','[Main item context]' in m and '[Floating toolbar 9]' in m and 'mine' not in m and m.count('[Main toolbar]')==1)
-        s=rd(d,'Scripts/__startup.lua').decode();T('startup: own lines untouched',s.endswith(I.END+'\n'+START) and s.startswith(I.BEGIN) and s.count('BEGIN Logic look')==1)
+        s=rd(d,'Scripts/__startup.lua').decode();T('startup: own lines untouched',s.endswith(I.END+'\n'+START) and s.startswith(I.BEGIN) and s.count('BEGIN ReaPertino')==1)
         T('foreign icons stay',rd(d,'Data/toolbar_icons/mine.png')==b'png')
-        own=set(os.listdir(ROOT+'/dist/track_icons/Logic'));T('track icons for REAPER\'s own window',len(own)>40 and set(os.listdir(d+'/Data/track_icons/Logic'))==own and all(x in os.listdir(d+'/Scripts/Logic Pro') for x in('logic_track_icons.lua','logic_track_names.lua')))
-        with world(BASE) as e: c,o2=run(e,'install','--dry-run');T('... the dry run names them',f'Data/track_icons/Logic/  {len(own)} files' in o2,o2)
+        own=set(os.listdir(ROOT+'/dist/track_icons/ReaPertino'));T('track icons for REAPER\'s own window',len(own)>40 and set(os.listdir(d+'/Data/track_icons/ReaPertino'))==own and all(x in os.listdir(d+'/Scripts/ReaPertino') for x in('reapertino_track_icons.lua','reapertino_track_names.lua')))
+        with world(BASE) as e: c,o2=run(e,'install','--dry-run');T('... the dry run names them',f'Data/track_icons/ReaPertino/  {len(own)} files' in o2,o2)
         # variant switch keeps the first backup as the base
-        c,o=run(d,'install','--variant','dark13');T('switch the variant',c==0 and 'RSLOGIC' in rd(d,'reaper-kb.ini').decode() and os.path.exists(d+'/KeyMaps/LogicDark13.ReaperKeyMap') and not os.path.exists(d+'/KeyMaps/LogicClassic.ReaperKeyMap'),o)
-        T('one block only',rd(d,'Scripts/__startup.lua').count(b'BEGIN Logic look')==1)
+        c,o=run(d,'install','--variant','dark13');T('switch the variant',c==0 and 'RSREAPERTINO' in rd(d,'reaper-kb.ini').decode() and os.path.exists(d+'/KeyMaps/ReaPertinoDark13.ReaperKeyMap') and not os.path.exists(d+'/KeyMaps/ReaPertinoClassic.ReaperKeyMap'),o)
+        T('one block only',rd(d,'Scripts/__startup.lua').count(b'BEGIN ReaPertino')==1)
         run(d,'uninstall');T('uninstall after the switch',tree(d)==a)
     for lost in(False,True):                                 # a picture that the user put beside ours, and one of the user's with a name like ours
         with world({**BASE,'Data/track_icons/kick.png':b'mine'}) as d:
-            run(d,'install');open(d+'/Data/track_icons/Logic/my.png','wb').write(b'x')
+            run(d,'install');open(d+'/Data/track_icons/ReaPertino/my.png','wb').write(b'x')
             if lost: shutil.rmtree(d+'/'+I.BACKUPS)
-            c,o=run(d,'uninstall',*(['--without-backup'] if lost else []));T(f'your own track icons stay{", also without the backup" if lost else ""}',c==0 and os.listdir(d+'/Data/track_icons/Logic')==['my.png'] and rd(d,'Data/track_icons/kick.png')==b'mine',(o,os.listdir(d+'/Data/track_icons/Logic')))
+            c,o=run(d,'uninstall',*(['--without-backup'] if lost else []));T(f'your own track icons stay{", also without the backup" if lost else ""}',c==0 and os.listdir(d+'/Data/track_icons/ReaPertino')==['my.png'] and rd(d,'Data/track_icons/kick.png')==b'mine',(o,os.listdir(d+'/Data/track_icons/ReaPertino')))
     with world(BASE) as d:                                   # changes after the installation
         run(d,'install')
         edit(d,'reaper.ini',lambda b:b.replace(b'leftpanewid=408',b'leftpanewid=500').replace(b'custommenu=33',b'custommenu=43').replace(b'foo=1',b'foo=2').replace(b'[verchk]',b'newkey=1\n[verchk]'))
         def kb(b):
             l=[re.sub(r'\s+#.*','',x) for x in b.decode().split('\n') if x];random.Random(1).shuffle(l)
-            l=[x.replace('KEY 1 81 _RSLOGIC_QUANTIZE 0','KEY 1 81 40555 0') for x in l]+['KEY 1 68 40666 32063'];return '\r\n'.join(l).encode()
+            l=[x.replace('KEY 1 81 _RSREAPERTINO_QUANTIZE 0','KEY 1 81 40555 0') for x in l]+['KEY 1 68 40666 32063'];return '\r\n'.join(l).encode()
         edit(d,'reaper-kb.ini',kb);edit(d,'reaper-menu.ini',lambda b:b.replace(b'[Floating toolbar 9]',b'[Floating toolbar 10]\nitem_0=9 z\n\n[Floating toolbar 9]'))
-        edit(d,'Scripts/__startup.lua',lambda b:b+b'-- later\n');edit(d,'libSwell-user.colortheme',lambda b:b+b'; changed\n');edit(d,'Scripts/Logic Pro/logic_stop.lua',lambda b:b+b'-- changed\n')
-        c,o=run(d,'status');T('status names the changes',all(x in o for x in('leftpanewid=500','logic_stop.lua','1 entries')),o)
+        edit(d,'Scripts/__startup.lua',lambda b:b+b'-- later\n');edit(d,'libSwell-user.colortheme',lambda b:b+b'; changed\n');edit(d,'Scripts/ReaPertino/reapertino_stop.lua',lambda b:b+b'-- changed\n')
+        c,o=run(d,'status');T('status names the changes',all(x in o for x in('leftpanewid=500','reapertino_stop.lua','1 entries')),o)
         c,o=run(d,'uninstall');i=I.Ini(rd(d,'reaper.ini'));g=lambda k:i.get('reaper',k)
         T('own settings go, changed ones stay',(g('leftpanewid'),g('foo'),g('newkey'),g('toppane'),g('labelitems2'),g('transflags'),g('lastthemefn5'))==('500','2','1',None,'7','4','/old/My.ReaperTheme'),rd(d,'reaper.ini'))
         T('later bits stay, our toolbar is hidden again',g('custommenu')=='35',g('custommenu'))
-        k=rd(d,'reaper-kb.ini').decode();T('own keys go, changed and new ones stay','_RSLOGIC' not in k and 'KEY 1 81 40555 0' in k and 'KEY 1 68 40666 32063' in k,k[:300])
+        k=rd(d,'reaper-kb.ini').decode();T('own keys go, changed and new ones stay','_RSREAPERTINO' not in k and 'KEY 1 81 40555 0' in k and 'KEY 1 68 40666 32063' in k,k[:300])
         T('replaced keys come back','_MYSCRIPT' in k and 'KEY 1 188 40044 0' in k and k.count('KEY')==6,k)
-        m=rd(d,'reaper-menu.ini').decode();T('menus: own sections go, old and new ones are there','title=Mine' in m and 'toolbar 10' in m and 'logic_' not in m,m)
+        m=rd(d,'reaper-menu.ini').decode();T('menus: own sections go, old and new ones are there','title=Mine' in m and 'toolbar 10' in m and 'reapertino_' not in m,m)
         s=rd(d,'Scripts/__startup.lua').decode();T('startup: only the block goes',s==START+'-- later\n',s)
-        T('changed files stay and are named',b'; changed' in rd(d,'libSwell-user.colortheme') and 'libSwell-user.colortheme was changed' in o and 'logic_stop.lua' in o,o)
+        T('changed files stay and are named',b'; changed' in rd(d,'libSwell-user.colortheme') and 'libSwell-user.colortheme was changed' in o and 'reapertino_stop.lua' in o,o)
     with world(BASE) as d:                                   # interrupted at every possible place
         base=tree(d);write=I.write_file
         class Cut(BaseException): pass
@@ -90,7 +92,7 @@ def test_files():
             def w(p,b,mode=None):
                 k[0]+=1
                 if k[0]>n:
-                    if k[0]==n+1 and n%2: os.makedirs(os.path.dirname(os.path.realpath(p)),exist_ok=True);open(os.path.realpath(p)+'.logic-tmp','wb').write(b[:10])
+                    if k[0]==n+1 and n%2: os.makedirs(os.path.dirname(os.path.realpath(p)),exist_ok=True);open(os.path.realpath(p)+'.reapertino-tmp','wb').write(b[:10])
                     raise Cut
                 write(p,b,mode)
             I.write_file=w
@@ -129,15 +131,15 @@ def test_files():
         T(f'interrupted uninstall ({len(l)} places)',len(l)>3 and not bad and tree(d)==base,bad[:5])
     with world(BASE) as d,world({}) as e:                    # links and access rights
         os.rename(d+'/reaper.ini',e+'/real.ini');os.symlink(e+'/real.ini',d+'/reaper.ini');os.chmod(d+'/reaper-kb.ini',0o600);a=tree(d);run(d,'install')
-        T('a linked file stays a link',os.path.islink(d+'/reaper.ini') and b'Logic' in rd(e,'real.ini'));T('access rights stay',os.stat(d+'/reaper-kb.ini').st_mode&0o777==0o600)
+        T('a linked file stays a link',os.path.islink(d+'/reaper.ini') and b'ReaPertino' in rd(e,'real.ini'));T('access rights stay',os.stat(d+'/reaper-kb.ini').st_mode&0o777==0o600)
         run(d,'uninstall');T('links after uninstall',tree(d)==a)
     with world(BASE) as d:                                   # options, damaged backup, missing folder
         a=tree(d);run(d,'install','--no-mouse','--no-startup','--no-keys');b=tree(d);T('options',all(a[k]==b[k] for k in('reaper-mouse.ini','Scripts/__startup.lua')));k=rd(d,'reaper-kb.ini');T('--no-keys: every key stays, only the names of the scripts in toolbars come',k.startswith(a['reaper-kb.ini'][0]) and sorted(x.split()[3] for x in k[len(a['reaper-kb.ini'][0]):].decode().split('\n') if x)==sorted(x.decode() for x in ICONS3),k);c,o=run(d,'status');T('--no-keys: status','All parts are in place' in o,o);run(d,'uninstall')
-        run(d,'install','--no-startup','--no-keys');k=rd(d,'reaper-kb.ini').decode();T('--no-keys with the mouse: the scripts of the clicks are there',all('SCR 4 0 '+x+' ' in k for x in('RSLOGIC_RULER_CLICK','RSLOGIC_MARKER_CLICK','RSLOGIC_POINT_HERE')),k[-600:]);run(d,'uninstall')
+        run(d,'install','--no-startup','--no-keys');k=rd(d,'reaper-kb.ini').decode();T('--no-keys with the mouse: the scripts of the clicks are there',all('SCR 4 0 '+x+' ' in k for x in('RSREAPERTINO_RULER_CLICK','RSREAPERTINO_MARKER_CLICK','RSREAPERTINO_POINT_HERE')),k[-600:]);run(d,'uninstall')
         run(d,'install');m=I.active(d);open(m['dir']+'/before/reaper-menu.ini','ab').write(b'x');b=tree(d);c,o=run(d,'uninstall');T('a damaged backup stops it',c==2 and 'damaged' in o and tree(d)==b,o)
         c,o=run(d+'/nothing','install');T('missing resource folder',c==2 and 'does not exist' in o,o)
     with world(BASE) as d,world({}) as p:                    # parts that were not built
-        shutil.copytree(ROOT+'/scripts',p+'/scripts');os.makedirs(p+'/dist/KeyMaps');shutil.copy(ROOT+'/dist/KeyMaps/LogicClassic.ReaperKeyMap',p+'/dist/KeyMaps/')
+        shutil.copytree(ROOT+'/scripts',p+'/scripts');os.makedirs(p+'/dist/KeyMaps');shutil.copy(ROOT+'/dist/KeyMaps/ReaPertinoClassic.ReaperKeyMap',p+'/dist/KeyMaps/')
         a=tree(d);here=I.HERE;I.HERE=p
         try:
             os.rename(p+'/dist',p+'/later')
@@ -162,11 +164,11 @@ def test_systems():
             C('macOS: '+n,[bool(I.elsewhere(d,[(7,line)])) for d in(lib,own)]==[bool(lib_),bool(own_)],[I.elsewhere(d,[(7,line)]) for d in(lib,own)])
         C('nothing runs',I.elsewhere(lib,[])==[]);C('all of them are named',I.elsewhere(lib,[(7,exe),(8,exe),(9,f'{exe} -cfgfile {own}/reaper.ini')])==[7,8])
         import zipfile
-        b=open(ROOT+'/dist/ColorThemes/LogicDark13.ReaperThemeZip','rb').read()
+        b=open(ROOT+'/dist/ColorThemes/ReaPertinoDark13.ReaperThemeZip','rb').read()
         for sys.platform,face in(('darwin','Menlo'),('win32','Lucida Console'),('linux','Noto Mono')):
-            n=I.fitted('a.ReaperThemeZip',b);x,y=zipfile.ZipFile(io.BytesIO(b)),zipfile.ZipFile(io.BytesIO(n));l=[k for k in x.namelist() if x.read(k)!=y.read(k)];f=bytes.fromhex(re.search(r'(?m)^trans_font=(\w+)',y.read('LogicDark13.ReaperTheme').decode())[1])
-            C(sys.platform+': the display has a font of the system, nothing else differs, every time the same bytes',f[28:60].rstrip(b'\0').decode()==face and f[-1]==sum(f[:-1])&255 and len(f)==61 and x.namelist()==y.namelist() and sorted(l)==([] if face=='Noto Mono' else ['LogicDark13.ReaperTheme']+['LogicDark13/rtconfig.txt']*(sys.platform=='win32')) and (b"'lgTallDigits' 1 " in y.read('LogicDark13/rtconfig.txt'))==(sys.platform=='win32') and n==I.fitted('a.ReaperThemeZip',b),(f,l))
-            q='dist/KeyMaps/LogicDark13.ReaperKeyMap';a,k=open(ROOT+'/'+q).read().split('\n'),I.source(q).decode().split('\n');d=[(u.split()[:4],v.split()[:4]) for u,v in zip(a,k) if u!=v];C(sys.platform+': signs with more keys beside them',len(a)==len(k) and len(d)==(15 if sys.platform=='win32' else 0) and all(int(u[1])|5==int(v[1]) and u[3]==v[3] and chr(int(v[2]))=={'!':'1','@':'2','#':'3'}[chr(int(u[2]))] for u,v in d) and len({tuple(x.split()[:3])+(x.split()[4],) for x in k if x.startswith('KEY')})==sum(x.startswith('KEY') for x in k),d)
+            n=I.fitted('a.ReaperThemeZip',b);x,y=zipfile.ZipFile(io.BytesIO(b)),zipfile.ZipFile(io.BytesIO(n));l=[k for k in x.namelist() if x.read(k)!=y.read(k)];f=bytes.fromhex(re.search(r'(?m)^trans_font=(\w+)',y.read('ReaPertinoDark13.ReaperTheme').decode())[1])
+            C(sys.platform+': the display has a font of the system, nothing else differs, every time the same bytes',f[28:60].rstrip(b'\0').decode()==face and f[-1]==sum(f[:-1])&255 and len(f)==61 and x.namelist()==y.namelist() and sorted(l)==([] if face=='Noto Mono' else ['ReaPertinoDark13.ReaperTheme']+['ReaPertinoDark13/rtconfig.txt']*(sys.platform=='win32')) and (b"'lgTallDigits' 1 " in y.read('ReaPertinoDark13/rtconfig.txt'))==(sys.platform=='win32') and n==I.fitted('a.ReaperThemeZip',b),(f,l))
+            q='dist/KeyMaps/ReaPertinoDark13.ReaperKeyMap';a,k=open(ROOT+'/'+q).read().split('\n'),I.source(q).decode().split('\n');d=[(u.split()[:4],v.split()[:4]) for u,v in zip(a,k) if u!=v];C(sys.platform+': signs with more keys beside them',len(a)==len(k) and len(d)==(15 if sys.platform=='win32' else 0) and all(int(u[1])|5==int(v[1]) and u[3]==v[3] and chr(int(v[2]))=={'!':'1','@':'2','#':'3'}[chr(int(u[2]))] for u,v in d) and len({tuple(x.split()[:3])+(x.split()[4],) for x in k if x.startswith('KEY')})==sum(x.startswith('KEY') for x in k),d)
         sys.platform='darwin'
         # the list itself: a stand-in for ps
         out=f"""  101 /sbin/launchd\n  205 {exe} /x/My Song.rpp\n  206 {exe}\n  300 /bin/zsh -c open -a REAPER\n  301 /Applications/REAPER.app/Contents/MacOS/reaper_host_arm64 1\n  302 vim /x/REAPER.txt\n""".encode();real=I.subprocess.run
@@ -196,13 +198,13 @@ def test_trouble():
             T('startup, '+n+': block on top',s.startswith(head+B0) and s.count(b'BEGIN')==1 and s.endswith(b[len(head):]),s)
             edit(d,I.STARTUP,lambda s:s+b'\n--x');run(d,'uninstall');T('startup, '+n+': changed file loses only the block',rd(d,I.STARTUP).replace(b'\n',b'').replace(b'\r',b'')==(b+b'--x').replace(b'\n',b'').replace(b'\r',b''),rd(d,I.STARTUP))
     # 7 lines of the user in the block, damaged marks
-    for n,f,want,word in(('line inside',lambda b:b.replace(b'-- END Logic',b'mine()\n-- END Logic'),b'mine()\n'+START.encode(),'inside the start block'),('END gone',lambda b:b.replace(I.END.encode()+b'\n',b''),START.encode(),'END line'),('BEGIN gone',lambda b:b.replace(B0+b'\n',b''),START.encode(),'BEGIN line'),
+    for n,f,want,word in(('line inside',lambda b:b.replace(b'-- END ReaPertino',b'mine()\n-- END ReaPertino'),b'mine()\n'+START.encode(),'inside the start block'),('END gone',lambda b:b.replace(I.END.encode()+b'\n',b''),START.encode(),'END line'),('BEGIN gone',lambda b:b.replace(B0+b'\n',b''),START.encode(),'BEGIN line'),
       ('own code on our line',lambda b:b.replace(I.CALL.encode(),I.CALL.encode()+b' mine()'),b' mine()\n'+START.encode(),'inside the start block'),('our line switched off',lambda b:b.replace(I.CALL.encode(),b'-- '+I.CALL.encode()),START.encode(),None)):
         with world(BASE) as d:
             a=tree(d);run(d,'install');edit(d,I.STARTUP,f);c,o=run(d,'uninstall');T(f'start block, {n}: the lines of the user stay',c==0 and rd(d,I.STARTUP)==want,rd(d,I.STARTUP));T(f'start block, {n}: said',word is None or word in o,o)
             run(d,'install');edit(d,I.STARTUP,f);run(d,'install');T(f'start block, {n}: one block after installing again',rd(d,I.STARTUP).count(I.CALL.encode())==1)
     # 3 no backup folder, no manifest, damaged manifest, no old files
-    own=lambda d:[k for k,v in tree(d).items() if 'ogic' in k or v and (b'RSLOGIC' in v[0] or b'Logic look' in v[0] or b'LogicClassic' in v[0])]
+    own=lambda d:[k for k,v in tree(d).items() if OURS.search(k) or v and OURS.search(v[0].decode('latin-1'))]
     def trouble(n,f,word):
         with world(BASE) as d:
             a=tree(d);run(d,'install');f(d);b=tree(d);bk=sorted(os.walk(d+'/'+I.BACKUPS))
@@ -222,7 +224,7 @@ def test_trouble():
     trouble('no old files',lambda d:shutil.rmtree(os.path.dirname(M(d))+'/before'),'missing')
     with world(BASE) as d:
         a=tree(d);c,o=run(d,'uninstall','--without-backup');T('--without-backup on a clean folder',c==0 and 'Nothing of this project' in o and tree(d)==a,o)
-        edit(d,'reaper.ini',lambda b:b.replace(b'/old/My.ReaperTheme',b'/x/LogicClassic.ReaperThemeZip'));a=tree(d);c,o=run(d,'install');T('a theme chosen by hand is no installation',c==0,o);run(d,'uninstall');T('... and comes back',tree(d)==a)
+        edit(d,'reaper.ini',lambda b:b.replace(b'/old/My.ReaperTheme',b'/x/ReaPertinoClassic.ReaperThemeZip'));a=tree(d);c,o=run(d,'install');T('a theme chosen by hand is no installation',c==0,o);run(d,'uninstall');T('... and comes back',tree(d)==a)
         run(d,'install');write=I.write_file;k=[0]
         for n in range(0,12,3):                              # --without-backup interrupted, then repeated
             shutil.rmtree(d+'/'+I.BACKUPS);k[0]=0
@@ -262,7 +264,7 @@ def test_trouble():
             I.users=us
             try: c,o=run(d,'install')
             finally: I.users=orig
-            T(f'REAPER starts before look {at}',c==2 and word in o and (at==3 or tree(d)==a and not backups(d)),o);T('... settings are untouched',all(rd(d,p)==BASE[p] for p in I.SHARED));run(d,'uninstall');T('... and out',tree(d)==a)
+            T(f'REAPER starts before look {at}',c==2 and word in o and (at==3 or tree(d)==a and not backups(d)),o);T('... settings are untouched',all(rd(d,p)==BASE[p] for p in I.SHARED if p in BASE));run(d,'uninstall');T('... and out',tree(d)==a)
     with world(BASE) as d:
         orig=I.users;k=[0]
         def us(root,procs=None): k[0]+=1;return [4711] if k[0]>=4 else []
@@ -315,7 +317,7 @@ def test_trouble():
     def mk(d): os.rename(d+'/Scripts',d+'/S');open(d+'/Scripts','w').close()
     def rm(d): os.remove(d+'/Scripts');os.rename(d+'/S',d+'/Scripts')
     fails('Scripts is a file',mk,rm,('/Scripts is a file',));fails('backup folder is a file',lambda d:open(d+'/'+I.BACKUPS,'w').close(),lambda d:os.remove(d+'/'+I.BACKUPS),(I.BACKUPS+' is a file',))
-    fails('a folder in place of a file',lambda d:os.mkdir(d+'/KeyMaps') or os.mkdir(d+'/KeyMaps/LogicClassic.ReaperKeyMap'),lambda d:shutil.rmtree(d+'/KeyMaps'),('is a folder',))
+    fails('a folder in place of a file',lambda d:os.mkdir(d+'/KeyMaps') or os.mkdir(d+'/KeyMaps/ReaPertinoClassic.ReaperKeyMap'),lambda d:shutil.rmtree(d+'/KeyMaps'),('is a folder',))
     fails('link to nowhere',lambda d:os.symlink('/nowhere/x',d+'/ColorThemes'),lambda d:os.remove(d+'/ColorThemes'),('ColorThemes',))
     for cmd in('install','uninstall'):
         for n in(0,3,60):
@@ -340,27 +342,27 @@ def test_trouble():
     # 7 what is only in the backup is named
     with world({**BASE,'reaper.ini':BASE['reaper.ini'].replace(b'foo=1',b'foo=1\ntoppane=77\nleftpanewid=300')}) as d:
         run(d,'install');edit(d,'reaper.ini',lambda b:b.replace(b'toppane=50\n',b'').replace(b'leftpanewid=408',b'leftpanewid=500'));edit(d,'reaper-menu.ini',lambda b:b[:b.index(b'[Main toolbar]')]+b'\n'.join([]));os.remove(d+'/libSwell-user.colortheme')
-        edit(d,'reaper-kb.ini',lambda b:setkey(b,'KEY 1 188 40999 0')+b'KEY 9 200 _RSLOGIC_STOP 0\n');bk=backups(d)[0]
+        edit(d,'reaper-kb.ini',lambda b:setkey(b,'KEY 1 188 40999 0')+b'KEY 9 200 _RSREAPERTINO_STOP 0\n');bk=backups(d)[0]
         c,o=run(d,'uninstall');i=I.Ini(rd(d,'reaper.ini'));T('a missing preference: your old one is back',i.get('reaper','toppane')=='77' and 'toppane was missing' in o,o);T('a changed preference: the old value is named',i.get('reaper','leftpanewid')=='500' and 'yours before it: 300' in o,o)
         T('a missing toolbar: your old one is back',b'title=Mine' in rd(d,'reaper-menu.ini') and 'was missing, your old one is back' in o,o);T('a missing file is back',rd(d,'libSwell-user.colortheme')==BASE['libSwell-user.colortheme'])
-        T('a key to one of our scripts goes and is named',b'RSLOGIC' not in rd(d,'reaper-kb.ini') and 'its script goes' in o,o);T('a changed key: the old one is only in the backup',b'KEY 1 188 40999 0' in rd(d,'reaper-kb.ini') and 'older version is only in the backup' in o,o);T('no advice to delete the backup','you can delete' not in o and 'Keep the backup' in o and bk in o,o)
+        T('a key to one of our scripts goes and is named',b'RSREAPERTINO' not in rd(d,'reaper-kb.ini') and 'its script goes' in o,o);T('a changed key: the old one is only in the backup',b'KEY 1 188 40999 0' in rd(d,'reaper-kb.ini') and 'older version is only in the backup' in o,o);T('no advice to delete the backup','you can delete' not in o and 'Keep the backup' in o and bk in o,o)
         c,o=run(d,'uninstall');T('afterwards nothing is installed',c==0 and 'Nothing is installed' in o,o)
     with world(BASE) as d:                                   # 8 one line for each entry when it is installed again; older versions stay known
         run(d,'install');first=backups(d)[0];EDIT=lambda b:b.replace(b'[Main toolbar]\n',b'[Main toolbar]\nitem_99=40044 edited\n');edit(d,'reaper-menu.ini',EDIT)
-        edit(d,'reaper.ini',lambda b:b.replace(b'leftpanewid=408',b'leftpanewid=500'));edit(d,'reaper-kb.ini',lambda b:setkey(b,'KEY 1 188 40999 0')+b'KEY 9 200 _RSLOGIC_STOP 0\n')
+        edit(d,'reaper.ini',lambda b:b.replace(b'leftpanewid=408',b'leftpanewid=500'));edit(d,'reaper-kb.ini',lambda b:setkey(b,'KEY 1 188 40999 0')+b'KEY 9 200 _RSREAPERTINO_STOP 0\n')
         c,o=run(d,'install');l=texts(o);one=lambda w:[x for x in l if w in x]
         T('installed again: one line for each entry',len(one('Main toolbar'))==len(one('40999'))==len(one('leftpanewid'))==1 and 'stays' not in o,o);T('... with what happens in the end','is replaced' in one('Main toolbar')[0] and 'is replaced' in one('40999')[0] and 'uninstall brings it back' in one('leftpanewid')[0] and first in one('Main toolbar')[0],l)
-        T('your own shortcut to one of our scripts stays',rd(d,'reaper-kb.ini').count(b'KEY 9 200 _RSLOGIC_STOP 0')==1 and not one('RSLOGIC_STOP'),l)
-        c,o=run(d,'install');T('nothing to say when all is up to date',c==0 and 'up to date' in o and not texts(o) and rd(d,'reaper-kb.ini').count(b'KEY 9 200 _RSLOGIC_STOP 0')==1,o)
-        run(d,'install','--variant','dark13');T('... also in the other variant',rd(d,'reaper-kb.ini').count(b'KEY 9 200 _RSLOGIC_STOP 0')==1)
-        c,o=run(d,'uninstall');T('uninstall brings the changes back',b'edited' in rd(d,'reaper-menu.ini') and b'leftpanewid=500' in rd(d,'reaper.ini') and b'KEY 1 188 40999 0' in rd(d,'reaper-kb.ini') and b'RSLOGIC' not in rd(d,'reaper-kb.ini'),o)
+        T('your own shortcut to one of our scripts stays',rd(d,'reaper-kb.ini').count(b'KEY 9 200 _RSREAPERTINO_STOP 0')==1 and not one('RSREAPERTINO_STOP'),l)
+        c,o=run(d,'install');T('nothing to say when all is up to date',c==0 and 'up to date' in o and not texts(o) and rd(d,'reaper-kb.ini').count(b'KEY 9 200 _RSREAPERTINO_STOP 0')==1,o)
+        run(d,'install','--variant','dark13');T('... also in the other variant',rd(d,'reaper-kb.ini').count(b'KEY 9 200 _RSREAPERTINO_STOP 0')==1)
+        c,o=run(d,'uninstall');T('uninstall brings the changes back',b'edited' in rd(d,'reaper-menu.ini') and b'leftpanewid=500' in rd(d,'reaper.ini') and b'KEY 1 188 40999 0' in rd(d,'reaper-kb.ini') and b'RSREAPERTINO' not in rd(d,'reaper-kb.ini'),o)
         T('and names the older versions','Main toolbar' in o and 'Keep the backup' in o and first in o and 'you can delete' not in o,o)
     with world(BASE) as d:
-        run(d,'install');edit(d,'reaper-kb.ini',lambda b:setkey(b,'KEY 1 188 _RSLOGIC_STOP 0'));c,o=run(d,'install');l=[x for x in texts(o) if '_RSLOGIC_STOP' in x];T('one of our keys put on another script of ours: replaced',len(l)==1 and l[0].endswith('is replaced'),o)
+        run(d,'install');edit(d,'reaper-kb.ini',lambda b:setkey(b,'KEY 1 188 _RSREAPERTINO_STOP 0'));c,o=run(d,'install');l=[x for x in texts(o) if '_RSREAPERTINO_STOP' in x];T('one of our keys put on another script of ours: replaced',len(l)==1 and l[0].endswith('is replaced'),o)
     # 9 the backup is private
     with world(BASE) as d:
         os.chmod(d+'/reaper.ini',0o600);os.chmod(d+'/reaper-kb.ini',0o640);run(d,'install');b=backups(d)[0];m=lambda p:os.stat(p).st_mode&0o777
-        T('backup folders are private',m(os.path.dirname(b))==m(b)==0o700 and m(b+'/manifest.json')==0o600);T('copies keep their access rights',m(b+'/before/reaper.ini')==0o600 and m(b+'/before/reaper-kb.ini')==0o640);T('installed files are readable',m(d+'/Scripts/Logic Pro/logic_core.lua')==0o666&~I.UMASK)
+        T('backup folders are private',m(os.path.dirname(b))==m(b)==0o700 and m(b+'/manifest.json')==0o600);T('copies keep their access rights',m(b+'/before/reaper.ini')==0o600 and m(b+'/before/reaper-kb.ini')==0o640);T('installed files are readable',m(d+'/Scripts/ReaPertino/reapertino_core.lua')==0o666&~I.UMASK)
         os.remove(d+'/reaper-kb.ini');run(d,'uninstall');T('a file that comes back has its access rights',m(d+'/reaper-kb.ini')==0o640)
     # 10
     with world(BASE) as d,world({}) as e:
@@ -380,9 +382,9 @@ def test_startup():
     rep=Report('installer startup');T=rep.check
     r=lab(sws=True);d=r.dir;run(d,'install')
     with r:
-        st=lambda:r.lua('return reaper.GetExtState("LogicTheme","ControlBarState")');a=wait(st);r.close_about()
+        st=lambda:r.lua('return reaper.GetExtState("ReaPertinoLive","ControlBarState")');a=wait(st);r.close_about()
         for i in range(4):
-            r.lua(f'reaper.Main_OnCommand(reaper.AddRemoveReaScript(true,0,reaper.GetResourcePath().."/Scripts/Logic Pro/{I.HELPER}",true),0)');time.sleep(.5);b=st()
+            r.lua(f'reaper.Main_OnCommand(reaper.AddRemoveReaScript(true,0,reaper.GetResourcePath().."/Scripts/ReaPertino/{I.HELPER}",true),0)');time.sleep(.5);b=st()
             T(f'the helper started again by hand, {i+1}. time: no question, new copy runs','ReaScript' not in r.windows() and b!=a,(r.windows(),a,b));a=b
         P='local n for i=0,499 do local x,_,v=reaper.ThemeLayout_GetParameter(i) if x=="lgMixer" then n=v end end return tostring(n)';x=r.lua(P);r.lua('reaper.Main_OnCommand(40078,0)');T('... and still works',wait(lambda:r.lua(P)!=x),x)
     r=lab(1,sws=True);d=r.dir;run(d,'install','--variant','dark13')     # the captions of the position follow the width of the bar number
@@ -392,7 +394,7 @@ def test_startup():
             r.lua(f'reaper.SetEditCurPos(reaper.TimeMap2_beatsToTime(0,0,{bar-1}),false,false)');T(f'bar {bar}: {w} digits',wait(lambda:r.lua(P.replace('lgMixer','lgBarDigits'))==str(w)),r.lua(P.replace('lgMixer','lgBarDigits')))
         T('the helper leaves the project alone: no change, no undo step',st()==a=='0 1 nil',(a,st()))
         # "Automation": menu entry, button and key A run the same script, and the helper keeps its state
-        A='local id=reaper.NamedCommandLookup("_RSLOGIC_AUTOMATION_VIEW") ';on=lambda:r.lua(A+'return tostring(reaper.GetToggleCommandState(id))')
+        A='local id=reaper.NamedCommandLookup("_RSREAPERTINO_AUTOMATION_VIEW") ';on=lambda:r.lua(A+'return tostring(reaper.GetToggleCommandState(id))')
         see=lambda:r.lua('local n=0 for i=0,reaper.CountTrackEnvelopes(reaper.GetTrack(0,0))-1 do local _,v=reaper.GetSetEnvelopeInfo_String(reaper.GetTrackEnvelope(reaper.GetTrack(0,0),i),"VISIBLE","",false) n=n+tonumber(v) end return tostring(n)')
         r.lua('reaper.InsertTrackAtIndex(0,true) reaper.SetOnlyTrackSelected(reaper.GetTrack(0,0)) reaper.TrackList_AdjustWindows(false)');T('automation: off at first',wait(lambda:on()=='0'),on())
         for want in '101': r.lua(A+'reaper.Main_OnCommand(id,0)');T(f'automation: lanes and check mark {want}',wait(lambda:on()==want) and see()==want,(on(),see()))
@@ -400,19 +402,19 @@ def test_startup():
         r.lua(A+'reaper.Main_OnCommand(id,0)');wait(lambda:on()=='1');r.lua('reaper.Main_OnCommand(40859,0)');T('automation: a new project tab has its own state',wait(lambda:on()=='0'),on())
     for n,late in(('error in the helper after the start',True),('error at once',False)):
         r=lab(sws=True);d=r.dir;edit(d,I.STARTUP,lambda b:b.rstrip(b'\n')+b'\ndo end\n  return 1')
-        c,o=run(d,'install');T('install',c==0,o);H=f'Scripts/Logic Pro/{I.HELPER}'
-        edit(d,H,lambda b:b.replace(b'  local now = r.time_precise()\n',b'  N = (N or 0) + 1; r.SetExtState("LogicTest", "N", N, false); if N == 40 or N >= 60 then error("test") end\n  local now = r.time_precise()\n',1) if late else b'error("test")')
+        c,o=run(d,'install');T('install',c==0,o);H=f'Scripts/ReaPertino/{I.HELPER}'
+        edit(d,H,lambda b:b.replace(b'  local now = r.time_precise()\n',b'  N = (N or 0) + 1; r.SetExtState("ReaPertinoTest", "N", N, false); if N == 40 or N >= 60 then error("test") end\n  local now = r.time_precise()\n',1) if late else b'error("test")')
         T('the helper is prepared',b'"test"' in rd(d,H))
         with r:
             if late:
-                N=lambda:int(r.lua('return reaper.GetExtState("LogicTest","N")') or 0);T(n+': one error, the helper goes on',bool(wait(lambda:N()>=60,15)),N());wait(lambda:N()>=79,15);time.sleep(1);T(n+': an error every time, it stops after 20',N()==79,N())
+                N=lambda:int(r.lua('return reaper.GetExtState("ReaPertinoTest","N")') or 0);T(n+': one error, the helper goes on',bool(wait(lambda:N()>=60,15)),N());wait(lambda:N()>=79,15);time.sleep(1);T(n+': an error every time, it stops after 20',N()==79,N())
             T(n+': the other scripts of the start file go on',r.lua('return "alive"')=='alive');T(n+': no message window','rror' not in str(r.windows()),r.windows())
     return rep.end()
 @contextlib.contextmanager
 def old_version():
     """gives a function like run() for the first version of this project: one set of icons, one toolbar file, three preferences less. It is put
-    together from the files of today and tests/old; with LOGIC_OLD_VERSION=<folder> that folder's own install.py and files are used"""
-    real=os.environ.get('LOGIC_OLD_VERSION')
+    together from the files of today and tests/old; with REAPERTINO_OLD_VERSION=<folder> that folder's own install.py and files are used"""
+    real=os.environ.get('REAPERTINO_OLD_VERSION')
     if real:
         import importlib.util
         s=importlib.util.spec_from_file_location('old_install',real+'/install.py');O=importlib.util.module_from_spec(s);s.loader.exec_module(O)
@@ -426,14 +428,14 @@ def old_version():
         os.makedirs(p+'/dist')
         for x in('scripts','menus','dist/ColorThemes','dist/KeyMaps'): os.symlink(f'{ROOT}/{x}',f'{p}/{x}')
         for v in I.VARIANTS: open(f'{p}/dist/libSwell-{v}.colortheme','wb').write(rd(ROOT,f'dist/libSwell-{v}.colortheme').replace(b'face Inter\ndefault_font_size 12',b'face Liberation Sans\ndefault_font_size 13'))
-        shutil.copytree(ROOT+'/dist/toolbar_icons',p+'/dist/toolbar_icons',ignore=shutil.ignore_patterns('logic_indent*'));shutil.copy(ROOT+'/tests/old/reaper-menu-1.ini',p+'/dist/reaper-menu.ini')
+        shutil.copytree(ROOT+'/dist/toolbar_icons',p+'/dist/toolbar_icons',ignore=shutil.ignore_patterns('reapertino_indent*'));shutil.copy(ROOT+'/tests/old/reaper-menu-1.ini',p+'/dist/reaper-menu.ini')
         was=I.HERE,I.PREFS,I.ICONS,I.MENUS
         def go(d,*a):
             I.HERE,I.PREFS,I.ICONS,I.MENUS=p,[x for x in was[1] if x[0] not in('help','rulerlayout','midivu')],dict.fromkeys(was[2],'dist/toolbar_icons'),dict.fromkeys(was[3],'dist/reaper-menu.ini')
             try: return run(d,*a)
             finally: I.HERE,I.PREFS,I.ICONS,I.MENUS=was
         yield go
-ICONS3={b'RSLOGIC_'+x for x in b'''AUTOMATION_VIEW FREEZE_CLICK FREEZE_OFF FREEZE_ON ICONS_BY_NAME ICONS_CHOOSE ICONS_SELECTED INSPECTOR FORWARD LCD_DIVISIONS LCD_KEY LIBRARY LISTS LISTS_TEMPO LISTS_MARKER LOOPS NEW_TRACKS SMART STEPS MARKER_LIST MENU_DRAG MENU_EDIT MENU_FUNCTIONS MENU_LCD MENU_SNAP MENU_TEMPO MENU_VIEW PLAY_ONLY PROJECT_BAY RECORD REPLACE REWIND STOP TIMEBASE_BEATS TIMEBASE_TIME TOOL_POINTER TUNER WAVEFORM_ZOOM'''.split()}      # the scripts that are there without keys too
+ICONS3={b'RSREAPERTINO_'+x for x in b'''AUTOMATION_VIEW FREEZE_CLICK FREEZE_OFF FREEZE_ON ICONS_BY_NAME ICONS_CHOOSE ICONS_SELECTED INSPECTOR FORWARD LCD_DIVISIONS LCD_KEY LIBRARY LISTS LISTS_TEMPO LISTS_MARKER LOOPS NEW_TRACKS SMART STEPS MARKER_LIST MENU_DRAG MENU_EDIT MENU_FUNCTIONS MENU_LCD MENU_SNAP MENU_TEMPO MENU_VIEW PLAY_ONLY PROJECT_BAY RECORD REPLACE REWIND STOP TIMEBASE_BEATS TIMEBASE_TIME TOOL_POINTER TUNER WAVEFORM_ZOOM'''.split()}      # the scripts that are there without keys too
 def test_upgrade():
     """an installation of the first version is there, then this version is installed over it"""
     rep=Report('installer upgrade');T=rep.check;V=list(I.VARIANTS);own=dict(BASE);own['reaper.ini']=own['reaper.ini'].replace(b'foo=1\n',b'foo=1\nhelp=2\nrulerlayout=5\n')
@@ -446,17 +448,17 @@ def test_upgrade():
                     if w is not own and (a,b)!=('dark13','dark13'): continue
                     n=f'{name}, {a} -> {b}'
                     with world(w) as d,world(w) as e:
-                        base=tree(d);c,o=old(d,'install','--variant',a);T(n+': the old version is in',c==0 and get(d,'help')==I.Ini(w['reaper.ini']).get('reaper','help') and not os.path.exists(d+'/Data/toolbar_icons/logic_indent_main.png') and b'_RSLOGIC' not in rd(d,'reaper-menu.ini'),o)
+                        base=tree(d);c,o=old(d,'install','--variant',a);T(n+': the old version is in',c==0 and get(d,'help')==I.Ini(w['reaper.ini']).get('reaper','help') and not os.path.exists(d+'/Data/toolbar_icons/reapertino_indent_main.png') and b'_RSREAPERTINO' not in rd(d,'reaper-menu.ini'),o)
                         was=tree(d);c,o=run(d,'install','--variant',b,'--dry-run');T(n+': dry run changes nothing',c==0 and tree(d)==was and 'reaper-menu.ini' in o and 'reaper.ini' in o,o)
                         c,o=run(d,'install','--variant',b);T(n+': install over it',c==0 and 'Skipped' not in o,o)
                         T(n+': the new preferences',get(d,'help')=='65536' and get(d,'rulerlayout')==('133413' if name=='own values' else '133408') and get(d,'midivu')=='3',(get(d,'help'),get(d,'rulerlayout')))
-                        T(n+': the icons of this look',not icons(d,b),icons(d,b)[:3]);T(n+': the new menus',b'_RSLOGIC_CUT Cut' in rd(d,'reaper-menu.ini') and rd(d,'reaper-menu.ini').count(b'[Main toolbar]')==1)
+                        T(n+': the icons of this look',not icons(d,b),icons(d,b)[:3]);T(n+': the new menus',b'_RSREAPERTINO_CUT Cut' in rd(d,'reaper-menu.ini') and rd(d,'reaper-menu.ini').count(b'[Main toolbar]')==1)
                         run(e,'install','--variant',b);x,y=tree(d),tree(e);x['reaper.ini']=x['reaper.ini'][0].replace(d.encode(),b'');y['reaper.ini']=y['reaper.ini'][0].replace(e.encode(),b'');T(n+': the same as a fresh installation',x==y,[k for k in {*x,*y} if x.get(k)!=y.get(k)][:5])
                         c,o=run(d,'status');T(n+': status',c==0 and 'All parts are in place' in o,o);c,o=run(d,'install','--variant',b);T(n+': again changes nothing',c==0 and 'up to date' in o,o)
                         c,o=run(d,'uninstall');T(n+': uninstall gives every byte back',c==0 and tree(d)==base,[k for k in {*base,*tree(d)} if base.get(k)!=tree(d).get(k)])
         with world(own) as d:                                # no keys: menus without our scripts, and back
-            base=tree(d);old(d,'install','--no-keys','--variant','dark13');run(d,'install','--no-keys','--variant','dark13');m=rd(d,'reaper-menu.ini');T('without keys: only scripts that are there in a menu',{b'RSLOGIC_ICONS_CHOOSE',b'RSLOGIC_INSPECTOR'}<=set(re.findall(rb'RSLOGIC_\w+',m))<=ICONS3 and b' Cut\n' in m and set(re.findall(rb'RSLOGIC_\w+',rd(d,'reaper-kb.ini')))==ICONS3|{v[1:].encode() for *_,v,_ in I.mouse() if v[0]=='_'} and b'Main edit' not in m)
-            run(d,'install','--keys');T('... with keys: the scripts',b'RSLOGIC_CUT' in rd(d,'reaper-menu.ini') and b'RSLOGIC_CUT' in rd(d,'reaper-kb.ini'));run(d,'install','--no-keys','--variant','dark13');T('... and without again',rd(d,'reaper-menu.ini')==m)
+            base=tree(d);old(d,'install','--no-keys','--variant','dark13');run(d,'install','--no-keys','--variant','dark13');m=rd(d,'reaper-menu.ini');T('without keys: only scripts that are there in a menu',{b'RSREAPERTINO_ICONS_CHOOSE',b'RSREAPERTINO_INSPECTOR'}<=set(re.findall(rb'RSREAPERTINO_\w+',m))<=ICONS3 and b' Cut\n' in m and set(re.findall(rb'RSREAPERTINO_\w+',rd(d,'reaper-kb.ini')))==ICONS3|{v[1:].encode() for *_,v,_ in I.mouse() if v[0]=='_'} and b'Main edit' not in m)
+            run(d,'install','--keys');T('... with keys: the scripts',b'RSREAPERTINO_CUT' in rd(d,'reaper-menu.ini') and b'RSREAPERTINO_CUT' in rd(d,'reaper-kb.ini'));run(d,'install','--no-keys','--variant','dark13');T('... and without again',rd(d,'reaper-menu.ini')==m)
             run(d,'uninstall');T('... and out',tree(d)==base)
         with world(own) as d:                                # changes between the two versions and after them
             old(d,'install','--variant','dark13');edit(d,'reaper.ini',lambda b:b.replace(b'help=2',b'help=1').replace(b'rulerlayout=5',b'rulerlayout=4').replace(b'leftpanewid=408',b'leftpanewid=500'))
@@ -466,7 +468,7 @@ def test_upgrade():
             run(d,'install');edit(d,'reaper.ini',lambda b:b.replace(b'help=65536',b'help=3'));c,o=run(d,'uninstall');T('the status text, switched on again by hand, stays',get(d,'help')=='3' and 'yours before it: 2' in o,o)
         for v in V:                                          # the record is lost, and the toolbars are those of the old version
             with world(BASE) as d:
-                old(d,'install','--variant',v);shutil.rmtree(d+'/'+I.BACKUPS);c,o=run(d,'uninstall','--without-backup');t=tree(d);l=[k for k,x in t.items() if 'ogic' in k or x and (b'RSLOGIC' in x[0] or b'logic_' in x[0] or b'Heal splits' in x[0])]
+                old(d,'install','--variant',v);shutil.rmtree(d+'/'+I.BACKUPS);c,o=run(d,'uninstall','--without-backup');t=tree(d);l=[k for k,x in t.items() if OURS.search(k) or x and (OURS.search(x[0].decode('latin-1')) or b'Heal splits' in x[0])]
                 T(f'{v}: --without-backup takes out the old version too',c==0 and not l and b'Floating toolbar 9' in rd(d,'reaper-menu.ini'),(l,o))
         with world(BASE) as d:
             run(d,'install');shutil.rmtree(d+'/'+I.BACKUPS);edit(d,'reaper-menu.ini',lambda b:b.replace(b'[Main toolbar]\n',b'[Main toolbar]\nitem_99=40044 mine\n'));c,o=run(d,'uninstall','--without-backup');m=rd(d,'reaper-menu.ini');T('... a toolbar of yours stays and is named',b'40044 mine' in m and m.count(b'[')==3 and 'toolbar "Main toolbar"' in o,(m,o))
@@ -488,6 +490,89 @@ def test_upgrade():
                 c,o=run(d,'uninstall');bad+=[('out',n,o)]*(c or tree(d)!=base);n+=1 if n<20 else 9
             run(d,'uninstall');T(f'interrupted at {places} places',places>15 and not bad and tree(d)==base,bad[:2])
     return rep.end()
+@contextlib.contextmanager
+def before_the_name():
+    """gives a function like run() for the version before the project had its name: its own installer (tests/old/install-logic.py), and the files of today
+    with the names of that time. With REAPERTINO_BEFORE=<folder> all files come from that folder"""
+    import importlib.util
+    def back(t):
+        for a,b in(('RSREAPERTINO','RSLOGIC'),('reapertino_','logic_'),('"ReaPertino/','"Logic Pro/'),('Scripts/ReaPertino','Scripts/Logic Pro'),('Data/ReaPertino','Data/LogicLibrary'),('ReaPertino: ','Logic: '),('ReaPertino for REAPER','Logic look for REAPER'),
+            ('track_icons/ReaPertino','track_icons/Logic'),('ReaPertinoClassic','LogicClassic'),('ReaPertinoDark13','LogicDark13'),('ReaPertinoLive','LogicTheme'),('"ReaPertino"','"LogicKeys"')): t=t.replace(a,b)
+        return t
+    with world({}) as p:
+        real=os.environ.get('REAPERTINO_BEFORE')
+        if real: p=real
+        else:
+            for top in('scripts','menus','dist'):
+                for q,_,fs in os.walk(f'{ROOT}/{top}'):
+                    for f in fs:
+                        if '__pycache__' in q or f.endswith('.py'): continue
+                        rel=back(os.path.relpath(os.path.join(q,f),ROOT));b=rd(q,f);os.makedirs(os.path.dirname(f'{p}/{rel}'),exist_ok=True)
+                        open(f'{p}/{rel}','wb').write(b if f.endswith(('.png','Zip')) else back(b.decode()).encode())
+            shutil.copy(ROOT+'/tests/old/install-logic.py',p+'/install.py')
+        s=importlib.util.spec_from_file_location('install_logic',p+'/install.py');O=importlib.util.module_from_spec(s);s.loader.exec_module(O)
+        def go(d,*a):
+            assert os.path.realpath(d).startswith(os.path.realpath(tempfile.gettempdir())+'/')
+            o=io.StringIO()
+            with contextlib.redirect_stdout(o),contextlib.redirect_stderr(o): c=O.main([*a,'--resource',d])
+            return c,o.getvalue()
+        yield go
+def test_named():
+    """the version before the project had its name is there, and ReaPertino is installed over it"""
+    rep=Report('installer new name');T=rep.check;V=list(I.VARIANTS);OLD=re.compile(r'RSLOGIC|\blogic_|LogicKeys|Logic(?:Classic|Dark13|Library)|Logic Pro/|Logic look|track_icons/Logic')
+    old_names=lambda d:[k for k,x in tree(d).items() if OLD.search(k) or x and not k.endswith(('.png','Zip')) and not k.startswith('Scripts/ReaPertino/') and OLD.search(x[0].decode('latin-1'))]
+    def same(d,e): x,y=tree(d),tree(e);x['reaper.ini']=x['reaper.ini'][0].replace(d.encode(),b'');y['reaper.ini']=y['reaper.ini'][0].replace(e.encode(),b'');return [k for k in {*x,*y} if x.get(k)!=y.get(k)][:5]
+    with before_the_name() as old:
+        for name,w in(('own values',BASE),('CRLF',WORLDS['CRLF']),('nearly empty',WORLDS['nearly empty'])):
+            for a,b in(('dark13','dark13'),('classic','dark13'),('dark13','classic')):
+                n=f'{name}, {a} -> {b}'
+                with world(w) as d,world(w) as e:
+                    base=tree(d);c,o=old(d,'install','--variant',a);T(n+': the old version is in',c==0 and 'Skipped' not in o and os.path.exists(d+'/Scripts/Logic Pro/logic_core.lua') and b'RSLOGIC_STOP' in rd(d,'reaper-kb.ini') and len(old_names(d))>300,o)
+                    c,o=run(d,'status');T(n+': status knows it','Installed: '+a in o and 'All parts are in place' in o,o)
+                    was=tree(d);c,o=run(d,'install','--variant',b,'--dry-run');T(n+': dry run changes nothing',c==0 and tree(d)==was,o)
+                    c,o=run(d,'install','--variant',b);T(n+': install over it, nothing to complain about',c==0 and 'Skipped' not in o and not[x for x in texts(o) if 'stay' in x or 'no longer' in x],o);T(n+': no old name is left',not old_names(d),old_names(d)[:5])
+                    run(e,'install','--variant',b);T(n+': the same as a fresh installation',not same(d,e),same(d,e));T(n+': one start block',rd(d,I.STARTUP).count(b'BEGIN')==1)
+                    c,o=run(d,'status');T(n+': status',c==0 and 'All parts are in place' in o,o);c,o=run(d,'install');T(n+': again changes nothing',c==0 and 'up to date' in o,o)
+                    c,o=run(d,'uninstall');T(n+': uninstall gives every byte back',c==0 and tree(d)==base,[k for k in {*base,*tree(d)} if base.get(k)!=tree(d).get(k)][:5])
+        with world(BASE) as d:
+            base=tree(d);old(d,'install','--variant','dark13');c,o=run(d,'uninstall');T('uninstall takes the old version out too, every byte is back',c==0 and tree(d)==base,o)
+        for v in V:
+            with world(BASE) as d:
+                old(d,'install','--variant',v);shutil.rmtree(d+'/'+I.Before.BACKUPS);c,o=run(d,'install');T(v+': the record is lost: it says so and stops',c==2 and 'ReaPertino is installed here' in o,o)
+                c,o=run(d,'uninstall','--without-backup');l=[k for k,x in tree(d).items() if OURS.search(k) or x and OURS.search(x[0].decode('latin-1'))];T(v+': --without-backup takes the old version out',c==0 and not l and b'Floating toolbar 9' in rd(d,'reaper-menu.ini'),(l,o))
+        with world({**BASE,'reaper-menu.ini':b'[Floating toolbar 9]\nitem_0=3 c\n'}) as d:                               # what the user made with it goes on
+            old(d,'install','--variant','dark13')
+            edit(d,'reaper-kb.ini',lambda b:b+b'KEY 9 200 _RSLOGIC_STOP 0\nACT 0 0 "def" "Custom: both" _RSLOGIC_STOP 40044\n')
+            edit(d,'reaper-menu.ini',lambda b:b.replace(b'item_0=3 c',b'item_0=3 c\nitem_1=_RSLOGIC_CUT Cut\nicon_1=logic_split_l_n.png').replace(b'item_2=40072 Undo History',b'item_2=40072 My history'))
+            edit(d,'reaper.ini',lambda b:b.replace(b'[verchk]',b'[REAPERdockpref]\nlogic_inspector.lua=0.66858929 1\nmixer=0.5 0\n\n[verchk]').replace(b'foo=1',b'foo=1\ndockersel2=logic_lists.lua'))
+            open(d+'/reaper-extstate.ini','wb').write(b'[LogicKeys]\npanel_inspector=1\nplace_inspector=257 230 900 200 120\n\n[other]\nx=logic\n');os.makedirs(d+'/Data/LogicLibrary');os.makedirs(d+'/Data/LogicSmartControls');open(d+'/Data/LogicSmartControls/Vital.txt','w').write('page');os.makedirs(d+'/Data/ReaPertino')
+            for f,t in(('LogicLibrary/favorites.txt','mine'),('LogicLibrary/folders.txt','old'),('ReaPertino/folders.txt','new')): open(f'{d}/Data/{f}','w').write(t)
+            c,o=run(d,'install');kb,menu,ini=(rd(d,f).decode('latin-1') for f in('reaper-kb.ini','reaper-menu.ini','reaper.ini'));T('with things of the user: installed',c==0,o)
+            T('an own shortcut to a script of ours goes on',kb.count('KEY 9 200 _RSREAPERTINO_STOP 0')==1 and 'RSLOGIC' not in kb,kb[-300:]);T('a custom action too',kb.count('"Custom: both" _RSREAPERTINO_STOP 40044')==1 and 'Custom: both' not in ''.join(texts(o)),o)
+            T('an own toolbar too, with its icon','item_1=_RSREAPERTINO_CUT Cut\nicon_1=reapertino_split_l_n.png' in menu and os.path.exists(d+'/Data/toolbar_icons/reapertino_split_l_n.png') and 'RSLOGIC' not in menu and 'logic_' not in menu,menu[-300:])
+            T('a menu of ours that the user changed stays, once','My history' in menu and menu.count('[Main edit]')==1,o);T('windows keep their places','reapertino_inspector.lua=0.66858929 1\nmixer=0.5 0' in ini and 'dockersel2=reapertino_lists.lua' in ini,ini[-600:])
+            T('the panels remember their state',rd(d,'reaper-extstate.ini')==b'[ReaPertino]\npanel_inspector=1\nplace_inspector=257 230 900 200 120\n\n[other]\nx=logic\n',rd(d,'reaper-extstate.ini'))
+            T('favourites move, nothing is written over',rd(d,'Data/ReaPertino/favorites.txt')==b'mine' and rd(d,'Data/ReaPertino/folders.txt')==b'new' and rd(d,'Data/LogicLibrary/folders.txt')==b'old' and not os.path.exists(d+'/Data/LogicLibrary/favorites.txt') and rd(d,'Data/ReaPertinoSmartControls/Vital.txt')==b'page' and not os.path.exists(d+'/Data/LogicSmartControls'))
+            t=tree(d);c,o=run(d,'install');T('... again changes nothing','up to date' in o and tree(d)==t,o)
+            c,o=run(d,'uninstall');menu=rd(d,'reaper-menu.ini').decode();T('... and out: own things stay and are named',c==0 and 'My history' in menu and 'item_0=3 c' in menu and 'toolbar "Floating toolbar 9" stays and has' in o and b'Custom: both' in rd(d,'reaper-kb.ini') and rd(d,'Data/ReaPertino/favorites.txt')==b'mine',o)
+        with world(BASE) as d,world(BASE) as e:              # interrupted at many places
+            base=tree(d);write=I.write_file;run(e,'install','--variant','dark13');bad=[];n=places=0
+            class Cut(BaseException): pass
+            while True:
+                old(d,'install','--variant','dark13');k=[0]
+                def w(p,b,mode=None):
+                    k[0]+=1
+                    if k[0]>n: raise Cut
+                    write(p,b,mode)
+                I.write_file=w
+                try: run(d,'install','--variant','dark13');break
+                except Cut: pass
+                finally: I.write_file=write
+                places+=1
+                if places%2: c,o=run(d,'install','--variant','dark13');bad+=[('again',n,o,same(d,e))]*bool(c or same(d,e))
+                c,o=run(d,'uninstall');bad+=[('out',n,o)]*(c or tree(d)!=base);n+=1 if n<6 else 61
+            run(d,'uninstall');T(f'interrupted at {places} places',places>12 and not bad and tree(d)==base,bad[:2])
+    return rep.end()
 def test_menubar():
     """the Edit and Item menus of the menu bar, and the tick "Include default menu as submenu" (bit 1 of custommenu) that goes with them"""
     rep=Report('installer menu bar');T=rep.check;get=lambda d:I.Ini(rd(d,'reaper.ini')).get('reaper','custommenu');BAR=(b'[Main edit]',b'[Main item]')
@@ -503,7 +588,7 @@ def test_menubar():
             run(d,'install','--keys','--variant','dark13');T(n+': and with keys again',rd(d,'reaper-menu.ini')==m and get(d)==value);c,o=run(d,'uninstall');T(n+': every byte back',tree(d)==a,o)
             run(d,'install');edit(d,'reaper.ini',lambda b:b.replace(b'custommenu='+value.encode(),b'custommenu='+str(int(value)|64).encode()));run(d,'uninstall');T(n+': a later bit stays, the tick is back',get(d)==str(int(I.Ini(w['reaper.ini']).get('reaper','custommenu') or 5)|64),get(d))
             edit(d,'reaper.ini',lambda b:w['reaper.ini']);run(d,'install');shutil.rmtree(d+'/'+I.BACKUPS);c,o=run(d,'uninstall','--without-backup');m=rd(d,'reaper-menu.ini') if os.path.exists(d+'/reaper-menu.ini') else b''
-            T(n+': --without-backup',c==0 and b'RSLOGIC' not in m and b'[Main item]' not in m and (b'Mine' in m)==(n=='an own Edit menu') and get(d)=={'other bits':'37'}.get(n),(get(d),m[:300]))
+            T(n+': --without-backup',c==0 and b'RSREAPERTINO' not in m and b'[Main item]' not in m and (b'Mine' in m)==(n=='an own Edit menu') and get(d)=={'other bits':'37'}.get(n),(get(d),m[:300]))
     names=lambda d:[n for n,_ in I.Menus.split(rd(d,'reaper-menu.ini')) if n];note=lambda o,w:[x for x in texts(o) if w in x];HISTORY=lambda b:b[:b.index(b'[Main edit]')]+b[b.index(b'[Main edit]'):].replace(b'item_2=40072 Undo History',b'item_2=40072 My history')
     # an older version showed the main toolbar (bit 8). Its record says 12, and that is no change of the user
     with world({'reaper.ini':ini(b''),'reaper-mouse.ini':b'[MM_CTX_MIDI_NOTE_CLK]\nmm_4=2 m\n'}) as d:
@@ -529,9 +614,9 @@ def test_menubar():
                     for i in range(times): run(d,'install','--variant',('dark13','classic')[i%2])
                     c,o=run(d,'uninstall');m=rd(d,'reaper-menu.ini') if os.path.exists(d+'/reaper-menu.ini') else b''
                     if stays: T(k+': stays, with one line that names the dead entries',b'my play' in m and m.count(b'[Floating toolbar 1]')==1 and len(note(o,'"Floating toolbar 1"'))>=1 and 'no longer work' in note(o,'"Floating toolbar 1"')[0] and ('Keep the backup' in o)==('own' in name),(o,m))
-                    else: T(k+': goes, your older one is back',b'logic_' not in m and b'RSLOGIC' not in m and I.Menus.things(I.lines(m))==I.Menus.things(I.lines(w.get('reaper-menu.ini',b''))) and len(note(o,'"Main toolbar"'))==1 and 'Keep the backup' not in o and (bool(m) or tree(d)==a),(o,m))
+                    else: T(k+': goes, your older one is back',b'reapertino_' not in m and b'RSREAPERTINO' not in m and I.Menus.things(I.lines(m))==I.Menus.things(I.lines(w.get('reaper-menu.ini',b''))) and len(note(o,'"Main toolbar"'))==1 and 'Keep the backup' not in o and (bool(m) or tree(d)==a),(o,m))
     with world({'reaper.ini':ini(b''),'reaper-menu.ini':b'[Floating toolbar 9]\nitem_0=1 a\n'}) as d:
-        run(d,'install');edit(d,'reaper-menu.ini',lambda b:b.replace(b'item_0=1 a',b'item_0=1 a\nitem_1=_RSLOGIC_CUT Cut\nicon_1=logic_mine.png'));open(d+'/Data/toolbar_icons/logic_mine.png','w').close();c,o=run(d,'uninstall');T('our command in a toolbar of yours: it stays and is named',b'RSLOGIC_CUT' in rd(d,'reaper-menu.ini') and 'your toolbar "Floating toolbar 9" stays and has 1 entries' in o,o)
+        run(d,'install');edit(d,'reaper-menu.ini',lambda b:b.replace(b'item_0=1 a',b'item_0=1 a\nitem_1=_RSREAPERTINO_CUT Cut\nicon_1=reapertino_mine.png'));open(d+'/Data/toolbar_icons/reapertino_mine.png','w').close();c,o=run(d,'uninstall');T('our command in a toolbar of yours: it stays and is named',b'RSREAPERTINO_CUT' in rd(d,'reaper-menu.ini') and 'your toolbar "Floating toolbar 9" stays and has 1 entries' in o,o)
     return rep.end()
 # a toolbar of the version before the last one, as it was installed: "uninstall --without-backup" has to know it
 VIEW4="""[Floating toolbar 4]
@@ -559,7 +644,7 @@ item_20=_RSLOGIC_ICONS_BY_NAME Track Icons by Name
 title=View"""
 def test_again():
     """what the second independent review found: installing again, and what is said about it"""
-    rep=Report('installer again');T=rep.check;has=lambda d:(b'RSLOGIC_CUT' in rd(d,'reaper-kb.ini'),rd(d,'reaper-mouse.ini')!=BASE['reaper-mouse.ini'],rd(d,I.STARTUP)!=BASE[I.STARTUP]);get=lambda d,k,s='reaper':I.Ini(rd(d,'reaper.ini')).get(s,k);note=lambda o,w:[x for x in texts(o) if w in x]
+    rep=Report('installer again');T=rep.check;has=lambda d:(b'RSREAPERTINO_CUT' in rd(d,'reaper-kb.ini'),rd(d,'reaper-mouse.ini')!=BASE['reaper-mouse.ini'],rd(d,I.STARTUP)!=BASE[I.STARTUP]);get=lambda d,k,s='reaper':I.Ini(rd(d,'reaper.ini')).get(s,k);note=lambda o,w:[x for x in texts(o) if w in x]
     # 1 the variant and the options stay
     with old_version() as old:
         for off in(['keys','mouse','startup'],['keys'],['mouse'],['startup'],[]):
@@ -576,7 +661,7 @@ def test_again():
     # 4 replaced preferences: one line; dockers in use: a line of their own
     with world({**BASE,'reaper.ini':b'[reaper]\nleftpanewid=300\ntoppane=50\ndefvzoom=9\ndockermode2=3\n[REAPERdockpref]\nmixer=0.5 1\nexplorer=0.5 2\ntoolbar:1=0.2 0\n'}) as d:
         a=tree(d);c,o=run(d,'install','--dry-run');l=note(o,'of your settings');T('replaced preferences are one line',len(l)==1 and '2 of your settings' in l[0] and 'leftpanewid=300 -> 408' in l[0] and 'defvzoom=9' in l[0] and 'toppane' not in o and len(note(o,'mouse actions'))==1,o)
-        l=note(o,'docker ');T('a docker of yours that moves is named with its windows',len(l)==1 and 'docker 1 moves to the left' in l[0] and 'mixer' in l[0] and 'explorer' not in l[0],o);run(d,'install');edit(d,'reaper.ini',lambda b:b.replace(b'mixer=0.5 1',b'mixer=0.5 1\nlogic_inspector.lua=0.6 1'));c,o=run(d,'install','--variant','dark13');T('... only when it moves',not note(o,'docker '),o)
+        l=note(o,'docker ');T('a docker of yours that moves is named with its windows',len(l)==1 and 'docker 1 moves to the left' in l[0] and 'mixer' in l[0] and 'explorer' not in l[0],o);run(d,'install');edit(d,'reaper.ini',lambda b:b.replace(b'mixer=0.5 1',b'mixer=0.5 1\nreapertino_inspector.lua=0.6 1'));c,o=run(d,'install','--variant','dark13');T('... only when it moves',not note(o,'docker '),o)
         run(d,'uninstall');T('... and it goes back',get(d,'dockermode1') is None and get(d,'dockermode2')=='3' and get(d,'defvzoom')=='9')
     # 5
     with world({**BASE,'reaper-menu.ini':MENU.encode()+b'\n'+VIEW4.encode()}) as d:
@@ -585,7 +670,7 @@ def test_again():
     # 6 the path in reaper.ini is the path on the disk, byte for byte
     for n in('Müll er/Ré aper','Łódź 音楽/REAPER'):
         with world({f'{n}/{k}':v for k,v in BASE.items()}) as p:
-            d=f'{p}/{n}';a=tree(d);c,o=run(d,'install');x=get(d,'lastthemefn5').encode('latin-1');T(n+': installed, REAPER can find the theme',c==0 and x==os.fsencode(d+'/ColorThemes/LogicClassic.ReaperThemeZip') and os.path.isfile(x),(o,x));c,o=run(d,'status');T(n+': status','All parts are in place' in o,o);run(d,'uninstall');T(n+': and out',tree(d)==a)
+            d=f'{p}/{n}';a=tree(d);c,o=run(d,'install');x=get(d,'lastthemefn5').encode('latin-1');T(n+': installed, REAPER can find the theme',c==0 and x==os.fsencode(d+'/ColorThemes/ReaPertinoClassic.ReaperThemeZip') and os.path.isfile(x),(o,x));c,o=run(d,'status');T(n+': status','All parts are in place' in o,o);run(d,'uninstall');T(n+': and out',tree(d)==a)
     with world(BASE) as d:
         a=tree(d);was=I.wanted;I.wanted=lambda *x:{}['boom']
         try: c,o=run(d,'install')
@@ -640,17 +725,17 @@ def test_lab():
     before={p:rd(d,p) for p in('reaper.ini','reaper-kb.ini','Scripts/__startup.lua')}
     c,o=run(d,'install');T('install',c==0,o)
     with r:
-        T('theme is loaded',r.lua('return reaper.GetLastColorThemeFile()').endswith('ColorThemes/LogicClassic.ReaperThemeZip'),r.lua('return reaper.GetLastColorThemeFile()'))
-        v=wait(lambda:r.lua('return reaper.GetExtState("LogicTheme","ControlBarState")'));T('the control bar helper runs',bool(v))
+        T('theme is loaded',r.lua('return reaper.GetLastColorThemeFile()').endswith('ColorThemes/ReaPertinoClassic.ReaperThemeZip'),r.lua('return reaper.GetLastColorThemeFile()'))
+        v=wait(lambda:r.lua('return reaper.GetExtState("ReaPertinoLive","ControlBarState")'));T('the control bar helper runs',bool(v))
         val=lambda k:r.lua(f'local ok,v=reaper.get_config_var_string("{k}") return ok and v or "?"')
         bad=[(k,val(k),x) for k,x,h,_ in I.PREFS if h=='set' and k[0]!='[' and val(k) not in(str(x),'?')];T('preferences are read by REAPER',not bad,bad);T('bits',int(val('custommenu'))&9==0 and int(val('midivu'))&3==3 and int(val('transflags'))&3==3 and int(val('rulerlayout'))&32==32 and int(val('midieditor'))&1152==0)
         T('transport is shown',r.lua('return reaper.GetToggleCommandState(40259)')=='1')
-        T('the keys work',r.lua('local c=reaper.NamedCommandLookup("_RSLOGIC_STOP") return c>0 and reaper.CountActionShortcuts(0,c)>0 and "1" or "0"')=='1')
+        T('the keys work',r.lua('local c=reaper.NamedCommandLookup("_RSREAPERTINO_STOP") return c>0 and reaper.CountActionShortcuts(0,c)>0 and "1" or "0"')=='1')
         bad=[x for x in I.mouse() if r.lua(f'return reaper.GetMouseModifier("{x[0]}",{x[1][3:]})')!=x[2]];T('the mouse',not bad,bad)
         c,o=run(d,'install');T('refused while REAPER runs',c==2 and 'REAPER is running' in o,o);c,o=run(d,'uninstall');T('uninstall too',c==2,o)
         r.scene(mixer=False)
         r.lua('reaper.AddRemoveReaScript(true,0,reaper.GetResourcePath().."/Scripts/my.lua",true)')   # makes REAPER rewrite reaper-kb.ini in its own style
-        r.shot(os.environ.get('LOGIC_TEST_SHOT',d+'/shot.png'))
+        r.shot(os.environ.get('REAPERTINO_TEST_SHOT',d+'/shot.png'))
         def between():
             nonlocal o
             kb=rd(d,'reaper-kb.ini');T('REAPER rewrote its key file',b'OVERRIDE' in kb)
@@ -658,12 +743,12 @@ def test_lab():
             if os.environ.get('V'): print(o)
             c,o=run(d,'uninstall');T('uninstall',c==0,o)
             if os.environ.get('V'): print(o)
-            k=rd(d,'reaper-kb.ini').decode();T('no own key is left','RSLOGIC' not in k and 'DISABLED' not in k,[x for x in k.split('\n') if 'RSLOGIC' in x or 'DISABLED' in x][:5]);T('your keys are back','_MYSCRIPT' in k and '40044 0' in k and 'RSabc' in k and 'KEY 25 123 41000 0' in k,k[:800])
-            i=I.Ini(rd(d,'reaper.ini'));left=[k for k,*_ in I.PREFS if i.get(*I.place(k)) is not None and k not in('transport_vis',)];T('no own setting is left',not left and 'Logic' not in str(i.get('reaper','lastthemefn5')),(left,i.get('reaper','lastthemefn5')))
+            k=rd(d,'reaper-kb.ini').decode();T('no own key is left','RSREAPERTINO' not in k and 'DISABLED' not in k,[x for x in k.split('\n') if 'RSREAPERTINO' in x or 'DISABLED' in x][:5]);T('your keys are back','_MYSCRIPT' in k and '40044 0' in k and 'RSabc' in k and 'KEY 25 123 41000 0' in k,k[:800])
+            i=I.Ini(rd(d,'reaper.ini'));left=[k for k,*_ in I.PREFS if i.get(*I.place(k)) is not None and k not in('transport_vis',)];T('no own setting is left',not left and 'ReaPertino' not in str(i.get('reaper','lastthemefn5')),(left,i.get('reaper','lastthemefn5')))
             T('startup is as before',rd(d,'Scripts/__startup.lua')==before['Scripts/__startup.lua'])
-            l=[p+'/'+f for p,_,fs in os.walk(d) if I.BACKUPS not in p and not p.endswith('/OSC') for f in fs if 'logic' in f.lower()];T('all files are gone',not l,l[:5])
+            l=[p+'/'+f for p,_,fs in os.walk(d) if I.BACKUPS not in p and not p.endswith('/OSC') for f in fs if 'reapertino' in f.lower()];T('all files are gone',not l,l[:5])
         restart(r,between)
-        T('REAPER starts again with its old look','Logic' not in r.lua('return reaper.GetLastColorThemeFile()') and r.lua('return reaper.NamedCommandLookup("_RSLOGIC_STOP")')=='0')
+        T('REAPER starts again with its old look','ReaPertino' not in r.lua('return reaper.GetLastColorThemeFile()') and r.lua('return reaper.NamedCommandLookup("_RSREAPERTINO_STOP")')=='0')
     return rep.end()
 if __name__=='__main__':
-    a=sys.argv[1:] or ['files','systems','trouble','upgrade','menubar','again','lab','startup'];sys.exit(max({'files':test_files,'systems':test_systems,'trouble':test_trouble,'upgrade':test_upgrade,'menubar':test_menubar,'again':test_again,'lab':test_lab,'startup':test_startup}[x]() for x in a))
+    a=sys.argv[1:] or ['files','systems','trouble','upgrade','named','menubar','again','lab','startup'];sys.exit(max({'files':test_files,'systems':test_systems,'trouble':test_trouble,'upgrade':test_upgrade,'named':test_named,'menubar':test_menubar,'again':test_again,'lab':test_lab,'startup':test_startup}[x]() for x in a))

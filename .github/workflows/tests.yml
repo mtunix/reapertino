@@ -55,7 +55,7 @@ jobs:
         run: python -u ci/report.py python -u tests/run_all.py -j 2 --shard ${{ matrix.shard }}/16
         env:
           REAPER_DIR: ${{ github.workspace }}/ci/files/reaper
-          LOGIC_SLOWER: "40"          # rented machines answer less evenly, tests/test_sweep.py
+          REAPERTINO_SLOWER: "40"          # rented machines answer less evenly, tests/test_sweep.py
 
   smoke:
     name: Smoke test ${{ matrix.os }}

@@ -1,4 +1,4 @@
-# Commands that REAPER lacks. build.py writes one small file per line to scripts/logic_<name>.lua and registers it as _RSLOGIC_<NAME>.
+# Commands that REAPER lacks. build.py writes one small file per line to scripts/reapertino_<name>.lua and registers it as _RSREAPERTINO_<NAME>.
 # "S" in the call is the section the key was pressed in (0 arrange, 32060 piano roll, 32061 event list).
 name	call	title
 play	play(true)	Play or stop
@@ -148,10 +148,10 @@ screenset_7	screenset(7)	Recall screenset 7
 screenset_8	screenset(8)	Recall screenset 8
 screenset_9	screenset(9)	Recall screenset 9
 nothing	nothing()	Nothing (this key works in the arrange window only)
-setup	setup("prefs", true)	Logic preferences: apply
-setup_undo	setup("prefs", false)	Logic preferences: back to my old ones
-mouse	setup("mouse", true)	Logic mouse: apply
-mouse_undo	setup("mouse", false)	Logic mouse: back to my old one
+setup	setup("prefs", true)	Preferences: apply
+setup_undo	setup("prefs", false)	Preferences: back to my old ones
+mouse	setup("mouse", true)	Mouse actions: apply
+mouse_undo	setup("mouse", false)	Mouse actions: back to my old ones
 inspector	panel("inspector")	Show/hide inspector
 library	panel("library")	Show/hide library
 smart	panel("smart")	Show/hide Smart Controls

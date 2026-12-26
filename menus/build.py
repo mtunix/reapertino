@@ -12,9 +12,9 @@ longer than any window, and then REAPER starts it at the left edge as Logic does
 INDENT, equally invisible, moves the first button of a row to the left edge of the control bar's first button.
 
 Menus: REAPER shows the shortcut of an entry only when the entry runs the same command as the key. Where the key runs a script of this project the entry
-does too: "@cut/40059 Cut" is scripts/logic_cut.lua. An installation without our keys does not know the scripts, so it gets reaper-menu-nokeys.ini with the
+does too: "@cut/40059 Cut" is scripts/reapertino_cut.lua. An installation without our keys does not know the scripts, so it gets reaper-menu-nokeys.ini with the
 number behind the slash ("-": the entry is left out; ALWAYS: these scripts are registered without the keys too). The same goes for buttons. Their
-buttons run a script (L.toolbar_menu, entries in scripts/logic_menus.lua), because REAPER's own menu would number the first ten entries. Without our keys the
+buttons run a script (L.toolbar_menu, entries in scripts/reapertino_menus.lua), because REAPER's own menu would number the first ten entries. Without our keys the
 buttons open REAPER's menu, so there a group always ends with the tenth entry.
 
 The colour of a button that is switched on differs between the two looks, so each has its own set of icons with the same file names.
@@ -33,8 +33,8 @@ class B:
     """one toolbar button: icon, action, tooltip, colour while on. menu: text button with a small arrow"""
     def __init__(s,icon,act,tip,on=BLUE,menu=None,w=S): s.icon,s.act,s.tip,s.on,s.menu,s.w=icon,act,tip,on,menu,w
 def M(label,act,tip,w): return B('menu_'+re.sub(r'\W+','',label.lower()),act,tip,GREY,label,w)
-BLANK=('logic_blank.png',400,14) # file, width, how often: wide enough for 5120 px
-INDENT={'Main toolbar':('logic_indent_main.png',6),'Floating toolbar 1':('logic_indent_tools.png',0)} # file, pixels that REAPER leaves free itself, the same at every scale
+BLANK=('reapertino_blank.png',400,14) # file, width, how often: wide enough for 5120 px
+INDENT={'Main toolbar':('reapertino_indent_main.png',6),'Floating toolbar 1':('reapertino_indent_tools.png',0)} # file, pixels that REAPER leaves free itself, the same at every scale
 ALWAYS={'smart','steps','lists','lists_tempo','lists_marker','loops','new_tracks','icons_by_name','icons_selected','icons_choose','inspector','library','automation_view','replace','tuner','freeze_on','freeze_off','freeze_click','tool_pointer','waveform_zoom','lcd_key','lcd_divisions','timebase_beats','timebase_time','marker_list','project_bay','play_only','stop','record','rewind','forward','menu_edit','menu_functions','menu_view','menu_snap','menu_drag','menu_lcd','menu_tempo'}
 KEYED={'40035':'select_all','40182':'select_all','40059':'cut','40057':'copy','40012':'split','40061':'split_locators'} # REAPER's command -> script that does it with the key
 NOOP='65535 Right-click to customize this toolbar'
@@ -80,9 +80,9 @@ M_VIEW='''40750 Catch Playhead|40826 Link to the Selected Region|40640 Same View
 M_QUANTIZE='''41773 1/4 Note|41772 1/8 Note|41771 1/16 Note|41770 1/32 Note|41769 1/64 Note|-|40469 Quantize to Grid|40729 Start and End to Grid|@midi_quantize_half/- Half Way to Grid|40009 Quantize...|40402 Undo Quantization'''
 M_SNAP='''1014 Snap to Grid|40829 Snap Notes to Relative Value|1017 Grid|-|41015 Bar|41014 1/2|41013 1/4|41012 1/8|41011 1/16|41010 1/32|41009 1/64|-|41003 Straight|41004 Triplet|41005 Dotted|41006 Swing|-
 41022 Same Grid in the Arrange Window'''
-SECTIONS=[('Main toolbar','Logic: tracks',0,MAIN),('Floating toolbar 1','Logic: tools',0,TOP),('Floating toolbar 2','Edit',0,EDIT),('Floating toolbar 3','Functions',0,FUNCTIONS),('Floating toolbar 4','View',0,VIEW),
- ('Floating toolbar 5','Snap',0,SNAP),('Floating toolbar 6','Drag',0,DRAG),('MIDI piano roll toolbar','Logic: Piano Roll',32060,MIDI),('MIDI event list toolbar','Logic: Event List',32060,EVENTS),('Floating MIDI toolbar 1','Edit',32060,M_EDIT),('Floating MIDI toolbar 2','Functions',32060,M_FUNCTIONS),('Floating MIDI toolbar 3','View',32060,M_VIEW),('Floating MIDI toolbar 4','Quantize',32060,M_QUANTIZE),('Floating MIDI toolbar 5','Snap',32060,M_SNAP),
- ('Empty TCP area toolbar','Logic: nothing below the tracks',0,'')]      # else REAPER draws a round plus there. Double-click still makes a track
+SECTIONS=[('Main toolbar','ReaPertino: tracks',0,MAIN),('Floating toolbar 1','ReaPertino: tools',0,TOP),('Floating toolbar 2','Edit',0,EDIT),('Floating toolbar 3','Functions',0,FUNCTIONS),('Floating toolbar 4','View',0,VIEW),
+ ('Floating toolbar 5','Snap',0,SNAP),('Floating toolbar 6','Drag',0,DRAG),('MIDI piano roll toolbar','ReaPertino: Piano Roll',32060,MIDI),('MIDI event list toolbar','ReaPertino: Event List',32060,EVENTS),('Floating MIDI toolbar 1','Edit',32060,M_EDIT),('Floating MIDI toolbar 2','Functions',32060,M_FUNCTIONS),('Floating MIDI toolbar 3','View',32060,M_VIEW),('Floating MIDI toolbar 4','Quantize',32060,M_QUANTIZE),('Floating MIDI toolbar 5','Snap',32060,M_SNAP),
+ ('Empty TCP area toolbar','ReaPertino: nothing below the tracks',0,'')]      # else REAPER draws a round plus there. Double-click still makes a track
 def actions():
     known={}
     for l in open(ROOT+'/keymap/reaper-7.86-actions.tsv',encoding='utf-8',errors='replace'):
@@ -97,7 +97,7 @@ def command(a,sec,known,own,keys):
     s,_,n=str(a).rpartition('/')
     assert n=='-' or (str(sec),n) in known,f'action {n} does not exist in section {sec}'
     assert not s or s[0]=='@' and s[1:] in own,f'script {s} does not exist'
-    return '_RSLOGIC_'+s[1:].upper()+('_MIDI' if sec else '') if s and (keys or s[1:] in ALWAYS) else n
+    return '_RSREAPERTINO_'+s[1:].upper()+('_MIDI' if sec else '') if s and (keys or s[1:] in ALWAYS) else n
 def entries(body,sec,known,own,keys=True,both=False):
     """[(command, text)] of a menu, None between two groups. both: for our own scripts, [(command, text, what replaces it without our keys)]"""
     o=[]
@@ -115,7 +115,7 @@ def entries(body,sec,known,own,keys=True,both=False):
 def draw_menu(d,i,b,pos,face=PLATE):
     plate(d,i,b.w,pos,b.on,face=face);d.text(10,S/2+.2,b.menu,12,INK,500,'lm');x=b.w-(14 if pos!='r' else 15);icons.ln(d,[(x-3.4,13.4),(x,16.8),(x+3.4,13.4)],INK if face is not PLATE else DOT,1.3)
 def place(j,g): return 's' if len(g)==1 else 'l' if j==0 else 'r' if j==len(g)-1 else 'm'
-def file(b,pos): return f"logic_{b.icon}_{pos}{'' if b.on==BLUE else '_'+{GREY:'n',YELLOW:'y',GREEN:'g',AMBER:'a',RED:'r'}[b.on]}.png"
+def file(b,pos): return f"reapertino_{b.icon}_{pos}{'' if b.on==BLUE else '_'+{GREY:'n',YELLOW:'y',GREEN:'g',AMBER:'a',RED:'r'}[b.on]}.png"
 def images(variant):
     c=Ctx(variant);blue=c.p['tb_on'];face=faces(variant)
     c.states(*BLANK[:2],S,lambda d,u,i:None)
@@ -146,7 +146,7 @@ def menu_file(known,own,keys):
     return '\n'.join(o)
 def keyed(x):
     """an entry of REAPER's own menus, with the script of its key"""
-    n=x.split(' ',1)[0];return '_RSLOGIC_'+KEYED[n].upper()+x[len(n):] if n in KEYED else x
+    n=x.split(' ',1)[0];return '_RSREAPERTINO_'+KEYED[n].upper()+x[len(n):] if n in KEYED else x
 def menu_bar(own):
     assert set(KEYED.values())<=own
     return re.sub(r'^(item_\d+=)(.*)',lambda m:m[1]+keyed(m[2]),open(HERE+'/reaper-7.86-menus.ini').read(),flags=re.M)
@@ -159,12 +159,12 @@ def menu_table(known,own):
 def main(out=ROOT+'/dist'):
     known=actions();own=scripts();os.makedirs(out,exist_ok=True)
     for n,keys in(('',True),('-nokeys',False)): open(f'{out}/reaper-menu{n}.ini','w').write(menu_file(known,own,keys)+('\n'+menu_bar(own).rstrip('\n')+'\n' if keys else '')+'\n'+right_click(known,own,keys))
-    open(ROOT+'/scripts/logic_menus.lua','w').write(menu_table(known,own))
+    open(ROOT+'/scripts/reapertino_menus.lua','w').write(menu_table(known,own))
     for v,n in(('classic',''),('dark13','-dark13')):
         d=f'{out}/toolbar_icons{n}'
         for r,_,fs in os.walk(d):
             for f in fs:
-                if f.startswith('logic_'): os.remove(os.path.join(r,f))
+                if f.startswith('reapertino_'): os.remove(os.path.join(r,f))
         ims=images(v)
         for f,im in ims.items():
             p=f'{d}/{f}';os.makedirs(os.path.dirname(p),exist_ok=True);open(p,'wb').write(png(im))

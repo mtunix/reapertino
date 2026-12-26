@@ -1,4 +1,4 @@
-"""The notes of a pattern once more, calculated in a different way than in scripts/logic_pattern.lua: slowly, step by step from the very beginning, with exact fractions.
+"""The notes of a pattern once more, calculated in a different way than in scripts/reapertino_pattern.lua: slowly, step by step from the very beginning, with exact fractions.
 Written from the description of the rules, so that a mistake in one of the two shows up."""
 from fractions import Fraction as F
 import math,random

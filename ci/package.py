@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""The finished package for people who do not want to build:  python3 ci/package.py VERSION      -> package/reaper-logic-theme-VERSION.zip
+"""The finished package for people who do not want to build:  python3 ci/package.py VERSION      -> package/reapertino-VERSION.zip
 What git knows (the source, as the licence asks), without the tests, plus dist/. Then a trial: the installer from the package, without Pillow, into an empty folder and out again."""
 import os,re,subprocess,sys,tempfile,zipfile
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));os.chdir(ROOT)
 def main(version):
     if not re.fullmatch(r'[\w.-]+',version): sys.exit('a version like v1.0')
     if not os.path.isdir('dist/ColorThemes'): sys.exit('run build.py first')
-    name=f'reaper-logic-theme-{version}';files=subprocess.run(['git','ls-files','-z'],capture_output=True,text=True,check=True).stdout.split('\0')[:-1]
+    name=f'reapertino-{version}';files=subprocess.run(['git','ls-files','-z'],capture_output=True,text=True,check=True).stdout.split('\0')[:-1]
     files=[f for f in files if not f.startswith(('tests/','lab/','ci/','.github/'))]+sorted(os.path.join(d,f).replace(os.sep,'/') for d,_,fs in os.walk('dist') for f in fs)
     os.makedirs('package',exist_ok=True);out=f'package/{name}.zip'
     with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:

@@ -8,7 +8,7 @@ The code and pictures of this project are under the [GNU General Public License,
 - `keymap/logic-keys.tsv` lists key commands as facts. The part for Logic 13 comes from [shortcut-mapper](https://github.com/federico-pepe/shortcut-mapper) by Federico Pepe (MIT licence, see below), the part for 11.2 from Apple's user guide.
 - The font in `fonts/` is [Inter](https://github.com/rsms/inter), copyright 2016 The Inter Project Authors, under the [SIL Open Font License](fonts/OFL.txt). It is needed to draw the pictures.
 
-Logic Pro is a trademark of Apple Inc., REAPER belongs to Cockos Incorporated. This is a private project that is not connected with either of them.
+Logic Pro is a trademark of Apple Inc., REAPER belongs to Cockos Incorporated. ReaPertino is a private project that is not connected with either of them.
 
 ## Licence of shortcut-mapper
 

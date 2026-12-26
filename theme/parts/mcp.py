@@ -279,7 +279,7 @@ def strip(c,L,W,k,master=False):
         S(f'set {P}.{n} '+(f'?{cond}{{0}} ' if cond else '')+f'+ [{k(x)} 0 {k(x+w)-k(x)} {h if isinstance(h,str) else k(h)}] [0 {y}]'+(' [0]' if cond else ''))
     S(f'set {P}.size [{k(W)} {k(400)} {k(W)} {k(LOW)}]')
     # hh: the scroll bar below the strips makes them lower than the master. It leaves the same space at its lower end, so that all rows stand on one line (lgBar, in pixels:
-    # logic_control_bar_state.lua)
+    # reapertino_control_bar_state.lua)
     S('set hh - h lgBar' if master else 'set hh h');S(f'set low hh{{0}}<{k(440)} 1 0')
     # rows, bottom up. v* = shown or not, y* = top edge
     name,gap=(20,22),3;bottom=name[0]+gap+BH+5
@@ -321,7 +321,7 @@ def strip(c,L,W,k,master=False):
         S(f'set v_sym{suf} {sel}track_selected vIco 0')
         for i,n in enumerate(symbols.ART):
             if master and n!='audio': continue
-            custom(f'sym{suf}_{n}',f"logic_sym{'_strip' if suf and 'icon_strip' in c.p else suf}_{'m_' if n in symbols.MIXER else ''}{n}");pic(f'sym{suf}_{n}',f'!v_sym{suf}{{0}} [0] lg_key{{0}}=={i+1}')
+            custom(f'sym{suf}_{n}',f"reapertino_sym{'_strip' if suf and 'icon_strip' in c.p else suf}_{'m_' if n in symbols.MIXER else ''}{n}");pic(f'sym{suf}_{n}',f'!v_sym{suf}{{0}} [0] lg_key{{0}}=={i+1}')
     custom('tile');pic('tile','?vIco{0}')
     S(symbols.tile_color(f'{col((255,80,220) if master else NOCOLOR)}'));S(f'set {P}.custom.tile.color '+(f'[0 0 0 0 {col((255,80,220))}]' if master else 'lg_tile'))
     # pan, and width for stereo and dual pan

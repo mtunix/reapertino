@@ -1,8 +1,10 @@
-# Logic look and keys for REAPER
+# ReaPertino
 
-[![Tests](https://github.com/mtunix/reaper-logic-theme/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mtunix/reaper-logic-theme/actions/workflows/tests.yml)
+**A REAPER theme in the style of Logic Pro**
 
-Coming from Logic Pro, or simply fond of how it looks? This turns [REAPER](https://www.reaper.fm) into something very familiar: the look, about 365 key commands, and the panels you know.
+[![Tests](https://github.com/mtunix/reapertino/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mtunix/reapertino/actions/workflows/tests.yml)
+
+Coming from Logic Pro, or simply fond of how it looks? ReaPertino turns [REAPER](https://www.reaper.fm) into something very familiar: the look, about 365 key commands, and the panels you know.
 
 ![REAPER with the Dark 13 look: tracks, inspector and mixer](docs/dark13.png)
 
@@ -52,8 +54,8 @@ You need:
 **1. Download and build.** This takes about 2 minutes and does not change your REAPER yet.
 
 ```
-git clone https://github.com/mtunix/reaper-logic-theme.git
-cd reaper-logic-theme
+git clone https://github.com/mtunix/reapertino.git
+cd reapertino
 python3 build.py
 ```
 
@@ -83,7 +85,7 @@ REAPER looks and works as before. Changes that you made in the meantime stay.
 
 ## macOS and Windows
 
-This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.py) installs it into a real REAPER, opens every panel, presses a few keys and takes [pictures](https://github.com/mtunix/reaper-logic-theme/tree/pictures). Nobody has worked with it there yet, so please [tell us](https://github.com/mtunix/reaper-logic-theme/issues) how it goes.
+This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.py) installs it into a real REAPER, opens every panel, presses a few keys and takes [pictures](https://github.com/mtunix/reapertino/tree/pictures). Nobody has worked with it there yet, so please [tell us](https://github.com/mtunix/reapertino/issues) how it goes.
 
 - The same three commands install it. On Windows write `python` or `py` where it says `python3`.
 - **On a Mac** read Command for `Ctrl`, Option for `Alt` and Control for `Super` in the [list of keys](KEYS.md). Then they are the keys of Logic itself.
@@ -103,7 +105,7 @@ This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.
 - [For changes](MANUAL.md#for-changes): how the project is built and tested
 - [Sources and names](NOTICE.md)
 
-Something does not work? [Open an issue](https://github.com/mtunix/reaper-logic-theme/issues) and say which system and which version of REAPER you use.
+Something does not work? [Open an issue](https://github.com/mtunix/reapertino/issues) and say which system and which version of REAPER you use.
 
 ## Licence
 
@@ -111,4 +113,4 @@ Copyright (C) 2026 mtunix. Free software under the [GNU General Public License, 
 
 ## Please note
 
-This is a private project. It is not made by, or connected with, Apple or Cockos. All pictures in it are drawn by its own code.
+ReaPertino is a private project. It is not made by, or connected with, Apple or Cockos. Logic Pro is a trademark of Apple Inc. All pictures in it are drawn by its own code.

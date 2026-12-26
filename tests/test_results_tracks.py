@@ -59,7 +59,7 @@ local function bpm(t,v,a,b) r.SetTempoTimeSigMarker(0,-1,t,-1,-1,v,a or 0,b or 0
 local function odd() bpm(0,120,4,4) bpm(8,100,3,4) r.SNM_SetIntConfigVar("projmeasoffs",-3) r.UpdateTimeline() setloc(8,15.2) end
 local function cur_to(t) r.SetEditCurPos2(0,t,false,false) end
 -- the mouse was at this time on this track when the right-click menu opened
-local function at_mouse(t,tr) local x=0 while x<1919 and r.GetSet_ArrangeView2(0,false,x,x+1,0,0)<t do x=x+1 end r.SetExtState("LogicTheme","Mouse",x.." "..(tr and math.floor(tv(tr,"I_TCPSCREENY")+20) or 160),false) end
+local function at_mouse(t,tr) local x=0 while x<1919 and r.GetSet_ArrangeView2(0,false,x,x+1,0,0)<t do x=x+1 end r.SetExtState("ReaPertinoLive","Mouse",x.." "..(tr and math.floor(tv(tr,"I_TCPSCREENY")+20) or 160),false) end
 '''
 CASES={}
 CASES['cut']=[
@@ -168,7 +168,7 @@ CASES['lines']=[
 ('Points at borders of a line that holds its values: it still does','automation','local e=env(3,"Volume") r.DeleteEnvelopePointRange(e,-1,99) for i,v in ipairs{.5,.9,.3,.7} do vol(e,i*4-4,v,1) end W=curve(3,0,30) sel(I(3,1),I(3,2))','BORDER_POINT_1','eq(curve(3,0,30),W) eq(pts(3),"0 4 6 8 12 14 20")','Automation points at region borders','3'),
 ('Points at borders inside an automation item: the line sounds as before','automation','local e=env(5,"Volume") r.DeleteEnvelopePointRange(e,-1,99) vol(e,0,.9) vol(e,20,.2) for _,t in ipairs{8,9.5,13} do r.InsertEnvelopePointEx(e,0,t,r.ScaleToEnvelopeMode(r.GetEnvelopeScalingMode(e),t/20),0,0,false,true) end r.Envelope_SortPointsEx(e,0) W=curve(5,0,30) sel(I(5,2))','BORDER_POINT_1','eq(curve(5,0,30),W) eq(pts(5),"0 16 20") eq(pts(5,0),"8 8 9.5 10 13 14")','Automation points at region borders','5'),
 ('Points at borders: no line is visible','one','','BORDER_POINT_1 BORDER_POINT_2_EVERY','','',''),
-*((f'Points at borders, {n}: a hint tells why nothing happens',state,f'{prep}r.SetExtState("LogicTheme","Tip","",false)','BORDER_POINT_1','if r.GetExtState("LogicTheme","Tip")=="" then error("no hint",0) end','','') for n,state,prep in(('no region is selected','automation','sel() '),('no line is visible','one',''))),
+*((f'Points at borders, {n}: a hint tells why nothing happens',state,f'{prep}r.SetExtState("ReaPertinoLive","Tip","",false)','BORDER_POINT_1','if r.GetExtState("ReaPertinoLive","Tip")=="" then error("no hint",0) end','','') for n,state,prep in(('no region is selected','automation','sel() '),('no line is visible','one',''))),
 ]
 KEYS_IN='eq(tv({0},"I_RECINPUT"),4096|63<<5) eq(tv({0},"I_RECMON"),1) eq(tv({0},"I_RECMODE"),0) eq(tv({0},"I_RECARM"),1) eq(tv({0},"B_AUTO_RECARM"),1) eq(r.GetTrackColor(T({0}))&0xFFFFFF,r.ColorToNative(58,166,85))'
 CASES['tracks']=[
@@ -302,9 +302,9 @@ CASES['notes']=[
 ('Nudge notes left','one','edit({900,1500,60,true},{1800,2400,64,false,false,3},{2700,3300,67,true,true})','*MIDI_NUDGE_LEFT','eq(N(),"*660-1260 1800-2400c3 *m2460-3060")','Nudge notes','3'),
 ('Nudge notes left at the start of the region: they stay','one','edit({100,700,60,true},{1800,2400,64,true})','*MIDI_NUDGE_LEFT','eq(N(),"*100-700 *1800-2400")','',''),
 ('Nudge notes left at a start that was cut: nothing goes in front of it','one','cur_to(15) run"START_TO_PLAYHEAD" edit({2000,2500,60,true})','*MIDI_NUDGE_LEFT','eq(N(),"*2000-2500")','',''),
-('Nudge notes by a bar of 3/4','one','odd() r.SetExtState("LogicKeys","nudge","bar",false) edit({900,1500,60,true},{1800,2400,64,false,false,3},{2700,3300,67,true,true})','*MIDI_NUDGE_RIGHT','eq(N(),"1800-2400c3 *3780-4380 *m5580-6180")','Nudge notes','3'),
-('Nudge notes by a tick','one','r.SetExtState("LogicKeys","nudge","tick",false) edit({900,1500,60,true},{1800,2400,64,false,false,3},{2700,3300,67,true,true})','*MIDI_NUDGE_RIGHT','eq(N(),"*901-1501 1800-2400c3 *m2701-3301")','Nudge notes','3'),
-('Nudge notes by a beat','one','r.SetExtState("LogicKeys","nudge","beat",false) edit({900,1500,60},{1800,2400,64,true})','*MIDI_NUDGE_RIGHT','eq(N(),"900-1500 *2760-3360")','Nudge notes','3'),
+('Nudge notes by a bar of 3/4','one','odd() r.SetExtState("ReaPertino","nudge","bar",false) edit({900,1500,60,true},{1800,2400,64,false,false,3},{2700,3300,67,true,true})','*MIDI_NUDGE_RIGHT','eq(N(),"1800-2400c3 *3780-4380 *m5580-6180")','Nudge notes','3'),
+('Nudge notes by a tick','one','r.SetExtState("ReaPertino","nudge","tick",false) edit({900,1500,60,true},{1800,2400,64,false,false,3},{2700,3300,67,true,true})','*MIDI_NUDGE_RIGHT','eq(N(),"*901-1501 1800-2400c3 *m2701-3301")','Nudge notes','3'),
+('Nudge notes by a beat','one','r.SetExtState("ReaPertino","nudge","beat",false) edit({900,1500,60},{1800,2400,64,true})','*MIDI_NUDGE_RIGHT','eq(N(),"900-1500 *2760-3360")','Nudge notes','3'),
 ('Notes longer','one','edit({900,1500,60,true},{1800,2400,64,false,false,3},{2700,3300,67,true,true})','*MIDI_NUDGE_LONGER','eq(N(),"*900-1740 1800-2400c3 *m2700-3540")','Nudge length','3'),
 ('Notes shorter: one that has no length to give stays','one','edit({900,1500,60,true},{1800,2000,64,true})','*MIDI_NUDGE_SHORTER','eq(N(),"*900-1260 *1800-2000")','Nudge length','3'),
 ('Nudge without selected notes','one','edit({900,1500,60})','*MIDI_NUDGE_RIGHT *MIDI_NUDGE_LEFT *MIDI_NUDGE_LONGER *MIDI_NUDGE_SHORTER *MIDI_REPEAT *MIDI_QUANTIZE_HALF *MIDI_TO_PLAYHEAD *MIDI_TO_PLAYHEAD_NEXT *MIDI_SPLIT_LOCATORS','eq(N(),"900-1500")','',''),
@@ -378,7 +378,7 @@ CASES['views']=[
 ('Plug-in setting: of the selected track, also when another one was touched last','one','touch(1) tsel(2) W=P1(1)','PRESET_NEXT','eq(P1(1),W)','Plug-in preset','2'),
 # twice, so that the text after Undo is not compared: an open window of ReaEQ writes its picture into it; its values and the setting do come back (looked at)
 *((f'Next plug-in setting: the window of {n} has the focus, another track is selected','one',f'local M=r.GetMasterTrack(0) r.TrackFX_AddByName(M,"ReaComp",false,-1) MP=function() return (select(2,r.TrackFX_GetPreset(M,0,""))) end W={{P1(1),P1(2),MP()}} touch(3) r.TrackFX_Show({t},0,3) @@ ','PRESET_NEXT PRESET_NEXT',f'local now,o={{P1(1),P1(2),MP()}},{{}} for i=1,3 do if now[i]~=W[i] then o[#o+1]=i end end eq(table.concat(o," "),"{i}")','Plug-in preset',may) for n,t,i,may in(('track 1','T(1)',1,'1'),('track 2','T(2)',2,'2'),('the master','M',3,'master'))),
-('Display with and without divisions','one','r.SetExtState("LogicKeys","lcd_divisions","0",false)','LCD_DIVISIONS','eq(r.GetExtState("LogicKeys","lcd_divisions"),"1") run"LCD_DIVISIONS" eq(r.GetExtState("LogicKeys","lcd_divisions"),"0")','',''),
+('Display with and without divisions','one','r.SetExtState("ReaPertino","lcd_divisions","0",false)','LCD_DIVISIONS','eq(r.GetExtState("ReaPertino","lcd_divisions"),"1") run"LCD_DIVISIONS" eq(r.GetExtState("ReaPertino","lcd_divisions"),"0")','',''),
 ('Z in the piano roll: the selected notes, then all','one','edit({2000,2500,60,true},{3000,4000,61,true},{10000,10100,62}) function Q() local _,c=r.GetItemStateChunk(I(3,2),"",false) local a,z=c:match("CFGEDITVIEW (%S+) (%S+)") return tonumber(a),tonumber(z) end','*ZOOM_TOGGLE','local a,z=Q() mrun"ZOOM_TOGGLE" local b,y=Q() if a<1800 or a>2000 or b>0 or y>z/4 then error(a.." "..z.." | "..b.." "..y) end mrun"ZOOM_TOGGLE" eq((Q()),a)','',''),
 ]
 def load(rep,part,words,verbose):
@@ -429,7 +429,7 @@ def case(rep,p,c,verbose):
         may=set(may.split());got=changed(a,b)|({'place'} if a['place']!=b['place'] else set())
         T(': nothing else changes, and what should does',got==may,f'changed {sorted(got)}, expected {sorted(may)}; {diff(a,b)[:6]}')
     if step:
-        T(': one named step',b['undo']==(step[1:] if step[0]=='=' else 'Logic: '+step)+'|nil',b['undo'])
+        T(': one named step',b['undo']==(step[1:] if step[0]=='=' else 'ReaPertino: '+step)+'|nil',b['undo'])
         if len(s)==4 and len(cmd.split())==1: T(': Undo gives back everything',not diff(a,s[2]),diff(a,s[2]));arm=[{'project':re.sub('\\nREC [01] ','\\nREC - ',x['project'])} for x in(b,s[3])];T(': Redo gives the result',not diff(*arm),diff(*arm))          # REAPER arms a track with automatic arming when it gets selected, not when Redo brings it back
         if may==set() and len(s)==4: T(': Undo gives back the marquee and the selected notes',not diff(unselected(a),unselected(s[2]),'select'),diff(a,s[2],'select'));T(': Redo selects again',not diff(b,s[3],'select'),diff(b,s[3],'select'))
         if len(s)==4 and len(cmd.split())==1: T(': one Undo is enough',s[2]['undo'].startswith('base|'),s[2]['undo'])
@@ -469,7 +469,7 @@ def windows(rep,part,words,verbose):
             T('... recording starts at the playhead, not at the cycle',wait(lambda:p.lua('return r.GetPlayState()&4')=='4',5,.1) and float(p.lua('return r.GetPlayPosition()'))<8,p.lua('return r.GetPlayPosition()'));k.press('space');wait(lambda:p.lua('return r.GetPlayState()')=='0',5,.1);p.lua('r.Main_OnCommand(40252,0)')
         if part=='undo':          # with the helper that runs in the background of the installation: REAPER's Undo does not know that all automation is bypassed
             import shutil
-            shutil.copy(ROOT+'/menus/logic_control_bar_state.lua',f'{r.dir}/{SCR_DIR}/');new('one');p.lua(f'dofile(r.GetResourcePath().."/{SCR_DIR}/logic_control_bar_state.lua")')
+            shutil.copy(ROOT+'/menus/reapertino_control_bar_state.lua',f'{r.dir}/{SCR_DIR}/');new('one');p.lua(f'dofile(r.GetResourcePath().."/{SCR_DIR}/reapertino_control_bar_state.lua")')
             p.load('automation');L('W=level(3)..level(5) Q=tv(3,"D_VOL")..tv(5,"D_VOL")');ov=lambda n:wait(lambda:p.lua('return r.GetGlobalAutomationOverride()')==str(n),5,.1);loud=lambda:L('return level(3)..level(5)==W and "same" or level(3)..level(5)')
             p.run('automation_off_all');T('All automation off: as loud as before',ov(6) and loud()=='same',loud());time.sleep(.5);T('... it stays off',ov(6),'')
             p.undo();T('... Undo: the automation counts again, as loud as before',ov(-1) and loud()=='same',loud());p.redo();T('... Redo: off again, as loud as before',ov(6) and loud()=='same',loud())
@@ -492,7 +492,7 @@ def windows(rep,part,words,verbose):
             for _ in range(3): k.press('escape');time.sleep(.3)
             T('... afterwards the source is your own again',wait(lambda:p.lua(src)=='32mix',5,.1),p.lua(src));same('... the project is as before',a);T('... the same tracks are selected as before',wait(lambda:L('return trk()')=='3',5,.1),L('return trk()'))
         if part=='dialogs':
-            tree=lambda n:[(x,None) if x!='-' else None for x in p.lua(f'local o={{}} for _,e in ipairs(dofile(r.GetResourcePath().."/{SCR_DIR}/logic_menus.lua").{n}) do o[#o+1]=e and e[2] or "-" end return table.concat(o,"\\n")').split('\n')]
+            tree=lambda n:[(x,None) if x!='-' else None for x in p.lua(f'local o={{}} for _,e in ipairs(dofile(r.GetResourcePath().."/{SCR_DIR}/reapertino_menus.lua").{n}) do o[#o+1]=e and e[2] or "-" end return table.concat(o,"\\n")').split('\n')]
             def choose(n,entry): t=tree(n);p.lua(f'r.defer(function() mrun"{n.upper()}" end)');ok=wait(m.menus,4,.1) and m.choose(t,entry);time.sleep(.4);return ok
             A='edit({900,1500,60,true},{1800,2400,64}) '
             for n,entry,test,good in(('midi_menu_edit','Select All','return N()','*900-1500 *1800-2400'),('midi_menu_edit','Select Highest Notes','return N()','*900-1500 1800-2400'),('midi_menu_functions','Transpose +12','return select(7,r.MIDI_GetNote(mt(),0)).." "..select(7,r.MIDI_GetNote(mt(),1))','72 64'),

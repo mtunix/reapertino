@@ -3,52 +3,52 @@
 # chord: cmd = Ctrl, alt = Alt (Option), ctrl = Super (Control), kp: = numeric keypad. action: REAPER id, SWS id, or @script from scripts.tsv.
 # grade: same, close, partial.
 variant	section	group	logic_page	logic_function	logic_key	chord	action	action_name	grade	note
-both	main	Play and record	Global Commands	Play or Stop	Space bar	space	@play	Logic: Play or stop	same	starts at the left locator while the cycle is on; stop leaves the playhead where it is
-both	main	Play and record	Global Commands	Record	R	r	@record	Logic: Record	same	arms the selected track when none is armed; starts at the left locator while the cycle is on
-both	main	Play and record	Global Commands	Record/Record Toggle	𝍖 Asterisk (*)	kp:multiply	@record	Logic: Record	same	
+both	main	Play and record	Global Commands	Play or Stop	Space bar	space	@play	ReaPertino: Play or stop	same	starts at the left locator while the cycle is on; stop leaves the playhead where it is
+both	main	Play and record	Global Commands	Record	R	r	@record	ReaPertino: Record	same	arms the selected track when none is armed; starts at the left locator while the cycle is on
+both	main	Play and record	Global Commands	Record/Record Toggle	𝍖 Asterisk (*)	kp:multiply	@record	ReaPertino: Record	same	
 both	main	Play and record	Global Commands	Discard Recording and Return to Last Play Position	Command-Period (.)	cmd+period	40668	Transport: Stop (DELETE all recorded media)	same	stops, deletes the new recording, playhead returns to where recording began
 both	main	Play and record	Global Commands	Flashback Capture as Recording	Shift-R	shift+r	40211	MIDI: Insert recent retroactively recorded MIDI for armed and selected tracks	partial	MIDI only, for armed or selected tracks
-both	main	Play and record	Global Commands	Play	𝍖 Enter (⌅)	kp:enter	@play_only	Logic: Play	same	
+both	main	Play and record	Global Commands	Play	𝍖 Enter (⌅)	kp:enter	@play_only	ReaPertino: Play	same	
 both	main	Play and record	Global Commands	Pause	𝍖 Period (.)	kp:period	1008	Transport: Pause	same	
-both	main	Play and record	Global Commands	Stop	𝍖 0	kp:0	@stop	Logic: Stop, again: back to the start	same	second press returns to the cycle start or the project start
-both	main	Play and record	Global Commands	Play from Left Window Edge	Shift-Enter (⌅)	shift+kp:enter	@play_from_left_edge	Logic: Play from left window edge	same	
-both	main	Play and record	Global Commands	Play from Selection	Shift-Space bar	shift+space	@play_from_selection	Logic: Play from selection	same	marquee or selected regions
+both	main	Play and record	Global Commands	Stop	𝍖 0	kp:0	@stop	ReaPertino: Stop, again: back to the start	same	second press returns to the cycle start or the project start
+both	main	Play and record	Global Commands	Play from Left Window Edge	Shift-Enter (⌅)	shift+kp:enter	@play_from_left_edge	ReaPertino: Play from left window edge	same	
+both	main	Play and record	Global Commands	Play from Selection	Shift-Space bar	shift+space	@play_from_selection	ReaPertino: Play from selection	same	marquee or selected regions
 both	main	Play and record	Global Commands	Go to Beginning	Return (↩)	enter	40042	Transport: Go to start of project	same	
-both	main	Play and record	Global Commands	Go to End of Last Region	Option-Return (↩)	alt+enter	@goto_last_end	Logic: Go to end of last region	same	
-both	main	Play and record	Global Commands	Rewind	Comma (,)	comma	@rewind	Logic: Rewind one bar	same	one bar
-both	main	Play and record	Global Commands	Forward	Period (.)	period	@forward	Logic: Forward one bar	same	one bar
-both	main	Play and record	Global Commands	Fast Rewind	Shift-Comma (,)	shift+comma	@fast_rewind	Logic: Fast rewind (8 bars)	same	eight bars
-both	main	Play and record	Global Commands	Fast Forward	Shift-Period (.)	shift+period	@fast_forward	Logic: Fast forward (8 bars)	same	eight bars
+both	main	Play and record	Global Commands	Go to End of Last Region	Option-Return (↩)	alt+enter	@goto_last_end	ReaPertino: Go to end of last region	same	
+both	main	Play and record	Global Commands	Rewind	Comma (,)	comma	@rewind	ReaPertino: Rewind one bar	same	one bar
+both	main	Play and record	Global Commands	Forward	Period (.)	period	@forward	ReaPertino: Forward one bar	same	one bar
+both	main	Play and record	Global Commands	Fast Rewind	Shift-Comma (,)	shift+comma	@fast_rewind	ReaPertino: Fast rewind (8 bars)	same	eight bars
+both	main	Play and record	Global Commands	Fast Forward	Shift-Period (.)	shift+period	@fast_forward	ReaPertino: Fast forward (8 bars)	same	eight bars
 both	main	Play and record	Global Commands	Forward by Transient	Control-Period (.)	ctrl+period	40375	Item navigation: Move cursor to next transient in items	partial	next transient inside the selected regions
 both	main	Play and record	Global Commands	Rewind by Transient	Control-Comma (,)	ctrl+comma	40376	Item navigation: Move cursor to previous transient in items	partial	previous transient inside the selected regions
 both	main	Play and record	Global Commands	Go to Position	Slash (/)	slash	40069	View: Jump (go) to time window	same	
-both	main	Play and record	Global Commands	Go to Selection Start	Control-Home (↖)	ctrl+home	@goto_selection_start	Logic: Go to selection start	same	
-both	main	Play and record	Global Commands	Go to Selection End	Control-End (↘)	ctrl+end	@goto_selection_end	Logic: Go to selection end	same	
+both	main	Play and record	Global Commands	Go to Selection Start	Control-Home (↖)	ctrl+home	@goto_selection_start	ReaPertino: Go to selection start	same	
+both	main	Play and record	Global Commands	Go to Selection End	Control-End (↘)	ctrl+end	@goto_selection_end	ReaPertino: Go to selection end	same	
 both	main	Play and record	Global Commands	Toggle Metronome Click	K	k	40364	Options: Toggle metronome	same	
 both	main	Play and record	Global Commands	Toggle Count-in	Shift-K	shift+k	SWS_AWCOUNTRECTOG	SWS/AW: Toggle count-in before recording	same	needs SWS (installed)
 both	main	Cycle and markers	Global Commands	Toggle Cycle Mode	C	c	1068	Transport: Toggle repeat	same	
-both	main	Cycle and markers	Global Commands	Set Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	Command-U	cmd+u	@cycle_selection	Logic: Set locators by selection and enable cycle	same	
-both	main	Cycle and markers	Global Commands	Set Rounded Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	U	u	@cycle_selection_bars	Logic: Set rounded locators by selection and enable cycle	same	rounds each end to the nearest bar
+both	main	Cycle and markers	Global Commands	Set Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	Command-U	cmd+u	@cycle_selection	ReaPertino: Set locators by selection and enable cycle	same	
+both	main	Cycle and markers	Global Commands	Set Rounded Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	U	u	@cycle_selection_bars	ReaPertino: Set rounded locators by selection and enable cycle	same	rounds each end to the nearest bar
 both	main	Cycle and markers	Global Commands	Go to Left Locator	Control-Shift-Comma (,)	ctrl+shift+comma	40632	Go to start of loop	same	
 both	main	Cycle and markers	Global Commands	Go to Right Locator	Control-Shift-Period (.)	ctrl+shift+period	40633	Go to end of loop	same	
-both	main	Cycle and markers	Global Commands	Move Locators Forward by Cycle Length / Loop Forward by Loop Length	Shift-Command-Period (.)	shift+cmd+period	@cycle_right	Logic: Move locators forward by cycle length	same	
-both	main	Cycle and markers	Global Commands	Move Locators Backwards by Cycle Length / Loop Backwards by Loop Length	Shift-Command-Comma (,)	shift+cmd+comma	@cycle_left	Logic: Move locators backwards by cycle length	same	
-both	main	Cycle and markers	Global Commands	Double Cycle/Loop Length	Option-Shift-Command-Period (.)	alt+shift+cmd+period	@cycle_double	Logic: Double cycle length	same	
-both	main	Cycle and markers	Global Commands	Halve Cycle/Loop Length	Option-Shift-Command-Comma (,)	alt+shift+cmd+comma	@cycle_halve	Logic: Halve cycle length	same	
-both	main	Cycle and markers	Global Commands	Set Punch In Locator by Playhead	Control-Option-Command-I	ctrl+alt+cmd+i	@locator_in	Logic: Set punch in locator by playhead	close	punch range and cycle range are the same in REAPER
-both	main	Cycle and markers	Global Commands	Set Punch In Locator by Rounded Playhead	Control-Option-Shift-Command-I	ctrl+alt+shift+cmd+i	@locator_in_bar	Logic: Set punch in locator by rounded playhead	close	punch range and cycle range are the same in REAPER
-both	main	Cycle and markers	Global Commands	Set Punch Out Locator by Playhead	Control-Option-Command-O	ctrl+alt+cmd+o	@locator_out	Logic: Set punch out locator by playhead	close	punch range and cycle range are the same in REAPER
-both	main	Cycle and markers	Global Commands	Set Punch Out Locator Point by Rounded Playhead	Control-Option-Shift-Command-O	ctrl+alt+shift+cmd+o	@locator_out_bar	Logic: Set punch out locator by rounded playhead	close	punch range and cycle range are the same in REAPER
-both	main	Cycle and markers	Global Commands	Toggle Autopunch Mode	Control-Option-Command-P	ctrl+alt+cmd+p	@autopunch	Logic: Toggle autopunch mode	close	punches in the cycle range
-both	main	Play and record	Global Commands	Toggle Replace	𝍖 Slash (/)	kp:slash	@replace	Logic: Toggle replace mode	same	new recordings cut away what lies under them
-both	main	Cycle and markers	Global Commands	Create Marker	Option-Apostrophe (’)	alt+quote	@marker_rounded	Logic: Create marker on the nearest bar	same	on the nearest bar
+both	main	Cycle and markers	Global Commands	Move Locators Forward by Cycle Length / Loop Forward by Loop Length	Shift-Command-Period (.)	shift+cmd+period	@cycle_right	ReaPertino: Move locators forward by cycle length	same	
+both	main	Cycle and markers	Global Commands	Move Locators Backwards by Cycle Length / Loop Backwards by Loop Length	Shift-Command-Comma (,)	shift+cmd+comma	@cycle_left	ReaPertino: Move locators backwards by cycle length	same	
+both	main	Cycle and markers	Global Commands	Double Cycle/Loop Length	Option-Shift-Command-Period (.)	alt+shift+cmd+period	@cycle_double	ReaPertino: Double cycle length	same	
+both	main	Cycle and markers	Global Commands	Halve Cycle/Loop Length	Option-Shift-Command-Comma (,)	alt+shift+cmd+comma	@cycle_halve	ReaPertino: Halve cycle length	same	
+both	main	Cycle and markers	Global Commands	Set Punch In Locator by Playhead	Control-Option-Command-I	ctrl+alt+cmd+i	@locator_in	ReaPertino: Set punch in locator by playhead	close	punch range and cycle range are the same in REAPER
+both	main	Cycle and markers	Global Commands	Set Punch In Locator by Rounded Playhead	Control-Option-Shift-Command-I	ctrl+alt+shift+cmd+i	@locator_in_bar	ReaPertino: Set punch in locator by rounded playhead	close	punch range and cycle range are the same in REAPER
+both	main	Cycle and markers	Global Commands	Set Punch Out Locator by Playhead	Control-Option-Command-O	ctrl+alt+cmd+o	@locator_out	ReaPertino: Set punch out locator by playhead	close	punch range and cycle range are the same in REAPER
+both	main	Cycle and markers	Global Commands	Set Punch Out Locator Point by Rounded Playhead	Control-Option-Shift-Command-O	ctrl+alt+shift+cmd+o	@locator_out_bar	ReaPertino: Set punch out locator by rounded playhead	close	punch range and cycle range are the same in REAPER
+both	main	Cycle and markers	Global Commands	Toggle Autopunch Mode	Control-Option-Command-P	ctrl+alt+cmd+p	@autopunch	ReaPertino: Toggle autopunch mode	close	punches in the cycle range
+both	main	Play and record	Global Commands	Toggle Replace	𝍖 Slash (/)	kp:slash	@replace	ReaPertino: Toggle replace mode	same	new recordings cut away what lies under them
+both	main	Cycle and markers	Global Commands	Create Marker	Option-Apostrophe (’)	alt+quote	@marker_rounded	ReaPertino: Create marker on the nearest bar	same	on the nearest bar
 both	main	Cycle and markers	Global Commands	Create Marker Without Rounding	Control-Option-Apostrophe (’)	ctrl+alt+quote	40157	Markers: Insert marker at current position	same	
-both	main	Cycle and markers	Global Commands	Create Marker for Region/Marquee Selection	Option-Shift-Apostrophe (’)	alt+shift+quote	@marker_selection	Logic: Create markers for selected regions or marquee	close	makes an arrangement marker (REAPER: region) as long as the marquee, or one for each selected region with its name and colour
+both	main	Cycle and markers	Global Commands	Create Marker for Region/Marquee Selection	Option-Shift-Apostrophe (’)	alt+shift+quote	@marker_selection	ReaPertino: Create markers for selected regions or marquee	close	makes an arrangement marker (REAPER: region) as long as the marquee, or one for each selected region with its name and colour
 both	main	Cycle and markers	Global Commands	Delete Marker	Option-Delete (⌫)	alt+backspace	40613	Markers: Delete marker near cursor	same	marker at the playhead
-both	main	Cycle and markers	Global Commands	Rename Marker	Shift-Apostrophe (’)	shift+quote	@marker_rename	Logic: Rename marker at playhead	close	renames the marker at or before the playhead
-both	main	Cycle and markers	Global Commands	Go to Marker Number	Option-Slash (/)	alt+slash	@marker_goto	Logic: Go to marker number	same	asks for the number
-both	main	Cycle and markers	Global Commands	Go to Previous Marker and Set Locators	Option-Comma (,)	alt+comma	@marker_prev	Logic: Go to previous marker and set locators	same	
-both	main	Cycle and markers	Global Commands	Go to Next Marker and Set Locators	Option-Period (.)	alt+period	@marker_next	Logic: Go to next marker and set locators	same	
+both	main	Cycle and markers	Global Commands	Rename Marker	Shift-Apostrophe (’)	shift+quote	@marker_rename	ReaPertino: Rename marker at playhead	close	renames the marker at or before the playhead
+both	main	Cycle and markers	Global Commands	Go to Marker Number	Option-Slash (/)	alt+slash	@marker_goto	ReaPertino: Go to marker number	same	asks for the number
+both	main	Cycle and markers	Global Commands	Go to Previous Marker and Set Locators	Option-Comma (,)	alt+comma	@marker_prev	ReaPertino: Go to previous marker and set locators	same	
+both	main	Cycle and markers	Global Commands	Go to Next Marker and Set Locators	Option-Period (.)	alt+period	@marker_next	ReaPertino: Go to next marker and set locators	same	
 both	main	Cycle and markers	Global Commands	Go to Marker Number 1	𝍖 1	kp:1	40161	Markers: Go to marker 01	same	
 both	main	Cycle and markers	Global Commands	Go to Marker Number 2	𝍖 2	kp:2	40162	Markers: Go to marker 02	same	
 both	main	Cycle and markers	Global Commands	Go to Marker Number 3	𝍖 3	kp:3	40163	Markers: Go to marker 03	same	
@@ -68,47 +68,47 @@ both	main	Cycle and markers	Global Commands	Go to Marker Number 16	𝍖 Control-
 both	main	Cycle and markers	Global Commands	Go to Marker Number 17	𝍖 Control-7	ctrl+kp:7	41257	Markers: Go to marker 17	same	
 both	main	Cycle and markers	Global Commands	Go to Marker Number 18	𝍖 Control-8	ctrl+kp:8	41258	Markers: Go to marker 18	same	
 both	main	Cycle and markers	Global Commands	Go to Marker Number 19	𝍖 Control-9	ctrl+kp:9	41259	Markers: Go to marker 19	same	
-both	main	Cycle and markers	Global Commands	Set Locators by Marker and Enable Cycle	Control-Option-C	ctrl+alt+c	@cycle_marker	Logic: Set locators by marker and enable cycle	same	
-both	main	Cycle and markers	Global Commands	Set Locators by Previous Marker and Enable Cycle	Control-Option-Comma (,)	ctrl+alt+comma	@cycle_marker_prev	Logic: Set locators by previous marker and enable cycle	same	
-both	main	Cycle and markers	Global Commands	Set Locators by Next Marker and Enable Cycle	Control-Option-Period (.)	ctrl+alt+period	@cycle_marker_next	Logic: Set locators by next marker and enable cycle	same	
+both	main	Cycle and markers	Global Commands	Set Locators by Marker and Enable Cycle	Control-Option-C	ctrl+alt+c	@cycle_marker	ReaPertino: Set locators by marker and enable cycle	same	
+both	main	Cycle and markers	Global Commands	Set Locators by Previous Marker and Enable Cycle	Control-Option-Comma (,)	ctrl+alt+comma	@cycle_marker_prev	ReaPertino: Set locators by previous marker and enable cycle	same	
+both	main	Cycle and markers	Global Commands	Set Locators by Next Marker and Enable Cycle	Control-Option-Period (.)	ctrl+alt+period	@cycle_marker_next	ReaPertino: Set locators by next marker and enable cycle	same	
 both	main	Tracks	Global Commands	Select Previous Track	Up Arrow (↑)	up	40286	Track: Go to previous track	same	
 both	main	Tracks	Global Commands	Select Next Track	Down Arrow (↓)	down	40285	Track: Go to next track	same	
 both	main	Tracks	Main Window Tracks	Extend Track Selection Up	Shift-Up Arrow (↑)	shift+up	40288	Track: Go to previous track (leaving other tracks selected)	same	
 both	main	Tracks	Main Window Tracks	Extend Track Selection Down	Shift-Down Arrow (↓)	shift+down	40287	Track: Go to next track (leaving other tracks selected)	same	
-both	main	Tracks	Main Windows Tracks and Various Editors	New Tracks	Option-Command-N	alt+cmd+n	@new_tracks	Logic: New tracks	same	
-both	main	Tracks	Main Windows Tracks and Various Editors	New Audio Track	Option-Command-A	alt+cmd+a	@new_audio	Logic: New audio track	same	
-both	main	Tracks	Main Windows Tracks and Various Editors	New Software Instrument Track	Option-Command-S	alt+cmd+s	@new_inst	Logic: New software instrument track	same	choose its sound in the Library
-both	main	Tracks	Main Windows Tracks and Various Editors	New External MIDI Track	Option-Command-X	alt+cmd+x	@new_midi	Logic: New external MIDI track	close	plays from every MIDI keyboard while it is selected; choose its MIDI output in the routing window
-both	main	Tracks	Main Windows Tracks and Various Editors	New Track with Duplicate Settings	Command-D	cmd+d	@duplicate_track	Logic: New track with duplicate settings	same	no regions, no automation
+both	main	Tracks	Main Windows Tracks and Various Editors	New Tracks	Option-Command-N	alt+cmd+n	@new_tracks	ReaPertino: New tracks	same	
+both	main	Tracks	Main Windows Tracks and Various Editors	New Audio Track	Option-Command-A	alt+cmd+a	@new_audio	ReaPertino: New audio track	same	
+both	main	Tracks	Main Windows Tracks and Various Editors	New Software Instrument Track	Option-Command-S	alt+cmd+s	@new_inst	ReaPertino: New software instrument track	same	choose its sound in the Library
+both	main	Tracks	Main Windows Tracks and Various Editors	New External MIDI Track	Option-Command-X	alt+cmd+x	@new_midi	ReaPertino: New external MIDI track	close	plays from every MIDI keyboard while it is selected; choose its MIDI output in the routing window
+both	main	Tracks	Main Windows Tracks and Various Editors	New Track with Duplicate Settings	Command-D	cmd+d	@duplicate_track	ReaPertino: New track with duplicate settings	same	no regions, no automation
 both	main	Tracks	Main Windows Tracks and Various Editors	New Track with Duplicate Settings and Content	Option-Shift-Command-D	alt+shift+cmd+d	40062	Track: Duplicate tracks	same	
-both	main	Tracks	Main Windows Tracks and Various Editors	Delete Track	Command-Delete (⌫)	cmd+backspace	@delete_tracks	Logic: Delete track	same	Ctrl+Delete does the same
+both	main	Tracks	Main Windows Tracks and Various Editors	Delete Track	Command-Delete (⌫)	cmd+backspace	@delete_tracks	ReaPertino: Delete track	same	Ctrl+Delete does the same
 both	main	Tracks	Main Windows Tracks and Various Editors	Search and Select Track	Control-Command-T	ctrl+cmd+t	40906	View: Show track manager window	close	track manager with a filter field
-both	main	Tracks	Main Window Tracks	Rename Track	Shift-Return (↩)	shift+enter	@rename_track	Logic: Rename track	same	
-both	main	Tracks	Main Window Tracks	Create Track Stack	Shift-Command-D	shift+cmd+d	@create_stack	Logic: Create track stack	close	new folder track around the selected tracks
-both	main	Tracks	Main Window Tracks	Create Folder Stack	Shift-Command-F	shift+cmd+f	@create_stack	Logic: Create track stack	close	new folder track around the selected tracks
-both	main	Tracks	Main Window Tracks	Create Summing Stack	Shift-Command-G	shift+cmd+g	@create_stack	Logic: Create track stack	same	a REAPER folder sums its tracks
-both	main	Tracks	Main Window Tracks	Flatten Stack	Shift-Command-U	shift+cmd+u	@flatten_stack	Logic: Flatten stack	close	the folder track goes, its tracks stay
-both	main	Tracks	Main Windows Tracks and Various Editors	Open Track Stack	Control-Command-Right Arrow (→)	ctrl+cmd+right	@stack_open	Logic: Open track stack	same	
-both	main	Tracks	Main Windows Tracks and Various Editors	Close Track Stack	Control-Command-Left Arrow (←)	ctrl+cmd+left	@stack_close	Logic: Close track stack	same	
-both	main	Tracks	Main Window Tracks	Hide/Show Selected Tracks	Control-H	ctrl+h	@hide_tracks	Logic: Hide selected tracks	close	they disappear at once; H shows and hides them
-both	main	Tracks	Main Window Tracks	Toggle Hide View	H	h	@hide_view	Logic: Toggle hide view	same	
-both	main	Tracks	Main Window Tracks	Unhide All Tracks	Control-Shift-H	ctrl+shift+h	@unhide_all	Logic: Unhide all tracks	same	
+both	main	Tracks	Main Window Tracks	Rename Track	Shift-Return (↩)	shift+enter	@rename_track	ReaPertino: Rename track	same	
+both	main	Tracks	Main Window Tracks	Create Track Stack	Shift-Command-D	shift+cmd+d	@create_stack	ReaPertino: Create track stack	close	new folder track around the selected tracks
+both	main	Tracks	Main Window Tracks	Create Folder Stack	Shift-Command-F	shift+cmd+f	@create_stack	ReaPertino: Create track stack	close	new folder track around the selected tracks
+both	main	Tracks	Main Window Tracks	Create Summing Stack	Shift-Command-G	shift+cmd+g	@create_stack	ReaPertino: Create track stack	same	a REAPER folder sums its tracks
+both	main	Tracks	Main Window Tracks	Flatten Stack	Shift-Command-U	shift+cmd+u	@flatten_stack	ReaPertino: Flatten stack	close	the folder track goes, its tracks stay
+both	main	Tracks	Main Windows Tracks and Various Editors	Open Track Stack	Control-Command-Right Arrow (→)	ctrl+cmd+right	@stack_open	ReaPertino: Open track stack	same	
+both	main	Tracks	Main Windows Tracks and Various Editors	Close Track Stack	Control-Command-Left Arrow (←)	ctrl+cmd+left	@stack_close	ReaPertino: Close track stack	same	
+both	main	Tracks	Main Window Tracks	Hide/Show Selected Tracks	Control-H	ctrl+h	@hide_tracks	ReaPertino: Hide selected tracks	close	they disappear at once; H shows and hides them
+both	main	Tracks	Main Window Tracks	Toggle Hide View	H	h	@hide_view	ReaPertino: Toggle hide view	same	
+both	main	Tracks	Main Window Tracks	Unhide All Tracks	Control-Shift-H	ctrl+shift+h	@unhide_all	ReaPertino: Unhide all tracks	same	
 both	main	Tracks	Main Window Tracks	Toggle Track Record Enable	Control-R	ctrl+r	9	Track: Toggle record arm for selected tracks	same	
 both	main	Tracks	Global Commands	Toggle Channel Strip Mute	M	m	6	Track: Toggle mute for selected tracks	same	
 both	main	Tracks	Global Commands	Toggle Channel Strip Solo	S	s	7	Track: Toggle solo for selected tracks	same	
-both	main	Tracks	Global Commands	Toggle Channel Strip Input Monitoring	Control-I	ctrl+i	@monitor	Logic: Toggle input monitoring	same	
-both	main	Tracks	Global Commands	Clear/Recall Solo	Option-S	alt+s	@solo_recall	Logic: Clear/recall solo	same	
-both	main	Tracks	Global Commands	Engage Solo Tracks (Channel Strips) of Selected Regions/Cells	Control-S	ctrl+s	@solo_selected	Logic: Solo tracks of selected regions	same	
+both	main	Tracks	Global Commands	Toggle Channel Strip Input Monitoring	Control-I	ctrl+i	@monitor	ReaPertino: Toggle input monitoring	same	
+both	main	Tracks	Global Commands	Clear/Recall Solo	Option-S	alt+s	@solo_recall	ReaPertino: Clear/recall solo	same	
+both	main	Tracks	Global Commands	Engage Solo Tracks (Channel Strips) of Selected Regions/Cells	Control-S	ctrl+s	@solo_selected	ReaPertino: Solo tracks of selected regions	same	
 both	main	Tracks	Global Commands	Mute Off for All	Control-Shift-M	ctrl+shift+m	40339	Track: Unmute all tracks	same	
 both	main	Tracks	Main Window Tracks	Bounce Tracks in Place	Control-Command-B	ctrl+cmd+b	40405	Track: Render tracks to stereo post-fader stem tracks (and mute originals)	close	new audio track on top, the original is muted
-both	main	Tracks	Main Window Tracks	Color Tracks by Region/Cell Color	Option-Shift-Command-C	alt+shift+cmd+c	@color_tracks	Logic: Color tracks by region color	same	
-both	main	Tracks	Main Window Tracks	Name Tracks by Region/Cell Name	Option-Shift-Command-N	alt+shift+cmd+n	@name_tracks	Logic: Name tracks by region name	same	
+both	main	Tracks	Main Window Tracks	Color Tracks by Region/Cell Color	Option-Shift-Command-C	alt+shift+cmd+c	@color_tracks	ReaPertino: Color tracks by region color	same	
+both	main	Tracks	Main Window Tracks	Name Tracks by Region/Cell Name	Option-Shift-Command-N	alt+shift+cmd+n	@name_tracks	ReaPertino: Name tracks by region name	same	
 both	main	Mixer and plug-ins	Global Commands	Show/Hide Mixer	X	x	40078	View: Toggle mixer visible	same	
 both	main	Mixer and plug-ins	Global Commands	Open Mixer	Command-2	cmd+2	40078	View: Toggle mixer visible	close	the same mixer, no second window
 both	main	Mixer and plug-ins	Global Commands	Show/Hide All Plug-in Windows	V	v	41077	Toggle show all floating windows (except mixer)	close	the plug-in windows that are open
 both	main	Mixer and plug-ins	Various Windows	Search and Add Plug-in	Control-Command-P	ctrl+cmd+p	40271	View: Show FX browser window	same	FX browser
-both	main	Mixer and plug-ins	Global Commands	Next Patch, Plug-in Setting or Sampler Instrument	Right Bracket (])	bracketright	@preset_next	Logic: Next plug-in setting	close	preset of the focused plug-in, else of the instrument on the track
-both	main	Mixer and plug-ins	Global Commands	Previous Patch, Plug-in Setting or Sampler Instrument	Left Bracket ([)	bracketleft	@preset_prev	Logic: Previous plug-in setting	close	preset of the focused plug-in, else of the instrument on the track
+both	main	Mixer and plug-ins	Global Commands	Next Patch, Plug-in Setting or Sampler Instrument	Right Bracket (])	bracketright	@preset_next	ReaPertino: Next plug-in setting	close	preset of the focused plug-in, else of the instrument on the track
+both	main	Mixer and plug-ins	Global Commands	Previous Patch, Plug-in Setting or Sampler Instrument	Left Bracket ([)	bracketleft	@preset_prev	ReaPertino: Previous plug-in setting	close	preset of the focused plug-in, else of the instrument on the track
 both	main	Mixer and plug-ins	Global Commands	Copy Channel Strip Setting	Option-Command-C	alt+cmd+c	S&M_COPYFXCHAIN5	SWS/S&M: Copy FX chain from selected track	close	plug-ins only, no volume or sends; needs SWS (installed)
 both	main	Mixer and plug-ins	Global Commands	Paste Channel Strip Setting	Option-Command-V	alt+cmd+v	S&M_COPYFXCHAIN7	SWS/S&M: Paste (replace) FX chain to selected tracks	close	plug-ins only, no volume or sends; needs SWS (installed)
 both	main	Mixer and plug-ins	Global Commands	Enable/Disable Groups	Shift-G	shift+g	40771	Track: Toggle all track grouping enabled	same	
@@ -116,163 +116,163 @@ both	main	Mixer and plug-ins	Global Commands	Show/Hide Groups Window	Option-Shif
 both	main	Mixer and plug-ins	Global Commands	Create Group for Selected Channel Strips/Tracks	Control-Command-G	ctrl+cmd+g	40772	Track: Set track grouping parameters...	close	opens the grouping window
 both	main	Mixer and plug-ins	Main Window Tracks	Show/Hide Output Track	Shift-Command-M	shift+cmd+m	40075	View: Toggle master track visible	same	master track
 both	main	Mixer and plug-ins	Global Control Surfaces Commands	Learn new Controller Assignment	Command-L	cmd+l	41144	FX: Set MIDI learn for last touched FX parameter	same	for the plug-in knob touched last
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select Previous Region/Cell/Event or Move Marquee End (or Marquee Point) to Previous Transient	Left Arrow (←)	left	@select_prev	Logic: Select previous region	same	on the same track
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select Next Region/Cell/Event or Move Marquee End (or Marquee Point) to Next Transient	Right Arrow (→)	right	@select_next	Logic: Select next region	same	on the same track
-both	main	Regions: select	Main Windows Tracks and Various Editors	Toggle Previous Region/Cell/Event or Move Marquee Start (or Extend Marquee Selection) to Previous Transient	Shift-Left Arrow (←)	shift+left	@select_prev_add	Logic: Add previous region to selection	same	
-both	main	Regions: select	Main Windows Tracks and Various Editors	Toggle Next Region/Cell/Event or Move Marquee Start (or Extend Marquee Selection) to Next Transient	Shift-Right Arrow (→)	shift+right	@select_next_add	Logic: Add next region to selection	same	
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select First, or Shift Marquee Selection Left	Shift-Home (↖)	shift+home	@select_first	Logic: Select first region	same	on the track of the selection
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select Last, or Shift Marquee Selection Right	Shift-End (↘)	shift+end	@select_last	Logic: Select last region	same	on the track of the selection
-both	main	Regions: select	Various Windows	Select All	Command-A	cmd+a	@select_all	Logic: Select all regions	same	all regions
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select Previous Region/Cell/Event or Move Marquee End (or Marquee Point) to Previous Transient	Left Arrow (←)	left	@select_prev	ReaPertino: Select previous region	same	on the same track
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select Next Region/Cell/Event or Move Marquee End (or Marquee Point) to Next Transient	Right Arrow (→)	right	@select_next	ReaPertino: Select next region	same	on the same track
+both	main	Regions: select	Main Windows Tracks and Various Editors	Toggle Previous Region/Cell/Event or Move Marquee Start (or Extend Marquee Selection) to Previous Transient	Shift-Left Arrow (←)	shift+left	@select_prev_add	ReaPertino: Add previous region to selection	same	
+both	main	Regions: select	Main Windows Tracks and Various Editors	Toggle Next Region/Cell/Event or Move Marquee Start (or Extend Marquee Selection) to Next Transient	Shift-Right Arrow (→)	shift+right	@select_next_add	ReaPertino: Add next region to selection	same	
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select First, or Shift Marquee Selection Left	Shift-Home (↖)	shift+home	@select_first	ReaPertino: Select first region	same	on the track of the selection
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select Last, or Shift Marquee Selection Right	Shift-End (↘)	shift+end	@select_last	ReaPertino: Select last region	same	on the track of the selection
+both	main	Regions: select	Various Windows	Select All	Command-A	cmd+a	@select_all	ReaPertino: Select all regions	same	all regions
 both	main	Regions: select	Various Windows	Deselect All	Shift-D	shift+d	40769	Unselect (clear selection of) all tracks/items/envelope points	close	tracks too
-both	main	Regions: select	Various Windows	Invert Selection	Shift-I	shift+i	@select_invert	Logic: Invert selection	same	
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select All Following	Shift-F	shift+f	@select_following	Logic: Select all following	same	
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select All Following of Same Track/Pitch	Control-Shift-F	ctrl+shift+f	@select_following_track	Logic: Select all following on the same track	same	
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select All Inside Locators	Shift-L	shift+l	@select_inside	Logic: Select all inside locators	same	
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select Overlapped Regions/Events	Shift-O	shift+o	@select_overlapped	Logic: Select overlapped regions	same	
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select Muted Regions/Cells/Events	Shift-M	shift+m	@select_muted	Logic: Select muted regions	same	
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select Same-Colored Regions/Cells/Events	Shift-C	shift+c	@select_color	Logic: Select same-colored regions	same	
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select Equal Regions/Events	Shift-E	shift+e	@select_equal	Logic: Select equal regions	close	the same file or notes, and the same length
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select Similar Regions/Events	Shift-S	shift+s	@select_similar	Logic: Select similar regions	close	the same file or notes, any length
-both	main	Regions: select	Main Windows Tracks and Various Editors	Select Same Subpositions	Shift-P	shift+p	@select_subposition	Logic: Select same subpositions	same	
+both	main	Regions: select	Various Windows	Invert Selection	Shift-I	shift+i	@select_invert	ReaPertino: Invert selection	same	
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select All Following	Shift-F	shift+f	@select_following	ReaPertino: Select all following	same	
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select All Following of Same Track/Pitch	Control-Shift-F	ctrl+shift+f	@select_following_track	ReaPertino: Select all following on the same track	same	
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select All Inside Locators	Shift-L	shift+l	@select_inside	ReaPertino: Select all inside locators	same	
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select Overlapped Regions/Events	Shift-O	shift+o	@select_overlapped	ReaPertino: Select overlapped regions	same	
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select Muted Regions/Cells/Events	Shift-M	shift+m	@select_muted	ReaPertino: Select muted regions	same	
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select Same-Colored Regions/Cells/Events	Shift-C	shift+c	@select_color	ReaPertino: Select same-colored regions	same	
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select Equal Regions/Events	Shift-E	shift+e	@select_equal	ReaPertino: Select equal regions	close	the same file or notes, and the same length
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select Similar Regions/Events	Shift-S	shift+s	@select_similar	ReaPertino: Select similar regions	close	the same file or notes, any length
+both	main	Regions: select	Main Windows Tracks and Various Editors	Select Same Subpositions	Shift-P	shift+p	@select_subposition	ReaPertino: Select same subpositions	same	
 both	main	Regions: select	Main Window Tracks	Select All Aliases of Region	Option-Shift-A	alt+shift+a	41611	Item: Select all other media items that share pooled MIDI source data with selected items	same	
 both	main	Regions: edit	Various Windows	Undo	Command-Z	cmd+z	40029	Edit: Undo	same	
 both	main	Regions: edit	Various Windows	Redo	Shift-Command-Z	shift+cmd+z	40030	Edit: Redo	same	
 classic	main	Regions: edit	Various Windows	Undo History	Option-Command-Z	alt+cmd+z	40072	Edit: Show undo history window	same	
 dark13	main	Regions: edit	Various Windows	Undo History	Control-Option-Command-Z	ctrl+alt+cmd+z	40072	Edit: Show undo history window	same	
-both	main	Regions: edit	Various Windows	Cut	Command-X	cmd+x	@cut	Logic: Cut	same	selected regions, else what was clicked last
-both	main	Regions: edit	Various Windows	Copy	Command-C	cmd+c	@copy	Logic: Copy	same	selected regions, else what was clicked last
+both	main	Regions: edit	Various Windows	Cut	Command-X	cmd+x	@cut	ReaPertino: Cut	same	selected regions, else what was clicked last
+both	main	Regions: edit	Various Windows	Copy	Command-C	cmd+c	@copy	ReaPertino: Copy	same	selected regions, else what was clicked last
 both	main	Regions: edit	Various Windows	Paste	Command-V	cmd+v	42398	Item: Paste items/tracks	same	at the playhead
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Paste Replace	Shift-Command-V	shift+cmd+v	@paste_replace	Logic: Paste replace	same	
-both	main	Regions: edit	-	Delete	Delete (⌫)	backspace	@delete	Logic: Delete	same	marquee, automation points, regions, then empty selected tracks
-both	main	Regions: edit	-	Delete	Forward Delete (⌦)	delete	@delete	Logic: Delete	same	marquee, automation points, regions, then empty selected tracks
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Repeat Regions/Cells/Events	Command-R	cmd+r	@repeat_region	Logic: Repeat regions	close	one copy per press, no dialog
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Paste Replace	Shift-Command-V	shift+cmd+v	@paste_replace	ReaPertino: Paste replace	same	
+both	main	Regions: edit	-	Delete	Delete (⌫)	backspace	@delete	ReaPertino: Delete	same	marquee, automation points, regions, then empty selected tracks
+both	main	Regions: edit	-	Delete	Forward Delete (⌦)	delete	@delete	ReaPertino: Delete	same	marquee, automation points, regions, then empty selected tracks
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Repeat Regions/Cells/Events	Command-R	cmd+r	@repeat_region	ReaPertino: Repeat regions	close	one copy per press, no dialog
 both	main	Regions: edit	Main Window Tracks	Convert Alias to a Region Copy	Control-A	ctrl+a	41613	Item: Remove active take from MIDI source data pool (unpool)	same	MIDI regions that share their notes
-classic	main	Regions: edit	Main Windows Tracks and Various Editors	Loop Regions/Cells/Folders On/Off	L	l	@loop_region	Logic: Loop regions on/off	same	repeats until the next region on the track or the project end
-classic	main	Regions: edit	Main Window Tracks	Convert Loops to Regions	Control-L	ctrl+l	@loops_to_regions	Logic: Convert loops to regions	close	for regions looped with the key L
-dark13	main	Regions: edit	Main Windows Tracks and Various Editors	Loop Regions/Cells/Folder On/Off	Control-L	ctrl+l	@loop_region	Logic: Loop regions on/off	same	repeats until the next region on the track or the project end
-dark13	main	Regions: edit	Main Window Tracks	Convert Loops to Regions	Control-Command-L	ctrl+cmd+l	@loops_to_regions	Logic: Convert loops to regions	close	for regions looped with Super+L
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Split Regions/Events at Playhead Position	Command-T	cmd+t	@split	Logic: Split selected regions at the playhead	same	selected regions
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Split Regions/Events at Locators or Marquee Selection	Option-Command-T	alt+cmd+t	@split_locators	Logic: Split regions at locators or marquee	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Join Regions/Notes	Command-J	cmd+j	@join	Logic: Join regions	close	"glue": audio becomes a new file; each track by itself
-both	main	Regions: edit	Main Window Tracks	Join Regions per Tracks / Fill Cell	J	j	@join	Logic: Join regions	close	"glue": audio becomes a new file
+classic	main	Regions: edit	Main Windows Tracks and Various Editors	Loop Regions/Cells/Folders On/Off	L	l	@loop_region	ReaPertino: Loop regions on/off	same	repeats until the next region on the track or the project end
+classic	main	Regions: edit	Main Window Tracks	Convert Loops to Regions	Control-L	ctrl+l	@loops_to_regions	ReaPertino: Convert loops to regions	close	for regions looped with the key L
+dark13	main	Regions: edit	Main Windows Tracks and Various Editors	Loop Regions/Cells/Folder On/Off	Control-L	ctrl+l	@loop_region	ReaPertino: Loop regions on/off	same	repeats until the next region on the track or the project end
+dark13	main	Regions: edit	Main Window Tracks	Convert Loops to Regions	Control-Command-L	ctrl+cmd+l	@loops_to_regions	ReaPertino: Convert loops to regions	close	for regions looped with Super+L
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Split Regions/Events at Playhead Position	Command-T	cmd+t	@split	ReaPertino: Split selected regions at the playhead	same	selected regions
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Split Regions/Events at Locators or Marquee Selection	Option-Command-T	alt+cmd+t	@split_locators	ReaPertino: Split regions at locators or marquee	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Join Regions/Notes	Command-J	cmd+j	@join	ReaPertino: Join regions	close	"glue": audio becomes a new file; each track by itself
+both	main	Regions: edit	Main Window Tracks	Join Regions per Tracks / Fill Cell	J	j	@join	ReaPertino: Join regions	close	"glue": audio becomes a new file
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Mute Notes/Regions/Cells/Folders On/Off	Control-M	ctrl+m	40175	Item properties: Toggle mute	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Quantize Selected Regions/Cells/Events	Q	q	@quantize	Logic: Quantize regions to the grid	close	note starts in MIDI regions, start of audio regions; to the grid of the arrange window
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Lock SMPTE Position	Command-Page Down (⇟)	cmd+pagedown	@lock	Logic: Lock region position	close	locks the regions completely
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Unlock SMPTE Position	Command-Page Up (⇞)	cmd+pageup	@unlock	Logic: Unlock region position	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Quantize Selected Regions/Cells/Events	Q	q	@quantize	ReaPertino: Quantize regions to the grid	close	note starts in MIDI regions, start of audio regions; to the grid of the arrange window
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Lock SMPTE Position	Command-Page Down (⇟)	cmd+pagedown	@lock	ReaPertino: Lock region position	close	locks the regions completely
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Unlock SMPTE Position	Command-Page Up (⇞)	cmd+pageup	@unlock	ReaPertino: Unlock region position	same	
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Reverse On/Off	Control-Shift-R	ctrl+shift+r	41051	Item properties: Toggle take reverse	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event +1 Semitone, Nudge Automation Up 1 Step or Move Marquee Top Up 1 Track	Option-Up Arrow (↑)	alt+up	@transpose_up	Logic: Transpose up a semitone	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event -1 Semitone, Nudge Automation Down 1 Step or Move Marquee Top Down 1 Track	Option-Down Arrow (↓)	alt+down	@transpose_down	Logic: Transpose down a semitone	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Transpose Region/Event +12 Semitone, Nudge Automation Up 10 Steps or Move Marquee Bottom Up 1 Track	Option-Shift-Up Arrow (↑)	alt+shift+up	@transpose_octave_up	Logic: Transpose up an octave	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Transpose Region/Event -12 Semitone, Nudge Automation Down 10 Steps or Move Marquee Bottom Down 1 Track	Option-Shift-Down Arrow (↓)	alt+shift+down	@transpose_octave_down	Logic: Transpose down an octave	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Right by Nudge Value	Option-Right Arrow (→)	alt+right	@nudge_right	Logic: Nudge region right by nudge value	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Left by Nudge Value	Option-Left Arrow (←)	alt+left	@nudge_left	Logic: Nudge region left by nudge value	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Right by Nudge Value	Option-Shift-Right Arrow (→)	alt+shift+right	@nudge_longer	Logic: Nudge region length right by nudge value	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Left by Nudge Value	Option-Shift-Left Arrow (←)	alt+shift+left	@nudge_shorter	Logic: Nudge region length left by nudge value	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Slip Right by Nudge Value	Control-Option-Right Arrow (→)	ctrl+alt+right	@slip_right	Logic: Slip right by nudge value	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Slip Left by Nudge Value	Control-Option-Left Arrow (←)	ctrl+alt+left	@slip_left	Logic: Slip left by nudge value	same	
-both	main	Regions: edit	Global Commands	Set Nudge Value to Bar	Control-Option-M	ctrl+alt+m	@nudge_bar	Logic: Set nudge value to bar	same	
-both	main	Regions: edit	Global Commands	Set Nudge Value to Beat	Control-Option-B	ctrl+alt+b	@nudge_beat	Logic: Set nudge value to beat	same	
-both	main	Regions: edit	Global Commands	Set Nudge Value to Division	Control-Option-D	ctrl+alt+d	@nudge_division	Logic: Set nudge value to division	same	REAPER's grid; the value at the start
-both	main	Regions: edit	Global Commands	Set Nudge Value to Tick	Control-Option-T	ctrl+alt+t	@nudge_tick	Logic: Set nudge value to tick	same	1/3840 note
-both	main	Regions: edit	Global Commands	Set Nudge Value to SMPTE Frame	Control-Option-F	ctrl+alt+f	@nudge_frame	Logic: Set nudge value to SMPTE frame	same	
-both	main	Regions: edit	Global Commands	Set Nudge Value to Sample	Control-Option-S	ctrl+alt+s	@nudge_sample	Logic: Set nudge value to sample	same	
-both	main	Regions: edit	Global Commands	Set Nudge Value to 1 ms	Control-Option-1	ctrl+alt+1	@nudge_1ms	Logic: Set nudge value to 1 ms	same	
-both	main	Regions: edit	Global Commands	Set Nudge Value to 10 ms	Control-Option-0	ctrl+alt+0	@nudge_10ms	Logic: Set nudge value to 10 ms	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position (Pickup Clock)	Semicolon (;)	semicolon	@to_playhead	Logic: Move region to playhead	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position and Select Next Region/Event (Pickup Clock+)	Shift-Semicolon (;)	shift+semicolon	@to_playhead_next	Logic: Move region to playhead and select next region	same	
-both	main	Regions: edit	Main Window Tracks	Move Selected Regions to Focused Track	Control-Shift-T	ctrl+shift+t	@to_focused_track	Logic: Move regions to focused track	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Set Region/Event/Marquee Start to Playhead Position	Command-Left Bracket ([)	cmd+bracketleft	@start_to_playhead	Logic: Region start to playhead	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Set Region/Event/Marquee End to Playhead Position	Command-Right Bracket (])	cmd+bracketright	@end_to_playhead	Logic: Region end to playhead	same	
-both	main	Regions: edit	Main Window Tracks	Trim Region End to Next Transient	Control-Right Bracket (])	ctrl+bracketright	@trim_end_next	Logic: Trim region end to next transient	close	audio regions; grows four seconds at most for the search
-both	main	Regions: edit	Main Window Tracks	Trim Region End to Previous Transient	Control-Left Bracket ([)	ctrl+bracketleft	@trim_end_prev	Logic: Trim region end to previous transient	close	audio regions
-both	main	Regions: edit	Main Window Tracks	Trim Region Start to Next Transient	Control-Shift-Right Bracket (])	ctrl+shift+bracketright	@trim_start_next	Logic: Trim region start to next transient	close	audio regions
-both	main	Regions: edit	Main Window Tracks	Trim Region Start to Previous Transient	Control-Shift-Left Bracket ([)	ctrl+shift+bracketleft	@trim_start_prev	Logic: Trim region start to previous transient	close	audio regions; grows four seconds at most for the search
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Shuffle Left	Option-Left Bracket ([)	alt+bracketleft	@shuffle_left	Logic: Shuffle left	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Shuffle Right	Option-Right Bracket (])	alt+bracketright	@shuffle_right	Logic: Shuffle right	same	
-both	main	Regions: edit	Main Window Tracks	Remove Overlaps	Backslash (\)	backslash	@remove_overlaps	Logic: Remove overlaps	same	
-both	main	Regions: edit	Main Window Tracks	Trim Regions to Fill within Locators	Option-Backslash (\)	alt+backslash	@fill_locators	Logic: Fill within locators	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Set Optimal Region/Cell Lengths Rounded by Bar	Control-Backslash (\)	ctrl+backslash	@optimal_length	Logic: Optimal region length by bar	close	audio regions grow only as far as their file goes
-both	main	Regions: edit	Main Window Tracks	Trim Region End to Next Region	Shift-Backslash (\)	shift+backslash	@trim_to_next	Logic: Trim region end to next region	same	
-both	main	Regions: edit	Main Window Tracks	Crop Regions/Cells outside Locators/Playable Range or Marquee Selection	Command-Backslash (\)	cmd+backslash	@crop	Logic: Crop regions outside locators or marquee	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event +1 Semitone, Nudge Automation Up 1 Step or Move Marquee Top Up 1 Track	Option-Up Arrow (↑)	alt+up	@transpose_up	ReaPertino: Transpose up a semitone	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event -1 Semitone, Nudge Automation Down 1 Step or Move Marquee Top Down 1 Track	Option-Down Arrow (↓)	alt+down	@transpose_down	ReaPertino: Transpose down a semitone	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Transpose Region/Event +12 Semitone, Nudge Automation Up 10 Steps or Move Marquee Bottom Up 1 Track	Option-Shift-Up Arrow (↑)	alt+shift+up	@transpose_octave_up	ReaPertino: Transpose up an octave	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Transpose Region/Event -12 Semitone, Nudge Automation Down 10 Steps or Move Marquee Bottom Down 1 Track	Option-Shift-Down Arrow (↓)	alt+shift+down	@transpose_octave_down	ReaPertino: Transpose down an octave	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Right by Nudge Value	Option-Right Arrow (→)	alt+right	@nudge_right	ReaPertino: Nudge region right by nudge value	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Left by Nudge Value	Option-Left Arrow (←)	alt+left	@nudge_left	ReaPertino: Nudge region left by nudge value	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Right by Nudge Value	Option-Shift-Right Arrow (→)	alt+shift+right	@nudge_longer	ReaPertino: Nudge region length right by nudge value	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Left by Nudge Value	Option-Shift-Left Arrow (←)	alt+shift+left	@nudge_shorter	ReaPertino: Nudge region length left by nudge value	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Slip Right by Nudge Value	Control-Option-Right Arrow (→)	ctrl+alt+right	@slip_right	ReaPertino: Slip right by nudge value	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Slip Left by Nudge Value	Control-Option-Left Arrow (←)	ctrl+alt+left	@slip_left	ReaPertino: Slip left by nudge value	same	
+both	main	Regions: edit	Global Commands	Set Nudge Value to Bar	Control-Option-M	ctrl+alt+m	@nudge_bar	ReaPertino: Set nudge value to bar	same	
+both	main	Regions: edit	Global Commands	Set Nudge Value to Beat	Control-Option-B	ctrl+alt+b	@nudge_beat	ReaPertino: Set nudge value to beat	same	
+both	main	Regions: edit	Global Commands	Set Nudge Value to Division	Control-Option-D	ctrl+alt+d	@nudge_division	ReaPertino: Set nudge value to division	same	REAPER's grid; the value at the start
+both	main	Regions: edit	Global Commands	Set Nudge Value to Tick	Control-Option-T	ctrl+alt+t	@nudge_tick	ReaPertino: Set nudge value to tick	same	1/3840 note
+both	main	Regions: edit	Global Commands	Set Nudge Value to SMPTE Frame	Control-Option-F	ctrl+alt+f	@nudge_frame	ReaPertino: Set nudge value to SMPTE frame	same	
+both	main	Regions: edit	Global Commands	Set Nudge Value to Sample	Control-Option-S	ctrl+alt+s	@nudge_sample	ReaPertino: Set nudge value to sample	same	
+both	main	Regions: edit	Global Commands	Set Nudge Value to 1 ms	Control-Option-1	ctrl+alt+1	@nudge_1ms	ReaPertino: Set nudge value to 1 ms	same	
+both	main	Regions: edit	Global Commands	Set Nudge Value to 10 ms	Control-Option-0	ctrl+alt+0	@nudge_10ms	ReaPertino: Set nudge value to 10 ms	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position (Pickup Clock)	Semicolon (;)	semicolon	@to_playhead	ReaPertino: Move region to playhead	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position and Select Next Region/Event (Pickup Clock+)	Shift-Semicolon (;)	shift+semicolon	@to_playhead_next	ReaPertino: Move region to playhead and select next region	same	
+both	main	Regions: edit	Main Window Tracks	Move Selected Regions to Focused Track	Control-Shift-T	ctrl+shift+t	@to_focused_track	ReaPertino: Move regions to focused track	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Set Region/Event/Marquee Start to Playhead Position	Command-Left Bracket ([)	cmd+bracketleft	@start_to_playhead	ReaPertino: Region start to playhead	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Set Region/Event/Marquee End to Playhead Position	Command-Right Bracket (])	cmd+bracketright	@end_to_playhead	ReaPertino: Region end to playhead	same	
+both	main	Regions: edit	Main Window Tracks	Trim Region End to Next Transient	Control-Right Bracket (])	ctrl+bracketright	@trim_end_next	ReaPertino: Trim region end to next transient	close	audio regions; grows four seconds at most for the search
+both	main	Regions: edit	Main Window Tracks	Trim Region End to Previous Transient	Control-Left Bracket ([)	ctrl+bracketleft	@trim_end_prev	ReaPertino: Trim region end to previous transient	close	audio regions
+both	main	Regions: edit	Main Window Tracks	Trim Region Start to Next Transient	Control-Shift-Right Bracket (])	ctrl+shift+bracketright	@trim_start_next	ReaPertino: Trim region start to next transient	close	audio regions
+both	main	Regions: edit	Main Window Tracks	Trim Region Start to Previous Transient	Control-Shift-Left Bracket ([)	ctrl+shift+bracketleft	@trim_start_prev	ReaPertino: Trim region start to previous transient	close	audio regions; grows four seconds at most for the search
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Shuffle Left	Option-Left Bracket ([)	alt+bracketleft	@shuffle_left	ReaPertino: Shuffle left	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Shuffle Right	Option-Right Bracket (])	alt+bracketright	@shuffle_right	ReaPertino: Shuffle right	same	
+both	main	Regions: edit	Main Window Tracks	Remove Overlaps	Backslash (\)	backslash	@remove_overlaps	ReaPertino: Remove overlaps	same	
+both	main	Regions: edit	Main Window Tracks	Trim Regions to Fill within Locators	Option-Backslash (\)	alt+backslash	@fill_locators	ReaPertino: Fill within locators	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Set Optimal Region/Cell Lengths Rounded by Bar	Control-Backslash (\)	ctrl+backslash	@optimal_length	ReaPertino: Optimal region length by bar	close	audio regions grow only as far as their file goes
+both	main	Regions: edit	Main Window Tracks	Trim Region End to Next Region	Shift-Backslash (\)	shift+backslash	@trim_to_next	ReaPertino: Trim region end to next region	same	
+both	main	Regions: edit	Main Window Tracks	Crop Regions/Cells outside Locators/Playable Range or Marquee Selection	Command-Backslash (\)	cmd+backslash	@crop	ReaPertino: Crop regions outside locators or marquee	same	
 both	main	Regions: edit	Main Window Tracks	Bounce Regions/Cells in Place	Control-B	ctrl+b	41999	Item: Render items to new take	close	as a new take in the same region
 both	main	Regions: edit	Main Window Tracks	Normalize Region/Cell Gain	Control-Option-G	ctrl+alt+g	42460	Item properties: Normalize items (peak/RMS/LUFS)...	same	
 both	main	Regions: edit	Main Window Tracks	Apply Normalize Region/Cell Gain Again	Control-G	ctrl+g	42461	Item properties: Normalize items using most recent settings	same	
 both	main	Regions: edit	Windows Showing Audio Files	Remove Silence from Audio Region	Control-X	ctrl+x	40315	Item: Auto trim/split items (remove silence)...	same	
 both	main	Regions: edit	Main Window Tracks	Apply Default Crossfade	Control-Option-X	ctrl+alt+x	41059	Item: Crossfade any overlapping items	partial	only where regions already overlap
-both	main	Regions: edit	Main Window Tracks	Time Stretch Region Length to Locators	Option-Command-L	alt+cmd+l	@stretch_to_locators	Logic: Time stretch region length to locators	same	
-both	main	Regions: edit	Main Window Tracks	Time Stretch Region Length to Nearest Bar	Option-Command-B	alt+cmd+b	@stretch_to_bar	Logic: Time stretch region length to nearest bar	same	
+both	main	Regions: edit	Main Window Tracks	Time Stretch Region Length to Locators	Option-Command-L	alt+cmd+l	@stretch_to_locators	ReaPertino: Time stretch region length to locators	same	
+both	main	Regions: edit	Main Window Tracks	Time Stretch Region Length to Nearest Bar	Option-Command-B	alt+cmd+b	@stretch_to_bar	ReaPertino: Time stretch region length to nearest bar	same	
 both	main	Regions: edit	Main Window Tracks	Move Region to Recorded Position	Option-Shift-Command-R	alt+shift+cmd+r	40299	Item: Move to media source preferred position (BWF timecode start offset)	same	for files with a time stamp
-both	main	Regions: edit	Main Window Tracks	Convert Regions to New Audio Files	Option-Command-F	alt+cmd+f	@join	Logic: Join regions	close	"glue"
+both	main	Regions: edit	Main Window Tracks	Convert Regions to New Audio Files	Option-Command-F	alt+cmd+f	@join	ReaPertino: Join regions	close	"glue"
 both	main	Regions: edit	Main Window Tracks	Color Regions/Cells by Track Color	Option-Shift-C	alt+shift+c	40707	Item: Set to default color	same	
-both	main	Regions: edit	Main Window Tracks	Name Regions/Cells by Track Name	Option-Shift-N	alt+shift+n	@name_regions	Logic: Name regions by track name	same	
-both	main	Regions: edit	Main Window Tracks	Rename Regions/Cells/Scenes	Shift-N	shift+n	@rename_regions	Logic: Rename regions	same	asks for the name; for several regions a number at its end counts up
+both	main	Regions: edit	Main Window Tracks	Name Regions/Cells by Track Name	Option-Shift-N	alt+shift+n	@name_regions	ReaPertino: Name regions by track name	same	
+both	main	Regions: edit	Main Window Tracks	Rename Regions/Cells/Scenes	Shift-N	shift+n	@rename_regions	ReaPertino: Rename regions	same	asks for the name; for several regions a number at its end counts up
 both	main	Regions: edit	Global Commands	Open in External Sample Editor	Shift-W	shift+w	40109	Item: Open items in primary external editor	close	the editor has to be set in Preferences once
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Toggle Snap to Grid	Command-G	cmd+g	1157	Options: Toggle snapping	same	
-both	main	Regions: edit	Main Window Tracks	Cut Section Between Locators (Global)	Control-Command-X	ctrl+cmd+x	@cut_section	Logic: Cut section between locators	same	also cuts and moves locked regions, like the other section commands
-both	main	Regions: edit	Main Window Tracks	Insert Silence Between Locators (Global)	Control-Command-I	ctrl+cmd+i	@insert_silence	Logic: Insert silence between locators	same	also divides and moves locked regions, like the other section commands
-both	main	Regions: edit	Main Window Tracks	Repeat Section Between Locators (Global)	Control-Command-R	ctrl+cmd+r	@repeat_section	Logic: Repeat section between locators	same	the section commands (cut, silence, repeat) also cut and move locked regions
+both	main	Regions: edit	Main Window Tracks	Cut Section Between Locators (Global)	Control-Command-X	ctrl+cmd+x	@cut_section	ReaPertino: Cut section between locators	same	also cuts and moves locked regions, like the other section commands
+both	main	Regions: edit	Main Window Tracks	Insert Silence Between Locators (Global)	Control-Command-I	ctrl+cmd+i	@insert_silence	ReaPertino: Insert silence between locators	same	also divides and moves locked regions, like the other section commands
+both	main	Regions: edit	Main Window Tracks	Repeat Section Between Locators (Global)	Control-Command-R	ctrl+cmd+r	@repeat_section	ReaPertino: Repeat section between locators	same	the section commands (cut, silence, repeat) also cut and move locked regions
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Create Time Signature Change	Control-Option-Shift-T	ctrl+alt+shift+t	40256	Tempo envelope: Insert tempo/time signature change marker at edit cursor...	same	
-both	main	Takes	Main Window Tracks	Select Next Take or Comp	Shift-Command-Down Arrow (↓)	shift+cmd+down	@take_next	Logic: Select next take or comp	same	classic takes and fixed lanes
-both	main	Takes	Main Window Tracks	Select Previous Take or Comp	Shift-Command-Up Arrow (↑)	shift+cmd+up	@take_prev	Logic: Select previous take or comp	same	classic takes and fixed lanes
-both	main	Takes	Main Window Tracks	Un/disclose Take Folder	Option-F	alt+f	@take_folder	Logic: Un/disclose take folder	close	classic takes: for the whole project
+both	main	Takes	Main Window Tracks	Select Next Take or Comp	Shift-Command-Down Arrow (↓)	shift+cmd+down	@take_next	ReaPertino: Select next take or comp	same	classic takes and fixed lanes
+both	main	Takes	Main Window Tracks	Select Previous Take or Comp	Shift-Command-Up Arrow (↑)	shift+cmd+up	@take_prev	ReaPertino: Select previous take or comp	same	classic takes and fixed lanes
+both	main	Takes	Main Window Tracks	Un/disclose Take Folder	Option-F	alt+f	@take_folder	ReaPertino: Un/disclose take folder	close	classic takes: for the whole project
 both	main	Takes	Main Window Tracks	Toggle Take Folder Quick Swipe Comping Mode	Option-Q	alt+q	42660	Track properties: Toggle fixed item lanes (convert takes to lanes)	close	switches the track to fixed lanes, where swiping makes the comp
 both	main	Takes	Main Window Tracks	Flatten Take Folder/Cell	Option-Shift-U	alt+shift+u	40131	Take: Crop to active take in items	same	keeps the active take
-both	main	Takes	Main Window Tracks	Flatten and Merge Take Folder/Cell	Option-U	alt+u	@flatten_merge	Logic: Flatten and merge take folder	same	
-both	main	Takes	Main Window Tracks	Delete Take or Comp	Option-Shift-Delete (⌫)	alt+shift+backspace	@take_delete	Logic: Delete take	close	classic takes; a region with one take stays
-both	main	Takes	Main Window Tracks	Rename Take or Comp	Shift-T	shift+t	@rename_regions	Logic: Rename regions	same	the active take of the region
+both	main	Takes	Main Window Tracks	Flatten and Merge Take Folder/Cell	Option-U	alt+u	@flatten_merge	ReaPertino: Flatten and merge take folder	same	
+both	main	Takes	Main Window Tracks	Delete Take or Comp	Option-Shift-Delete (⌫)	alt+shift+backspace	@take_delete	ReaPertino: Delete take	close	classic takes; a region with one take stays
+both	main	Takes	Main Window Tracks	Rename Take or Comp	Shift-T	shift+t	@rename_regions	ReaPertino: Rename regions	same	the active take of the region
 both	main	Takes	Main Window Tracks	Pack Take Folder	Control-Shift-Command-F	ctrl+shift+cmd+f	40543	Take: Implode items on same track into takes	same	selected regions on one track become takes
 both	main	Takes	Main Window Tracks	Unpack Take Folder to New Tracks	Control-Shift-Command-U	ctrl+shift+cmd+u	40224	Take: Explode takes of items across tracks	same	
 both	main	Takes	Main Window Tracks	Unpack Take Folder to Existing Tracks	Control-Command-U	ctrl+cmd+u	40224	Take: Explode takes of items across tracks	close	always makes new tracks
-both	main	Automation	Main Window Tracks	Hide/Show Track Automation	A	a	@automation_view	Logic: Show/hide automation	same	
-both	main	Automation	Global Commands	Set All Tracks to Automation Off	Control-Shift-Command-O	ctrl+shift+cmd+o	@automation_off_all	Logic: Set all tracks to automation off	same	bypasses all automation until one of the next three keys; every track stays as loud as it is at the playhead
-both	main	Automation	Global Commands	Set All Tracks to Automation Read	Control-Shift-Command-R	ctrl+shift+cmd+r	@automation_read_all	Logic: Set all tracks to automation read	same	
-both	main	Automation	Global Commands	Set All Tracks to Automation Touch	Control-Shift-Command-T	ctrl+shift+cmd+t	@automation_touch_all	Logic: Set all tracks to automation touch	same	
-both	main	Automation	Global Commands	Set All Tracks to Automation Latch	Control-Shift-Command-L	ctrl+shift+cmd+l	@automation_latch_all	Logic: Set all tracks to automation latch	same	
-both	main	Automation	Global Commands	Toggle Selected Tracks or Channel Strips Automation Off/Read	Control-Command-O	ctrl+cmd+o	@automation_off_read	Logic: Toggle selected tracks automation off/read	partial	REAPER's "trim/read" still plays the curve
-both	main	Automation	Global Commands	Toggle Selected Tracks or Channel Strips Automation Latch/Read	Control-Command-A	ctrl+cmd+a	@automation_latch_read	Logic: Toggle selected tracks automation latch/read	same	
-both	main	Automation	Views Showing Automation	Automation: Cycle Through Used Parameters	Command-Y	cmd+y	@automation_cycle	Logic: Cycle through used automation	same	
+both	main	Automation	Main Window Tracks	Hide/Show Track Automation	A	a	@automation_view	ReaPertino: Show/hide automation	same	
+both	main	Automation	Global Commands	Set All Tracks to Automation Off	Control-Shift-Command-O	ctrl+shift+cmd+o	@automation_off_all	ReaPertino: Set all tracks to automation off	same	bypasses all automation until one of the next three keys; every track stays as loud as it is at the playhead
+both	main	Automation	Global Commands	Set All Tracks to Automation Read	Control-Shift-Command-R	ctrl+shift+cmd+r	@automation_read_all	ReaPertino: Set all tracks to automation read	same	
+both	main	Automation	Global Commands	Set All Tracks to Automation Touch	Control-Shift-Command-T	ctrl+shift+cmd+t	@automation_touch_all	ReaPertino: Set all tracks to automation touch	same	
+both	main	Automation	Global Commands	Set All Tracks to Automation Latch	Control-Shift-Command-L	ctrl+shift+cmd+l	@automation_latch_all	ReaPertino: Set all tracks to automation latch	same	
+both	main	Automation	Global Commands	Toggle Selected Tracks or Channel Strips Automation Off/Read	Control-Command-O	ctrl+cmd+o	@automation_off_read	ReaPertino: Toggle selected tracks automation off/read	partial	REAPER's "trim/read" still plays the curve
+both	main	Automation	Global Commands	Toggle Selected Tracks or Channel Strips Automation Latch/Read	Control-Command-A	ctrl+cmd+a	@automation_latch_read	ReaPertino: Toggle selected tracks automation latch/read	same	
+both	main	Automation	Views Showing Automation	Automation: Cycle Through Used Parameters	Command-Y	cmd+y	@automation_cycle	ReaPertino: Cycle through used automation	same	
 both	main	Automation	Views Showing Automation	Automation: Display Off	Shift-Command-Y	shift+cmd+y	41150	Envelope: Hide all envelopes for all tracks	same	
-both	main	Automation	Main Window Tracks	Delete Visible Automation on Selected Track	Control-Command-Delete (⌫)	ctrl+cmd+backspace	@automation_del_visible	Logic: Delete visible automation on selected track	same	
-both	main	Automation	Main Window Tracks	Delete All Automation on Selected Track	Control-Shift-Command-Delete (⌫)	ctrl+shift+cmd+backspace	@automation_del_all	Logic: Delete all automation on selected track	same	
+both	main	Automation	Main Window Tracks	Delete Visible Automation on Selected Track	Control-Command-Delete (⌫)	ctrl+cmd+backspace	@automation_del_visible	ReaPertino: Delete visible automation on selected track	same	
+both	main	Automation	Main Window Tracks	Delete All Automation on Selected Track	Control-Shift-Command-Delete (⌫)	ctrl+shift+cmd+backspace	@automation_del_all	ReaPertino: Delete all automation on selected track	same	
 both	main	Automation	Main Window Tracks	Delete Redundant Automation Points	Control-Delete (⌫)	ctrl+backspace	43588	Envelope: Remove unnecessary points	same	for the selected lane
-both	main	Automation	Main Window Tracks	Create 1 Track Automation Point at Region Borders	Control-Shift-Command-1	ctrl+shift+cmd+1	@border_point_1	Logic: 1 automation point at region borders	close	one point per border on the visible automation lines of the selected regions
-both	main	Automation	Main Window Tracks	Create 1 Track Automation Point at Every Region Border	Control-Command-1	ctrl+cmd+1	@border_point_1_every	Logic: 1 automation point at every region border	close	one point per border on the visible automation lines of the selected tracks
-both	main	Automation	Main Window Tracks	Create 2 Track Automation Points at Region Borders	Control-Shift-Command-2	ctrl+shift+cmd+2	@border_point_2	Logic: 2 automation points at region borders	close	two points per border, 5 ms apart
-both	main	Automation	Main Window Tracks	Create 2 Track Automation Points at Every Region Border	Control-Command-2	ctrl+cmd+2	@border_point_2_every	Logic: 2 automation points at every region border	close	two points per border, 5 ms apart
+both	main	Automation	Main Window Tracks	Create 1 Track Automation Point at Region Borders	Control-Shift-Command-1	ctrl+shift+cmd+1	@border_point_1	ReaPertino: 1 automation point at region borders	close	one point per border on the visible automation lines of the selected regions
+both	main	Automation	Main Window Tracks	Create 1 Track Automation Point at Every Region Border	Control-Command-1	ctrl+cmd+1	@border_point_1_every	ReaPertino: 1 automation point at every region border	close	one point per border on the visible automation lines of the selected tracks
+both	main	Automation	Main Window Tracks	Create 2 Track Automation Points at Region Borders	Control-Shift-Command-2	ctrl+shift+cmd+2	@border_point_2	ReaPertino: 2 automation points at region borders	close	two points per border, 5 ms apart
+both	main	Automation	Main Window Tracks	Create 2 Track Automation Points at Every Region Border	Control-Command-2	ctrl+cmd+2	@border_point_2_every	ReaPertino: 2 automation points at every region border	close	two points per border, 5 ms apart
 both	main	View and zoom	Various Windows	Zoom Horizontal In	Command-Right Arrow (→)	cmd+right	1012	View: Zoom in horizontal	same	
 both	main	View and zoom	Various Windows	Zoom Horizontal Out	Command-Left Arrow (←)	cmd+left	1011	View: Zoom out horizontal	same	
 both	main	View and zoom	Various Windows	Zoom Vertical In	Command-Down Arrow (↓)	cmd+down	40111	View: Zoom in vertical	same	
 both	main	View and zoom	Various Windows	Zoom Vertical Out	Command-Up Arrow (↑)	cmd+up	40112	View: Zoom out vertical	same	
-both	main	View and zoom	Various Windows	Toggle Zoom to Fit Selection or All Contents	Z	z	@zoom_toggle	Logic: Toggle zoom to fit selection or all contents	same	in time and track heights, the next press goes back
-both	main	View and zoom	Various Windows	Zoom to Fit Locators, Store Navigation Snapshot	Control-Shift-Z	ctrl+shift+z	@zoom_locators	Logic: Zoom to fit locators	same	
+both	main	View and zoom	Various Windows	Toggle Zoom to Fit Selection or All Contents	Z	z	@zoom_toggle	ReaPertino: Toggle zoom to fit selection or all contents	same	in time and track heights, the next press goes back
+both	main	View and zoom	Various Windows	Zoom to Fit Locators, Store Navigation Snapshot	Control-Shift-Z	ctrl+shift+z	@zoom_locators	ReaPertino: Zoom to fit locators	same	
 both	main	View and zoom	Various Windows	Navigation: Back	Option-Z	alt+z	40848	View: Restore previous zoom/scroll position	same	
 both	main	View and zoom	Various Windows	Navigation: Forward	Option-Shift-Z	alt+shift+z	40762	View: Restore next zoom/scroll position	same	
-both	main	View and zoom	Various Windows	Recall Zoom 1	Control-Option-Command-1	ctrl+alt+cmd+1	@zoom_recall_1	Logic: Recall zoom 1	same	
-both	main	View and zoom	Various Windows	Recall Zoom 2	Control-Option-Command-2	ctrl+alt+cmd+2	@zoom_recall_2	Logic: Recall zoom 2	same	
-both	main	View and zoom	Various Windows	Recall Zoom 3	Control-Option-Command-3	ctrl+alt+cmd+3	@zoom_recall_3	Logic: Recall zoom 3	same	
-both	main	View and zoom	Various Windows	Save as Zoom 1	Control-Option-Shift-Command-1	ctrl+alt+shift+cmd+1	@zoom_save_1	Logic: Save as zoom 1	same	kept in the project
-both	main	View and zoom	Various Windows	Save as Zoom 2	Control-Option-Shift-Command-2	ctrl+alt+shift+cmd+2	@zoom_save_2	Logic: Save as zoom 2	same	kept in the project
-both	main	View and zoom	Various Windows	Save as Zoom 3	Control-Option-Shift-Command-3	ctrl+alt+shift+cmd+3	@zoom_save_3	Logic: Save as zoom 3	same	kept in the project
-both	main	View and zoom	Various Windows	Toggle Zoom Focused Track or Row	Control-Z	ctrl+z	@track_zoom_focus	Logic: Toggle zoom of the focused track	same	
+both	main	View and zoom	Various Windows	Recall Zoom 1	Control-Option-Command-1	ctrl+alt+cmd+1	@zoom_recall_1	ReaPertino: Recall zoom 1	same	
+both	main	View and zoom	Various Windows	Recall Zoom 2	Control-Option-Command-2	ctrl+alt+cmd+2	@zoom_recall_2	ReaPertino: Recall zoom 2	same	
+both	main	View and zoom	Various Windows	Recall Zoom 3	Control-Option-Command-3	ctrl+alt+cmd+3	@zoom_recall_3	ReaPertino: Recall zoom 3	same	
+both	main	View and zoom	Various Windows	Save as Zoom 1	Control-Option-Shift-Command-1	ctrl+alt+shift+cmd+1	@zoom_save_1	ReaPertino: Save as zoom 1	same	kept in the project
+both	main	View and zoom	Various Windows	Save as Zoom 2	Control-Option-Shift-Command-2	ctrl+alt+shift+cmd+2	@zoom_save_2	ReaPertino: Save as zoom 2	same	kept in the project
+both	main	View and zoom	Various Windows	Save as Zoom 3	Control-Option-Shift-Command-3	ctrl+alt+shift+cmd+3	@zoom_save_3	ReaPertino: Save as zoom 3	same	kept in the project
+both	main	View and zoom	Various Windows	Toggle Zoom Focused Track or Row	Control-Z	ctrl+z	@track_zoom_focus	ReaPertino: Toggle zoom of the focused track	same	
 classic	main	View and zoom	Main Window Tracks	Individual Track Zoom In	Control-Option-Command-Down Arrow	ctrl+alt+cmd+down	41325	View: Increase selected track heights	same	
 dark13	main	View and zoom	Main Window Tracks	Individual Track Zoom In	Option-Command-Down Arrow (↓)	alt+cmd+down	41325	View: Increase selected track heights	same	
 classic	main	View and zoom	Main Window Tracks	Individual Track Zoom Out	Control-Option-Command-Up Arrow	ctrl+alt+cmd+up	41326	View: Decrease selected track heights	same	
 dark13	main	View and zoom	Main Window Tracks	Individual Track Zoom Out	Option-Command-Up Arrow (↑)	alt+cmd+up	41326	View: Decrease selected track heights	same	
-classic	main	View and zoom	Main Window Tracks	Toggle Individual Track Zoom	Control-Option-Command-Z	ctrl+alt+cmd+z	@track_zoom_toggle	Logic: Toggle individual track zoom	same	
-dark13	main	View and zoom	Main Window Tracks	Toggle Individual Track Zoom	Option-Command-Z	alt+cmd+z	@track_zoom_toggle	Logic: Toggle individual track zoom	same	
-classic	main	View and zoom	Main Window Tracks	Reset Individual Track Zoom	Control-Option-Command-Delete	ctrl+alt+cmd+backspace	@track_zoom_reset	Logic: Reset individual track zoom	same	
-dark13	main	View and zoom	Main Window Tracks	Reset Individual Track Zoom	Option-Command-Delete (⌫)	alt+cmd+backspace	@track_zoom_reset	Logic: Reset individual track zoom	same	
-classic	main	View and zoom	Main Window Tracks	Individual Track Zoom Reset for All Tracks	Control-Option-Delete	ctrl+alt+backspace	@track_zoom_reset_all	Logic: Individual track zoom reset for all tracks	same	
-dark13	main	View and zoom	Main Window Tracks	Individual Track Zoom Reset for All Tracks	Option-Shift-Command-Delete (⌫)	alt+shift+cmd+backspace	@track_zoom_reset_all	Logic: Individual track zoom reset for all tracks	same	
+classic	main	View and zoom	Main Window Tracks	Toggle Individual Track Zoom	Control-Option-Command-Z	ctrl+alt+cmd+z	@track_zoom_toggle	ReaPertino: Toggle individual track zoom	same	
+dark13	main	View and zoom	Main Window Tracks	Toggle Individual Track Zoom	Option-Command-Z	alt+cmd+z	@track_zoom_toggle	ReaPertino: Toggle individual track zoom	same	
+classic	main	View and zoom	Main Window Tracks	Reset Individual Track Zoom	Control-Option-Command-Delete	ctrl+alt+cmd+backspace	@track_zoom_reset	ReaPertino: Reset individual track zoom	same	
+dark13	main	View and zoom	Main Window Tracks	Reset Individual Track Zoom	Option-Command-Delete (⌫)	alt+cmd+backspace	@track_zoom_reset	ReaPertino: Reset individual track zoom	same	
+classic	main	View and zoom	Main Window Tracks	Individual Track Zoom Reset for All Tracks	Control-Option-Delete	ctrl+alt+backspace	@track_zoom_reset_all	ReaPertino: Individual track zoom reset for all tracks	same	
+dark13	main	View and zoom	Main Window Tracks	Individual Track Zoom Reset for All Tracks	Option-Shift-Command-Delete (⌫)	alt+shift+cmd+backspace	@track_zoom_reset_all	ReaPertino: Individual track zoom reset for all tracks	same	
 both	main	View and zoom	Main Window Tracks	Waveform Vertical Zoom In	Command-Equal Sign (=)	cmd+equal	40155	Peaks: Increase peaks display zoom for project	same	
 both	main	View and zoom	Main Window Tracks	Waveform Vertical Zoom Out	Command-Hyphen (-)	cmd+minus	40156	Peaks: Decrease peaks display zoom for project	same	
-both	main	View and zoom	Various Windows	Page Up	Page Up (⇞)	pageup	@page_up	Logic: Page up	same	
-both	main	View and zoom	Various Windows	Page Down	Page Down (⇟)	pagedown	@page_down	Logic: Page down	same	
-both	main	View and zoom	Various Windows	Page Left	Home (↖)	home	@page_left	Logic: Page left	same	
-both	main	View and zoom	Various Windows	Page Right	End (↘)	end	@page_right	Logic: Page right	same	
+both	main	View and zoom	Various Windows	Page Up	Page Up (⇞)	pageup	@page_up	ReaPertino: Page up	same	
+both	main	View and zoom	Various Windows	Page Down	Page Down (⇟)	pagedown	@page_down	ReaPertino: Page down	same	
+both	main	View and zoom	Various Windows	Page Left	Home (↖)	home	@page_left	ReaPertino: Page left	same	
+both	main	View and zoom	Various Windows	Page Right	End (↘)	end	@page_right	ReaPertino: Page right	same	
 both	main	View and zoom	Various Windows	Catch Playhead Position	Grave Accent (`)	backquote	40036	View: Toggle auto-view-scroll during playback	same	
 both	main	View and zoom	Views Showing Time Ruler	Scroll in Play	Control-Grave Accent (`)	ctrl+backquote	41817	View: Continuous scrolling during playback	same	
-both	main	View and zoom	Main Windows Tracks and Various Editors	Scroll to Selection	Shift-Grave Accent (`)	shift+backquote	@scroll_to_selection	Logic: Scroll to selection	same	
+both	main	View and zoom	Main Windows Tracks and Various Editors	Scroll to Selection	Shift-Grave Accent (`)	shift+backquote	@scroll_to_selection	ReaPertino: Scroll to selection	same	
 both	main	View and zoom	Views Showing Time Ruler	Show/Hide Global Tracks	G	g	42323	Ruler: Show/collapse all ruler lanes	close	the lanes in the ruler
 both	main	View and zoom	Views Showing Time Ruler	Show/Hide Marker Track	Shift-Command-K	shift+cmd+k	43485	Ruler: Show/hide all project markers	same	
 both	main	View and zoom	Views Showing Time Ruler	Show/Hide Marker Track Only	Apostrophe (’)	quote	43485	Ruler: Show/hide all project markers	partial	leaves the other lanes alone
@@ -281,36 +281,36 @@ both	main	View and zoom	Views Showing Time Ruler	Show/Hide Tempo Track	Shift-Com
 both	main	View and zoom	Views Showing Time Ruler	Show/Hide Movie Track	Shift-Command-O	shift+cmd+o	50125	Video: Show/hide video window	close	video window
 both	main	Windows	Global Commands	Open Movie	Option-Command-O	alt+cmd+o	50125	Video: Show/hide video window	close	shows or hides the video window
 both	main	Windows	Global Commands	Show/Hide Step Input Keyboard	Option-Command-K	alt+cmd+k	40377	View: Show virtual MIDI keyboard	close	virtual keyboard; Alt+I in the piano roll switches step input on
-both	main	Windows	Global Commands	Show/Hide Piano Roll	P	p	@piano_roll	Logic: Show/hide piano roll	same	for the selected MIDI region
-both	main	Windows	Global Commands	Cycle Through Window Views	Tab (⇥)	tab	@focus_next	Logic: Key focus: tracks or piano roll	close	goes to and fro between tracks and piano roll
-both	main	Windows	Global Commands	Cycle Through Window Views (counterclockwise)	Shift-Tab (⇥)	shift+tab	@focus_next	Logic: Key focus: tracks or piano roll	close	goes to and fro between tracks and piano roll
-both	main	Windows	Global Commands	Open Main Window	Command-1	cmd+1	@focus_main	Logic: Key focus: tracks	close	the keys go to the tracks
+both	main	Windows	Global Commands	Show/Hide Piano Roll	P	p	@piano_roll	ReaPertino: Show/hide piano roll	same	for the selected MIDI region
+both	main	Windows	Global Commands	Cycle Through Window Views	Tab (⇥)	tab	@focus_next	ReaPertino: Key focus: tracks or piano roll	close	goes to and fro between tracks and piano roll
+both	main	Windows	Global Commands	Cycle Through Window Views (counterclockwise)	Shift-Tab (⇥)	shift+tab	@focus_next	ReaPertino: Key focus: tracks or piano roll	close	goes to and fro between tracks and piano roll
+both	main	Windows	Global Commands	Open Main Window	Command-1	cmd+1	@focus_main	ReaPertino: Key focus: tracks	close	the keys go to the tracks
 both	main	Windows	Global Commands	Cycle Through Windows	Command-Grave Accent (`)	cmd+backquote	S&M_WNFOCUS8	SWS/S&M: Focus next floating FX (cycle)	close	goes through the open plug-in windows
 both	main	Windows	Global Commands	Cycle Through Windows (counterclockwise)	Shift-Command-Grave Accent (`)	shift+cmd+backquote	S&M_WNFOCUS7	SWS/S&M: Focus previous floating FX (cycle)	close	goes through the open plug-in windows
-both	main	Windows	Various Windows	Show Tool Menu	T	t	@tool_menu	Logic: Tool menu	close	the tools of the row above the tracks; T T takes the pointer
-both	main	Windows	Various Windows	Set Next Tool or Edit Mode	Option-Page Down (⇟)	alt+pagedown	@tool_next	Logic: Next tool	close	the tools of the row above the tracks
-both	main	Windows	Various Windows	Set Previous Tool or Edit Mode	Option-Page Up (⇞)	alt+pageup	@tool_prev	Logic: Previous tool	close	the tools of the row above the tracks
-both	main	Windows	Global Commands	Open Piano Roll	Command-4	cmd+4	@piano_roll_open	Logic: Open piano roll	same	for the selected MIDI region
-both	main	Windows	Main Window Tracks	Show/Hide Editor	E	e	@piano_roll	Logic: Show/hide piano roll	close	always the piano roll
-both	main	Windows	Global Commands	Show/Hide Score Editor	N	n	@score	Logic: Show/hide score editor	same	
-both	main	Windows	Global Commands	Open Score Editor	Command-5	cmd+5	@score_open	Logic: Open score editor	same	
-both	main	Windows	Global Commands	Open Event List	Command-7	cmd+7	@event_list_open	Logic: Open event list	same	
-both	main	Windows	-	Show/Hide Inspector	I	i	@inspector	Logic: Show/hide inspector	same	
+both	main	Windows	Various Windows	Show Tool Menu	T	t	@tool_menu	ReaPertino: Tool menu	close	the tools of the row above the tracks; T T takes the pointer
+both	main	Windows	Various Windows	Set Next Tool or Edit Mode	Option-Page Down (⇟)	alt+pagedown	@tool_next	ReaPertino: Next tool	close	the tools of the row above the tracks
+both	main	Windows	Various Windows	Set Previous Tool or Edit Mode	Option-Page Up (⇞)	alt+pageup	@tool_prev	ReaPertino: Previous tool	close	the tools of the row above the tracks
+both	main	Windows	Global Commands	Open Piano Roll	Command-4	cmd+4	@piano_roll_open	ReaPertino: Open piano roll	same	for the selected MIDI region
+both	main	Windows	Main Window Tracks	Show/Hide Editor	E	e	@piano_roll	ReaPertino: Show/hide piano roll	close	always the piano roll
+both	main	Windows	Global Commands	Show/Hide Score Editor	N	n	@score	ReaPertino: Show/hide score editor	same	
+both	main	Windows	Global Commands	Open Score Editor	Command-5	cmd+5	@score_open	ReaPertino: Open score editor	same	
+both	main	Windows	Global Commands	Open Event List	Command-7	cmd+7	@event_list_open	ReaPertino: Open event list	same	
+both	main	Windows	-	Show/Hide Inspector	I	i	@inspector	ReaPertino: Show/hide inspector	same	
 both	main	Windows	Global Commands	Region Inspector Float	Option-Shift-R	alt+shift+r	41589	Item properties: Toggle show media item/take properties	close	region properties window
 both	main	Windows	Global Commands	Show/Hide Event Float	Option-E	alt+e	41589	Item properties: Toggle show media item/take properties	close	opens the item properties window
 classic	main	Windows	Main Window Tracks	Show/Hide Browsers	F	f	50124	Media explorer: Show/hide media explorer	close	Media Explorer
-classic	main	Windows	Global Commands	Show/Hide Loop Browser	O	o	@loops	Logic: Show/hide loops	same	a view of the library
-classic	main	Windows	Global Commands	Show/Hide Library	Y	y	@library	Logic: Show/hide library	same	
-dark13	main	Windows	Global Commands	Show/Hide Browser	B	b	@library	Logic: Show/hide library	same	the Library
-dark13	main	Windows	Global Commands	Show/Hide Smart Controls	Y	y	@smart	Logic: Show/hide Smart Controls	same	
-classic	main	Windows	Global Commands	Show/Hide Smart Controls	B	b	@smart	Logic: Show/hide Smart Controls	same	
-both	main	Windows	Global Commands	Open Step Sequencer	Command-3	cmd+3	@steps	Logic: Show/hide Step Sequencer	same	
-both	main	Windows	Global Commands	Open Tempo List	Option-Shift-T	alt+shift+t	@lists_tempo	Logic: Open tempo list	same	
-dark13	main	Windows	Global Commands	Search in Browser	Command-F	cmd+f	@library_search	Logic: Search in the library	close	opens the library and types into its search field
-dark13	main	Windows	Main Window Tracks	Show/Hide Project Files	O	o	@project_bay	Logic: Show/hide project bay	close	project bay
-both	main	Windows	Global Commands	Open Project Audio	Command-8	cmd+8	@project_bay	Logic: Show/hide project bay	close	project bay
+classic	main	Windows	Global Commands	Show/Hide Loop Browser	O	o	@loops	ReaPertino: Show/hide loops	same	a view of the library
+classic	main	Windows	Global Commands	Show/Hide Library	Y	y	@library	ReaPertino: Show/hide library	same	
+dark13	main	Windows	Global Commands	Show/Hide Browser	B	b	@library	ReaPertino: Show/hide library	same	the Library
+dark13	main	Windows	Global Commands	Show/Hide Smart Controls	Y	y	@smart	ReaPertino: Show/hide Smart Controls	same	
+classic	main	Windows	Global Commands	Show/Hide Smart Controls	B	b	@smart	ReaPertino: Show/hide Smart Controls	same	
+both	main	Windows	Global Commands	Open Step Sequencer	Command-3	cmd+3	@steps	ReaPertino: Show/hide Step Sequencer	same	
+both	main	Windows	Global Commands	Open Tempo List	Option-Shift-T	alt+shift+t	@lists_tempo	ReaPertino: Open tempo list	same	
+dark13	main	Windows	Global Commands	Search in Browser	Command-F	cmd+f	@library_search	ReaPertino: Search in the library	close	opens the library and types into its search field
+dark13	main	Windows	Main Window Tracks	Show/Hide Project Files	O	o	@project_bay	ReaPertino: Show/hide project bay	close	project bay
+both	main	Windows	Global Commands	Open Project Audio	Command-8	cmd+8	@project_bay	ReaPertino: Show/hide project bay	close	project bay
 both	main	Windows	Windows Showing Audio Files	Show Files in Finder	Shift-Command-R	shift+cmd+r	42411	Open selected item source media in explorer/finder	same	opens the folder of the file in the file manager
-both	main	Windows	Main Window Tracks	Show/Hide List Editors	D	d	@lists	Logic: Show/hide list editors	same	
+both	main	Windows	Main Window Tracks	Show/Hide List Editors	D	d	@lists	ReaPertino: Show/hide list editors	same	
 both	main	Windows	Main Window Tracks	Show/Hide Note Pad	Control-Shift-P	ctrl+shift+p	S&M_SHOW_NOTES_VIEW	SWS/S&M: Open/close Notes window	same	needs SWS (installed)
 both	main	Windows	Global Commands	Show/Hide Colors	Option-C	alt+c	40709	Set track or item color (depending on focus)...	close	color picker for the selected track or region
 both	main	Windows	Global Commands	Show/Hide Play Surface	Command-K	cmd+k	40377	View: Show virtual MIDI keyboard	same	virtual keyboard
@@ -320,15 +320,15 @@ both	main	Windows	Global Commands	Open Settings	Command-Comma (,)	cmd+comma	4001
 both	main	Windows	Global Commands	Open Key Command Assignments	Option-K	alt+k	40605	Show action list	same	action list
 both	main	Windows	Global Commands	Show/Hide Quick Help	Shift-Slash (/)	shift+slash	40308	Help: Mouse modifier keys and action shortcuts	close	list of all keys and mouse actions
 both	main	Windows	Global Commands	Enter/Exit Full Screen	Control-Command-F	ctrl+cmd+f	40346	Toggle fullscreen	same	
-both	main	Windows	Global Commands	Recall Screenset 1	1	1	@screenset_1	Logic: Recall screenset 1	close	the layout you leave is kept by itself; the first time REAPER asks for a name (Enter)
-both	main	Windows	Global Commands	Recall Screenset 2	2	2	@screenset_2	Logic: Recall screenset 2	close	the layout you leave is kept by itself
-both	main	Windows	Global Commands	Recall Screenset 3	3	3	@screenset_3	Logic: Recall screenset 3	close	the layout you leave is kept by itself
-both	main	Windows	Global Commands	Recall Screenset 4	4	4	@screenset_4	Logic: Recall screenset 4	close	the layout you leave is kept by itself
-both	main	Windows	Global Commands	Recall Screenset 5	5	5	@screenset_5	Logic: Recall screenset 5	close	the layout you leave is kept by itself
-both	main	Windows	Global Commands	Recall Screenset 6	6	6	@screenset_6	Logic: Recall screenset 6	close	the layout you leave is kept by itself
-both	main	Windows	Global Commands	Recall Screenset 7	7	7	@screenset_7	Logic: Recall screenset 7	close	the layout you leave is kept by itself
-both	main	Windows	Global Commands	Recall Screenset 8	8	8	@screenset_8	Logic: Recall screenset 8	close	the layout you leave is kept by itself
-both	main	Windows	Global Commands	Recall Screenset 9	9	9	@screenset_9	Logic: Recall screenset 9	close	the layout you leave is kept by itself
+both	main	Windows	Global Commands	Recall Screenset 1	1	1	@screenset_1	ReaPertino: Recall screenset 1	close	the layout you leave is kept by itself; the first time REAPER asks for a name (Enter)
+both	main	Windows	Global Commands	Recall Screenset 2	2	2	@screenset_2	ReaPertino: Recall screenset 2	close	the layout you leave is kept by itself
+both	main	Windows	Global Commands	Recall Screenset 3	3	3	@screenset_3	ReaPertino: Recall screenset 3	close	the layout you leave is kept by itself
+both	main	Windows	Global Commands	Recall Screenset 4	4	4	@screenset_4	ReaPertino: Recall screenset 4	close	the layout you leave is kept by itself
+both	main	Windows	Global Commands	Recall Screenset 5	5	5	@screenset_5	ReaPertino: Recall screenset 5	close	the layout you leave is kept by itself
+both	main	Windows	Global Commands	Recall Screenset 6	6	6	@screenset_6	ReaPertino: Recall screenset 6	close	the layout you leave is kept by itself
+both	main	Windows	Global Commands	Recall Screenset 7	7	7	@screenset_7	ReaPertino: Recall screenset 7	close	the layout you leave is kept by itself
+both	main	Windows	Global Commands	Recall Screenset 8	8	8	@screenset_8	ReaPertino: Recall screenset 8	close	the layout you leave is kept by itself
+both	main	Windows	Global Commands	Recall Screenset 9	9	9	@screenset_9	ReaPertino: Recall screenset 9	close	the layout you leave is kept by itself
 both	main	File	Global Commands	New from Template	Command-N	cmd+n	40023	File: New project	partial	the default template, no chooser
 both	main	File	Global Commands	New Empty Project	Shift-Command-N	shift+cmd+n	41929	New project tab, ignore default template	same	in a new tab
 both	main	File	Global Commands	Open	Command-O	cmd+o	40025	File: Open project	same	
@@ -339,26 +339,26 @@ both	main	File	Global Commands	Project Settings	Option-P	alt+p	40021	File: Proje
 both	main	File	Global Commands	Import	Command-I	cmd+i	40018	Insert/import media files...	same	
 both	main	File	Main Windows Tracks and Various Editors	Import Audio File	Shift-Command-I	shift+cmd+i	40018	Insert/import media files...	same	
 both	main	File	Main Windows Tracks and Various Editors	Bounce	Command-B	cmd+b	40015	File: Render project to disk...	same	
-both	main	File	Global Commands	Export Track as Audio File	Command-E	cmd+e	@export_tracks	Logic: Export selected tracks as audio files	close	opens the render window, set to one file per selected track
-both	main	File	Global Commands	Export All Tracks as Audio Files	Shift-Command-E	shift+cmd+e	@export_all_tracks	Logic: Export all tracks as audio files	close	opens the render window, set to one file per track
+both	main	File	Global Commands	Export Track as Audio File	Command-E	cmd+e	@export_tracks	ReaPertino: Export selected tracks as audio files	close	opens the render window, set to one file per selected track
+both	main	File	Global Commands	Export All Tracks as Audio Files	Shift-Command-E	shift+cmd+e	@export_all_tracks	ReaPertino: Export all tracks as audio files	close	opens the render window, set to one file per track
 both	main	File	Global Commands	Export Selection as MIDI File	Option-Command-E	alt+cmd+e	40849	File: Export project MIDI...	close	a window asks for the whole project or the selection
 both	main	File	Global Commands	Quit	Command-Q	cmd+q	40004	File: Quit REAPER	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Previous Region/Cell/Event or Move Marquee End (or Marquee Point) to Previous Transient	Left Arrow (←)	left	@midi_prev	Logic: Select previous note	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Next Region/Cell/Event or Move Marquee End (or Marquee Point) to Next Transient	Right Arrow (→)	right	@midi_next	Logic: Select next note	same	
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Previous Region/Cell/Event or Move Marquee End (or Marquee Point) to Previous Transient	Left Arrow (←)	left	@midi_prev	ReaPertino: Select previous note	same	
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Next Region/Cell/Event or Move Marquee End (or Marquee Point) to Next Transient	Right Arrow (→)	right	@midi_next	ReaPertino: Select next note	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Toggle Previous Region/Cell/Event or Move Marquee Start (or Extend Marquee Selection) to Previous Transient	Shift-Left Arrow (←)	shift+left	40421	Add previous note to selection	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Toggle Next Region/Cell/Event or Move Marquee Start (or Extend Marquee Selection) to Next Transient	Shift-Right Arrow (→)	shift+right	40422	Add next note to selection	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Select First, or Shift Marquee Selection Left	Shift-Home (↖)	shift+home	@midi_first	Logic: Select first note	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Last, or Shift Marquee Selection Right	Shift-End (↘)	shift+end	@midi_last	Logic: Select last note	same	
-both	midi	Piano roll	Tables. Various Editors	Select Highest Notes	Shift-Up Arrow (↑)	shift+up	@midi_highest	Logic: Select highest notes	same	
-both	midi	Piano roll	Tables. Various Editors	Select Lowest Notes	Shift-Down Arrow (↓)	shift+down	@midi_lowest	Logic: Select lowest notes	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Select All Following	Shift-F	shift+f	@midi_following	Logic: Select all following notes	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Select All Following of Same Track/Pitch	Control-Shift-F	ctrl+shift+f	@midi_following_pitch	Logic: Select all following of same pitch	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Select All Inside Locators	Shift-L	shift+l	@select_inside	Logic: Select all inside locators	same	
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Select First, or Shift Marquee Selection Left	Shift-Home (↖)	shift+home	@midi_first	ReaPertino: Select first note	same	
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Last, or Shift Marquee Selection Right	Shift-End (↘)	shift+end	@midi_last	ReaPertino: Select last note	same	
+both	midi	Piano roll	Tables. Various Editors	Select Highest Notes	Shift-Up Arrow (↑)	shift+up	@midi_highest	ReaPertino: Select highest notes	same	
+both	midi	Piano roll	Tables. Various Editors	Select Lowest Notes	Shift-Down Arrow (↓)	shift+down	@midi_lowest	ReaPertino: Select lowest notes	same	
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Select All Following	Shift-F	shift+f	@midi_following	ReaPertino: Select all following notes	same	
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Select All Following of Same Track/Pitch	Control-Shift-F	ctrl+shift+f	@midi_following_pitch	ReaPertino: Select all following of same pitch	same	
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Select All Inside Locators	Shift-L	shift+l	@select_inside	ReaPertino: Select all inside locators	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Equal Regions/Events	Shift-E	shift+e	40434	Select all notes with the same pitch	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Similar Regions/Events	Shift-S	shift+s	@midi_similar	Logic: Select similar notes	partial	the same note names in every octave
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Same Subpositions	Shift-P	shift+p	@midi_subposition	Logic: Select notes at same subpositions	same	
-both	midi	Piano roll	Tables. Various Editors	Select Same Channels	Shift-H	shift+h	@midi_channel	Logic: Select notes of same channel	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Overlapped Regions/Events	Shift-O	shift+o	@midi_overlapped	Logic: Select overlapped notes	close	notes of the same pitch
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Similar Regions/Events	Shift-S	shift+s	@midi_similar	ReaPertino: Select similar notes	partial	the same note names in every octave
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Same Subpositions	Shift-P	shift+p	@midi_subposition	ReaPertino: Select notes at same subpositions	same	
+both	midi	Piano roll	Tables. Various Editors	Select Same Channels	Shift-H	shift+h	@midi_channel	ReaPertino: Select notes of same channel	same	
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Overlapped Regions/Events	Shift-O	shift+o	@midi_overlapped	ReaPertino: Select overlapped notes	close	notes of the same pitch
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Select Muted Regions/Cells/Events	Shift-M	shift+m	40803	Edit: Select all muted notes	same	
 both	midi	Piano roll	Various Windows	Select All	Command-A	cmd+a	40006	Edit: Select all events	same	
 both	midi	Piano roll	Various Windows	Deselect All	Shift-D	shift+d	40214	Edit: Unselect all	same	
@@ -367,44 +367,44 @@ both	midi	Piano roll	Various Windows	Undo	Command-Z	cmd+z	40013	Edit: Undo	same
 both	midi	Piano roll	Various Windows	Redo	Shift-Command-Z	shift+cmd+z	40014	Edit: Redo	same	
 both	midi	Piano roll	Various Windows	Cut	Command-X	cmd+x	40012	Edit: Cut	same	
 both	midi	Piano roll	Various Windows	Copy	Command-C	cmd+c	40010	Edit: Copy	same	
-both	midi	Piano roll	Various Windows	Paste	Command-V	cmd+v	@midi_paste	Logic: Paste notes	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Paste Replace	Shift-Command-V	shift+cmd+v	@paste_replace	Logic: Paste replace	same	
+both	midi	Piano roll	Various Windows	Paste	Command-V	cmd+v	@midi_paste	ReaPertino: Paste notes	same	
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Paste Replace	Shift-Command-V	shift+cmd+v	@paste_replace	ReaPertino: Paste replace	same	
 both	midi	Piano roll	-	Delete	Delete (⌫)	backspace	40667	Edit: Delete events	same	
 both	midi	Piano roll	-	Delete	Forward Delete (⌦)	delete	40667	Edit: Delete events	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Repeat Regions/Cells/Events	Command-R	cmd+r	@midi_repeat	Logic: Repeat notes	close	one copy per press, directly behind the notes in whole beats
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Repeat Regions/Cells/Events	Command-R	cmd+r	@midi_repeat	ReaPertino: Repeat notes	close	one copy per press, directly behind the notes in whole beats
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Quantize Selected Regions/Cells/Events	Q	q	40469	Quantize notes position to grid	same	note starts to the grid
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Dequantize	Option-Command-Q	alt+cmd+q	40402	Unquantize	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event +1 Semitone, Nudge Automation Up 1 Step or Move Marquee Top Up 1 Track	Option-Up Arrow (↑)	alt+up	40177	Edit: Move notes up one semitone	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event -1 Semitone, Nudge Automation Down 1 Step or Move Marquee Top Down 1 Track	Option-Down Arrow (↓)	alt+down	40178	Edit: Move notes down one semitone	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Transpose Region/Event +12 Semitone, Nudge Automation Up 10 Steps or Move Marquee Bottom Up 1 Track	Option-Shift-Up Arrow (↑)	alt+shift+up	40179	Edit: Move notes up one octave	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Transpose Region/Event -12 Semitone, Nudge Automation Down 10 Steps or Move Marquee Bottom Down 1 Track	Option-Shift-Down Arrow (↓)	alt+shift+down	40180	Edit: Move notes down one octave	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Right by Nudge Value	Option-Right Arrow (→)	alt+right	@midi_nudge_right	Logic: Nudge notes right	same	a division is the grid of the piano roll
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Left by Nudge Value	Option-Left Arrow (←)	alt+left	@midi_nudge_left	Logic: Nudge notes left	same	a division is the grid of the piano roll
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Right by Nudge Value	Option-Shift-Right Arrow (→)	alt+shift+right	@midi_nudge_longer	Logic: Nudge note length right	same	a division is the grid of the piano roll
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Left by Nudge Value	Option-Shift-Left Arrow (←)	alt+shift+left	@midi_nudge_shorter	Logic: Nudge note length left	same	a division is the grid of the piano roll
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Right by Nudge Value	Option-Right Arrow (→)	alt+right	@midi_nudge_right	ReaPertino: Nudge notes right	same	a division is the grid of the piano roll
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Position Left by Nudge Value	Option-Left Arrow (←)	alt+left	@midi_nudge_left	ReaPertino: Nudge notes left	same	a division is the grid of the piano roll
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Right by Nudge Value	Option-Shift-Right Arrow (→)	alt+shift+right	@midi_nudge_longer	ReaPertino: Nudge note length right	same	a division is the grid of the piano roll
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Left by Nudge Value	Option-Shift-Left Arrow (←)	alt+shift+left	@midi_nudge_shorter	ReaPertino: Nudge note length left	same	a division is the grid of the piano roll
 both	midi	Piano roll	Various Windows	Increase Last Clicked Parameter by 1	Equal Sign (=)	equal	40462	Edit: Note velocity +01	close	
 both	midi	Piano roll	Various Windows	Decrease Last Clicked Parameter by 1	Hyphen (–)	minus	40464	Edit: Note velocity -01	close	
 both	midi	Piano roll	Various Windows	Increase Last Clicked Parameter by 10	Shift-Equal Sign (=)	shift+equal	40463	Edit: Note velocity +10	close	
 both	midi	Piano roll	Various Windows	Decrease Last Clicked Parameter by 10	Shift-Hyphen (–)	shift+minus	40465	Edit: Note velocity -10	close	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Join Regions/Notes	Command-J	cmd+j	40456	Edit: Join notes	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Split Regions/Events at Playhead Position	Command-T	cmd+t	40046	Edit: Split notes	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Split Regions/Events at Locators or Marquee Selection	Option-Command-T	alt+cmd+t	@midi_split_locators	Logic: Split notes at locators	same	
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Split Regions/Events at Locators or Marquee Selection	Option-Command-T	alt+cmd+t	@midi_split_locators	ReaPertino: Split notes at locators	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Mute Notes/Regions/Cells/Folders On/Off	Control-M	ctrl+m	40055	Edit: Mute events (toggle)	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position (Pickup Clock)	Semicolon (;)	semicolon	@midi_to_playhead	Logic: Move notes to the playhead	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position and Select Next Region/Event (Pickup Clock+)	Shift-Semicolon (;)	shift+semicolon	@midi_to_playhead_next	Logic: Move notes to playhead, select next	same	
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position (Pickup Clock)	Semicolon (;)	semicolon	@midi_to_playhead	ReaPertino: Move notes to the playhead	same	
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position and Select Next Region/Event (Pickup Clock+)	Shift-Semicolon (;)	shift+semicolon	@midi_to_playhead_next	ReaPertino: Move notes to playhead, select next	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Set Region/Event/Marquee Start to Playhead Position	Command-Left Bracket ([)	cmd+bracketleft	40790	Edit: Trim left edge of note to edit cursor	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Set Region/Event/Marquee End to Playhead Position	Command-Right Bracket (])	cmd+bracketright	40791	Edit: Trim right edge of note to edit cursor	same	
 both	midi	Piano roll	Tables. Various Editors	Trim Note End to Remove Overlaps to Following Notes (8 Ticks Gap)	Backslash (\)	backslash	40659	Correct overlapping notes	close	no gap
 both	midi	Piano roll	Tables. Various Editors	Trim Note End to Following Notes (8 Ticks Gap)	Shift-Backslash (\)	shift+backslash	40765	Edit: Make notes legato, preserving note start times	close	legato, no gap
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Delete Duplicated MIDI Events	Option-D	alt+d	40404	Remove selected duplicate notes	close	among the selected notes
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Toggle Snap to Grid	Command-G	cmd+g	1014	View: Toggle snap to grid	same	
-both	midi	Piano roll	Global Commands	Set Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	Command-U	cmd+u	@cycle_selection	Logic: Set locators by selection and enable cycle	same	selected notes
-both	midi	Piano roll	Global Commands	Set Rounded Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	U	u	@cycle_selection_bars	Logic: Set rounded locators by selection and enable cycle	same	selected notes, each end rounded to the nearest bar
+both	midi	Piano roll	Global Commands	Set Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	Command-U	cmd+u	@cycle_selection	ReaPertino: Set locators by selection and enable cycle	same	selected notes
+both	midi	Piano roll	Global Commands	Set Rounded Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	U	u	@cycle_selection_bars	ReaPertino: Set rounded locators by selection and enable cycle	same	selected notes, each end rounded to the nearest bar
 both	midi	Piano roll	Various Windows	Zoom Horizontal In	Command-Right Arrow (→)	cmd+right	1012	View: Zoom in horizontally	same	
 both	midi	Piano roll	Various Windows	Zoom Horizontal Out	Command-Left Arrow (←)	cmd+left	1011	View: Zoom out horizontally	same	
 both	midi	Piano roll	Various Windows	Zoom Vertical In	Command-Down Arrow (↓)	cmd+down	40111	View: Zoom in vertically	same	
 both	midi	Piano roll	Various Windows	Zoom Vertical Out	Command-Up Arrow (↑)	cmd+up	40112	View: Zoom out vertically	same	
-both	midi	Piano roll	Various Windows	Toggle Zoom to Fit Selection or All Contents	Z	z	@zoom_toggle	Logic: Toggle zoom to fit selection or all contents	same	
+both	midi	Piano roll	Various Windows	Toggle Zoom to Fit Selection or All Contents	Z	z	@zoom_toggle	ReaPertino: Toggle zoom to fit selection or all contents	same	
 both	midi	Piano roll	Various Windows	Page Up	Page Up (⇞)	pageup	40138	View: Scroll view up	close	scrolls a part of a page
 both	midi	Piano roll	Various Windows	Page Down	Page Down (⇟)	pagedown	40139	View: Scroll view down	close	scrolls a part of a page
 both	midi	Piano roll	Various Windows	Page Left	Home (↖)	home	40140	View: Scroll view left	close	scrolls a part of a page
@@ -412,15 +412,15 @@ both	midi	Piano roll	Various Windows	Page Right	End (↘)	end	40141	View: Scroll
 both	midi	Piano roll	Various Windows	Catch Playhead Position	Grave Accent (`)	backquote	40750	View: Toggle auto-view-scroll on playback	same	
 both	midi	Piano roll	Various Windows	Toggle MIDI Out (Note Preview)	Option-O	alt+o	40041	Options: Preview notes when inserting or editing	same	
 both	midi	Piano roll	Various Windows	Toggle MIDI In (Step Record)	Option-I	alt+i	40481	Options: MIDI inputs as step input mode	same	
-both	midi	Piano roll	Main Windows Tracks and Various Editors	Show/Hide Automation	A	a	@midi_draw	Logic: Show/hide the velocity and controller lanes	same	the lanes under the notes
+both	midi	Piano roll	Main Windows Tracks and Various Editors	Show/Hide Automation	A	a	@midi_draw	ReaPertino: Show/hide the velocity and controller lanes	same	the lanes under the notes
 both	midi	Piano roll	Global Commands	Show/Hide Piano Roll	P	p	2	File: Close window	same	closes the editor
 both	midi	Piano roll	Global Commands	Close Window	Command-W	cmd+w	2	File: Close window	same	
-both	midi	Piano roll	Global Commands	Cycle Through Window Views	Tab (⇥)	tab	@focus_next	Logic: Key focus: tracks or piano roll	close	goes to and fro between tracks and piano roll
-both	midi	Piano roll	Global Commands	Cycle Through Window Views (counterclockwise)	Shift-Tab (⇥)	shift+tab	@focus_next	Logic: Key focus: tracks or piano roll	close	goes to and fro between tracks and piano roll
-both	midi	Piano roll	Global Commands	Open Main Window	Command-1	cmd+1	@focus_main	Logic: Key focus: tracks	close	the keys go to the tracks
+both	midi	Piano roll	Global Commands	Cycle Through Window Views	Tab (⇥)	tab	@focus_next	ReaPertino: Key focus: tracks or piano roll	close	goes to and fro between tracks and piano roll
+both	midi	Piano roll	Global Commands	Cycle Through Window Views (counterclockwise)	Shift-Tab (⇥)	shift+tab	@focus_next	ReaPertino: Key focus: tracks or piano roll	close	goes to and fro between tracks and piano roll
+both	midi	Piano roll	Global Commands	Open Main Window	Command-1	cmd+1	@focus_main	ReaPertino: Key focus: tracks	close	the keys go to the tracks
 both	midi	Piano roll	Global Commands	Show/Hide Event Float	Option-E	alt+e	40004	Edit: Event properties	close	the window for a note or event
 both	midi	Piano roll	Main Window Tracks	Show/Hide Editor	E	e	2	File: Close window	same	closes the editor
 both	midi	Piano roll	Global Commands	Open Piano Roll	Command-4	cmd+4	40042	Mode: Piano Roll	same	
 both	midi	Piano roll	Global Commands	Open Score Editor	Command-5	cmd+5	40954	Mode: Notation	same	
-both	midi	Piano roll	Global Commands	Show/Hide Score Editor	N	n	@score	Logic: Show/hide score editor	same	switches to the score, Ctrl+4 goes back
+both	midi	Piano roll	Global Commands	Show/Hide Score Editor	N	n	@score	ReaPertino: Show/hide score editor	same	switches to the score, Ctrl+4 goes back
 both	midi	Piano roll	Global Commands	Open Event List	Command-7	cmd+7	40056	Mode: Event List	same	

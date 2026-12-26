@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Installs the Logic look and keys into REAPER on Linux, and takes them out again.
+"""Installs ReaPertino, a theme with keys and panels in the style of Logic Pro, into REAPER, and takes it out again.
 
   python3 install.py install [--variant classic|dark13] [--dry-run]      (first time: classic; later: the variant that is installed)
   python3 install.py status
@@ -15,7 +15,7 @@ Options: --resource DIR   REAPER's resource folder (default: ~/.config/REAPER, o
 Close REAPER first: it rewrites its files when it quits.
 
 How it works: the new content of every file is worked out first, then the old files go into one dated folder under
-"LogicPro-Backups" together with manifest.json, then the files are swapped in one by one. uninstall gives back the old bytes. A file
+"ReaPertino-Backups" together with manifest.json, then the files are swapped in one by one. uninstall gives back the old bytes. A file
 that REAPER or you changed since the installation keeps its changes, only the entries of this project leave it. After an interruption
 (power cut, full disk) simply run install or uninstall again. Installing again, or the other variant, replaces the installation.
 """
@@ -23,13 +23,21 @@ import argparse,contextlib,datetime,errno,hashlib,io,json,os,re,shutil,subproces
 try: import fcntl
 except ImportError: fcntl=None                        # Windows
 HERE=os.path.dirname(os.path.abspath(__file__))
-VARIANTS={'classic':'LogicClassic','dark13':'LogicDark13'}
+VARIANTS={'classic':'ReaPertinoClassic','dark13':'ReaPertinoDark13'}
 ICONS={'classic':'dist/toolbar_icons','dark13':'dist/toolbar_icons-dark13'}      # same file names, both go to Data/toolbar_icons
 MENUS={True:'dist/reaper-menu.ini',False:'dist/reaper-menu-nokeys.ini'}         # with our keys; without them REAPER does not know our scripts
 PANELS={'classic':'dist/panels','dark13':'dist/panels-dark13'}                     # pictures and colours of the inspector and library, go next to the scripts
 OPTIONS={'keys':'keys','mouse':'mouse actions','startup':'start script'}          # parts that can be left out with --no-...
-PICTURES='track_icons/Logic'                          # under dist/ here, under Data/ there: for REAPER's own icon window
-SCRIPTS='Scripts/Logic Pro';STARTUP='Scripts/__startup.lua';HELPER='logic_control_bar_state.lua';BACKUPS='LogicPro-Backups'
+PICTURES='track_icons/ReaPertino'                          # under dist/ here, under Data/ there: for REAPER's own icon window
+SCRIPTS='Scripts/ReaPertino';STARTUP='Scripts/__startup.lua';HELPER='reapertino_control_bar_state.lua';BACKUPS='ReaPertino-Backups'
+# Until 2026-12-26 this project had no name of its own. Its files, scripts and settings from that time are found, replaced and taken over
+class Before:
+    VARIANTS=('LogicClassic','LogicDark13');PICTURES='track_icons/Logic';SCRIPTS='Scripts/Logic Pro';HELPER='logic_control_bar_state.lua';BACKUPS='LogicPro-Backups';TMP='.logic-tmp';DATA=('Data/LogicLibrary','Data/LogicSmartControls')
+DATA=('Data/ReaPertino','Data/ReaPertinoSmartControls')        # of the user: favourites, folders, patterns; own pages of Smart Controls
+ID=('RSREAPERTINO','RSLOGIC');FILE=('reapertino_','logic_')
+def renamed(t):
+    """names of that time in a text of the user -> the names of today"""
+    return re.sub(r'\blogic_(?=\w+\.(?:lua|png)\b)',FILE[0],re.sub(r'\b_RSLOGIC_(?=\w)','_'+ID[0]+'_',t))
 ALWAYS='ICONS_|INSPECTOR |LIBRARY |SMART |STEPS |LISTS|LOOPS |NEW_TRACKS |AUTOMATION_VIEW |REPLACE |TUNER |FREEZE_|TOOL_POINTER |WAVEFORM_ZOOM |LCD_|TIMEBASE_|MENU_|MARKER_LIST |PROJECT_BAY |PLAY_ONLY |STOP |RECORD |REWIND |FORWARD '          # scripts of the control bar and the menus: registered without our keys too
 
 # Preferences written to the section [reaper] of reaper.ini: (key, value, how, what for).
@@ -166,7 +174,7 @@ def kb_parse(x):
     return None,None,None
 def key_name(x):
     m=re.search(r'#\s*[^:]*:\s*(.+?)\s*:',x);p=x.split();return (m.group(1) if m else f'key {p[1]}/{p[2]}')+f' ({SECT.get(p[4],p[4])})'
-ours=lambda c:bool(c) and c.startswith('_RSLOGIC')
+ours=lambda c:bool(c) and c.startswith(tuple('_'+x for x in ID))
 class Keys:
     @staticmethod
     def ids(rec): return set(rec['mine'])
@@ -189,12 +197,12 @@ class Keys:
         for n,x in rec['gone']: old.setdefault(n,[]).append(kb_parse(x)[2])
         for x in L:
             k,i,c=kb_parse(x);n=f'{k} {i}'
-            if k=='SCR' and (n in rec['mine'] or i.split()[1].startswith('RSLOGIC')): continue
+            if k=='SCR' and (n in rec['mine'] or i.split()[1].startswith(ID)): continue
             if k=='KEY':
                 if c==rec['mine'].get(n,''): continue
                 if ours(c): notes.append(Note(n,f'your key {key_name(x)} -> {c}','goes, because its script goes',value=c));continue
                 if n in rec['mine'] and c not in old.get(n,[]): notes.append(Note(n,f'key {key_name(x)} -> {c}',STAYS,n in old))
-            if x.startswith('ACT') and '_RSLOGIC' in x: notes.append(Note('ACT '+x,'your custom action '+' '.join(x.split('"')[3:4]),'uses a script of this project and will no longer work'))
+            if x.startswith('ACT') and any('_'+n in x for n in ID): notes.append(Note('ACT '+x,'your custom action '+' '.join(x.split('"')[3:4]),'uses a script of this project and will no longer work'))
             out.append(x)
         have={f'{k} {i}' for k,i,_ in map(kb_parse,out) if k}
         back=[x+e for n,x in rec['gone'] if n not in have]
@@ -276,8 +284,8 @@ class Settings:
             else: notes.append(Note(n,f'{name}={now}',STAYS+('' if was is None else f' (yours before it: {was})'),was is not None))
         for sec in {x[0] for x in rec if not x[5]}: i.drop_empty(sec)
         return i.bytes(),notes
-BEGIN='-- BEGIN Logic look (added by install.py, "install.py uninstall" removes it)';END='-- END Logic look'
-CALL=f'pcall(function() dofile(reaper.GetResourcePath() .. "/{SCRIPTS}/{HELPER}") end);'
+BEGIN='-- BEGIN ReaPertino (added by install.py, "install.py uninstall" removes it)';END='-- END ReaPertino'
+CALL,OLD_CALL=(f'pcall(function() dofile(reaper.GetResourcePath() .. "/{x}") end);' for x in(SCRIPTS+'/'+HELPER,Before.SCRIPTS+'/'+Before.HELPER));OLD_BEGIN,OLD_END='-- BEGIN Logic look','-- END Logic look'
 class Startup:
     """The block stands at the top: a file may end with "return" in many ways, and nothing may follow that."""
     BOM='\xef\xbb\xbf'
@@ -296,12 +304,12 @@ class Startup:
         if L and L[0].startswith(Startup.BOM): bom=Startup.BOM;L[0]=L[0][3:]
         for x in L:
             t=x.strip()
-            if t.startswith('-- BEGIN Logic look'): inside=begin=True;continue
-            if t.startswith(END): inside=False;end=True;continue
-            if CALL in x:
-                x=x.replace(CALL,'')
+            if t.startswith(('-- BEGIN ReaPertino',OLD_BEGIN)): inside=begin=True;continue
+            if t.startswith((END,OLD_END)): inside=False;end=True;continue
+            if CALL in x or OLD_CALL in x:
+                x=x.replace(CALL,'').replace(OLD_CALL,'')
                 if not x.strip(' \t\r\n-'): continue
-            elif inside and HELPER in x: notes.append(Note('call','your changed start line','goes: '+t));continue
+            elif inside and (HELPER in x or Before.HELPER in x): notes.append(Note('call','your changed start line','goes: '+t));continue
             if inside and x.strip(): inner.append(x.strip())
             out.append(x)
         if begin!=end: notes.append(Note('marks','the '+('END' if begin else 'BEGIN')+' line of the start block','was missing. All other lines stay, please look at the file'))
@@ -316,7 +324,12 @@ ee13681bd9cf671c 01583184c099babc 202180ae10f17d9a
 22168909a34fa55d a7801ae719523731 0af22a3cf50827d7 db463b63fd591f41 74aef98c18c11829 a079f4b832dcd641
 e5c4c515f63168a3 50a47ca3c297dea3 f1c723c86ea8e066 7b04f9a6620e9203 db3bed231a73d04f 1ac887320a0bf788 7a51442dfc89163e
 bd2a79691baa764c 0b6f8fdf9e4a69d3 ac2e0c3377ca761f 9d2758039c890305 2466ecbe61e25bb8 bdf3da2ddbe8e793 a59301fd9210c542 3f2b00138afbdf3e
-af277fd1051324ab 3edb2c3faee241b0 d586892284643af7'''.split()
+af277fd1051324ab 3edb2c3faee241b0 d586892284643af7
+bb819040ada2186d d492e9c7b44d6893 fb37c5f45db957c4 7a4bbdbbb107c3d8 670cffd8ccee4a32 f488df5e94e78d3e abeb1c5897fa5004 776bf7e765791be8
+ad79b302abe3ce06 40729072d497c718 3f6bf9f5ab421ebf c4c0cbfdd3cef677 66f9e9dcd7109708 c3cc748119460a17 7081a1a0b7eb928d 0770b6b710c81113
+5d251a4745cdb3c2 d49260bdda5d8df5 0e1fe0b64a95311c 1deca21ebf096b20 c13f28e7617599bb 308fdedbbabc1ca3 3b402fbd9aebf041 e38b551b609bb11a
+3b221520115fce2e f77f450677a8ed60 1f01562254a38070 40f6cc5c156004da 37bf6efc29877f4d 01bdfb8df0d09ac9 d0d855c4b9311fcb b96c87a942695dfe
+a139e525b5c47e35 1a57d3d7be0d4326 888b6881761fc6b4 e9372e7e20d4ce90 a6aa720ec37154ea 84e29a02ef1178ad'''.split()
 KINDS={'keys':Keys,'menus':Menus,'settings':Settings,'startup':Startup}
 
 # ---- what gets installed ----
@@ -334,6 +347,7 @@ def choose(a,old):
 def parts(a):
     off=[k for k in OPTIONS if not getattr(a,k)]
     return f'Parts: {", ".join(["look",*(t for k,t in OPTIONS.items() if k not in off)])}.'+(f' Left out: {", ".join(f"{OPTIONS[k]} (--{k} adds them)" for k in off)}.' if off else '')
+THEMES={f'{x}.ReaperThemeZip' for x in(*VARIANTS.values(),*Before.VARIANTS)}
 def scale(ini):
     """widths of docked windows are screen pixels"""
     m=re.match(r'\s*(\d+(?:\.\d+)?)',ini.get('.swell','ui_scale') or '');return min(4,max(1,float(m[1]))) if m else 1
@@ -388,7 +402,7 @@ def wanted(a,resource):
     for f in('look.lua','sheet-100.png','sheet-150.png','sheet-200.png'): copy(f'{PANELS[a.variant]}/{f}',f'{SCRIPTS}/panels/{f}')
     helper=copy('menus/'+HELPER,f'{SCRIPTS}/{HELPER}')
     if helper is not None and a.startup: out.append((STARTUP,'startup',None))
-    km=copy('dist/'+keymap,keymap) if a.keys else join([x for x in lines(source('dist/'+keymap) or b'') if re.match(r'SCR .* RSLOGIC_('+'|'.join([ALWAYS]+[v[9:]+' ' for *_,v,_ in(mouse() if a.mouse else []) if v[:9]=='_RSLOGIC_'])+')',x)])
+    km=copy('dist/'+keymap,keymap) if a.keys else join([x for x in lines(source('dist/'+keymap) or b'') if re.match(r'SCR .* RSREAPERTINO_('+'|'.join([ALWAYS]+[v[len(ID[0])+2:]+' ' for *_,v,_ in(mouse() if a.mouse else []) if v.startswith('_'+ID[0]+'_')])+')',x)])
     if km: out.append(('reaper-kb.ini','keys',km))         # without the keys: only the names of the scripts that stand in our menus or belong to the mouse
     if a.mouse: out.append(('reaper-mouse.ini','settings',mouse()))
     out.append(('reaper.ini','settings',prefs))
@@ -399,8 +413,8 @@ def menu_edits(fo,olds):
     o={};low=lambda l:{n.lower():t for n,t in l};recs=[(low(f['record']['mine']),low(f['record']['gone']),m.get('edited',{})) for m in olds for f in m['files'] if f['kind']=='menus']
     for n,l in Menus.split(fo.read(MENU)):
         for mine,gone,before in recs:
-            k=(n or '').lower();ours,old=before.get(k) or ('',gone.get(k))
-            if (k in before or k in mine) and not (old and Menus.same(l,old.splitlines())): o[k]=[''.join(dict.fromkeys((*o.get(k,[''])[:1],ours,mine.get(k,'')))),old]
+            k=(n or '').lower();ours,old=before.get(k) or ('',gone.get(k));ours=renamed(ours)
+            if (k in before or k in mine) and not (old and Menus.same(l,old.splitlines())): o[k]=[''.join(dict.fromkeys((*o.get(k,[''])[:1],ours,renamed(mine.get(k,''))))),old]
     return o
 def menu_bar(fo,want,edits):
     """our Edit and Item menus are REAPER's own with the commands of our keys, so "Include default menu as submenu" (bit 1 of custommenu) is not needed.
@@ -420,7 +434,7 @@ def dead(fo,l):
     """how many entries of a menu or toolbar need a script or a picture of this project that is gone"""
     o=set()
     for x in l:
-        m=re.match(r'(?:item_(\d+)=_RSLOGIC|icon_(\d+)=(logic_.*?)\s*$)',x)
+        m=re.match(r'(?:item_(\d+)=_(?:RSREAPERTINO|RSLOGIC)|icon_(\d+)=((?:reapertino|logic)_.*?)\s*$)',x)
         if m and (m[1] or fo.read('Data/toolbar_icons/'+m[3]) is None): o.add(m[1] or m[2])
     return len(o)
 DEAD=lambda n:f'has {n} entries of this project that no longer work or have no picture'
@@ -429,7 +443,7 @@ def dead_menus(fo,olds,undone):
     edits=menu_edits(fo,olds);out=[];went=[]
     for n,l in Menus.split(fo.read(MENU)):
         k=(n or '').lower();x=dead(fo,l);ours,old=edits.get(k,('',None))
-        if x and ours and Menus.things(l)<=Menus.things(ours.splitlines()):
+        if x and ours and Menus.things(map(renamed,l))<=Menus.things(ours.splitlines()):
             l=closed(lines(old.encode('latin-1'))) if old else [];went.append(n);undone.pop((MENU,k),None)
             undone[MENU,k]=Note(k,Menus.word(n),'goes. You had only removed or moved entries of this project'+(', your older one is back' if old else '')),olds[0]
         elif x:
@@ -438,13 +452,13 @@ def dead_menus(fo,olds,undone):
     if went: b=join(out);fo.write(MENU,b if b.strip() else None)
     return went
 def mouse():
-    b=source('scripts/logic_core.lua')
-    if b is None: raise Stop(f'{HERE}/scripts/logic_core.lua is missing: install.py needs the whole project folder around it.')
+    b=source('scripts/reapertino_core.lua')
+    if b is None: raise Stop(f'{HERE}/scripts/reapertino_core.lua is missing: install.py needs the whole project folder around it.')
     t=b.decode();t=t[t.index('local MOUSE = {'):]
     return [[c,'mm_'+f,v,'set'] for c,f,v in re.findall(r'\{"(MM_CTX_\w+)", (\d+), "([^"]+)"',t[:t.index('\n}')])]
 
 # ---- the resource folder with pending changes ----
-TMP='.logic-tmp'
+TMP='.reapertino-tmp'
 def read_file(path):
     try:
         with open(path,'rb') as f: return f.read()
@@ -493,11 +507,14 @@ def possible(fo,extra=()):
 
 # ---- backups ----
 STATES=('preparing','installing','installed','uninstalling','uninstalled','replaced','removed')
+def backups(root):
+    """all backup folders, also those from before the project had its name"""
+    return [os.path.join(d,n) for d in(os.path.join(root,x) for x in(Before.BACKUPS,BACKUPS)) if os.path.isdir(d) for n in sorted(os.listdir(d))]
 def manifests(root):
     """(readable manifests, oldest first; folders with a damaged one)"""
-    d=os.path.join(root,BACKUPS);good=[];bad=[]
-    for n in os.listdir(d) if os.path.isdir(d) else []:
-        q=os.path.join(d,n);b=read_file(os.path.join(q,'manifest.json'))
+    good=[];bad=[]
+    for q in backups(root):
+        b=read_file(os.path.join(q,'manifest.json'))
         if b is None: continue
         try:
             m=json.loads(b.decode('utf-8'))
@@ -532,14 +549,15 @@ def traces(root,good):
     """what belongs to this project in the folder, without looking at a manifest"""
     fo=Folder(root);o=[];left={p for m in good for p in m.get('left',[])}
     t=(fo.disk(STARTUP) or b'').decode('latin-1')
-    if '-- BEGIN Logic look' in t or CALL in t: o.append(f'the start block in {STARTUP}')
-    d=fo.path(SCRIPTS);n=[f for f in (os.listdir(d) if os.path.isdir(d) else []) if f.startswith('logic_') and f.endswith('.lua') and f'{SCRIPTS}/{f}' not in left]
-    if n: o.append(f'{len(n)} scripts in {SCRIPTS}')
-    n=sum(k=='SCR' and i.split()[1].startswith('RSLOGIC') or k=='KEY' and ours(c) for k,i,c in map(kb_parse,lines(fo.disk('reaper-kb.ini') or b'')))
+    if any(x in t for x in('-- BEGIN ReaPertino',OLD_BEGIN,CALL,OLD_CALL)): o.append(f'the start block in {STARTUP}')
+    for s in(SCRIPTS,Before.SCRIPTS):
+        d=fo.path(s);n=[f for f in (os.listdir(d) if os.path.isdir(d) else []) if f.startswith(FILE) and f.endswith('.lua') and f'{s}/{f}' not in left]
+        if n: o.append(f'{len(n)} scripts in {s}')
+    n=sum(k=='SCR' and i.split()[1].startswith(ID) or k=='KEY' and ours(c) for k,i,c in map(kb_parse,lines(fo.disk('reaper-kb.ini') or b'')))
     if n: o.append(f'{n} entries in reaper-kb.ini')
     # the theme alone is no sign of an installation: it can be chosen by hand
     v=Ini(fo.disk('reaper.ini')).get('reaper','lastthemefn5') or ''
-    if o and os.path.basename(v) in {f'{x}.ReaperThemeZip' for x in VARIANTS.values()}: o.append('the theme in reaper.ini')
+    if o and os.path.basename(v) in THEMES: o.append('the theme in reaper.ini')
     return o
 def installation(root):
     """the manifests that have to be undone, newest first, and damaged ones that do not matter. Stops when the backup is not usable"""
@@ -548,8 +566,8 @@ def installation(root):
     t=[] if act else traces(root,good)
     if t or act and late:
         why=f'{late[-1]}/manifest.json is damaged' if late else f'there is no record of it in {os.path.join(root,BACKUPS)}'
-        b=os.path.join(root,BACKUPS);old=[os.path.join(b,n,'before') for n in (sorted(os.listdir(b)) if os.path.isdir(b) else []) if os.path.isdir(os.path.join(b,n,'before'))]
-        raise Stop(f'The Logic look is installed here, but {why}, so your old settings cannot be put back exactly.\n'+(f'Found: {", ".join(t)}.\n' if t else '')+
+        old=[os.path.join(q,'before') for q in backups(root) if os.path.isdir(os.path.join(q,'before'))]
+        raise Stop(f'ReaPertino is installed here, but {why}, so your old settings cannot be put back exactly.\n'+(f'Found: {", ".join(t)}.\n' if t else '')+
             'If you have a copy of the backup folder, put it back and try again. Otherwise "install.py uninstall --without-backup" takes out everything that\n'
             'belongs to this project and sets the preferences that still have its values to REAPER\'s defaults. After that you can install again.'+
             (f'\nOlder copies of your files are still in: {", ".join(old)}' if old else ''))
@@ -609,13 +627,13 @@ def verify(fo,a):
     return 1 if bad else 0
 def clean(root,m):
     """leftovers of interrupted runs, and folders that the installation made"""
-    good,_=manifests(root);b=os.path.join(root,BACKUPS)
-    for p in {os.path.realpath(os.path.join(root,f['path']))+TMP for x in [*good,m] for f in x['files']}|{os.path.join(d,f) for d,_,fs in os.walk(b) for f in fs if f.endswith(TMP)}:
+    good,_=manifests(root);T=(TMP,Before.TMP)
+    for p in {os.path.realpath(os.path.join(root,f['path']))+t for x in [*good,m] for f in x['files'] for t in T}|{os.path.join(d,f) for q in backups(root) for d,_,fs in os.walk(q) for f in fs if f.endswith(T)}:
         if os.path.lexists(p): os.remove(p)
     for x in good:
         if x['state']=='preparing': shutil.rmtree(x['dir'],ignore_errors=True)
-    for n in os.listdir(b) if os.path.isdir(b) else []:
-        if os.path.isdir(os.path.join(b,n)) and not os.listdir(os.path.join(b,n)): os.rmdir(os.path.join(b,n))
+    for q in backups(root):
+        if os.path.isdir(q) and not os.listdir(q): os.rmdir(q)
     for d in sorted(m.get('folders',[]),key=len,reverse=True):
         try: os.rmdir(os.path.join(root,d))
         except OSError: pass
@@ -683,7 +701,7 @@ def ready(a):
         time.sleep(.2)
 
 # ---- commands ----
-SHARED=('reaper-kb.ini','reaper-menu.ini','reaper-mouse.ini',STARTUP,'reaper.ini')
+STATE='reaper-extstate.ini';SHARED=('reaper-kb.ini','reaper-menu.ini','reaper-mouse.ini',STATE,STARTUP,'reaper.ini')
 def report(title,l):
     if l: print(title);[print('  -',x) for x in dict.fromkeys(l)]
 def show(fo):
@@ -704,7 +722,7 @@ def install(a):
     root=a.resource;is_resource(root)
     if not a.dry_run: ready(a)
     fo=Folder(root);olds,bad=installation(root);old=olds[0] if olds else None;same=choose(a,old);want,miss=wanted(a,root)
-    extra=own_keys(fo,olds,want);undone=undo_all(fo,olds);edits=menu_edits(fo,olds);want,told=menu_bar(fo,want,edits)
+    extra=own_keys(fo,olds,want);undone=undo_all(fo,olds);take_over(fo);edits=menu_edits(fo,olds);want,told=menu_bar(fo,want,edits)
     files=[];before={};put={(MENU,x.entry):x for x in told};mine=set();a.modes={}
     for rel,kind,data in want:
         b=fo.read(rel);before[rel]=b
@@ -717,10 +735,11 @@ def install(a):
     names={f['path'] for f in files}
     for rel in fo.new:
         if rel not in names: before[rel]=fo.new[rel];files.append({'path':rel,'kind':'file','before':sha(fo.new[rel]),'after':sha(fo.new[rel]),'disk':sha(fo.disk(rel)),'record':None})
+    old_state(fo)
     # one line for each entry: what happens to it in the end
     say={k:text(k[0],n) for k,n in put.items()};kept=[x for m in olds for x in m.get('kept',[])];again={f'KEY {kb_parse(x)[1]}' for x in lines(extra)}
     for (rel,e),(n,m) in undone.items():
-        if rel=='reaper-kb.ini' and e in again or n.text==SWITCHED and (rel,e) not in mine: continue
+        if rel=='reaper-kb.ini' and (e in again or e.startswith('ACT ')) or n.text==SWITCHED and (rel,e) not in mine: continue
         same_value='/' in e and rel in('reaper.ini','reaper-mouse.ini') and Ini(fo.disk(rel)).get(*e.split('/',1))==Ini(fo.read(rel)).get(*e.split('/',1))      # nothing happens to it
         if not same_value and ((rel,e) not in say or n.value):
             if n.text==SWITCHED: n1=Note(e,n.what,f'(your change) is set back to {Ini(fo.read(rel)).get(*e.split("/",1))}')
@@ -738,7 +757,7 @@ def install(a):
     say.update({('reaper.ini',x.entry):text('reaper.ini',x) for x in docked(fo)})
     ch=fo.changes()
     if not ch and same and len(olds)==1 and old['state']=='installed':
-        if not a.dry_run: clean(root,old)
+        if not a.dry_run: clean(root,old);move_data(root)
         print(f'Everything is up to date already: {a.variant} variant in {root}. {parts(a)}');return 0
     possible(fo)
     print(f'{"Would install" if a.dry_run else "Installing"} the {a.variant} variant in {root}'+(f' (replaces the {old["variant"]} installation of {old["time"]})' if old else '')+'. '+parts(a))
@@ -747,19 +766,37 @@ def install(a):
     folders=sorted({d for f in files for d in parents(f['path']) if not os.path.isdir(os.path.join(root,d))}|{d for m in olds for d in m.get('folders',[])})
     m=new_backup(fo,before,variant=a.variant,options={k:getattr(a,k) for k in OPTIONS},folders=folders,files=files,kept=kept,edited=edits)
     swap_in(fo,a,m,'installing',False)
-    m['state']='installed';save(m);retire(root,m);clean(root,m);a.touched=False
+    m['state']='installed';save(m);retire(root,m);clean(root,m);move_data(root);a.touched=False
     code=verify(fo,a);print(f'Done. The old files are in {m["dir"]}')
     if not any(f.startswith('reaper_sws') for f in (os.listdir(os.path.join(root,'UserPlugins')) if os.path.isdir(os.path.join(root,'UserPlugins')) else [])):
         print('The SWS extension is missing: a few keys (count-in, notes, channel strip copy) need it.')
     print('Projects you already have keep their own ruler units and track heights. The keys are listed in KEYS.md.')
     return code
+def take_over(fo):
+    """what stays in the files of the user, own toolbars, custom actions, places of windows, gets the names of today"""
+    for rel in(MENU,'reaper-kb.ini','reaper-mouse.ini','reaper.ini'):
+        b=fo.read(rel)
+        if b is not None and (n:=renamed(b.decode('latin-1')).encode('latin-1'))!=b: fo.write(rel,n)
+def old_state(fo):
+    """what the panels remember between two starts of REAPER"""
+    b=fo.read(STATE)
+    if b is not None and not re.search(rb'(?mi)^\[ReaPertino\]',b) and (n:=re.sub(rb'(?m)^\[LogicKeys\]',b'[ReaPertino]',b,count=1))!=b: fo.write(STATE,n)
+def move_data(root):
+    """favourites, own folders, patterns and pages move to the folder with the new name. What is there already stays"""
+    for x,y in zip(Before.DATA,DATA):
+        a,b=os.path.join(root,x),os.path.join(root,y)
+        if not os.path.isdir(a) or os.path.islink(a): continue
+        os.makedirs(b,exist_ok=True)
+        for n in os.listdir(a):
+            if not os.path.lexists(os.path.join(b,n)): os.rename(os.path.join(a,n),os.path.join(b,n))
+        if not os.listdir(a): os.rmdir(a)
 def docked(fo):
     """a note when the user has windows of his own in the dockers that become the inspector and the library"""
     now,new=Ini(fo.disk('reaper.ini')),Ini(fo.read('reaper.ini'));r=now.section('REAPERdockpref');o=[]
     for n,side in((1,'left'),(2,'right')):
         k=f'dockermode{n}'
         if r and now.get('reaper',k)!=new.get('reaper',k):
-            l=[x.split('=',1)[0] for x in now.l[r[0]:r[1]] if re.search(rf'=\s*\S+\s+{n}\s*$',x) and not x.startswith('logic_')]
+            l=[x.split('=',1)[0] for x in now.l[r[0]:r[1]] if re.search(rf'=\s*\S+\s+{n}\s*$',x) and not x.startswith(FILE)]
             if l: o.append(Note(f'docker{n}',f'docker {n} moves to the {side}','for '+('the inspector' if n==1 else 'the library')+f', and your windows in it move along: {", ".join(l)}. Uninstall puts them back'))
     return o
 def swap_in(fo,a,m,state,settings_first):
@@ -779,7 +816,7 @@ def own_keys(fo,olds,want):
     mine={n for r in recs for n in r['mine']}-{n for r in recs for n in r.get('extra',[])};o=[]
     for x in lines(fo.disk('reaper-kb.ini') or b''):
         k,i,c=kb_parse(x);n=f'{k} {i}'
-        if k=='KEY' and ours(c) and n not in new and n not in mine and f'SCR {i.split()[2]} {c[1:]}' in new: o.append(x.rstrip('\r\n')+'\n')
+        if k=='KEY' and ours(c) and n not in new and n not in mine and f'SCR {i.split()[2]} {renamed(c)[1:]}' in new: o.append(renamed(x).rstrip('\r\n')+'\n')
     return join(o)
 def parents(rel):
     o=[];d=os.path.dirname(rel)
@@ -796,7 +833,8 @@ def uninstall(a):
         for f in x['files']: a.modes[f['path']]=(Folder(os.path.join(x['dir'],'before')).mode(f['path']))
     print(f'{"Would remove" if a.dry_run else "Removing"} the {m["variant"]} installation of {m["time"]}: {len(fo.changes())} files go back')
     say=[text(k[0],n)+('. Your older version is only in the backup' if n.lost else '') for k,(n,_) in undone.items()]
-    if HELPER in (fo.read(STARTUP) or b'').decode('latin-1'): say.append(f'{STARTUP} still names {HELPER} in a line of yours. That script goes, so take the line out')
+    for h in(HELPER,Before.HELPER):
+        if h in (fo.read(STARTUP) or b'').decode('latin-1'): say.append(f'{STARTUP} still names {h} in a line of yours. That script goes, so take the line out')
     kept={x[0]:x[1] for y in olds for x in y.get('kept',[]) if not any(x[0].startswith(f'{MENU}: {Menus.word(n)} ') for n in went)};say+=[f'{t} (from an earlier installation). The older version is only in {p}' for t,p in kept.items()]
     report('Please note:',say);ignored(bad)
     if a.dry_run: return dry(a,False)
@@ -823,7 +861,7 @@ def strip(a):
     # keys: ours are those of the map that fits best
     def keys(cur):
         have={(f'{k} {i}',c) for k,i,c in map(kb_parse,lines(cur)) if k};maps=[]
-        for n in VARIANTS.values():
+        for n in(*VARIANTS.values(),*Before.VARIANTS):
             for b in(fo.disk(f'KeyMaps/{n}.ReaperKeyMap'),source(f'dist/KeyMaps/{n}.ReaperKeyMap')):
                 if b: maps.append({f'{k} {i}':c for k,i,c in map(kb_parse,lines(b)) if k})
         return Keys.take(cur,{'mine':max(maps,key=lambda m:len(have&set(m.items())),default={}),'gone':[]})
@@ -839,30 +877,31 @@ def strip(a):
             elif k=='custommenu' and re.fullmatch(r'\d+',now or ''): x=int(now)&~8|1;i.set(sec,k,None if x==5 else str(x))      # REAPER's own value is 5
             elif m and re.fullmatch(r'\d+',now or '') and not int(now)&int(m[2] or 0):      # later bits stay, REAPER's own ones that we took away come back
                 base=int(m[1] or 0);x=int(now)&~v|base&int(m[2] or 0);i.set(sec,k,None if x==base else str(x))
-        if os.path.basename(i.get('reaper','lastthemefn5') or '') in {f'{x}.ReaperThemeZip' for x in VARIANTS.values()}: i.set('reaper','lastthemefn5',None)
+        if os.path.basename(i.get('reaper','lastthemefn5') or '') in THEMES: i.set('reaper','lastthemefn5',None)
         return i.bytes(),n
     merge('reaper.ini',settings)
     def clicks(cur):
-        i=Ini(cur);m=mouse();same=[x for x in m if i.get(x[0],x[1])==x[2]]
+        i=Ini(cur);m=mouse();same=[x for x in m if renamed(i.get(x[0],x[1]) or '')==x[2]]
         if 2*len(same)>=len(m):
             for x in same: i.set(x[0],x[1],None)
             for x in {x[0] for x in same}: i.drop_empty(x)
         return i.bytes(),[]
     merge('reaper-mouse.ini',clicks)
-    for n in VARIANTS.values(): gone(f'ColorThemes/{n}.ReaperThemeZip');gone(f'KeyMaps/{n}.ReaperKeyMap')
-    if b'Logic look for REAPER' in (fo.disk('libSwell-user.colortheme') or b'')[:200]: gone('libSwell-user.colortheme')
-    p='Data/'+PICTURES;own=set(os.listdir(f'{HERE}/dist/{PICTURES}')) if os.path.isdir(f'{HERE}/dist/{PICTURES}') else set()
-    for f in sorted(os.listdir(fo.path(p))) if os.path.isdir(fo.path(p)) else []:
-        if f in own: gone(f'{p}/{f}')
-        else: notes.append(f'{p}/{f} is not from this project and stays')
-    d=SCRIPTS+'/panels'
-    for f in sorted(os.listdir(fo.path(d))) if os.path.isdir(fo.path(d)) else []:
-        if f=='look.lua' or re.fullmatch(r'sheet-\d+\.png',f): gone(f'{d}/{f}')
-        else: notes.append(f'{d}/{f} is not from this project and stays')
-    for d in(*('Data/toolbar_icons'+x for x in('','/150','/200')),SCRIPTS):          # the scripts last: as long as they are there, an interrupted run can be repeated
-        for f in sorted(os.listdir(fo.path(d))) if os.path.isdir(fo.path(d)) else []:
-            if f.startswith('logic_') and f.endswith(('.lua','.png')): gone(f'{d}/{f}')
-            elif d==SCRIPTS and f!='panels': notes.append(f'{d}/{f} is not from this project and stays')
+    for n in(*VARIANTS.values(),*Before.VARIANTS): gone(f'ColorThemes/{n}.ReaperThemeZip');gone(f'KeyMaps/{n}.ReaperKeyMap')
+    if any(x in (fo.disk('libSwell-user.colortheme') or b'')[:200] for x in(b'ReaPertino for REAPER',b'Logic look for REAPER')): gone('libSwell-user.colortheme')
+    own=set(os.listdir(f'{HERE}/dist/{PICTURES}')) if os.path.isdir(f'{HERE}/dist/{PICTURES}') else set();there=lambda d:sorted(os.listdir(fo.path(d))) if os.path.isdir(fo.path(d)) else []
+    for p in('Data/'+PICTURES,'Data/'+Before.PICTURES):
+        for f in there(p):
+            if f in own: gone(f'{p}/{f}')
+            else: notes.append(f'{p}/{f} is not from this project and stays')
+    for d in(SCRIPTS+'/panels',Before.SCRIPTS+'/panels'):
+        for f in there(d):
+            if f=='look.lua' or re.fullmatch(r'sheet-\d+\.png',f): gone(f'{d}/{f}')
+            else: notes.append(f'{d}/{f} is not from this project and stays')
+    for d in(*('Data/toolbar_icons'+x for x in('','/150','/200')),SCRIPTS,Before.SCRIPTS):          # the scripts last: as long as they are there, an interrupted run can be repeated
+        for f in there(d):
+            if f.startswith(FILE) and f.endswith(('.lua','.png')): gone(f'{d}/{f}')
+            elif d in(SCRIPTS,Before.SCRIPTS) and f!='panels': notes.append(f'{d}/{f} is not from this project and stays')
     for n,l in Menus.split(fo.read(MENU)):
         if x:=dead(fo,l): notes[:]=[y for y in notes if not y.startswith(f'{MENU}: {Menus.word(n)} ')]+[f'{MENU}: your {Menus.word(n)} stays and {DEAD(x)}']
     possible(fo);print(f'{"Would take" if a.dry_run else "Taking"} out without the old backup: {", ".join(found)}');show(fo)
@@ -870,7 +909,7 @@ def strip(a):
     report('Please note:',notes)
     if a.dry_run: return dry(a)
     ch=fo.changes();rec=[{'path':r,'kind':'file','before':sha(files[r]),'after':sha(b),'disk':sha(files[r]),'record':None} for r,b in ch.items()]
-    m=new_backup(fo,{r:files[r] for r in ch},variant='none',files=rec,folders=[SCRIPTS,SCRIPTS+'/panels','Data/toolbar_icons/150','Data/toolbar_icons/200','Data/'+PICTURES])
+    m=new_backup(fo,{r:files[r] for r in ch},variant='none',files=rec,folders=[*(x+y for x in(SCRIPTS,Before.SCRIPTS) for y in('','/panels')),'Data/toolbar_icons/150','Data/toolbar_icons/200','Data/'+PICTURES,'Data/'+Before.PICTURES])
     swap_in(fo,a,m,'removed',True);clean(root,m);retire(root,m,'removed');a.touched=False
     code=verify(fo,a);print(f'Done. The files as they were just now are in {m["dir"]}');return code
 def status(a):
@@ -895,7 +934,7 @@ def status(a):
             elif f['kind']=='keys':
                 have={f'{k} {i}':c for k,i,c in map(kb_parse,lines(cur)) if k};d=sum(have.get(n,'-')!=c for n,c in f['record']['mine'].items())
                 if d: bad.append(f'{f["path"]}: {d} entries were changed or removed')
-            elif f['kind']=='startup' and BEGIN.encode() not in cur: bad.append(f['path']+': the start block is gone')
+            elif f['kind']=='startup' and BEGIN.encode() not in cur and OLD_BEGIN.encode() not in cur: bad.append(f['path']+': the start block is gone')
             elif f['kind']=='menus':
                 s={n.lower():l for n,l in Menus.split(cur) if n};d=[n for n,t in f['record']['mine'] if not Menus.same(s.get(n.lower(),[]),t.splitlines())]
                 if d: bad.append(f'{f["path"]}: changed: '+', '.join(d))

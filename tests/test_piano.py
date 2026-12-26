@@ -14,7 +14,7 @@ def main():
     with installed(0,variant=var,ini={'dockheight':398},size=(1920,1080)) as r:
         r.close_about();k=Keys(r.d);k.move(1500,2);run=lambda *c:(r.lua('local e=reaper.MIDIEditor_GetActive() '+' '.join(f'reaper.MIDIEditor_OnCommand(e,{x})' for x in c)+' return 1'),time.sleep(.6))
         chunk=lambda name:[l.split()[1:] for l in r.lua('local _,c=reaper.GetItemStateChunk(reaper.GetSelectedMediaItem(0,0),"",false) return c').split('\n') if l.startswith(name+' ')]
-        light=lambda s:float(r.lua(f'return reaper.GetToggleCommandStateEx(32060,reaper.NamedCommandLookup("_RSLOGIC_MIDI_{s}_MIDI"))'))
+        light=lambda s:float(r.lua(f'return reaper.GetToggleCommandStateEx(32060,reaper.NamedCommandLookup("_RSREAPERTINO_MIDI_{s}_MIDI"))'))
         def shot(n):
             f=f'{out or r.dir}/piano-{var}-{n}.png';k.move(1500,2);time.sleep(.4);r.shot(f);return Image.open(f).convert('RGB')
         # one bar for each velocity, on the C E G D ... of one octave; a second region far away

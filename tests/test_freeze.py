@@ -40,8 +40,8 @@ def act(r,ck,run,button):
     def back(): run('r.Undo_DoUndo2(0)')
     select=lambda *t:run('r.SetOnlyTrackSelected(T(%d)) '%t[0]+' '.join(f'r.SetTrackSelected(T({i}),true)' for i in t[1:]))
     S0='00 00 00 01 00 00 00 00 00';ck('the scene',state()==S0,state())
-    select(7);click(1);ok,s=until('10 '+S0[3:]);ck('a click freezes the track under the mouse',ok,s);ck('... and selects it (REAPER does that for all buttons of a theme)',sel()=='1',sel());ck('... it is audio now, without plug-ins',fx(1)=='0 1 false',fx(1));ck('... one step with a name',undo()=='Logic: Freeze track',undo())
-    click(1);ok,s=until(S0);ck('another click brings it back',ok,s);ck('... MIDI and plug-in are there again',fx(1)=='1 1 true',fx(1));ck('... one step',undo()=='Logic: Unfreeze track',undo())
+    select(7);click(1);ok,s=until('10 '+S0[3:]);ck('a click freezes the track under the mouse',ok,s);ck('... and selects it (REAPER does that for all buttons of a theme)',sel()=='1',sel());ck('... it is audio now, without plug-ins',fx(1)=='0 1 false',fx(1));ck('... one step with a name',undo()=='ReaPertino: Freeze track',undo())
+    click(1);ok,s=until(S0);ck('another click brings it back',ok,s);ck('... MIDI and plug-in are there again',fx(1)=='1 1 true',fx(1));ck('... one step',undo()=='ReaPertino: Unfreeze track',undo())
     back();ok,s=until('10 '+S0[3:]);ck('Undo freezes it again',ok,s);back();ok,s=until(S0);ck('a second Undo: as at the beginning',ok and fx(1)=='1 1 true',(s,fx(1)))
     # a stack
     F2='00 10 01 01 00 00 00 00 00';click(2);ok,s=until(F2);ck('a stack: its tracks are muted, but not the one that feeds the reverb',ok,s)
@@ -56,7 +56,7 @@ def act(r,ck,run,button):
     click(1);ok,s=until(S0);ck('... and unfreezes all of them',ok,s)
     select(2,3);click(2);ok,s=until(F2);ck('stack and a track in it: only the stack is frozen',ok,s);click(2);ok,s=until(S0);ck('... and back',ok,s)
     # without the button
-    cmd=lambda n:run(f'r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_FREEZE_{n}"),0)')
+    cmd=lambda n:run(f'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_FREEZE_{n}"),0)')
     select(2);cmd('ON');ok,s=until(F2);ck('Freeze of the right-click menu does the same with a stack',ok,s);u=undo();cmd('ON');time.sleep(.5);ck('... it does not freeze it twice',state()==F2 and undo()==u,(state(),undo()))
     cmd('OFF');ok,s=until(S0);ck('... Unfreeze gives the sound back to its tracks',ok,s);u=undo();cmd('OFF');time.sleep(.5);ck('... nothing more to unfreeze: no step',state()==S0 and undo()==u,(state(),undo()))
 def look(r,ck,run,place,button):

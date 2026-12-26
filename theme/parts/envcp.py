@@ -30,11 +30,11 @@ def images(c):
     buttons(c,'envcp_hide',18,BH,hide)
     c.img('envcp_faderbg.png',24,BH,lambda d,u:None)
     c.img('envcp_fader.png',11,BH,lambda d,u:cap(c,d,u))
-    c.img('logic_pill_env.png',24,BH,lambda d,u:d.rect(0,0,24,BH,L['well'],r=BH/2),(10,8,10,8))
-    c.img('logic_env_name.png',24,BH,lambda d,u:d.rect(0,0,24,BH,L['well'],r=4),(6,6,6,6));c.img('logic_env_value.png',24,BH,lambda d,u:d.rect(0,0,24,BH,L['well'],r=1),(6,6,6,6))
+    c.img('reapertino_pill_env.png',24,BH,lambda d,u:d.rect(0,0,24,BH,L['well'],r=BH/2),(10,8,10,8))
+    c.img('reapertino_env_name.png',24,BH,lambda d,u:d.rect(0,0,24,BH,L['well'],r=4),(6,6,6,6));c.img('reapertino_env_value.png',24,BH,lambda d,u:d.rect(0,0,24,BH,L['well'],r=1),(6,6,6,6))
     knob(c,'envcp_knob_stack.png');c.img('envcp_knob_small.png',KNOB,KNOB,lambda d,u:None);c.img('envcp_namebg.png',12,12,lambda d,u:None)
     for n,q in(('envcp_bg.png','header'),('envcp_bgsel.png','header_sel')):c.img(n,8,8,lambda d,u,q=q:d.rect(0,0,8,8,p[q]))
-    fade(c,'logic_fade_env.png',L['well'])
+    fade(c,'reapertino_fade_env.png',L['well'])
 def build(c):
     images(c);p=c.p;L=look(c);dark=c.variant=='dark13';S=L['S'];band=L['band']
     def code(k):
@@ -69,17 +69,17 @@ def build(c):
         a(f'set le_fx envcp_type!=4 0 w<{k(330)} 0 {k(42)}')      # learn and modulation, envelopes of plug-ins only
         a(f'set le_nw - - - le_vx ?le_vw{{0}} {k(6)} 0 lg_x le_fx');a(f'set le_pow le_nw{{0}}<{k(60)} 0 {k(18)}')      # name with the power switch
         nm=low+f'le_nw{{0}}<{k(24)} [0] '
-        pic('name','logic_env_name',f'{nm}+ [lg_x le_y le_nw] {q(0,0,0,BH)}')
+        pic('name','reapertino_env_name',f'{nm}+ [lg_x le_y le_nw] {q(0,0,0,BH)}')
         a(f'set {E}.bypass {nm}!le_pow{{0}} [0] + [lg_x le_y] {q(0,0,18,BH)}')
         a(f'set {E}.label {nm}+ + [lg_x le_y le_nw] [le_pow] - {q(6,0,-10,BH)} [0 0 le_pow]')
-        pic('fade','logic_fade_env',f'{nm}{E}.label{{2}}<{k(32)} [0] + + [{E}.label {E}.label] [{E}.label{{2}}] {q(-10,1,10,15)}')
-        val=low+'!le_vw{0} [0] ';pic('vbox','logic_env_value',f'{val}+ [le_vx le_y le_vw] {q(0,0,0,BH)}')
+        pic('fade','reapertino_fade_env',f'{nm}{E}.label{{2}}<{k(32)} [0] + + [{E}.label {E}.label] [{E}.label{{2}}] {q(-10,1,10,15)}')
+        val=low+'!le_vw{0} [0] ';pic('vbox','reapertino_env_value',f'{val}+ [le_vx le_y le_vw] {q(0,0,0,BH)}')
         a(f'set {E}.value {val}+ [le_vx le_y le_vw] {q(0,0,0,BH)}')
         fx=low+'!le_fx{0} [0] '
         a(f'set {E}.learn {fx}+ + [lg_x le_y] [le_nw] {q(6,0,18,BH)}');a(f'set {E}.mod {fx}+ + [lg_x le_y] [le_nw] {q(24,0,18,BH)}')
         a(f'set {E}.arm {low}!le_arm{{0}} [0] + [w le_y] {q(-29,0,18,BH)}')
         a(f'set {E}.hide {low}?lg_ic{{0}} + [lg_ix] h<{k(48)} + [0 le_y] {q(-9,0,18,BH)} {q(-9,4,18,BH)} ?le_arm{{0}} + [w le_y] {q(-49,0,18,BH)} + [w le_y] {q(-27,0,18,BH)}')
-        pic('pill','logic_pill_env',f'{low}!le_pw{{0}} [0] + [le_px le_y2 le_pw] {q(0,0,0,BH)}')
+        pic('pill','reapertino_pill_env',f'{low}!le_pw{{0}} [0] + [le_px le_y2 le_pw] {q(0,0,0,BH)}')
         a(f'set {E}.fader {low}!le_pw{{0}} [0] + [le_px le_y2 le_pw] {q(3,0,-6,BH)}');a(f'set {E}.fader.fadermode [-1]')
         ink=f"envcp_type==0 [{rgba(YELLOW)}] envcp_type==1 [{rgba(GREEN)}] [{rgba(p['text'])}]"
         a(f'set {E}.label.color {ink}');a(f'set {E}.label.font [{k.font(3)}]');a(f'set {E}.label.margin [0 0 0 0 0]')

@@ -8,7 +8,7 @@ import build as B
 from lab import Lab
 try: os.nice(5)
 except OSError: pass
-DISPLAY=int(os.environ.get('LOGIC_TEST_DISPLAY','160'))
+DISPLAY=int(os.environ.get('REAPERTINO_TEST_DISPLAY','160'))
 SCR_DIR='Scripts/'+B.FOLDER
 XK={'semicolon':'semicolon','equal':'equal','comma':'comma','minus':'minus','period':'period','slash':'slash','backquote':'grave','bracketleft':'bracketleft','backslash':'backslash','bracketright':'bracketright','quote':'apostrophe',
  'left':'Left','right':'Right','up':'Up','down':'Down','home':'Home','end':'End','pageup':'Prior','pagedown':'Next','insert':'Insert','delete':'Delete','backspace':'BackSpace','enter':'Return','tab':'Tab','space':'space','escape':'Escape',

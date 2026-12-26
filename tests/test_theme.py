@@ -14,7 +14,7 @@ def ini(z): return dict(l.split('=',1) for l in z.read(next(n for n in z.namelis
 def images(z): return {n.split('/',1)[1]:pixels(z.read(n)) for n in z.namelist() if n.endswith('.png')}
 def empty(b): return Image.open(io.BytesIO(b)).convert('RGBA').getextrema()[3][1]==0
 kit.SCALES=(1,);c=kit.Ctx('dark13');build(c);REST={k[:-4] for k in c.files}
-own={v:zipfile.ZipFile(f'{ROOT}/dist/ColorThemes/{v}.ReaperThemeZip') for v in('LogicClassic','LogicDark13')}
+own={v:zipfile.ZipFile(f'{ROOT}/dist/ColorThemes/{v}.ReaperThemeZip') for v in('ReaPertinoClassic','ReaPertinoDark13')}
 for v,z in own.items():
     t=z.read(v+'.ReaperTheme').decode();T(v+': sections and name',t.startswith('[color theme]\n') and '\n[REAPER]\n' in t and f'ui_img={v}\n' in t);T(v+': the folder has a layout',v+'/rtconfig.txt' in z.namelist())
 if os.path.exists(D7):

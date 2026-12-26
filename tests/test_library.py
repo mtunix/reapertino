@@ -7,7 +7,7 @@ The plug-ins get a private HOME with made-up or copied sounds, nothing of yours 
 from common import *
 from common import panel_double as double
 import base64,json,math,re,shutil,struct,wave
-MOD=ROOT+'/scripts/logic_sounds.lua';REAL=os.path.expanduser('~')
+MOD=ROOT+'/scripts/reapertino_sounds.lua';REAL=os.path.expanduser('~')
 def write(p,s): os.makedirs(os.path.dirname(p),exist_ok=True);open(p,'wb').write(s if isinstance(s,bytes) else s.encode())
 def fxp(name): x=f'<?xml version="1.0" encoding="UTF-8" ?><patch revision="22"><meta name="{name}" category="X" comment="" author="me" /></patch>'.encode();b=b'sub3'+struct.pack('<8I',len(x),*[0]*7)+x;return b'CcnK'+struct.pack('>I',len(b)+52)+b'FPCh'+struct.pack('>I',1)+b'cjs3'+struct.pack('>II',1,0)+b'\0'*28+struct.pack('>I',len(b))+b
 def syx(names): b=b''.join(b'\0'*118+n.encode('latin1').ljust(10)[:10] for n in names);return b'\xF0\x43\0\x09\x20\0'+b+bytes([-sum(b)&127])+b'\xF7'
@@ -39,18 +39,18 @@ def test_files(T):
         T.check('a kind contains its parts',L('local e for _,q in ipairs(SND.list) do if q.name=="Warm" then e=q end end return tostring(SND.inside("syn",e))..tostring(SND.inside("syn_pad",e))..tostring(SND.inside("piano",e))')=='truetruefalse')
         T.check('kinds for tracks',L('return SND.for_symbol("bass")[1]..SND.for_symbol("violin")[1]..SND.for_symbol("synth")[1]..#SND.for_symbol("mic")')=='bassstringssyn0')
         L('for _,e in ipairs(SND.list) do if e.name=="Warm" or e.path:find("os.exit",1,true) then SND.set_favorite(e.id,true) end end');L('SND=dofile("'+MOD+'")');T.check('favorites are kept',L('local n=0 for _ in pairs(SND.favorites()) do n=n+1 end return n')=='2')
-        fv=r.dir+'/Data/LogicLibrary/favorites.txt';a=open(fv).read();os.chmod(fv,0);q=L('SND=dofile("'+MOD+'") return tostring(SND.set_favorite("x|new",true))');os.chmod(fv,0o644);T.check('favorites that cannot be read are not written over',q=='false' and open(fv).read()==a,q);L('SND=dofile("'+MOD+'")')
+        fv=r.dir+'/Data/ReaPertino/favorites.txt';a=open(fv).read();os.chmod(fv,0);q=L('SND=dofile("'+MOD+'") return tostring(SND.set_favorite("x|new",true))');os.chmod(fv,0o644);T.check('favorites that cannot be read are not written over',q=='false' and open(fv).read()==a,q);L('SND=dofile("'+MOD+'")')
         q=L('local o=SND.tell_apart{{id="a",name="Bass 1",kind="surge",by="Ann",path="/x/One/Bass 1.fxp"},{id="b",name="Bass 1",kind="surge",by="Bob",path="/x/Two/Bass 1.fxp"},{id="c",name="Solo",kind="surge",by="Ann",path="/x/One/Solo.fxp"},{id="d",name="Pad",kind="surge",by="Ann",path="/x/One/Pad.fxp"},{id="e",name="Pad",kind="surge",by="Ann",path="/x/Two/Pad.fxp"},{id="f",name="Key",kind="surge",by="Ann",path="/x/One/Key.fxp"},{id="g",name="Key",kind="dexed",by="Ann",path="/x/One/Key.syx"}} return table.concat({tostring(o.a),tostring(o.b),tostring(o.c),tostring(o.d),tostring(o.e),tostring(o.f)},"|")');T.check('what tells sounds of the same name apart',q=='Ann|Bob|nil|One|Two|nil',q)
         L('SND.scan(true) while SND.version==0 do SND.step(.01) end');T.check('the kept list is the same',names()==l,(len(names()),len(l)));L('while SND.step(.05) do end');v=L('return SND.version');T.check('nothing new: no new list',v=='1',v)
         write(h+'/own folder/Glass Bell.fxp',fxp('Glass Bell'));write(h+'/own folder/no patch.fxp',b'CcnK'+b'0'*80);L(f'SND.set_folders{{"{h}/own folder","{h}/missing"}}');L(SCAN);l=names();T.check('own folder',one('Glass Bell')==['surge:mallet:Glass Bell:own folder'] and not one('no patch'),one('Glass Bell'))
         shutil.rmtree(h+'/own folder');L(SCAN);l=names();T.check('gone after the next search',not one('Glass Bell'))
         L('FAKE=false r.InsertTrackAtIndex(0,true)');q=L('local e for _,x in ipairs(SND.list) do if x.name=="Warm" then e=x end end SND=dofile("'+MOD+'") local ok,why=SND.load(r.GetTrack(0,0),e) return tostring(ok).." "..why.." "..r.TrackFX_GetCount(r.GetTrack(0,0))');T.check('message without the plug-in',q=='false Surge XT is not installed (as VST3). 0',q)
         q=L(SCAN);T.check('no plug-in, no sounds',names()==[''],names()[:3]);T.check('nothing was written beside the sounds',sorted(os.listdir(sg))==['patches_3rdparty','patches_factory'])
-        open(r.dir+'/Data/LogicLibrary/sounds.txt','wb').write(b'LogicLibrary 1\nsurge\tpiano\tbad \xff\xfe\tme \xff\t\t\t/x.fxp\n\xff\nsurge\t\n')
+        open(r.dir+'/Data/ReaPertino/sounds.txt','wb').write(b'ReaPertinoSounds 1\nsurge\tpiano\tbad \xff\xfe\tme \xff\t\t\t/x.fxp\n\xff\nsurge\t\n')
         q=L('FAKE=true SND=dofile("'+MOD+'") SND.scan(true) while SND.version==0 do SND.step(0) end local n=0 for _,e in ipairs(SND.list) do if e.kind=="surge" then n=n+1 if not utf8.len(e.name..e.by) then n=99 end end end return n');T.check('a damaged list of the last time',q=='1',q)
         with open(h+'/huge.fxp','wb') as f: f.write(fxp('x'));f.truncate(1<<30)
         write(h+'/noise.fxp',fxp('x')[:64]+bytes(range(256))*9);q=L(f'local o={{}} for _,n in ipairs{{"huge","noise"}} do o[#o+1]=tostring((SND.KINDS.surge.read{{path="{h}/"..n..".fxp"}})) end return table.concat(o," ")');T.check('huge and damaged patches are refused',q=='nil nil',q)
-STATE='''local t=r.GetSelectedTrack(0,0) if not t then return "none" end local o={} for i=0,r.TrackFX_GetCount(t)-1 do local _,n=r.TrackFX_GetFXName(t,i,"") o[#o+1]=n:match(": ([%w ]+)"):gsub(" $","") end local _,s=r.GetSetMediaTrackInfo_String(t,"P_EXT:logic_sound","",false) return table.concat(o,",").."|"..(s:match("^[^\\n]*\\n([^\\n]*)") or "")'''
+STATE='''local t=r.GetSelectedTrack(0,0) if not t then return "none" end local o={} for i=0,r.TrackFX_GetCount(t)-1 do local _,n=r.TrackFX_GetFXName(t,i,"") o[#o+1]=n:match(": ([%w ]+)"):gsub(" $","") end local _,s=r.GetSetMediaTrackInfo_String(t,"P_EXT:reapertino_sound","",false) return table.concat(o,",").."|"..(s:match("^[^\\n]*\\n([^\\n]*)") or "")'''
 def presets(r):
     d=struct.pack('<10f',*[.3]*10)
     def ini(names): return '[General]\r\nNbPresets=%d\r\n'%len(names)+''.join('[Preset%d]\r\nData=%s\r\nLen=%d\r\nName=%s\r\n'%(i,(d+bytes([sum(d)&255])).hex().upper(),len(d),n) for i,n in enumerate(names))
@@ -62,15 +62,15 @@ def test_lab(T):
     r.start();r.close_about();r.scene();time.sleep(1);k=Keys(r.d,r)
     try:
         L=lambda c:r.lua('local r=reaper '+c);st=lambda:L(STATE);undo=lambda:L('return tostring(r.Undo_CanUndo2(0))')
-        on=lambda:int(L('return r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_LIBRARY"))'))==1
+        on=lambda:int(L('return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"))'))==1
         def say(t):
             for c in t: k.press(c if c!=' ' else 'space',.02,seen=False)
             k.seen()
-        if not on(): L('r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_LIBRARY"),0)');wait(on);time.sleep(2)
+        if not on(): L('r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"),0)');wait(on);time.sleep(2)
         T.until('the panel opens',lambda:on())
         SEARCH=(1800,150);INST=(1713,183);FX=(1826,183);CLEAR=(1868,150);ROW1=209      # the buttons of the two views, while the other one is shown
         L('r.InsertTrackAtIndex(0,true) r.GetSetMediaTrackInfo_String(r.GetTrack(0,0),"P_NAME","Zed",true) r.SetOnlyTrackSelected(r.GetTrack(0,0))');time.sleep(.8)
-        k.click(*SEARCH);say('test reasynth');time.sleep(.4);k.press('down');time.sleep(.9);T.until('typed, arrow: first result',lambda:st()=='ReaSynth|Test Bass' and undo()=='Logic: Sound Test Bass',lambda:(st(),undo()))
+        k.click(*SEARCH);say('test reasynth');time.sleep(.4);k.press('down');time.sleep(.9);T.until('typed, arrow: first result',lambda:st()=='ReaSynth|Test Bass' and undo()=='ReaPertino: Sound Test Bass',lambda:(st(),undo()))
         k.press('down');k.press('down');time.sleep(.9);T.until('quick arrows: only the last one',lambda:st()=='ReaSynth|Test Pad',lambda:st());L('r.Undo_DoUndo2(0)');time.sleep(1.2);T.until('one undo step',lambda:st()=='ReaSynth|Test Bass',lambda:st())
         k.press('escape');time.sleep(.5);k.click(*SEARCH);say('test reasynth');k.press('enter');time.sleep(.8);T.until('Enter leaves the field',lambda:st()=='ReaSynth|Test Bass',lambda:st())
         L('r.TrackFX_AddByName(r.GetTrack(0,0),"ReaEQ",false,-1)');k.press('down');time.sleep(.9);T.until('arrow in the list, effects stay',lambda:st()=='ReaSynth,ReaEQ|Test Lead',lambda:st())
@@ -79,7 +79,7 @@ def test_lab(T):
         k.press('escape');time.sleep(.3);k.click(*SEARCH);say('reasamplo');k.press('enter');time.sleep(1);T.until('other instrument, same place',lambda:st()=='ReaSamplOmatic5000,ReaEQ|ReaSamplOmatic5000',lambda:st());k.press('cmd+z');time.sleep(1);T.until('Ctrl+Z reaches REAPER',lambda:st()=='ReaSynth,ReaEQ|Test Lead',lambda:st())
         k.press('escape');L('r.SetTrackSelected(r.GetTrack(0,0),false) r.SetTrackSelected(r.GetMasterTrack(0),true)');time.sleep(.8);n=L('return r.TrackFX_GetCount(r.GetMasterTrack(0))');k.click(*SEARCH);say('test lead');k.press('enter');time.sleep(.8);T.check('nothing on the output',L('return r.TrackFX_GetCount(r.GetMasterTrack(0))')==n)
         k.press('escape');k.press('escape');L('r.SetTrackSelected(r.GetMasterTrack(0),false) r.SetOnlyTrackSelected(r.GetTrack(0,0))');time.sleep(.8)
-        k.click(*FX);time.sleep(.4);k.click(*SEARCH);say('reacomp');k.press('enter');time.sleep(1);T.until('effect by Enter',lambda:st().startswith('ReaSynth,ReaEQ,ReaComp|') and undo()=='Logic: Insert ReaComp',lambda:(st(),undo()))
+        k.click(*FX);time.sleep(.4);k.click(*SEARCH);say('reacomp');k.press('enter');time.sleep(1);T.until('effect by Enter',lambda:st().startswith('ReaSynth,ReaEQ,ReaComp|') and undo()=='ReaPertino: Insert ReaComp',lambda:(st(),undo()))
         T.until('its window opens',lambda:L('return tostring(r.TrackFX_GetFloatingWindow(r.GetTrack(0,0),2)~=nil)')=='true');L('r.TrackFX_Show(r.GetTrack(0,0),2,2)');time.sleep(.3)
         # signs and Delete while a list has the keyboard: "." was sent as Delete and removed regions
         new=lambda items='':(L('r.InsertTrackAtIndex(0,true) local t=r.GetTrack(0,0) r.SetOnlyTrackSelected(t) '+items+' r.Undo_OnStateChangeEx2(0,"base",-1,-1)'),time.sleep(.7));n=lambda:L('local t=r.GetTrack(0,0) return r.CountTracks(0).." "..r.CountTrackMediaItems(t).." "..r.TrackFX_GetCount(t)')
@@ -108,14 +108,14 @@ def test_lab(T):
         hit(one);time.sleep(.8);q=L('return r.GetPlayState().." "..(r.GetMediaTrackInfo_Value(r.GetTrack(0,0),"I_RECINPUT")//1)');L('r.Main_OnCommand(40668,0) r.SetMediaTrackInfo_Value(r.GetTrack(0,0),"I_RECARM",0)');T.check('an audio recording goes on',q=='5 0.0',q);time.sleep(.4)
         q=L('r.InsertTrackAtIndex(0,true) local t=r.GetTrack(0,0) r.TrackFX_AddByName(t,"ReaSynth",false,-1) r.TrackFX_SetOffline(t,0,true) local ok=SND.load(t,SND.find(ID)) return tostring(ok).." "..r.TrackFX_GetCount(t).." "..tostring(r.TrackFX_GetOffline(t,0))');T.check('an instrument that is offline is replaced',q=='true 1 false',q)
         T.check('search without accents',L('return tostring(SND.fold("\\xC3\\x9Cber CAFE\\xCC\\x81")=="uber cafe" and #SND.search({{name="\\xC3\\x9Cber",low=SND.fold("\\xC3\\x9Cber")}},"\\xC3\\xBCBER")==1)')=='true')
-        L('r.GetSetMediaTrackInfo_String(r.GetTrack(0,0),"P_NAME","Fl\\xF6te "..("w"):rep(99),true) r.SetOnlyTrackSelected(r.GetTrack(0,0)) dofile("'+ROOT+'/scripts/logic_plugins.lua").save(r.GetTrack(0,0),"Kept Setting")');time.sleep(.8);T.check('old names, a setting saved elsewhere',on() and 'ReaScript' not in r.windows())
+        L('r.GetSetMediaTrackInfo_String(r.GetTrack(0,0),"P_NAME","Fl\\xF6te "..("w"):rep(99),true) r.SetOnlyTrackSelected(r.GetTrack(0,0)) dofile("'+ROOT+'/scripts/reapertino_plugins.lua").save(r.GetTrack(0,0),"Kept Setting")');time.sleep(.8);T.check('old names, a setting saved elsewhere',on() and 'ReaScript' not in r.windows())
         k.click(*CLEAR);k.click(*SEARCH);say('kept setting');new();hit(one);time.sleep(.9);T.until('it can be loaded, with MIDI input',lambda:n().endswith(' 0 1') and L('return r.GetMediaTrackInfo_Value(r.GetTrack(0,0),"I_RECINPUT")//1')==str(4096|63<<5)+'.0',lambda:n())
         k.click(*SEARCH);say(' x"]]%');time.sleep(.4);T.check('odd text in the search',on() and 'ReaScript' not in r.windows());L('r.DeleteTrack(r.GetTrack(0,0))');time.sleep(.5);L('r.Main_OnCommand(40859,0)');time.sleep(.8);L('r.Main_OnCommand(40861,0)');time.sleep(.5);T.check('track deleted, other project tab',on() and 'ReaScript' not in r.windows(),r.windows())
         # a new track of our own command: armed by its selection, all MIDI inputs
-        L('r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_NEW_INST"),0)');time.sleep(1.5);SEARCH=(1800,166);k.click(1713,199);k.press('escape');k.press('escape');k.click(*SEARCH);say('test pad');k.press('enter');time.sleep(1);q=lambda:L('local t=r.GetSelectedTrack(0,0) return r.GetMediaTrackInfo_Value(t,"I_RECARM").." "..r.GetMediaTrackInfo_Value(t,"B_AUTO_RECARM").." "..r.GetMediaTrackInfo_Value(t,"I_RECINPUT").." "..r.GetMediaTrackInfo_Value(t,"I_RECMON")');T.until('a sound on a new instrument track, it stays armed',lambda:st()=='ReaSynth|Test Pad' and q().replace('.0','')=='1 1 6112 1',lambda:(st(),q()))
+        L('r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_NEW_INST"),0)');time.sleep(1.5);SEARCH=(1800,166);k.click(1713,199);k.press('escape');k.press('escape');k.click(*SEARCH);say('test pad');k.press('enter');time.sleep(1);q=lambda:L('local t=r.GetSelectedTrack(0,0) return r.GetMediaTrackInfo_Value(t,"I_RECARM").." "..r.GetMediaTrackInfo_Value(t,"B_AUTO_RECARM").." "..r.GetMediaTrackInfo_Value(t,"I_RECINPUT").." "..r.GetMediaTrackInfo_Value(t,"I_RECMON")');T.until('a sound on a new instrument track, it stays armed',lambda:st()=='ReaSynth|Test Pad' and q().replace('.0','')=='1 1 6112 1',lambda:(st(),q()))
         # no insert on a frozen track
         L('local t=r.GetSelectedTrack(0,0) r.CreateNewMIDIItemInProj(t,0,1) r.Main_OnCommand(41223,0)');time.sleep(1);a=undo();k.click(1826,199);time.sleep(.4);k.click(*SEARCH);say('reacomp');k.press('enter');time.sleep(.8);q=L('return r.TrackFX_GetCount(r.GetSelectedTrack(0,0))');T.check('frozen: no effect either',q=='0' and undo()==a,(q,a,undo()))
-        L('r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_LIBRARY"),0)');time.sleep(.8);T.until('the panel closes',lambda:not on())
+        L('r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"),0)');time.sleep(.8);T.until('the panel closes',lambda:not on())
     finally: r.stop()
 def test_look(T):
     from PIL import Image
@@ -145,7 +145,7 @@ def test_look(T):
     state=lambda:L(STATE);tracks=lambda:int(float(L('return r.CountTracks(0)')))
     try:
         L('r.InsertTrackAtIndex(0,true) r.GetSetMediaTrackInfo_String(r.GetTrack(0,0),"P_NAME","Zed",true) r.SetOnlyTrackSelected(r.GetTrack(0,0)) r.Undo_OnStateChangeEx2(0,"base",-1,-1)');time.sleep(.5)
-        if L('return r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_LIBRARY"))')!='1': L('r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_LIBRARY"),0)');time.sleep(2)
+        if L('return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"))')!='1': L('r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"),0)');time.sleep(2)
         k.move(1500,300);time.sleep(.8);im=pic()
         if not dark:
             HEAD,LIST,FOOT,BTN,WAY=(49,49,49),(61,61,61),(71,71,71),(89,89,89),(44,92,150);T.check('colours of Logic 11: head, list, foot',near(im.getpixel((1640,115)),HEAD) and near(im.getpixel((1800,700)),LIST) and near(im.getpixel((1760,1070)),FOOT),[im.getpixel(p) for p in((1640,115),(1800,700),(1760,1070))])
@@ -170,14 +170,14 @@ def test_look(T):
         k.click(1800,150);say('test');im=pic();rows=[im.getpixel((1905,y)) for y in(203,222,241,260)];T.check('one list: stripes of 19',near(rows[0],(25,25,25)) and near(rows[1],(20,20,20)) and near(rows[2],(25,25,25)),rows)
         t0=tall(im,(50,50,50),1636,209,4);T.check('signs before the names, in the middle of the row',abs((t0[0]+t0[1])/2-208)<=1,t0)
         k.click(1898,150);im=pic();T.check('window of the filters',near(im.getpixel((1700,168)),(48,48,49),3),im.getpixel((1700,168)));g=[(x,y) for y in range(170,500) for x in(1650,) if near(im.getpixel((x,y)),(37,37,38),2)]
-        k.click(1750,560);time.sleep(.5);im=pic();T.check('a click beside it closes only this window',not near(im.getpixel((1700,168)),(48,48,49),3) and L('return r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_LIBRARY"))')=='1',L('return r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_LIBRARY"))'));k.click(1898,150)
+        k.click(1750,560);time.sleep(.5);im=pic();T.check('a click beside it closes only this window',not near(im.getpixel((1700,168)),(48,48,49),3) and L('return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"))')=='1',L('return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"))'));k.click(1898,150)
         k.press('escape');im=pic();T.check('Escape closes it, the text stays',not near(im.getpixel((1700,168)),(48,48,49),3) and near(im.getpixel((1905,203)),(25,25,25)),im.getpixel((1700,168)))
         # Replace Mode
         n0=tracks();k.press('escape');k.press('escape');k.click(1898,117);im=pic();T.check('Replace Mode off: grey',len(runs(im,BLUE,110))==1,runs(im,BLUE,110))
         k.click(1800,150);say('test pad');k.click(1700,209);time.sleep(.8);T.check('a click loads nothing then',state()=='|',state());double(k,1700,209);time.sleep(1.2);T.check('a double click makes a new track',tracks()==n0+1 and state()=='ReaSynth|Test Pad',(n0,tracks(),state()))
         k.press('cmd+z');time.sleep(.8);T.until('one undo step',lambda:tracks()==n0,lambda:(tracks(),L('return tostring(r.Undo_CanUndo2(0))')));L('r.SetOnlyTrackSelected(r.GetTrack(0,0))');time.sleep(.7);k.click(1898,117);im=pic();T.check('on again',len(runs(im,BLUE,110))==2);k.click(1700,209);time.sleep(1);T.check('and a click loads',state()=='ReaSynth|Test Pad',state())
         # a favourite by its heart, and as a filter
-        k.click(1884,209);time.sleep(.5);fv=r.dir+'/Data/LogicLibrary/favorites.txt';T.check('the heart makes a favourite',os.path.exists(fv) and 'Test Pad' in open(fv).read());k.press('escape');k.press('escape');k.click(1898,150);time.sleep(.4);k.click(1670,209);k.press('escape');im=pic();c=runs(im,(76,92,214),208);T.check('filter: a sign above the list',len(c)>=1 and near(im.getpixel((1905,235)),(25,25,25)),(c,im.getpixel((1905,235))))
+        k.click(1884,209);time.sleep(.5);fv=r.dir+'/Data/ReaPertino/favorites.txt';T.check('the heart makes a favourite',os.path.exists(fv) and 'Test Pad' in open(fv).read());k.press('escape');k.press('escape');k.click(1898,150);time.sleep(.4);k.click(1670,209);k.press('escape');im=pic();c=runs(im,(76,92,214),208);T.check('filter: a sign above the list',len(c)>=1 and near(im.getpixel((1905,235)),(25,25,25)),(c,im.getpixel((1905,235))))
         k.click(1903,215);im=pic();T.check('the cross takes all filters away',near(im.getpixel((1700,900)),LIST),im.getpixel((1700,900)))
         # Revert and Save beside the name of the track
         preset=lambda:L('local _,p=r.TrackFX_GetPreset(r.GetTrack(0,0),0,"") return p')

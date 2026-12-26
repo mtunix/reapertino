@@ -3,13 +3,13 @@
 markers), tempo (tempo and signature changes against REAPER's own dialog, random edits, both time bases), dialog (random songs against the dialog, everything behind the change), panel (mouse and keys), hands (the panel while other things happen), follow (arrange window, piano roll, takes, projects, playback), big (ten thousand events, what an idle panel costs), look [classic], ink [dark13|classic] [1|1.5|2] (figures measured in pictures)"""
 from common import *
 import json,random,re,struct
-MOD=ROOT+'/scripts/logic_list_data.lua'
+MOD=ROOT+'/scripts/reapertino_list_data.lua'
 def engine(**k): return lab(sws=True,ini={'undomaxmem':100,'midioctoffs':0},**k)
 CODE='''r=reaper E=dofile("%s")
 function EMPTY(itl,tel) local f=os.getenv("RP_OUT").."/empty.rpp" local h=io.open(f,"w") h:write('<REAPER_PROJECT 0.1 "7.86" 0\\n  TEMPO 120 4 4\\n>\\n') h:close() r.Main_openProject("noprompt:"..f) r.SNM_SetIntConfigVar("itemtimelock",itl or 1) r.SNM_SetIntConfigVar("tempoenvtimelock",tel or 1) end
 function hex(s) return (s:gsub("%%x%%x",function(x) return string.char(tonumber(x,16)) end)) end
 function tohex(s) return (s:gsub(".",function(c) return ("%%02x"):format(c:byte()) end)) end
-function STEP(name,f) r.Undo_BeginBlock2(0) local a,b=f() r.Undo_EndBlock2(0,a==false and "" or "Logic: "..name,a==false and 0 or -1) return a,b end
+function STEP(name,f) r.Undo_BeginBlock2(0) local a,b=f() r.Undo_EndBlock2(0,a==false and "" or "ReaPertino: "..name,a==false and 0 or -1) return a,b end
 '''%MOD
 def stream(ev):
     """[(tick, flag, bytes)] -> what MIDI_SetAllEvts takes"""
@@ -129,7 +129,7 @@ def test_events(T):
             if (got=='true')!=want or after!=s.text(): bad+=1;T.check(f'random edit {trial} {what} {d} {how}',False,(got,want,[x for x in after if x not in s.text()][:4],[x for x in s.text() if x not in after][:4]))
             if want:
                 und=r.lua('local n=r.Undo_CanUndo2(0) r.Undo_DoUndo2(0) TK=r.GetActiveTake(r.GetMediaItem(0,0)) return n')
-                if und!='Logic: x' or raw(r)!=base: bad+=1;T.check(f'undo of {trial}',False,und)
+                if und!='ReaPertino: x' or raw(r)!=base: bad+=1;T.check(f'undo of {trial}',False,und)
             elif raw(r)!=base: bad+=1;T.check('no change, no bytes',False,trial)
             if bad>5: break
         T.check(f'{done} random edits as calculated, undo exact, {len(kinds)} kinds',bad==0 and done>100,(bad,done))
@@ -179,7 +179,7 @@ def test_events(T):
         r.lua('TAKE()');put(r,[(0,0,b'\x90\x3c\x50'),(240,0,b'\x80\x3c\0'),(END,0,b'\xb0\x7b\0')]);r.lua('r.SelectAllMediaItems(0,true) r.SetOnlyTrackSelected(r.GetTrack(0,0)) r.SetEditCurPos2(0,4,false,false) r.Main_OnCommand(40698,0) r.Main_OnCommand(41072,0)')
         q=r.lua('local a=E.read(TK) E.commit(a,E.plan(a,a.rows,"num",3)) return r.CountMediaItems(0).." "..READ(r.GetActiveTake(r.GetMediaItem(0,0))).."|"..READ(r.GetActiveTake(r.GetMediaItem(0,1)))');T.check('pooled regions change together',q=='2 n 0 240 0 63 80 0|n 0 240 0 63 80 0',q)
         # an edit counts for quantized regions like one in the piano roll: Off brings back what was not touched, the edited note keeps its edit
-        q=r.lua('''TAKE() Q=dofile("%s/scripts/logic_region_quantize.lua") r.MIDI_InsertNote(TK,false,false,10,200,0,60,80,true) r.MIDI_InsertNote(TK,false,false,490,700,0,62,80,true) r.MIDI_Sort(TK) Q.set(TK,{grid=.25}) local a=E.read(TK) E.commit(a,E.plan(a,{a.rows[2]},"t",240)) Q.set(TK,{grid=0}) return READ(TK)'''%ROOT);T.check('quantized region: Off after an edit',q.split('\n')==['n 10 200 0 60 80 0','n 720 930 0 62 80 0'],q)
+        q=r.lua('''TAKE() Q=dofile("%s/scripts/reapertino_region_quantize.lua") r.MIDI_InsertNote(TK,false,false,10,200,0,60,80,true) r.MIDI_InsertNote(TK,false,false,490,700,0,62,80,true) r.MIDI_Sort(TK) Q.set(TK,{grid=.25}) local a=E.read(TK) E.commit(a,E.plan(a,{a.rows[2]},"t",240)) Q.set(TK,{grid=0}) return READ(TK)'''%ROOT);T.check('quantized region: Off after an edit',q.split('\n')==['n 10 200 0 60 80 0','n 720 930 0 62 80 0'],q)
 # a project with everything that can move: tempo changes, 7/8, a ramp, notes, regions with each time base, volume points, markers, a cycle. SNAP: all places of it
 SONG=r"""function SONG(itl,tel) EMPTY(itl,tel) local S=r.SetTempoTimeSigMarker
   S(0,-1,0,-1,-1,120,4,4,false) S(0,-1,8,-1,-1,140,0,0,false) S(0,-1,-1,6,0,140,7,8,false) S(0,-1,-1,10,0,100,4,4,true) S(0,-1,-1,14,0,130,0,0,false) S(0,-1,-1,17,0,130,3,4,false) r.GetSetTempoTimeSigMarkerFlag(0,5,3,true) r.UpdateTimeline()
@@ -217,7 +217,7 @@ def test_meanwhile(T):
             had=r.lua(f'NEW=E.plan(O,P,"{what}",{d},{json.dumps(how) if how else "nil"}) return tostring(NEW~=nil)')=='true';want=had and not gone and now.edit(sel,what,d,how);now.follow()
             got=r.lua('if not NEW then return "false" end local a,b=STEP("x",function() local a,b=E.commit(O,NEW) return a and true or false,b end) return tostring(a)..tostring(b)');after=sorted(plain(r.lua('return READ(TK)')))
             good=after==now.text() and got.startswith('true')==want and (want or raw(r)==base) and (not (had and gone) or 'elsewhere' in got)
-            if want: und=r.lua('local n=r.Undo_CanUndo2(0) r.Undo_DoUndo2(0) TK=r.GetActiveTake(r.GetMediaItem(0,0)) return n');good=good and und=='Logic: x' and raw(r)==base;done+=1;kinds.add(other)
+            if want: und=r.lua('local n=r.Undo_CanUndo2(0) r.Undo_DoUndo2(0) TK=r.GetActiveTake(r.GetMediaItem(0,0)) return n');good=good and und=='ReaPertino: x' and raw(r)==base;done+=1;kinds.add(other)
             left+=had and gone
             if not good: bad+=1;T.check(f'{trial}: {what} {d} {how}, meanwhile {other}',False,(got,want,gone,[x for x in after if x not in now.text()][:3],[x for x in now.text() if x not in after][:3]))
             if bad>5: break
@@ -335,7 +335,7 @@ def test_tempo(T):
         q=L('local x,y=E.delete_tempos(T_{3}) return tostring(x)..tostring(y)');T.check('... its tempo cannot go',q.startswith('falseThe time signature at'),q);q=L('E.delete_signatures(S_{2}) return HEARD(0,48)');T.check('... the signature can',near(q,h),q[-60:])
         q=L('local a={E.new_tempo(20)} local b={E.new_tempo(20)} local c={E.move_tempos(T_{1},4)} local d={E.move_tempos(T_{2},4)} local e={E.delete_signatures(S_{1})} local f={E.move_signatures(S_{1},1)} r.Main_OnCommand(40592,0) r.Main_OnCommand(40569,0) local g={E.set_tempo(T_{1},5)} r.Main_OnCommand(40570,0) local o={} for i,x in ipairs{a,b,c,d,e,f,g} do o[i]=tostring(x[1])..tostring(x[2]):sub(1,12) end return table.concat(o,"|")');T.check('refused with a word',q.split('|')[1:]==['falseThere is alr','falseThe first te','falseThere is alr','falseThe first ti','falseThe first ti','falseTempo and ti'] and q.startswith('truetable'),q)
         q=L('EMPTY(1,1) local a={STEP("a",function() return E.set_tempo(T_{1},-20.5) end)} local o={r.Master_GetTempo(),r.CountTempoTimeSigMarkers(0)} STEP("b",function() return E.set_signature(S_{1},7,8) end) o[3]=r.Master_GetTempo() o[4]=LIST():gsub("\\n","|") r.Undo_DoUndo2(0) r.Undo_DoUndo2(0) o[5]=r.Master_GetTempo() o[6]=LIST():gsub("\\n","|") return table.concat(o," ")');T.check('a project without tempo markers',q=='99.5 0 99.5 t 0 0.0000 99.5000 -|s 0 7/8 120.0 t 0 0.0000 120.0000 -|s 0 4/4',q)
-        q=L('local a=E.key() E.set_key(22) local b=E.KEYS[E.key()] local _,v=r.GetProjExtState(0,"LogicKeys","key") return a..b..v');T.check('the key of the control bar',q=='1A minor21',q)
+        q=L('local a=E.key() E.set_key(22) local b=E.KEYS[E.key()] local _,v=r.GetProjExtState(0,"ReaPertino","key") return a..b..v');T.check('the key of the control bar',q=='1A minor21',q)
         # random edits against a small model: {(bar, beat): tempo}, {bar: signature}; beats time base, no ramps
         rnd=random.Random(11);L('EMPTY(1,1) r.Undo_OnStateChangeEx2(0,"start",-1,-1)');tem={(0,0):120.0};sig={0:(4,4)};bad=0;n=0;kinds={}
         def shown(): return sorted([f't {m} {b:.4f} {v:.4f} -' for (m,b),v in tem.items()]+[f's {m} {a}/{d}' for m,(a,d) in sig.items()])
@@ -406,7 +406,7 @@ def test_tempo(T):
             if want and i%4==0:
                 a=L('return LIST()');u=L('local n=r.Undo_CanUndo2(0) r.Undo_DoUndo2(0) return n')
                 keep=tem,sig;tem,sig=old
-                if u!='Logic: x' or sorted(L('return LIST()').split('\n'))!=before: bad+=1;T.check(f'undo {i} {op}',False,u)
+                if u!='ReaPertino: x' or sorted(L('return LIST()').split('\n'))!=before: bad+=1;T.check(f'undo {i} {op}',False,u)
                 tem,sig=keep;L('r.Undo_DoRedo2(0)');T.check('redo',L('return LIST()')==a) if L('return LIST()')!=a else None
             if bad>5: break
         print('  ',kinds);T.check(f'{n} random changes of tempo and signature, {kinds}',bad==0 and n>120,(bad,n))
@@ -486,7 +486,7 @@ def panel_lab(variant='dark13',**k):
       r.AddProjectMarker2(0,false,4,0,"Verse",-1,0) r.AddProjectMarker2(0,false,8,0,"Chorus",-1,0) r.AddProjectMarker2(0,true,12,16,"End",-1,0) r.SetTempoTimeSigMarker(0,-1,-1,4,0,140,0,0,false) r.SelectAllMediaItems(0,false) r.SetEditCurPos(0,false,false) r.GetSet_ArrangeView2(0,true,0,0,0,20) r.UpdateTimeline() r.UpdateArrange()
       local f=os.getenv("RP_OUT").."/piece.rpp" r.Main_SaveProjectEx(0,f,0) r.Main_openProject("noprompt:"..f) IT=r.GetMediaItem(0,0) IT2=r.GetMediaItem(0,1) IT3=r.GetMediaItem(0,2) TK=r.GetActiveTake(IT) end
       function NOTES() IT=r.GetMediaItem(0,0) TK=r.GetActiveTake(IT) local o={} local _,n=r.MIDI_CountEvts(TK) for i=0,n-1 do local _,s,m,a,b,c,p,v=r.MIDI_GetNote(TK,i) o[#o+1]=("%d+%d c%d p%d v%d%s%s"):format(a,b-a,c+1,p,v,s and "*" or "",m and "m" or "") end return table.concat(o,", ") end
-      function PANEL(v) local id=r.NamedCommandLookup("_RSLOGIC_LISTS") if v~=nil and (r.GetToggleCommandState(id)==1)~=v then r.Main_OnCommand(id,0) end return r.GetToggleCommandState(id)==1 end""")
+      function PANEL(v) local id=r.NamedCommandLookup("_RSREAPERTINO_LISTS") if v~=nil and (r.GetToggleCommandState(id)==1)~=v then r.Main_OnCommand(id,0) end return r.GetToggleCommandState(id)==1 end""")
     r.lua('PIECE()')
     if r.lua('return tostring(PANEL())')!='true': r.lua('PANEL(true)')
     wait(lambda:r.lua('return tostring(PANEL())')=='true');time.sleep(1.2);return r
@@ -495,7 +495,7 @@ EV,LI=280,229
 X=dict(bar=1645,beat=1656,div=1667,tick=1692,status=1712,ch=1765,num=1792,val=1822,len=1890)
 def test_panel(T):
     r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))')
-    def page(p): L(f'r.SetExtState("LogicTheme","ListsPage","{p}",false)');wait(lambda:L('return r.GetExtState("LogicTheme","ListsPage")')=='');k.seen(4)
+    def page(p): L(f'r.SetExtState("ReaPertinoLive","ListsPage","{p}",false)');wait(lambda:L('return r.GetExtState("ReaPertinoLive","ListsPage")')=='');k.seen(4)
     def say(t):
         for c in t: k.press({' ':'space','.':'period','/':'slash','#':'shift+3'}.get(c,c),.02,seen=False)
         k.seen()
@@ -515,7 +515,7 @@ def test_panel(T):
         L('PIECE() r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(IT,true) r.UpdateArrange()');k.seen(12);k.click(1720,row(0));is_('a click selects the first note',picked,'60');k.click(1646,149);k.click(1720,row(2));is_('the arrow goes back to the regions',lambda:L('return tostring(r.IsMediaItemSelected(IT2))'),'true')
         L('r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(IT,true) r.UpdateArrange()');k.seen(12);k.click(1720,row(1));is_('a region selected in the arrange window opens itself',picked,'61')
         # dragging: one step, the others keep their distance, back is exact
-        k.drag(X['num'],row(1),X['num'],row(1)-10);is_('drag of a note number',notes,N0.replace('p61 v81','p66 v81*'));T.check('one undo step',undo()=='Logic: Event number',undo());k.press('cmd+z');is_('Ctrl+Z in the panel',lambda:notes().replace('*',''),N0);is_('... the selection too',picked,'61');T.check('... and nothing before it',undo()=='nil',undo())
+        k.drag(X['num'],row(1),X['num'],row(1)-10);is_('drag of a note number',notes,N0.replace('p61 v81','p66 v81*'));T.check('one undo step',undo()=='ReaPertino: Event number',undo());k.press('cmd+z');is_('Ctrl+Z in the panel',lambda:notes().replace('*',''),N0);is_('... the selection too',picked,'61');T.check('... and nothing before it',undo()=='nil',undo())
         k.click(1720,row(0));k.click(1720,row(1),('shift',));is_('Shift selects a range',picked,'60 61');k.click(1720,row(4),('cmd',));is_('Ctrl adds a line',picked,'60 61 63')
         k.click(1720,row(0));k.click(1720,row(1),('cmd',));k.drag(X['tick'],row(1),X['tick'],row(1)-7);is_('two places together, tick by tick',notes,'7+240 c1 p60 v80*, 487+240 c1 p61 v81*, 960+240 c1 p62 v82, 1440+240 c1 p63 v83');k.drag(X['tick'],row(1),X['tick'],row(1)+7);is_('... and back',notes,N0.replace('v80','v80*').replace('v81','v81*'))
         k.drag(X['val'],row(0),X['val'],row(0)+200);is_('they stop together at the limit',notes,N0.replace('v80','v1*').replace('v81','v2*'));k.press('cmd+z');k.click(1720,row(0));k.click(1720,row(1),('cmd',));k.drag(X['val'],row(0),X['val'],row(0)-10,('alt','shift'));is_('Alt+Shift: all the same',notes,N0.replace('v80','v85*').replace('v81','v85*'));k.press('cmd+z')
@@ -524,11 +524,11 @@ def test_panel(T):
         k.click(1720,row(0));u=undo();k.move(X['num'],row(0));time.sleep(.2);k.button(1,1);time.sleep(.2);[(k.move(X['num'],row(0)-i),time.sleep(.05)) for i in range(0,21,2)];k.seen();mid=notes();k.press('escape');k.button(1,0);k.seen(4);T.check('Escape in a drag: nothing has happened, no undo step',notes().replace('*','')==N0 and undo()==u,(notes(),undo()))
         # typing: from the left, Tab, Escape, nonsense
         panel_double(k,X['bar'],row(0));say('3 2');k.press('enter');is_('typed 3 2: bar 3, beat 2',lambda:notes().split(', ')[-1],'4800+240 c1 p60 v80*');k.press('cmd+z');is_('undo',lambda:notes().replace('*',''),N0);u0=undo()
-        panel_double(k,X['tick'],row(0));k.press('tab');say('5');k.press('tab');say('d#3');k.press('tab');say('99');k.press('tab');say('0 1');k.press('enter');is_('Tab: channel, note, velocity, length',lambda:notes().split(', ')[0],'0+960 c5 p63 v99*');T.check('one step for each',undo()=='Logic: Event length',undo());[k.press('cmd+z') for _ in range(4)];is_('undone',lambda:notes().replace('*','')+undo(),N0+u0)
+        panel_double(k,X['tick'],row(0));k.press('tab');say('5');k.press('tab');say('d#3');k.press('tab');say('99');k.press('tab');say('0 1');k.press('enter');is_('Tab: channel, note, velocity, length',lambda:notes().split(', ')[0],'0+960 c5 p63 v99*');T.check('one step for each',undo()=='ReaPertino: Event length',undo());[k.press('cmd+z') for _ in range(4)];is_('undone',lambda:notes().replace('*','')+undo(),N0+u0)
         panel_double(k,X['num'],row(0));say('hello');k.press('enter');k.press('escape');panel_double(k,X['num'],row(0));say('77');k.press('escape');T.check('nonsense and Escape change nothing',notes().replace('*','')==N0 and undo()==u0,(notes(),undo()))
         panel_double(k,X['bar'],row(0));k.press('enter');T.check('Enter without typing changes nothing',undo()==u0,undo())
         # keyboard
-        k.click(1720,row(0));k.press('down');k.press('down');k.press('down');is_('arrow keys walk through the list, over the controller too',picked,'62');k.press('shift+down');k.press('delete');is_('Delete',lambda:notes().replace('*',''),', '.join(N0.split(', ')[:2]));T.check('Delete: one step',undo()=='Logic: Delete events' and L('return r.CountMediaItems(0)')=='3',undo());k.press('cmd+z')
+        k.click(1720,row(0));k.press('down');k.press('down');k.press('down');is_('arrow keys walk through the list, over the controller too',picked,'62');k.press('shift+down');k.press('delete');is_('Delete',lambda:notes().replace('*',''),', '.join(N0.split(', ')[:2]));T.check('Delete: one step',undo()=='ReaPertino: Delete events' and L('return r.CountMediaItems(0)')=='3',undo());k.press('cmd+z')
         # the keyboard is in the list, so no key for deleting may reach the tracks and regions: nothing is selected here, or the panel has no use for the key
         for key in('cmd+backspace','ctrl+cmd+backspace','cmd+delete','shift+delete','shift+backspace'):
             L('r.SetOnlyTrackSelected(r.GetTrack(0,1)) r.SetMediaItemSelected(IT,true)');k.seen(4);n0,u0=notes(),undo();k.click(1720,row(0));k.press(key,seen=False);time.sleep(.5);T.check(f'{key} in the list deletes no track and no region',L('return r.CountTracks(0).." "..r.CountMediaItems(0)')=='2 3',L('return r.CountTracks(0).." "..r.CountMediaItems(0)').__str__()+' '+undo())
@@ -540,7 +540,7 @@ def test_panel(T):
         L('r.SetOnlyTrackSelected(r.GetTrack(0,1))');k.seen(4);k.click(1720,row(0));k.press('ctrl+r',seen=False);is_('Super+R arms the track',lambda:L('return r.GetMediaTrackInfo_Value(r.GetTrack(0,1),"I_RECARM").." "..r.CountMediaItems(0)'),'1.0 3');k.click(1720,row(0));k.press('ctrl+r',seen=False);is_('... and again',lambda:L('return r.GetMediaTrackInfo_Value(r.GetTrack(0,1),"I_RECARM")'),'0.0')
         k.click(1720,row(0));k.press('ctrl+x',seen=False);T.until('Super+X opens the window of Remove Silence',lambda:'Auto trim' in str(r.windows()),lambda:r.windows());r.xkey('focus:Auto trim','Escape');wait(lambda:'Auto trim' not in str(r.windows()));T.check('... and does not cut the notes',notes()==n0 and L('return r.CountMediaItems(0)')=='3',notes())
         k.press('space');T.until('Space plays',lambda:L('return r.GetPlayState()')=='1');k.press('space');T.until('... and stops',lambda:L('return r.GetPlayState()')=='0')
-        k.click(1720,row(0));k.press('cmd+c');L('r.SetEditCurPos(5,false,false)');k.press('cmd+v');is_('copy and paste at the playhead',lambda:notes().split(', ')[-1]+undo(),'5760+240 c1 p60 v80*Logic: Paste events');k.press('cmd+z')
+        k.click(1720,row(0));k.press('cmd+c');L('r.SetEditCurPos(5,false,false)');k.press('cmd+v');is_('copy and paste at the playhead',lambda:notes().split(', ')[-1]+undo(),'5760+240 c1 p60 v80*ReaPertino: Paste events');k.press('cmd+z')
         # create, filters, quantize
         L('r.SetEditCurPos(3.05,false,false)');k.seen(4);k.click(1646,232);is_('+ creates a note at the playhead and selects it',lambda:[x for x in notes().split(', ') if '*' in x],['2016+240 c1 p60 v80*']);k.click(1897,232);is_('Q puts it on the grid',lambda:[x for x in notes().split(', ') if '*' in x],['1920+240 c1 p60 v80*']);k.press('cmd+z');k.press('cmd+z')
         k.click(1665,180);k.press('cmd+a');k.press('delete');is_('a hidden kind is safe from Delete',lambda:notes()+' '+L('return select(3,r.MIDI_CountEvts(TK))'),N0+' 0');k.press('cmd+z');k.click(1665,180);L('r.SetEditCurPos(20,false,false)');k.seen(4);k.click(1646,232);T.check('outside of the region: no event',notes().replace('*','')==N0,notes())
@@ -563,13 +563,13 @@ def test_panel(T):
         k.move(1905,row(1,LI));time.sleep(.2);k.button(1,1);time.sleep(.1);k.button(1,0);time.sleep(.6);[k.press(c,seen=False) for c in('down','down','down')];k.press('enter',seen=False);time.sleep(.5);is_('the key of the project from the menu',lambda:L('return E.KEYS[E.key()]'),'D major')
         # another project tab, no project at all
         L('r.Main_OnCommand(41929,0)');k.seen(12);[page(p) for p in('event','marker','tempo','signature','event')];k.click(1646,232);T.check('an empty project',L('return tostring(PANEL()).." "..r.IsProjectDirty(0)')=='true 0');L('r.Main_OnCommand(40860,0)');k.seen(6)
-        L('PIECE()');page('tempo');L('PANEL(false)');wait(lambda:L('return tostring(PANEL())')=='false');time.sleep(1.2);L('PANEL(true)');wait(lambda:L('return tostring(PANEL())')=='true');time.sleep(1);T.check('the last tab is remembered',L('return r.GetExtState("LogicKeys","lists_page")')=='tempo');T.check('no error window',not any('Error' in str(w) or 'ReaScript' in str(w) for w in r.windows()),r.windows())
+        L('PIECE()');page('tempo');L('PANEL(false)');wait(lambda:L('return tostring(PANEL())')=='false');time.sleep(1.2);L('PANEL(true)');wait(lambda:L('return tostring(PANEL())')=='true');time.sleep(1);T.check('the last tab is remembered',L('return r.GetExtState("ReaPertino","lists_page")')=='tempo');T.check('no error window',not any('Error' in str(w) or 'ReaScript' in str(w) for w in r.windows()),r.windows())
     finally: r.stop()
 def test_hands(T):
     """the panel while other things happen: another take, the piano roll, a script, Undo in the middle of a drag, another project tab, typing that ends with a click elsewhere, odd texts"""
     r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))');redo=lambda:L('return tostring(r.Undo_CanRedo2(0))');row=lambda i,base=EV:base+20*i
     def is_(what,f,want,timeout=4): v=[None];T.until(what,lambda:(v.__setitem__(0,f()),v[0]==want)[1],lambda:v[0],timeout)
-    def page(p): L(f'r.SetExtState("LogicTheme","ListsPage","{p}",false)');wait(lambda:L('return r.GetExtState("LogicTheme","ListsPage")')=='');k.seen(4)
+    def page(p): L(f'r.SetExtState("ReaPertinoLive","ListsPage","{p}",false)');wait(lambda:L('return r.GetExtState("ReaPertinoLive","ListsPage")')=='');k.seen(4)
     def say(t):
         for c in t: k.press({' ':'space','.':'period','/':'slash'}.get(c,c),.02,seen=False)
         k.seen()
@@ -579,24 +579,24 @@ def test_hands(T):
     def roll(on):
         L('local e=r.MIDIEditor_GetActive() if e then r.MIDIEditor_OnCommand(e,2) end' if not on else 'r.Main_OnCommand(40153,0)');wait(lambda:(L('return tostring(r.MIDIEditor_GetActive()~=nil)')=='true')==on);time.sleep(1.2 if on else .5);k.seen(6)
     REG='local o={} for i=0,r.CountMediaItems(0)-1 do o[#o+1]=("%.4f"):format(r.GetMediaItemInfo_Value(r.GetMediaItem(0,i),"D_POSITION")) end return table.concat(o," ")'
-    N=['0+240 c1 p60 v80','480+240 c1 p61 v81','960+240 c1 p62 v82','1440+240 c1 p63 v83'];N0=', '.join(N);clean=lambda:notes().replace('*','');END_=(7680,0,b'\xb0\x7b\0');lib=lambda:L('return r.GetToggleCommandState(r.NamedCommandLookup("_RSLOGIC_LIBRARY"))')
+    N=['0+240 c1 p60 v80','480+240 c1 p61 v81','960+240 c1 p62 v82','1440+240 c1 p63 v83'];N0=', '.join(N);clean=lambda:notes().replace('*','');END_=(7680,0,b'\xb0\x7b\0');lib=lambda:L('return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"))')
     try:
         page('event')
         # a drag and somebody else
-        piece();k.click(1720,row(0));k.drag(X['val'],row(0),X['val'],row(0)-10);is_('a note is louder',clean,N0.replace('v80','v85'));hold(X['num'],row(0));T.check('while the mouse is down the project stays as it is',clean()==N0.replace('v80','v85') and undo()=='Logic: Event value',(notes(),undo()))
-        k.press('cmd+z');k.seen(4);k.button(1,0);k.seen(5);T.check('Ctrl+Z in the middle of a drag: the undone edit does not come back, the drag is left out',clean()==N0 and undo()=='nil' and redo()=='Logic: Event value',(notes(),undo(),redo()))
-        hold(X['num'],row(1));L('r.Undo_BeginBlock2(0) r.MIDI_InsertNote(TK,false,false,100,200,0,40,50,false) r.Undo_EndBlock2(0,"script",-1)');k.seen(4);k.button(1,0);is_('a script writes a note in the middle of a drag: both are there',clean,', '.join([N[0],'100+100 c1 p40 v50',N[1].replace('p61','p71')]+N[2:]));T.check('... each with its own step',undo()=='Logic: Event number',undo());k.press('cmd+z');is_('... undone one by one',lambda:clean()+undo(),', '.join([N[0],'100+100 c1 p40 v50']+N[1:])+'script')
+        piece();k.click(1720,row(0));k.drag(X['val'],row(0),X['val'],row(0)-10);is_('a note is louder',clean,N0.replace('v80','v85'));hold(X['num'],row(0));T.check('while the mouse is down the project stays as it is',clean()==N0.replace('v80','v85') and undo()=='ReaPertino: Event value',(notes(),undo()))
+        k.press('cmd+z');k.seen(4);k.button(1,0);k.seen(5);T.check('Ctrl+Z in the middle of a drag: the undone edit does not come back, the drag is left out',clean()==N0 and undo()=='nil' and redo()=='ReaPertino: Event value',(notes(),undo(),redo()))
+        hold(X['num'],row(1));L('r.Undo_BeginBlock2(0) r.MIDI_InsertNote(TK,false,false,100,200,0,40,50,false) r.Undo_EndBlock2(0,"script",-1)');k.seen(4);k.button(1,0);is_('a script writes a note in the middle of a drag: both are there',clean,', '.join([N[0],'100+100 c1 p40 v50',N[1].replace('p61','p71')]+N[2:]));T.check('... each with its own step',undo()=='ReaPertino: Event number',undo());k.press('cmd+z');is_('... undone one by one',lambda:clean()+undo(),', '.join([N[0],'100+100 c1 p40 v50']+N[1:])+'script')
         # typing and somebody else
         piece();panel_double(k,X['val'],row(0));L('r.MIDI_SetNote(TK,1,nil,nil,nil,nil,nil,nil,9,true) r.MIDI_InsertNote(TK,false,false,100,200,0,40,50,false)');say('99');k.press('enter');is_('typed while a script changes other notes',clean,', '.join([N[0].replace('v80','v99'),'100+100 c1 p40 v50',N[1].replace('v81','v9')]+N[2:]))
         piece();b=lib();panel_double(k,X['val'],row(0));say('9');L('r.MIDI_DeleteNote(TK,0)');k.seen(12);[k.press('b',.05,seen=False) for _ in range(3)];k.press('enter');k.seen(10);T.check('the note is deleted while its value is typed: nothing is changed, the keys are no commands',clean()==', '.join(N[1:]) and lib()==b and undo()=='nil',(notes(),b,lib(),undo()))
         # typing that ends with a click elsewhere
-        piece(False);b=L(REG);panel_double(k,X['bar'],row(0));say('3');k.click(1200,200);k.seen(10);q=L(REG);T.check('a typed place moves only its own region',q.split()[1:]==b.split()[1:] and q!=b and undo()=='Logic: Move regions',(b,q,undo()))
+        piece(False);b=L(REG);panel_double(k,X['bar'],row(0));say('3');k.click(1200,200);k.seen(10);q=L(REG);T.check('a typed place moves only its own region',q.split()[1:]==b.split()[1:] and q!=b and undo()=='ReaPertino: Move regions',(b,q,undo()))
         piece();panel_double(k,X['bar'],row(3));say('99');k.press('enter');is_('a place behind the end: the note stays whole, inside',lambda:notes().split(', ')[-1],'7440+240 c1 p62 v82*')
         # the piano roll
         piece();roll(True);panel_double(k,X['val'],row(0));say('99');k.drag(1040,868,1100,868,('cmd',));k.seen(10);q=notes();T.check('a value is typed, then a note is drawn in the piano roll: both are there',len(q.split(', '))==5 and '0+240 c1 p60 v99' in q,q);roll(False)
         piece();roll(True);k.click(1720,row(0));time.sleep(.8);k.seen(6);u0=undo();n0=L('return r.GetProjectStateChangeCount(0)');[k.press('down',.03,seen=False) for _ in range(4)];[k.press(c,.03,seen=False) for _ in range(12) for c in('up','down')];k.press('up');time.sleep(1);k.seen(8);T.check('the arrow keys rest: the piano roll shows the line',notes()==N0.replace('v82','v82*'),notes())
-        n1=L('return r.GetProjectStateChangeCount(0)');k.press('cmd+z');k.seen(6);T.check('30 steps with the arrow keys are one undo step',u0=='Logic: Select events' and undo()==u0 and L('r.Undo_DoUndo2(0) return tostring(r.Undo_CanUndo2(0))')!='Logic: Select events',(u0,undo(),n0,n1));roll(False)
-        piece();roll(True);k.click(1720,row(1));k.press('delete');is_('a click and Delete at once: one step',lambda:clean()+undo(),', '.join([N[0]]+N[2:])+'Logic: Delete events');k.press('cmd+z');k.seen(4);T.check('... and back',clean()==N0,notes());roll(False)
+        n1=L('return r.GetProjectStateChangeCount(0)');k.press('cmd+z');k.seen(6);T.check('30 steps with the arrow keys are one undo step',u0=='ReaPertino: Select events' and undo()==u0 and L('r.Undo_DoUndo2(0) return tostring(r.Undo_CanUndo2(0))')!='ReaPertino: Select events',(u0,undo(),n0,n1));roll(False)
+        piece();roll(True);k.click(1720,row(1));k.press('delete');is_('a click and Delete at once: one step',lambda:clean()+undo(),', '.join([N[0]]+N[2:])+'ReaPertino: Delete events');k.press('cmd+z');k.seen(4);T.check('... and back',clean()==N0,notes());roll(False)
         # another take is heard now
         piece();L('r.Main_OnCommand(40639,0) local tk=r.GetTake(IT,1) for j=0,3 do r.MIDI_SetNote(tk,j,nil,nil,nil,nil,nil,72+j,nil,true) end r.MIDI_Sort(tk) r.SelectAllMediaItems(0,false) r.UpdateArrange()');k.seen(12);L('r.SetMediaItemSelected(IT,true) r.UpdateArrange()');k.seen(12);L('r.Main_OnCommand(40126,0)');k.seen(20)
         k.click(1720,row(0));k.drag(X['val'],row(0),X['val'],row(0)-20);is_('after a take switch the edit goes into the take that is heard',lambda:L('local o={} for i=0,1 do local _,_,_,_,_,_,p,v=r.MIDI_GetNote(r.GetTake(IT,i),0) o[#o+1]=p..":"..v end return table.concat(o," ")'),'60:90 72:80')
@@ -630,19 +630,19 @@ def test_follow(T):
         # closed, moved to another page, another project in the middle of a drag: nothing stays behind
         k.click(1720,row(0));hold(X['num'],row(0));L('PANEL(false)');wait(lambda:L('return tostring(PANEL())')=='false');k.button(1,0);time.sleep(1.2);T.check('closed while dragging: the notes are back',notes().replace('*','')==N0 and undo()=='nil',(notes(),undo()))
         L('PANEL(true)');wait(lambda:L('return tostring(PANEL())')=='true');time.sleep(1.2);L('r.SelectAllMediaItems(0,false) r.UpdateArrange()');k.seen(12);L('r.SetMediaItemSelected(IT,true) r.UpdateArrange()');k.seen(12)
-        k.click(1720,row(0));hold(X['num'],row(0));L('r.SetExtState("LogicTheme","ListsPage","tempo",false)');k.seen(6);k.button(1,0);k.seen(4);T.check('another page while dragging: the notes are back',notes().replace('*','')==N0 and undo()=='nil',(notes(),undo()));L('r.SetExtState("LogicTheme","ListsPage","event",false)');k.seen(6)
+        k.click(1720,row(0));hold(X['num'],row(0));L('r.SetExtState("ReaPertinoLive","ListsPage","tempo",false)');k.seen(6);k.button(1,0);k.seen(4);T.check('another page while dragging: the notes are back',notes().replace('*','')==N0 and undo()=='nil',(notes(),undo()));L('r.SetExtState("ReaPertinoLive","ListsPage","event",false)');k.seen(6)
         k.click(1720,row(0));hold(X['num'],row(0));L('P0=r.EnumProjects(-1) r.Main_OnCommand(41929,0)');k.seen(8);k.button(1,0);k.seen(8);L('r.SelectProjectInstance(P0)');k.seen(8);T.check('another project while dragging: the notes are back',notes().replace('*','')==N0 and undo()=='nil',(notes(),undo()))
         L('r.SelectProjectInstance(r.EnumProjects(1)) r.Main_OnCommand(40860,0) r.SelectProjectInstance(P0)');k.seen(8)
         # the piano roll: the same selection on both sides, another take goes into the list
         L('r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(IT,true) r.Main_OnCommand(40153,0)');wait(lambda:L('return tostring(r.MIDIEditor_GetActive()~=nil)')=='true');time.sleep(1);L('PANEL(true)');k.seen(6)
-        L('r.SetExtState("LogicTheme","ListsPage","event",false)');k.seen(6);k.click(1720,row(1));is_('a line selects the note in the piano roll',notes,N0.replace('v81','v81*'))
+        L('r.SetExtState("ReaPertinoLive","ListsPage","event",false)');k.seen(6);k.click(1720,row(1));is_('a line selects the note in the piano roll',notes,N0.replace('v81','v81*'))
         L('r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),40003)');k.seen(12);k.press('escape');k.drag(X['val'],row(0),X['val'],row(0)-10);is_('all selected in the piano roll: a drag in the list moves them all',notes,'0+240 c1 p60 v85*, 480+240 c1 p61 v86*, 960+240 c1 p62 v87*, 1440+240 c1 p63 v88*')
         L('r.Undo_DoUndo2(0) local e=r.MIDIEditor_GetActive() if e then r.MIDIEditor_OnCommand(e,2) end');k.seen(12)
         # a track above all others: still the same song, what is chosen stays chosen
-        L('PIECE() r.SetExtState("LogicTheme","ListsPage","marker",false)');k.seen(12);marks=lambda:int(float(L('local _,m,g=r.CountProjectMarkers(0) return m+g')))
+        L('PIECE() r.SetExtState("ReaPertinoLive","ListsPage","marker",false)');k.seen(12);marks=lambda:int(float(L('local _,m,g=r.CountProjectMarkers(0) return m+g')))
         for what,code in(('a new track above all others','r.InsertTrackAtIndex(0,true)'),('the old first track moved down','r.SetOnlyTrackSelected(r.GetTrack(0,0)) r.ReorderSelectedTracks(2,0)')):
             k.click(1650,LI);k.seen(4);n=marks();L(code+' r.TrackList_AdjustWindows(false)');k.seen(12);k.press('delete');is_(what+': the chosen marker stays chosen',marks,n-1)
-        L('r.SetExtState("LogicTheme","ListsPage","event",false)');k.seen(6)
+        L('r.SetExtState("ReaPertinoLive","ListsPage","event",false)');k.seen(6)
         # the last event goes: the panel lives on with an empty region, + works in it
         L('PIECE() r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(IT,true) r.UpdateArrange()');k.seen(12);k.click(1720,row(0));k.press('cmd+a');k.seen(3);k.press('delete');is_('all events deleted',lambda:L('local _,a,b=r.MIDI_CountEvts(r.GetActiveTake(r.GetMediaItem(0,0))) return a+b'),'0')
         time.sleep(1.5);T.check('an empty region: the panel is still there',L('return tostring(PANEL())')=='true' and not any('ReaScript' in w for w in re.findall(r"'([^']*)'",str(r.windows()))),r.windows());L('r.Undo_DoUndo2(0)');k.seen(12);k.click(1720,row(1));k.press('delete');is_('... and works after Undo',lambda:L('local _,a,b=r.MIDI_CountEvts(r.GetActiveTake(r.GetMediaItem(0,0))) return a+b'),'4')
@@ -674,12 +674,12 @@ def test_big(T):
         L("""EMPTY(1,1) math.randomseed(3) r.PreventUIRefresh(1) for t=0,59 do r.InsertTrackAtIndex(t,false) for i=0,19 do local it=r.CreateNewMIDIItemInProj(r.GetTrack(0,t),i*4,i*4+4) local tk=r.GetActiveTake(it) for n=0,7 do r.MIDI_InsertNote(tk,false,false,n*480,n*480+240,0,50+n,90,true) end end end
           BIG=r.CreateNewMIDIItemInProj(r.GetTrack(0,0),100,1400) local tk=r.GetActiveTake(BIG) for n=0,9999 do r.MIDI_InsertNote(tk,false,false,n*240,n*240+math.random(100,900),n%16,30+n%60,1+n%100,true) end r.MIDI_Sort(tk) for i=0,199 do r.AddProjectMarker(0,false,i*3,0,"m"..i,-1) end r.PreventUIRefresh(-1) r.UpdateArrange() r.Undo_OnStateChangeEx2(0,"base",-1,-1)
           function SUM() local tk=r.GetActiveTake(r.GetTrackMediaItem(r.GetTrack(0,0),20)) local _,n=r.MIDI_CountEvts(tk) local a,b,c,d=0,0,0,0 for i=0,n-1 do local _,_,_,s,e,ch,p,v=r.MIDI_GetNote(tk,i) a=a+s b=b+e c=c+p d=d+v end return ("%d %.0f %.0f %.0f %.0f"):format(n,a,b,c,d) end""");time.sleep(2)
-        lib=lambda:(L('r.Main_OnCommand(r.NamedCommandLookup("_RSLOGIC_LIBRARY"),0)'),time.sleep(2.5))
+        lib=lambda:(L('r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"),0)'),time.sleep(2.5))
         show('false');lib();base=min(cost(),cost());lib();show('true')          # measured against the library: any running panel makes REAPER go round more often
-        for p in('event','marker','tempo'): L(f'r.SetExtState("LogicTheme","ListsPage","{p}",false)');time.sleep(1);c=min(cost(),cost(2));T.check(f'idle, {p}: no more than the library',c-base<6,(c,base))
-        L('r.SetExtState("LogicTheme","ListsPage","event",false) r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(BIG,true) r.UpdateArrange()');time.sleep(2);c=min(cost(),cost(2));T.check('idle, 10000 notes open',c-base<8,(c,base))
+        for p in('event','marker','tempo'): L(f'r.SetExtState("ReaPertinoLive","ListsPage","{p}",false)');time.sleep(1);c=min(cost(),cost(2));T.check(f'idle, {p}: no more than the library',c-base<6,(c,base))
+        L('r.SetExtState("ReaPertinoLive","ListsPage","event",false) r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(BIG,true) r.UpdateArrange()');time.sleep(2);c=min(cost(),cost(2));T.check('idle, 10000 notes open',c-base<8,(c,base))
         s0=L('return SUM()').split();k.click(1720,row(3));t=time.time();k.press('down');k.press('down');T.check('two steps with the arrow keys: under 1.5 s',time.time()-t<1.5,time.time()-t)
-        k.press('cmd+a');k.drag(X['num'],row(5),X['num'],row(5)-4);k.seen(3,8);s1=L('return SUM()').split();T.check('all notes two half tones up, nothing else changed',int(s1[3])-int(s0[3])==20000 and s1[:3]+s1[4:]==s0[:3]+s0[4:],(s0,s1));T.check('one undo step',L('return r.Undo_CanUndo2(0)')=='Logic: Event number')
+        k.press('cmd+a');k.drag(X['num'],row(5),X['num'],row(5)-4);k.seen(3,8);s1=L('return SUM()').split();T.check('all notes two half tones up, nothing else changed',int(s1[3])-int(s0[3])==20000 and s1[:3]+s1[4:]==s0[:3]+s0[4:],(s0,s1));T.check('one undo step',L('return r.Undo_CanUndo2(0)')=='ReaPertino: Event number')
         t=time.time();k.press('cmd+z');T.until('undo',lambda:L('return SUM()').split()==s0,lambda:L('return SUM()'),10)
         k.press('end');k.press('delete');k.seen(3,8);T.check('End and Delete: the last note is gone',L('return SUM()').split()[0]=='9999',L('return SUM()'))
     finally: r.stop()
@@ -689,7 +689,7 @@ def test_look(T,variant='dark13'):
     def pic(): k.move(1300,300);time.sleep(.5);k.seen();r.shot(r.dir+'/p.png');return Image.open(r.dir+'/p.png').convert('RGB')
     def ink(im,box,least=70):          # the box around everything that stands out from the background at the left upper corner
         x0,y0,x1,y1=box;b=im.getpixel((x0,y0));p=[(x,y) for y in range(y0,y1) for x in range(x0,x1) if max(abs(p-q) for p,q in zip(im.getpixel((x,y)),b))>least];return (min(x for x,_ in p),min(y for _,y in p),max(x for x,_ in p),max(y for _,y in p)) if p else None
-    def page(p): L(f'r.SetExtState("LogicTheme","ListsPage","{p}",false)');k.seen(8)
+    def page(p): L(f'r.SetExtState("ReaPertinoLive","ListsPage","{p}",false)');k.seen(8)
     try:
         BLUE=(0,98,173) if dark else (52,110,182);L('r.SetMediaItemSelected(IT,true) r.UpdateArrange()');k.seen(12);im=pic()
         T.check('the tab is lit',near(im.getpixel((1640,112)),BLUE,8),im.getpixel((1640,112)));T.check('rows: 20 high, striped',not near(im.getpixel((1628,EV+5)),im.getpixel((1628,EV+25)),1) and near(im.getpixel((1628,EV+5)),im.getpixel((1628,EV+45)),1),[im.getpixel((1628,EV+5+20*i)) for i in range(3)])
@@ -702,7 +702,7 @@ def test_look(T,variant='dark13'):
             page(p);im=pic();b=[ink(im,(1650,LI-9+20*i,1900,LI+9+20*i)) for i in range(2)];T.check(f'{p}: figures in the middle of their lines',all(q and abs((q[1]+q[3])/2-(LI+20*i))<=1.5 for i,q in enumerate(b)),b)
         # narrow, wide, low, a window by itself: no error, the last line ends above the foot
         for w,h in((230,520),(300,180),(600,300),(900,398),(120,90)):
-            L('PANEL(false)');wait(lambda:L('return tostring(PANEL())')=='false');time.sleep(1.1);L(f'r.SetExtState("LogicKeys","place_lists","0 {w} {h} 20 130",true) PANEL(true)');wait(lambda:L('return tostring(PANEL())')=='true');time.sleep(.7);[page(p) for p in('event','marker','tempo','signature')]
+            L('PANEL(false)');wait(lambda:L('return tostring(PANEL())')=='false');time.sleep(1.1);L(f'r.SetExtState("ReaPertino","place_lists","0 {w} {h} 20 130",true) PANEL(true)');wait(lambda:L('return tostring(PANEL())')=='true');time.sleep(.7);[page(p) for p in('event','marker','tempo','signature')]
             T.check(f'{w}x{h}: runs without an error',L('return tostring(PANEL())')=='true' and not any('Error' in str(x) or 'ReaScript' in str(x) for x in r.windows()),r.windows())
     finally: r.stop()
 def test_ink(T,variant='dark13',scale='1'):
@@ -710,8 +710,8 @@ def test_ink(T,variant='dark13',scale='1'):
     from PIL import Image
     k_=float(scale);p_=lambda v:int(v*k_+.5);r=panel_lab(variant,**({'scale':k_} if k_!=1 else {}));k=Keys(r.d,r);L=lambda c:r.lua(c);worst={}
     def window(w,h):
-        L('PANEL(false)');wait(lambda:L('return tostring(PANEL())')=='false');time.sleep(1.1);L(f'r.SetExtState("LogicKeys","place_lists","0 {p_(w)} {p_(h)} 100 150",true) PANEL(true)');wait(lambda:L('return tostring(PANEL())')=='true');time.sleep(1)
-    def look(p,w): L(f'r.SetExtState("LogicTheme","ListsPage","{p}",false)');k.move(1700,40);k.seen(8);r.shot(os.environ.get('INK_OUT',r.dir)+'/p.png',f'{p_(w)}x800+100+150');return Image.open(os.environ.get('INK_OUT',r.dir)+'/p.png').convert('RGB')
+        L('PANEL(false)');wait(lambda:L('return tostring(PANEL())')=='false');time.sleep(1.1);L(f'r.SetExtState("ReaPertino","place_lists","0 {p_(w)} {p_(h)} 100 150",true) PANEL(true)');wait(lambda:L('return tostring(PANEL())')=='true');time.sleep(1)
+    def look(p,w): L(f'r.SetExtState("ReaPertinoLive","ListsPage","{p}",false)');k.move(1700,40);k.seen(8);r.shot(os.environ.get('INK_OUT',r.dir)+'/p.png',f'{p_(w)}x800+100+150');return Image.open(os.environ.get('INK_OUT',r.dir)+'/p.png').convert('RGB')
     def columns_(im,y):          # the thin lines between the heads
         h=p_(21);b=im.getpixel((2,y+h//2));on=lambda x:all(im.getpixel((x,yy))!=b and im.getpixel((x,yy))==im.getpixel((x,y+h//2)) for yy in range(y+p_(4)+1,y+h-p_(4)-2));return [0]+[x for x in range(2,im.width-2) if on(x) and not on(x-1)]
     def runs(im,x0,x1,y0,y1):          # pieces of ink from the right: (left, right, top, bottom)
@@ -747,10 +747,10 @@ def test_ink(T,variant='dark13',scale='1'):
         # 230 wide with twelve beats to the bar, and times instead of bars: nothing runs into its neighbour
         L('INK() r.SetTempoTimeSigMarker(0,-1,-1,50,0,140,12,8,false) r.UpdateTimeline()');k.seen(10);window(230,430);im=look('event',230);c=columns_(im,ev-p_(21));measure('events, 230 wide, 12/8',im,ev,(0,len(c)-1),range(1,11));im=look('tempo',230);c=columns_(im,li-p_(21));measure('tempos, 230 wide, 12/8',im,li,(0,1) if k_==1.5 else (0,1,len(c)-1),range(1,10))          # at 150 % the letters are a little wider: no room for the SMPTE position
        
-        L('r.SetExtState("LogicKeys","lists_time","1",true)');window(230,430);im=look('event',230);measure('events as time, 230 wide',im,ev,(0,),range(1,11));im=look('tempo',230);measure('tempos as time, 230 wide',im,li,(0,1),range(1,10));L('r.SetExtState("LogicKeys","lists_time","0",true)')
+        L('r.SetExtState("ReaPertino","lists_time","1",true)');window(230,430);im=look('event',230);measure('events as time, 230 wide',im,ev,(0,),range(1,11));im=look('tempo',230);measure('tempos as time, 230 wide',im,li,(0,1),range(1,10));L('r.SetExtState("ReaPertino","lists_time","0",true)')
         # a low panel has no room for the filter buttons: it says that something is hidden, and brings it back
-        L('PIECE() r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(IT,true) r.UpdateArrange() r.SetExtState("LogicKeys","lists_hide","note",true)');window(300,250);look('event',300);im=look('event',300);x,y=100+p_(292-30),150+p_(64)+p_(10);n=runs(im,4,im.width-p_(10),p_(64)+p_(22)+p_(32)+p_(21),p_(64)+p_(22)+p_(32)+p_(21)+p_(20));T.check('a low panel shows the one event that is not hidden',len(n)>3,n)
-        k.move(x,y);time.sleep(.2);k.button(1,1);time.sleep(.1);k.button(1,0);k.seen(5);T.until('Show All brings the notes back',lambda:L('return r.GetExtState("LogicKeys","lists_hide")')=='',lambda:L('return r.GetExtState("LogicKeys","lists_hide")'))
+        L('PIECE() r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(IT,true) r.UpdateArrange() r.SetExtState("ReaPertino","lists_hide","note",true)');window(300,250);look('event',300);im=look('event',300);x,y=100+p_(292-30),150+p_(64)+p_(10);n=runs(im,4,im.width-p_(10),p_(64)+p_(22)+p_(32)+p_(21),p_(64)+p_(22)+p_(32)+p_(21)+p_(20));T.check('a low panel shows the one event that is not hidden',len(n)>3,n)
+        k.move(x,y);time.sleep(.2);k.button(1,1);time.sleep(.1);k.button(1,0);k.seen(5);T.until('Show All brings the notes back',lambda:L('return r.GetExtState("ReaPertino","lists_hide")')=='',lambda:L('return r.GetExtState("ReaPertino","lists_hide")'))
         print('  widest spread of a figure in pixels of 100 %:',{a:round(b,2) for a,b in worst.items()})
     finally: r.stop()
 def main():

@@ -1,0 +1,4 @@
+-- ReaPertino: 1 automation point at region borders. Written by keymap/build.py, do not edit.
+local _, file, S = reaper.get_action_context()
+local L = dofile(file:match("^(.*[/\\])") .. "reapertino_core.lua"); L.begin()
+L.border_points(1, false)

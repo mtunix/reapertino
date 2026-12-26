@@ -77,7 +77,7 @@ MOUSE='''
 | Piano roll: double-click empty space | new note; on a note it does nothing (REAPER would erase it) |
 | Wheel | scrolls; Shift: sideways; Alt: track height; Ctrl: time zoom |
 
-To switch only the mouse, open the action list (Alt+K) and run "Logic: Logic mouse: apply" or "... back to my old one".
+To switch only the mouse, open the action list (Alt+K) and run "ReaPertino: Mouse actions: apply" or "... back to my old ones".
 
 ## Keys that i3 keeps
 
