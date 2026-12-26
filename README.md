@@ -96,6 +96,10 @@ REAPER looks and works as before. Changes that you made in the meantime stay.
 
 Something does not work? [Open an issue](https://github.com/mtunix/reaper-logic-theme/issues) and say which version of REAPER and Linux you use.
 
+## Licence
+
+Copyright (C) 2026 mtunix. Free software under the [GNU General Public License, version 3](LICENSE): you may use, change and share it. Versions that you pass on have to stay under the same licence, with their source code. There is no warranty. A few files come from elsewhere, see [Sources and names](NOTICE.md).
+
 ## Please note
 
-This is a private project. It is not made by, or connected with, Apple or Cockos. All pictures in it are drawn by its own code. **Please do not pass on the built theme**, because it contains some images from REAPER's own theme. Share the link to this page instead.
+This is a private project. It is not made by, or connected with, Apple or Cockos. All pictures in it are drawn by its own code. **Please do not pass on the built theme**, because it contains some images from REAPER's own theme, which belong to Cockos and are not covered by the licence. Share the link to this page instead.

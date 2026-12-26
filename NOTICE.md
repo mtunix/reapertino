@@ -1,9 +1,23 @@
 # Sources and names
 
+The code and pictures of this project are under the [GNU General Public License, version 3](LICENSE). What comes from elsewhere:
+
 - All pictures in this repository are drawn by its own code. Nothing from Apple or from other themes is included: no icons, no pictures, no fonts. Sizes and colours were measured in the pictures of Apple's public user guide.
 - The build reads some images from the Default 7 theme of your own REAPER and puts them into the built theme in `dist/`. They belong to Cockos. That is why `dist/` is not part of this repository. **Please do not pass on the built theme file**, build it yourself.
-- `menus/reaper-7.86-*.ini` and `evidence/reaper-7.86-actions.tsv` were exported from REAPER 7.86, so that the menus and keys can name REAPER's own commands.
-- `keymap/logic-keys.tsv` lists key commands as facts. The part for Logic 13 comes from [shortcut-mapper](https://github.com/federico-pepe/shortcut-mapper) by Federico Pepe (MIT licence), the part for 11.2 from Apple's user guide.
+- `menus/reaper-7.86-*.ini` and `evidence/reaper-7.86-actions.tsv` were exported from REAPER 7.86, so that the menus and keys can name REAPER's own commands. These names and menus belong to Cockos, the licence of this project does not cover them.
+- `keymap/logic-keys.tsv` lists key commands as facts. The part for Logic 13 comes from [shortcut-mapper](https://github.com/federico-pepe/shortcut-mapper) by Federico Pepe (MIT licence, see below), the part for 11.2 from Apple's user guide.
 - The font on screen is Inter, which REAPER brings along.
 
 Logic Pro is a trademark of Apple Inc., REAPER belongs to Cockos Incorporated. This is a private project that is not connected with either of them.
+
+## Licence of shortcut-mapper
+
+MIT License
+
+Copyright (c) 2026 federico-pepe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
