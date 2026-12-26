@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReaPertino: a REAPER theme in the style of Logic Pro</title>
+<meta name="description" content="The look, about 365 key commands and seven panels in the style of Logic Pro, inside your REAPER. Free, open source, and undone with one command.">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://mtunix.github.io/reapertino/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mtunix.github.io/reapertino/">
+<meta property="og:title" content="ReaPertino: a REAPER theme in the style of Logic Pro">
+<meta property="og:description" content="The look, the keys and the panels you know, inside your REAPER. Free and open source.">
+<meta property="og:image" content="https://mtunix.github.io/reapertino/img/card.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="REAPER with the ReaPertino theme: coloured regions, track icons and a mixer">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="nav">
+  <nav aria-label="Main">
+    <a class="brand" href="#top"><img src="img/icon.svg" alt="" width="26" height="26">ReaPertino</a>
+    <div class="links"><a href="#compare">Before and after</a><a href="#panels">Panels</a><a href="#icons">Track icons</a><a href="#keys">Keys</a><a href="#install">Install</a></div>
+    <a class="pill small" href="https://github.com/mtunix/reapertino/releases/latest">Download</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <h1>Feels like Logic.<br>It’s REAPER.</h1>
+  <p class="lead">ReaPertino is a REAPER theme in the style of Logic&nbsp;Pro. The look, the keys and the panels you know, in the DAW you already have.</p>
+  <p class="cta"><a class="pill" href="https://github.com/mtunix/reapertino/releases/latest">Download 1.0</a><a class="pill ghost" href="https://github.com/mtunix/reapertino">View on GitHub</a></p>
+  <p class="fine">Free and open source. For REAPER 7 on Linux, new on macOS and Windows.</p>
+  <div class="stage">
+    <div class="glow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <figure class="window">
+      <video class="film" width="1920" height="1064" poster="img/hero.webp" muted loop playsinline preload="metadata" aria-label="A song plays in REAPER with ReaPertino: the playhead runs over coloured regions and the meters of the mixer move">
+        <source src="img/hero.webm" type="video/webm"><source src="img/hero.mp4" type="video/mp4">
+      </video>
+      <button class="pause" type="button" aria-label="Pause the film"><span></span></button>
+    </figure>
+  </div>
+  <p class="note">Not a mock-up. This is REAPER 7 playing a real project.</p>
+</section>
+
+<section class="say">
+  <p>Not just new colours. <span>New panels.</span> <span>New menus.</span> <span>A mixer you can read.</span> <span>And one command to undo it.</span></p>
+</section>
+
+<section class="band" id="compare">
+  <h2>Same song. Same REAPER.</h2>
+  <p class="sub">Drag the handle. On the left is REAPER as it comes, on the right the same project with ReaPertino.</p>
+  <div class="compare window" style="--x:50%">
+    <img src="img/hero.webp" srcset="img/hero-s.webp 1280w, img/hero.webp 2560w" sizes="(max-width:1300px) 94vw, 1240px" width="2560" height="1417" alt="The project with ReaPertino" loading="lazy">
+    <img class="before" src="img/stock.webp" srcset="img/stock-s.webp 1280w, img/stock.webp 2560w" sizes="(max-width:1300px) 94vw, 1240px" width="2560" height="1417" alt="The same project in the default look of REAPER" loading="lazy">
+    <span class="tag l">REAPER 7</span><span class="tag r">ReaPertino</span>
+    <span class="bar" aria-hidden="true"><b></b></span>
+    <input type="range" min="0" max="100" value="50" step="0.5" aria-label="Move between REAPER as it comes and ReaPertino">
+  </div>
+</section>
+
+<section class="band" id="panels">
+  <h2>Seven panels that really work.</h2>
+  <p class="sub">They sit on top of normal REAPER projects. Take ReaPertino away and your music is still all there.</p>
+
+  <article class="wide">
+    <div class="copy">
+      <h3>Step Sequencer <kbd>Ctrl</kbd><kbd>3</kbd></h3>
+      <p>Drums, bass lines and melodies, one row for each sound. Every row can have its own length, speed and direction, and any step can leave its fate to chance. The result is plain MIDI.</p>
+    </div>
+    <video class="film shot" width="1680" height="372" poster="img/steps.webp" muted loop playsinline preload="none" aria-label="The Step Sequencer plays a beat of seven rows, the current step lights up">
+      <source src="img/steps.webm" type="video/webm"><source src="img/steps.mp4" type="video/mp4">
+    </video>
+  </article>
+
+  <article class="wide">
+    <div class="copy">
+      <h3>Smart Controls <kbd>Y</kbd></h3>
+      <p>The knobs that matter, without opening a plug-in. Layouts are ready for Surge&nbsp;XT, Vital, Dexed, Diva and more. Any other plug-in gets its own, and you can teach it yours.</p>
+    </div>
+    <img class="shot" src="img/smart.webp" srcset="img/smart-s.webp 1200w, img/smart.webp 2400w" sizes="(max-width:1300px) 94vw, 1240px" width="2400" height="531" alt="Smart Controls for Surge XT: oscillator, filter and envelope knobs, next to those of a compressor" loading="lazy">
+  </article>
+
+  <div class="grid">
+    <article class="tall">
+      <div class="copy"><h3>Library <kbd>B</kbd></h3><p>Finds the sounds of your synths and sorts them by kind. One click loads one.</p></div>
+      <img class="side" src="img/library.webp" width="599" height="1950" alt="The Library lists lead sounds of Surge XT" loading="lazy">
+    </article>
+    <article class="tall">
+      <div class="copy"><h3>Loop Browser</h3><p>Your own loops, in the tempo of the song. Listen, then drag them in.</p></div>
+      <img class="side" src="img/loops.webp" width="599" height="1950" alt="The Loop Browser lists loops with tempo and key" loading="lazy">
+    </article>
+    <article class="tall">
+      <div class="copy"><h3>List Editors <kbd>D</kbd></h3><p>Notes, markers and tempo as exact numbers you can type over.</p></div>
+      <img class="side" src="img/lists.webp" width="599" height="1950" alt="The Event List shows the notes of a melody with position, pitch and length" loading="lazy">
+    </article>
+    <article class="tall">
+      <div class="copy"><h3>Inspector <kbd>I</kbd></h3><p>Region settings on top, two channel strips below. Always at hand.</p></div>
+      <img class="side" src="img/inspector.webp" width="466" height="1950" alt="The Inspector with region settings and two channel strips" loading="lazy">
+    </article>
+  </div>
+
+  <article class="wide">
+    <div class="copy">
+      <h3>Piano roll <kbd>P</kbd></h3>
+      <p>REAPER’s own editor in new clothes: notes coloured by velocity, a tidy bar on top, and the keys you expect.</p>
+    </div>
+    <img class="shot" src="img/piano.webp" srcset="img/piano-s.webp 1200w, img/piano.webp 2400w" sizes="(max-width:1300px) 94vw, 1240px" width="2400" height="531" alt="The piano roll with a melody" loading="lazy">
+  </article>
+
+  <div class="two">
+    <article class="wide">
+      <div class="copy"><h3>Mixer <kbd>X</kbd></h3><p>Faders, meters and sends, and every name in the colour of its track.</p></div>
+      <img class="shot" src="img/mixer.webp" srcset="img/mixer-s.webp 1165w, img/mixer.webp 2330w" sizes="(max-width:900px) 94vw, 610px" width="2330" height="590" alt="The mixer while the song plays" loading="lazy">
+    </article>
+    <article class="wide">
+      <div class="copy"><h3>New Tracks <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>N</kbd></h3><p>Several at once, with instrument, input and output.</p></div>
+      <img class="shot" src="img/newtracks.webp" width="1276" height="746" alt="The window for new tracks: software instrument, pattern, audio or external MIDI" loading="lazy">
+    </article>
+  </div>
+</section>
+
+<section class="band" id="icons">
+  <h2>Name it. It gets its icon.</h2>
+  <p class="sub">Call a track “Kick”, “Rhodes” or “Lead Vox” and ReaPertino picks a fitting picture by itself. It reads English and German. Try it with the same word list the theme uses:</p>
+  <form class="track" onsubmit="return false">
+    <span class="num">1</span><span class="tile"><i id="sym"></i></span>
+    <span class="fields"><input id="name" type="text" value="Lead Vox" maxlength="60" autocomplete="off" spellcheck="false" aria-label="Name of a track" aria-describedby="says"><span class="btns" aria-hidden="true"><b>M</b><b>S</b><b>R</b><b class="o">I</b></span></span>
+    <output id="says" for="name"></output>
+  </form>
+  <p class="tries" id="tries"></p>
+  <ul class="wall" id="wall"></ul>
+</section>
+
+<section class="band" id="keys">
+  <h2>Your fingers already know.</h2>
+  <p class="sub">About 365 key commands follow Logic. Press a key, or click one.</p>
+  <div class="layers" role="group" aria-label="Modifier"><button type="button" data-l="" aria-pressed="true">Key alone</button><button type="button" data-l="Ctrl" aria-pressed="false">with Command</button><button type="button" data-l="Shift" aria-pressed="false">with Shift</button></div>
+  <p class="does" id="does" aria-live="polite"></p>
+  <div class="board" id="board"></div>
+  <p class="note">Command is <kbd>Ctrl</kbd> on Linux and Windows. The <a href="https://github.com/mtunix/reapertino/blob/main/KEYS.md">full list</a> also says where a command only does nearly the same.</p>
+</section>
+
+<section class="band" id="looks">
+  <h2>Two looks. Pick your year.</h2>
+  <div class="layers" role="group" aria-label="Look"><button type="button" data-look="dark" aria-pressed="true">Dark 13</button><button type="button" data-look="classic" aria-pressed="false">Classic</button></div>
+  <p class="sub" id="lookText">After Logic 13: deep greys, round buttons, bold icons.</p>
+  <div class="window looks">
+    <img id="dark" src="img/hero.webp" srcset="img/hero-s.webp 1280w, img/hero.webp 2560w" sizes="(max-width:1300px) 94vw, 1240px" width="2560" height="1417" alt="The Dark 13 look" loading="lazy">
+    <img id="classic" src="img/classic.webp" srcset="img/classic-s.webp 1280w, img/classic.webp 2560w" sizes="(max-width:1300px) 94vw, 1240px" width="2560" height="1417" alt="The Classic look with a light control bar" loading="lazy">
+  </div>
+</section>
+
+<section class="band numbers" aria-label="In numbers">
+  <p><b>365</b>key commands, more or less</p><p><b>7</b>working panels</p><p><b>41</b>original track icons</p><p><b>216</b>groups of automated tests</p>
+</section>
+
+<section class="band back">
+  <h2>Don’t like it? One command.</h2>
+  <p class="sub">The installer saves your old settings first. Uninstall, and REAPER looks and works as before. Changes you made in the meantime stay.</p>
+  <pre class="big"><code>python3 install.py uninstall</code></pre>
+</section>
+
+<section class="band" id="install">
+  <h2>Ready in three steps.</h2>
+  <ol class="steps">
+    <li><h3>Download</h3><p>Get the ZIP of the <a href="https://github.com/mtunix/reapertino/releases/latest">latest release</a> and unpack it. You need REAPER&nbsp;7, <a href="https://www.python.org/downloads/">Python 3.11</a> or newer, and the <a href="https://www.sws-extension.org">SWS extension</a> for a few keys.</p></li>
+    <li><h3>Install</h3><p>Close REAPER, open a terminal in the unpacked folder and run:</p>
+      <div class="cmd"><pre><code id="cmd">python3 install.py install --variant dark13</code></pre><button type="button" id="copy">Copy</button></div>
+      <p class="fine">On Windows write <code>py</code> instead of <code>python3</code>. For the other look write <code>classic</code>. Add <code>--no-keys</code> to keep your own keys.</p></li>
+    <li><h3>Open REAPER</h3><p>That’s it. Press <kbd>Shift</kbd><kbd>/</kbd> for a list of all keys.</p></li>
+  </ol>
+</section>
+
+<section class="band faq">
+  <h2>Good to know</h2>
+  <details><summary>Is this Logic Pro?</summary><p>No. It is REAPER with another look, other keys and extra panels. All pictures in the theme are drawn by its own code. Nothing from Apple is included.</p></details>
+  <details><summary>What happens to my projects?</summary><p>They stay normal REAPER projects and open in any REAPER 7, with or without the theme. Even the patterns of the Step Sequencer are plain MIDI regions.</p></details>
+  <details><summary>Does it run on macOS and Windows?</summary><p>It was made and tested on Linux. For macOS and Windows an automatic test installs it into a real REAPER and opens every panel, but hardly anyone has worked with it there yet. If you try it, please <a href="https://github.com/mtunix/reapertino/issues">tell us how it goes</a>.</p></details>
+  <details><summary>What is missing?</summary><p>There are no Live Loops, no Flex and no Session Players, and some details differ because REAPER draws them itself. The manual has the <a href="https://github.com/mtunix/reapertino/blob/main/MANUAL.md#not-like-logic">whole list</a>.</p></details>
+  <details><summary>Can I have only the look?</summary><p>Yes. Add <code>--no-keys</code> to keep your own keys and <code>--no-mouse</code> to keep your mouse settings.</p></details>
+  <details><summary>What does it cost?</summary><p>Nothing. It is free software under the GPL&nbsp;3.0. If it makes your day, you can <a href="https://ko-fi.com/mtunix">buy me a coffee</a>.</p></details>
+</section>
+
+<section class="last">
+  <div class="glow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <h2>Give your REAPER a new face.</h2>
+  <p class="cta"><a class="pill" href="https://github.com/mtunix/reapertino/releases/latest">Download 1.0</a><a class="pill ghost" href="https://github.com/mtunix/reapertino/blob/main/MANUAL.md">Read the manual</a></p>
+</section>
+</main>
+
+<footer>
+  <p class="foot"><a href="https://github.com/mtunix/reapertino">GitHub</a><a href="https://github.com/mtunix/reapertino/blob/main/MANUAL.md">Manual</a><a href="https://github.com/mtunix/reapertino/blob/main/KEYS.md">Keys</a><a href="https://github.com/mtunix/reapertino/issues">Report a problem</a><a href="https://ko-fi.com/mtunix">Ko-fi</a><a href="https://github.com/mtunix/reapertino/blob/main/LICENSE">GPL 3.0</a></p>
+  <p>ReaPertino is a private, unofficial project. It is not made by, connected with or approved by Apple Inc. or Cockos Incorporated. Logic Pro and macOS are trademarks of Apple Inc. REAPER is a trademark of Cockos Incorporated. All other names belong to their owners and are only used to say what the theme works with.</p>
+  <p>This page sets no cookies and loads nothing from other sites.</p>
+</footer>
+<script src="data.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

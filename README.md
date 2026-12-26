@@ -1,6 +1,7 @@
 # ReaPertino
 
-**A REAPER theme in the style of Logic Pro**
+**A REAPER theme in the style of Logic Pro**  
+[See it in motion on the website](https://mtunix.github.io/reapertino/)
 
 [![Tests](https://github.com/mtunix/reapertino/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mtunix/reapertino/actions/workflows/tests.yml)
 
