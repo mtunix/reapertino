@@ -58,15 +58,14 @@ jobs:
           LOGIC_SLOWER: "40"          # rented machines answer less evenly, tests/test_sweep.py
 
   smoke:
-    name: Smoke test ${{ matrix.os }} ${{ matrix.variant }}
+    name: Smoke test ${{ matrix.os }}
     needs: build
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2025]
-        variant: [dark13, classic]
+        os: [macos-15, windows-2025]          # both looks in one job: GitHub has few Macs and gives up after 15 minutes
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -77,11 +76,14 @@ jobs:
         with: {path: ci/files/cache, key: "reaper-${{ runner.os }}-${{ hashFiles('ci/get_reaper.py') }}"}
       - run: pip install pillow==12.1.1
       - run: python -u ci/report.py python -u ci/get_reaper.py ci/files
-      - run: python -u ci/report.py python -u ci/smoke.py ci/files ${{ matrix.variant }}
+      - run: python -u ci/report.py python -u ci/smoke.py ci/files dark13
+        env: {PYTHONUTF8: "1"}
+      - run: python -u ci/report.py python -u ci/smoke.py ci/files classic
+        if: "!cancelled()"
         env: {PYTHONUTF8: "1"}
       - uses: actions/upload-artifact@v7
         if: always()
-        with: {name: "pictures-${{ matrix.os }}-${{ matrix.variant }}", path: ci/files/shots, if-no-files-found: ignore, retention-days: 14}
+        with: {name: "pictures-${{ matrix.os }}", path: ci/files/shots, if-no-files-found: ignore, retention-days: 14}
 
   pictures:
     name: Pictures of the smoke tests
