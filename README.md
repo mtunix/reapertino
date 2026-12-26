@@ -9,7 +9,7 @@ Coming from Logic Pro, or simply fond of how it looks? ReaPertino turns [REAPER]
 
 ![REAPER with the Dark 13 look: tracks, inspector and mixer](docs/dark13.png)
 
-It is more than a colour theme, and it can be undone: one command brings your old REAPER back.
+It is more than a colour theme, and it can be undone: one click brings your old REAPER back.
 
 ## What you get
 
@@ -46,39 +46,65 @@ There are two versions: **Dark 13** with the colours and keys of Logic 13 (all p
 
 ## Install
 
-You need:
+You need [REAPER](https://www.reaper.fm/download.php) 7, started at least once. There are two ways, both end in the same window. Your old settings are saved first.
 
-- [REAPER](https://www.reaper.fm/download.php) 7 on Linux. macOS and Windows work too, but are [new and hardly tried](#macos-and-windows). It was made and tested with 7.86. Start REAPER once before you install.
-- Python 3.11 or newer. Most Linux systems have it, for macOS and Windows get it from [python.org](https://www.python.org/downloads/)
-- the [SWS extension](https://www.sws-extension.org), a few keys need it
+![The setup window: choose a look, press Install](docs/setup.png)
 
-**1. Download** the file `reapertino-v….zip` from the [latest release](https://github.com/mtunix/reapertino/releases/latest) and unpack it.
+### With the setup program
 
-**2. Close REAPER and install.** Open a terminal in the unpacked folder. Your old settings are saved first.
+1. **Download** the one for your computer:
 
-```
-python3 install.py install --variant dark13
-```
+   | | |
+   |---|---|
+   | Windows | [ReaPertino-Setup-Windows.exe](https://github.com/mtunix/reapertino/releases/latest/download/ReaPertino-Setup-Windows.exe) |
+   | Mac with Apple chip (M1 and newer) | [ReaPertino-Setup-Mac-AppleSilicon.zip](https://github.com/mtunix/reapertino/releases/latest/download/ReaPertino-Setup-Mac-AppleSilicon.zip) |
+   | Mac with Intel chip | [ReaPertino-Setup-Mac-Intel.zip](https://github.com/mtunix/reapertino/releases/latest/download/ReaPertino-Setup-Mac-Intel.zip) |
+   | Linux | [ReaPertino-Setup-Linux-x86_64](https://github.com/mtunix/reapertino/releases/latest/download/ReaPertino-Setup-Linux-x86_64) |
 
-For the other version write `classic` instead of `dark13`. Add `--dry-run` to see what would happen without changing anything.
+2. **Open it.** The first time your computer may warn you, because the program is not signed (a certificate costs money every year):
+   - **Windows** says "Windows protected your PC": click *More info*, then *Run anyway*.
+   - **Mac** says that it cannot check the app: close the message, open *System Settings > Privacy & Security*, scroll down and click *Open Anyway*.
+   - **Linux:** right-click the file, *Properties*, allow *Executable as Program*. Then open it.
+3. **Choose a look and press Install.** Then start REAPER and press `Shift+/` for the list of all keys.
 
-**3. Start REAPER.** Press `Shift+/` for the list of all keys.
+### With ReaPack, from inside REAPER
 
-Keep the folder: you need it to change the version or to go back.
+Usually without any warning, and ReaPack tells you about new versions. You need [ReaPack](https://reapack.com), which many REAPER users have already.
+
+1. In REAPER open *Extensions > ReaPack > Import repositories*, paste this address and press OK:
+
+   ```
+   https://mtunix.github.io/reapertino/index.xml
+   ```
+2. Open *Extensions > ReaPack > Browse packages*, search for **ReaPertino**, right-click "ReaPertino: look, keys and panels" and choose *Install*. Press *OK*.
+3. Open *Actions > Show action list*, search for **ReaPertino Setup** and press *Run*. REAPER closes and the setup window opens.
+
+After an update in ReaPack, run *ReaPertino Setup* once more.
+
+### Good to have
+
+A few keys need the free [SWS extension](https://www.sws-extension.org). The setup window tells you when it is missing.
 
 ### Only the look, please
 
-Add `--no-keys` to keep your own keys, and `--no-mouse` to keep your mouse settings.
+In the setup window switch off the key commands and the mouse actions. If you want nothing but the colours and graphics, take the package **ReaPertino Look** in ReaPack instead.
 
 ### Back to how it was
 
-Close REAPER, then:
+Open the setup window again (the program, or *ReaPertino Setup* in the action list) and press **Remove ReaPertino**. REAPER looks and works as before. Changes that you made in the meantime stay.
+
+With ReaPack, do this before you uninstall the package there: the package is only the setup.
+
+### In a terminal
+
+For those who prefer it, or have an ARM computer with Linux: download `reapertino-v….zip` from the [latest release](https://github.com/mtunix/reapertino/releases/latest), unpack it and close REAPER. It needs Python 3.11 or newer.
 
 ```
+python3 install.py install --variant dark13
 python3 install.py uninstall
 ```
 
-REAPER looks and works as before. Changes that you made in the meantime stay.
+`classic` is the other look, `--no-keys` and `--no-mouse` leave parts out, `--dry-run` only shows what would happen. [All options](MANUAL.md#install)
 
 ### Build it yourself
 
@@ -94,7 +120,7 @@ python3 build.py
 
 This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.py) installs it into a real REAPER, opens every panel, presses a few keys and takes [pictures](https://github.com/mtunix/reapertino/tree/pictures). Nobody has worked with it there yet, so please [tell us](https://github.com/mtunix/reapertino/issues) how it goes.
 
-- The same command installs it. On Windows write `python` or `py` where it says `python3`.
+- In a terminal on Windows write `python` or `py` where it says `python3`.
 - **On a Mac** read Command for `Ctrl`, Option for `Alt` and Control for `Super` in the [list of keys](KEYS.md). Then they are the keys of Logic itself.
 - **On Windows** `Super` is the Windows key. Windows keeps some of these combinations for itself, for example Windows key + L.
 - Menus and system windows look like the rest of your computer: REAPER lets a theme colour them on Linux only.

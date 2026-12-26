@@ -648,7 +648,7 @@ def listed():
     """(process number, command line) of each REAPER on macOS and Windows. The command line comes as one text there"""
     if sys.platform=='darwin': cmd=['ps','-axww','-o','pid=,command=']
     else: cmd=['powershell','-NoProfile','-Command',"[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Filter \"Name='reaper.exe'\" | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"]
-    try: t=subprocess.run(cmd,capture_output=True,timeout=60).stdout.decode('utf-8','replace')
+    try: t=subprocess.run(cmd,capture_output=True,timeout=60,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)).stdout.decode('utf-8','replace')      # no black window over setup/window.py
     except (OSError,subprocess.TimeoutExpired): return
     for l in t.splitlines():
         m=re.match(r'\s*(\d+) (.*)',l)

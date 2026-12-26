@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ReaPertino: a REAPER theme in the style of Logic Pro</title>
-<meta name="description" content="The look, about 365 key commands and seven panels in the style of Logic Pro, inside your REAPER. Free, open source, and undone with one command.">
+<meta name="description" content="The look, about 365 key commands and seven panels in the style of Logic Pro, inside your REAPER. Free, open source, and undone with one click.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://mtunix.github.io/reapertino/">
@@ -26,7 +26,7 @@
   <nav aria-label="Main">
     <a class="brand" href="#top"><img src="img/icon.svg" alt="" width="26" height="26">ReaPertino</a>
     <div class="links"><a href="#compare">Before and after</a><a href="#panels">Panels</a><a href="#icons">Track icons</a><a href="#keys">Keys</a><a href="#install">Install</a></div>
-    <a class="pill small" href="https://github.com/mtunix/reapertino/releases/latest">Download</a>
+    <a class="pill small" href="#install">Download</a>
   </nav>
 </header>
 
@@ -34,7 +34,7 @@
 <section class="hero" id="top">
   <h1>Feels like Logic.<br>It’s REAPER.</h1>
   <p class="lead">ReaPertino is a REAPER theme in the style of Logic&nbsp;Pro. The look, the keys and the panels you know, in the DAW you already have.</p>
-  <p class="cta"><a class="pill" href="https://github.com/mtunix/reapertino/releases/latest">Download 1.0</a><a class="pill ghost" href="https://github.com/mtunix/reapertino">View on GitHub</a></p>
+  <p class="cta"><a class="pill" href="#install">Download</a><a class="pill ghost" href="https://github.com/mtunix/reapertino">View on GitHub</a></p>
   <p class="fine">Free and open source. For REAPER 7 on Linux, new on macOS and Windows.</p>
   <div class="stage">
     <div class="glow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -49,7 +49,7 @@
 </section>
 
 <section class="say">
-  <p>Not just new colours. <span>New panels.</span> <span>New menus.</span> <span>A mixer you can read.</span> <span>And one command to undo it.</span></p>
+  <p>Not just new colours. <span>New panels.</span> <span>New menus.</span> <span>A mixer you can read.</span> <span>And one click to undo it.</span></p>
 </section>
 
 <section class="band" id="compare">
@@ -157,24 +157,29 @@
 </section>
 
 <section class="band numbers" aria-label="In numbers">
-  <p><b>365</b>key commands, more or less</p><p><b>7</b>working panels</p><p><b>41</b>original track icons</p><p><b>216</b>groups of automated tests</p>
+  <p><b>365</b>key commands, more or less</p><p><b>7</b>working panels</p><p><b>41</b>original track icons</p><p><b>219</b>groups of automated tests</p>
 </section>
 
 <section class="band back">
-  <h2>Don’t like it? One command.</h2>
-  <p class="sub">The installer saves your old settings first. Uninstall, and REAPER looks and works as before. Changes you made in the meantime stay.</p>
-  <pre class="big"><code>python3 install.py uninstall</code></pre>
+  <h2>Don’t like it? One click.</h2>
+  <p class="sub">The setup saves your old settings first. Press Remove ReaPertino, and REAPER looks and works as before. Changes you made in the meantime stay.</p>
 </section>
 
 <section class="band" id="install">
   <h2>Ready in three steps.</h2>
   <ol class="steps">
-    <li><h3>Download</h3><p>Get the ZIP of the <a href="https://github.com/mtunix/reapertino/releases/latest">latest release</a> and unpack it. You need REAPER&nbsp;7, <a href="https://www.python.org/downloads/">Python 3.11</a> or newer, and the <a href="https://www.sws-extension.org">SWS extension</a> for a few keys.</p></li>
-    <li><h3>Install</h3><p>Close REAPER, open a terminal in the unpacked folder and run:</p>
-      <div class="cmd"><pre><code id="cmd">python3 install.py install --variant dark13</code></pre><button type="button" id="copy">Copy</button></div>
-      <p class="fine">On Windows write <code>py</code> instead of <code>python3</code>. For the other look write <code>classic</code>. Add <code>--no-keys</code> to keep your own keys.</p></li>
-    <li><h3>Open REAPER</h3><p>That’s it. Press <kbd>Shift</kbd><kbd>/</kbd> for a list of all keys.</p></li>
+    <li><h3>Get REAPER</h3><p>You need <a href="https://www.reaper.fm/download.php">REAPER&nbsp;7</a>, started at least once. A few keys also need the free <a href="https://www.sws-extension.org">SWS extension</a>.</p></li>
+    <li><h3>Download, open, press Install</h3>
+      <p class="get"><a class="pill" href="https://github.com/mtunix/reapertino/releases/latest/download/ReaPertino-Setup-Windows.exe">Windows</a><a class="pill" href="https://github.com/mtunix/reapertino/releases/latest/download/ReaPertino-Setup-Mac-AppleSilicon.zip">Mac, Apple chip</a><a class="pill" href="https://github.com/mtunix/reapertino/releases/latest/download/ReaPertino-Setup-Mac-Intel.zip">Mac, Intel</a><a class="pill" href="https://github.com/mtunix/reapertino/releases/latest/download/ReaPertino-Setup-Linux-x86_64">Linux</a></p>
+      <p class="fine">Your computer may warn you, because the program is not signed. Windows: <b>More info</b>, then <b>Run anyway</b>. Mac: <b>System Settings, Privacy &amp; Security, Open Anyway</b>. Linux: allow it to be executed in the properties of the file.</p></li>
+    <li><h3>Start REAPER</h3><p>That’s it. Press <kbd>Shift</kbd><kbd>/</kbd> for a list of all keys.</p></li>
   </ol>
+  <div class="reapack">
+    <h3>Or from inside REAPER, with ReaPack</h3>
+    <p>Usually without any warning, and you hear about new versions. In REAPER open <b>Extensions, ReaPack, Import repositories</b> and paste this address:</p>
+    <div class="cmd"><pre><code id="cmd">https://mtunix.github.io/reapertino/index.xml</code></pre><button type="button" id="copy">Copy</button></div>
+    <p>Then install <b>ReaPertino</b> under <b>Browse packages</b>, and run <b>ReaPertino Setup</b> from the action list. No ReaPack yet? Get it at <a href="https://reapack.com">reapack.com</a>.</p>
+  </div>
 </section>
 
 <section class="band faq">
@@ -183,14 +188,14 @@
   <details><summary>What happens to my projects?</summary><p>They stay normal REAPER projects and open in any REAPER 7, with or without the theme. Even the patterns of the Step Sequencer are plain MIDI regions.</p></details>
   <details><summary>Does it run on macOS and Windows?</summary><p>It was made and tested on Linux. For macOS and Windows an automatic test installs it into a real REAPER and opens every panel, but hardly anyone has worked with it there yet. If you try it, please <a href="https://github.com/mtunix/reapertino/issues">tell us how it goes</a>.</p></details>
   <details><summary>What is missing?</summary><p>There are no Live Loops, no Flex and no Session Players, and some details differ because REAPER draws them itself. The manual has the <a href="https://github.com/mtunix/reapertino/blob/main/MANUAL.md#not-like-logic">whole list</a>.</p></details>
-  <details><summary>Can I have only the look?</summary><p>Yes. Add <code>--no-keys</code> to keep your own keys and <code>--no-mouse</code> to keep your mouse settings.</p></details>
+  <details><summary>Can I have only the look?</summary><p>Yes. Switch off the key commands and the mouse actions in the setup window. For nothing but colours and graphics there is the package ReaPertino Look in ReaPack.</p></details>
   <details><summary>What does it cost?</summary><p>Nothing. It is free software under the GPL&nbsp;3.0. If it makes your day, you can <a href="https://ko-fi.com/mtunix">buy me a coffee</a>.</p></details>
 </section>
 
 <section class="last">
   <div class="glow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <h2>Give your REAPER a new face.</h2>
-  <p class="cta"><a class="pill" href="https://github.com/mtunix/reapertino/releases/latest">Download 1.0</a><a class="pill ghost" href="https://github.com/mtunix/reapertino/blob/main/MANUAL.md">Read the manual</a></p>
+  <p class="cta"><a class="pill" href="#install">Download</a><a class="pill ghost" href="https://github.com/mtunix/reapertino/blob/main/MANUAL.md">Read the manual</a></p>
 </section>
 </main>
 

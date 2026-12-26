@@ -1,9 +1,10 @@
 name: Website
-# https://mtunix.github.io/reapertino/ is the folder site/ of main. How its pictures are made: site/make.py
+# https://mtunix.github.io/reapertino/ is the folder site/ of main, and index.xml, the list for ReaPack, made from the published releases (ci/reapack.py).
+# How its pictures are made: site/make.py
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/website.yml"]
+    paths: ["site/**", ci/reapack.py, ".github/workflows/website.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,6 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
@@ -23,6 +25,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rm site/make.py site/card.html
+      - name: The list for ReaPack
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" > releases.json
+          python3 ci/reapack.py index releases.json site/index.xml
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with: {path: site}

@@ -4,7 +4,9 @@ Everything in detail. For a short overview and the installation in a few steps s
 
 ## Install
 
-You need Python 3.11 or newer. Download the ZIP file of the [latest release](https://github.com/mtunix/reapertino/releases/latest) and unpack it. Or build it yourself, which also needs Pillow (`sudo apt install python3-pil`) and takes about 2 minutes:
+The easy ways, the setup program and ReaPack, are in the [README](README.md#install). Both open the same window, and that window calls `install.py`. Everything below about backups and removing is true for it too. The window installs Dark 13 when nothing else is chosen.
+
+**In a terminal** you need Python 3.11 or newer. Download the ZIP file of the [latest release](https://github.com/mtunix/reapertino/releases/latest) and unpack it. Or build it yourself, which also needs Pillow (`sudo apt install python3-pil`) and takes about 2 minutes:
 
        git clone https://github.com/mtunix/reapertino.git
        cd reapertino
@@ -288,12 +290,15 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 | `menus/`, `swell/` | toolbars, icons, menu colours |
 | `panels/` | pictures for the inspector and library, `python3 panels/build.py`. The panels themselves are `scripts/reapertino_panel_*.lua` |
 | `trackicons/` | draws the track icons. `python3 trackicons/build.py`, then build the theme |
+| `setup/` | `window.py` is the setup window (`python3 setup/window.py`, needs Tk), `reapertino_setup.lua` opens it from REAPER. `python3 ci/setup_app.py v1.0.1` makes a program of it for the system it runs on, `ci/reapack.py` writes the list for ReaPack |
 | `ci/`, `.github/` | the tests at GitHub, after each push: all of `tests/` on Linux, a short one on macOS and Windows. They fetch REAPER and SWS from their makers |
-| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 216 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
+| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 219 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
 | `docs/development/` | background, and the plan for the tests |
 | `site/` | the [website](https://mtunix.github.io/reapertino/); `lab/pictures.py` takes its pictures in a real REAPER, `site/make.py` makes them ready |
 
 After a change: build, close REAPER, install again.
+
+**Releases:** a tag such as `v1.0.1` on `main` builds the ZIP file, the four setup programs and the themes for ReaPack, tries them out and puts them into a draft at GitHub. Write the text (ReaPack shows it as the list of changes), then publish it. That starts the website again, which writes `index.xml` for ReaPack from all published releases.
 
 **Branches:** `main` is the version to install. New work goes to `dev`, and from there to `main` when all tests at GitHub are green. Please send pull requests to `dev`. The branch `pictures` is written by the tests: the last screenshots from macOS and Windows.
 

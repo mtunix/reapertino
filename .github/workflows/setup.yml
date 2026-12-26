@@ -1,0 +1,38 @@
+name: Setup programs
+# The setup window as a program for each system, and the theme files for ReaPack. Used by "Tests" and by "Release". Needs the artifact "dist".
+on:
+  workflow_call:
+    inputs:
+      version: {type: string, required: true}
+permissions:
+  contents: read
+jobs:
+  setup:
+    name: Setup ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:          # the oldest Linux there is: the program runs on this one and on newer ones
+          - {os: ubuntu-22.04, name: Linux}
+          - {os: windows-2025, name: Windows}
+          - {os: macos-15, name: Mac Apple Silicon}
+          - {os: macos-15-intel, name: Mac Intel}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13"}
+      - uses: actions/download-artifact@v8
+        with: {name: dist, path: dist}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends xvfb python3-tk
+      - run: pip install pillow==12.1.1 pyinstaller==6.22.3
+      - name: Build it, and try it out
+        shell: bash
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} python -u ci/setup_app.py "${{ inputs.version }}"
+        env: {PYTHONUTF8: "1"}
+      - if: runner.os == 'Linux'
+        run: python ci/reapack.py themes
+      - uses: actions/upload-artifact@v7
+        with: {name: "setup-${{ matrix.name }}", path: package, if-no-files-found: error, retention-days: 14}

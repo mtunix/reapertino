@@ -46,11 +46,11 @@ jobs:
       - name: Programs for the tests
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends xvfb imagemagick x11-utils i3-wm fonts-noto-mono fonts-liberation libgtk-3-0t64 libasound2t64 libxtst6 libxi6 libcurl4t64
+          sudo apt-get install -yq --no-install-recommends xvfb imagemagick x11-utils i3-wm fonts-noto-mono fonts-liberation libgtk-3-0t64 libasound2t64 libxtst6 libxi6 libcurl4t64 python3-tk
           command -v magick || sudo ln -s "$(command -v convert)" /usr/local/bin/magick
           pip install pillow==12.1.1
           python ci/get_reaper.py ci/files
-          mkdir -p ~/.config/REAPER/UserPlugins && cp ci/files/reaper_sws* ~/.config/REAPER/UserPlugins/
+          mkdir -p ~/.config/REAPER/UserPlugins && cp ci/files/reaper_sws* ci/files/reaper_reapack* ~/.config/REAPER/UserPlugins/
       - name: Tests
         run: python -u ci/report.py python -u tests/run_all.py -j 2 --shard ${{ matrix.shard }}/16
         env:
@@ -92,6 +92,11 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: {name: "pictures-${{ matrix.os }}", path: ci/files/shots, if-no-files-found: ignore, retention-days: 14}
+
+  setup:
+    needs: build
+    uses: ./.github/workflows/setup.yml
+    with: {version: v0}
 
   pictures:
     name: Pictures of the smoke tests
