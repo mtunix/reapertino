@@ -141,7 +141,7 @@ The third group repeats the focus test that D and O failed. Quit, render and sav
 - **Same result:** for each command that has a key, a toolbar button, a menu entry and a right-click entry, all ways are run from the same state, and the projects must be equal. The list comes from the files that build the menus, so new entries are included by themselves.
 - **Lamps:** for each button with a state, the lamp is compared with REAPER's state after the key, the button and the menu.
 
-**Done when** all pairs are compared, and differences that are intended stand in the README.
+**Done when** all pairs are compared, and differences that are intended stand in MANUAL.md.
 
 ### Step 5: whole sessions
 

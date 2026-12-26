@@ -13,7 +13,7 @@ Use a display number that nobody else uses (each agent gets its own range).
 """
 import atexit,os,shutil,subprocess,sys,tempfile,threading,time
 HERE=os.path.dirname(os.path.abspath(__file__))
-REAPER=os.path.expanduser('~/.local/opt/REAPER/reaper')
+REAPER=os.path.expanduser(os.environ.get('REAPER_DIR') or '~/.local/opt/REAPER')+'/reaper'
 MODE=int(os.environ.get('LAB_AUDIO','2'))
 BRIDGE=r'''
 local out=os.getenv("RP_OUT")

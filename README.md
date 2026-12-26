@@ -1,302 +1,101 @@
-# Logic look and Logic keys for REAPER (Linux)
+# Logic look and keys for REAPER
 
-| Classic (Logic 11/12) | Dark 13 (Logic 13 colours) |
+Coming from Logic Pro, or simply fond of how it looks? This turns [REAPER](https://www.reaper.fm) on Linux into something very familiar: the look, about 365 key commands, and the panels you know.
+
+![REAPER with the Dark 13 look: tracks, inspector and mixer](docs/dark13.png)
+
+It is more than a colour theme, and it can be undone: one command brings your old REAPER back.
+
+## What you get
+
+- **The look:** control bar with display, track headers, regions, mixer, piano roll and dark menus
+- **The keys:** `R` records, `P` opens the piano roll, `X` the mixer, `Ctrl+T` splits. [All keys](KEYS.md)
+- **Track icons that choose themselves:** name a track "Kick" or "Lead Vox" and it gets a fitting picture, in English and German
+- **Real panels**, with normal REAPER projects underneath:
+
+| Panel | Key | What it does |
+|---|---|---|
+| Inspector | `I` | region settings and channel strips |
+| Browser / Library | `B` | finds the sounds of your synths, one click loads them |
+| Loop Browser | | plays your loops in the tempo of the project, drag them into the tracks |
+| Smart Controls | `Y` | the most important knobs of a track, without opening the plug-in |
+| Step Sequencer | `Ctrl+3` | patterns for drums, bass and melodies |
+| List Editors | `D` | notes, markers and tempo as exact numbers |
+| New Tracks | `Ctrl+Alt+N` | several tracks at once, with instrument and input |
+
+These are the keys of the Dark 13 version. `Ctrl` is Logic's Command key, `Alt` is Option, `Super` is Control.
+
+## Pictures
+
+| Step Sequencer | Smart Controls |
 |---|---|
-| ![classic](docs/classic.png) | ![dark13](docs/dark13.png) |
+| ![Step Sequencer](docs/step-sequencer.png) | ![Smart Controls](docs/smart-controls.png) |
+| **Piano roll and Browser** | **Loop Browser** |
+| ![Piano roll and Browser](docs/dark13-piano-roll.png) | ![Loop Browser](docs/loops.png) |
+| **List Editors** | **New Tracks** |
+| ![List Editors](docs/list-editors.png) | ![New Tracks](docs/new-tracks.png) |
 
-Piano roll and Browser in Dark 13: [picture](docs/dark13-piano-roll.png)
+There are two versions: **Dark 13** with the colours and keys of Logic 13 (all pictures above), and **Classic** after Logic 11 and 12:
 
-What you get: control bar with display, toolbars, track headers, track icons chosen by name, regions, mixer, piano roll colours, dark menus, and about 365 of Logic's keys. Panels like Logic's: Inspector, Library, Loop Browser, Smart Controls, Step Sequencer, List Editors and the New Tracks window.
-**The keys: [KEYS.md](KEYS.md).** Command is Ctrl, Option is Alt, Control is Super.
-
-Made for REAPER 7.86 with [SWS](https://www.sws-extension.org) on Linux. Not made by or connected with Apple or Cockos, see [NOTICE.md](NOTICE.md).
+![The Classic version](docs/classic.png)
 
 ## Install
 
-First build it, because the finished theme is not part of this repository. You need Python 3.11 or newer, Pillow (`sudo apt install python3-pil`) and REAPER. This takes about 2 minutes:
+You need:
 
-       git clone https://github.com/mtunix/reaper-logic-theme.git
-       cd reaper-logic-theme
-       python3 build.py
+- Linux and [REAPER](https://www.reaper.fm/download.php) 7. It was made and tested with 7.86. Start REAPER once before you install.
+- Python 3.11 or newer with Pillow: `sudo apt install python3-pil`
+- the [SWS extension](https://www.sws-extension.org), a few keys need it
 
-Then install it:
+**1. Download and build.** This takes about 2 minutes and does not change your REAPER yet.
 
-1. Save your work and close REAPER. Also stop jobs that start REAPER by themselves, such as renders.
-2. See what would happen. This changes nothing:
+```
+git clone https://github.com/mtunix/reaper-logic-theme.git
+cd reaper-logic-theme
+python3 build.py
+```
 
-       python3 install.py install --dry-run
+**2. Close REAPER and install.** Your old settings are saved first.
 
-3. Install:
+```
+python3 install.py install --variant dark13
+```
 
-       python3 install.py install
+For the other version write `classic` instead of `dark13`. Add `--dry-run` to see what would happen without changing anything.
 
-The first installation is Classic. For the Logic 13 look and keys add `--variant dark13`.
+**3. Start REAPER.** Press `Shift+/` for the list of all keys.
 
-**Installing again** keeps the variant and the options you chose. To change the look, name the other variant. To add a part you left out, use `--keys`, `--mouse` or `--startup`.
+### Only the look, please
 
-| Option | Meaning |
-|---|---|
-| `--no-keys` | only the look, REAPER keeps its keys |
-| `--no-mouse` | the mouse stays as it is |
-| `--no-startup` | nothing is added to `Scripts/__startup.lua`. The control bar buttons then never light up, and track icons only appear after you use one of the icon commands. The inspector does not open with REAPER, key `I` opens it |
-| `--wait` | wait until no REAPER is running |
+Add `--no-keys` to keep your own keys, and `--no-mouse` to keep your mouse settings.
 
-**Undo:** close REAPER, then `python3 install.py uninstall`. REAPER looks and works as it did before the first installation (not like an older version of this theme), and changes you made since then stay. A toolbar or menu of this project that you added something to stays too, and uninstall names it, because its Logic buttons no longer work.
-Keep the folder `~/.config/REAPER/LogicPro-Backups` until you have uninstalled.
+### Back to how it was
 
-## What it changes
+Close REAPER, then:
 
-- Theme, toolbars, menus, menu colours, keys, mouse actions, and a few settings such as region titles, track height and middle C as C3.
-- One marked block at the top of `Scripts/__startup.lua`. It starts the small scripts that light up the control bar buttons and show the track icons. Your own lines stay.
-- The icon pictures go to `Data/track_icons/Logic`.
-- Existing projects keep their own track height, ruler height and ruler units. Colours and the look of the regions change in all projects at once.
-- **Dockers:** docker 1 moves to the left for the inspector, docker 2 to the right for the library. Windows you keep in them move along, and the installer names them. The Media Explorer and the list of markers and regions open at the right too, unless you have put them somewhere else.
-- All meters go up to +18 dB (`vumaxvol`). In the mixer the part above 0 dB holds the peak field.
-- A docker with a single window has no tab strip.
-- The piano roll opens at the bottom, shows only the selected region, and gives new notes the length of the last one. It opens without the velocity lane and with the grid at 1/16. If you had chosen another grid, that one stays.
-- In the piano roll a dragged note snaps with its start, not with its end too (`[midiedit] snapflags`).
-- Selecting something is no undo step, playing goes on behind the last region, and the playhead stays where it is when you paste.
-- New projects: the mixer has one row, with Stereo Out at the right.
-- The Edit and Item menus in the menu bar are REAPER's own, saved from version 7.86, so that Cut, Copy and Split show their keys. After a REAPER update they stay as they were in 7.86.
+```
+python3 install.py uninstall
+```
 
-## Control bar
-
-- **The row above the tracks** (menus, tools, Snap, Drag, zoom) belongs to the control bar. It shows the values that are really set, and hides its last parts on narrow windows.
-- **Toolbar:** hidden at first, the button at the left (`Ctrl+Super+Alt+T`) shows it. It holds undo, split, join, group, lock and more. Right-click it to change it.
-- **Display:** bar and beat. The arrow at its right end has Show Divisions, time, samples and SMPTE, the big clock, pre-roll, autopunch and the project settings.
-- **Tempo and time signature:** click to type. Double-click the position to jump to a bar. The word below the tempo says what regions do when the tempo changes: BEATS, they follow, or TIME, they stay. Click it for tap tempo.
-- **Key:** a note for you, saved in the project. It changes no sound.
-- **Tuner:** puts ReaTune on the input of the selected audio track and record enables it. Click again and the track is as before.
-- **Snap:** the blue button switches it, the field beside it sets the value. A value of REAPER that is not in the menu shows as "Own Value".
-- The numbers of the display use the font Noto Mono (`fonts-noto-mono`).
-
-## Inspector
-
-Opens at the left with REAPER. `I` or the button in the control bar closes and opens it, and REAPER remembers which.
-
-- **Region:** the groups General, Quantize and Details, for audio regions also Fades. A click on the name of a group opens and closes it, REAPER remembers that. In the classic look it is one list with "More" at its end, as in older versions of Logic.
-- **Quantize, Q-Swing, Q-Strength, Q-Range, Delay, Transpose, Velocity Offset, Dynamics and Gate Time do not change the notes for good.** "Off", 0 and 100 % bring the played notes back, also after saving and reopening. Notes you edit in between keep their new place. Choose the same value again to quantize notes you added. Joining or bouncing regions fixes the quantized notes for good.
-- A region that refers to a `.mid` file is copied into the project when you quantize it. The file stays as it is.
-- **Position and Length** are bars, beats, sixteenths and ticks. Drag one of the numbers, or double-click and type all four.
-- **The small arrows** beside a number open a list of common values.
-- **Track:** colour, icon, input, MIDI channel, delay, and under "More" monitoring.
-- **Channel strips:** the selected track, and next to it where it goes (stack or stereo output). The region and track settings lie over the upper end of the strips. Turn the wheel over a strip to see what is under them, or close a section.
-- **Group slot:** puts the track into one of 16 groups. Volume, mute and solo of a group go together. The name of a group and more settings are in REAPER's window, last entry of the menu.
-- **Gain reduction:** the narrow field under Setting shows how much the compressors of the strip turn down, for plug-ins that tell REAPER (ReaComp does). Click it to open the first one.
-- **Two rings beside an audio input:** mono or stereo input. **S of the output** is lit while any track is solo, a click ends all solos.
-- **Plug-in slots:** click opens the plug-in, the left end switches it off, the right end shows a menu. Drag to move it, also to the other strip. Alt-drag copies. On a frozen track they cannot be changed, unfreeze it first.
-- **Numbers:** drag up or down, or double-click and type. Alt-click resets faders, knobs and numbers.
-- **Setting:** save and load a whole channel strip. It is stored as a normal REAPER FX chain.
-- The panel is 230 pixels wide, as in Logic. Drag its edge for a wider or narrower one, below 150 it shows one strip.
-
-## Mixer
-
-- Built after Logic's: two number fields above the fader, the volume at the left and the highest peak at the right. Click the peak to reset it.
-- The fader always has the same length, as in Logic. The higher the mixer, the more rows stand above it: pan, automation, output, plug-ins and sends, input, track icon, Audio FX button.
-- At the bottom of a 1080 pixel screen (`X`) everything up to the sends is visible. Drag its upper edge about 50 pixels higher for input and icon.
-- A thin purple line at the right edge of a strip is the gain reduction of a compressor that reports it to REAPER.
-- **Type a volume:** right-click the fader, the window that opens has the volume selected. A double click on the number does not open it for typing as in Logic, it sets 0 dB, and digits typed after that are key commands.
-- A low mixer has no Audio FX button: click a free slot to add a plug-in.
-- Narrow and Wide strips: run REAPER's action `View: Show screensets/layouts window`, tab Layouts, and choose Narrow or Wide for the mixer.
-
-## Library
-
-`Y` opens it at the right, with the Logic 13 keys `B`. The button at the left of the control bar and View > Library do the same.
-
-In Dark 13 it is the Browser of Logic 13, in Classic the Library of Logic 11.
-
-- **Click a sound** and the selected track plays it. The arrow keys go to the next one, left and right change the column. Effects, sends and volume stay, Undo brings the old sound back.
-- It finds the sounds of Surge XT, Diva, Hive, Dexed, Decent Sampler, sfizz, Vital and Six Sines, sorted by kind. All other instruments are listed under Instruments. When several sounds have the same name, the right side shows the author, bank or folder.
-- **Search** looks at names, categories and authors. `Ctrl+F` jumps into it (Dark 13). The heart at the end of a line makes a favourite (in a list). Right-click a sound for more.
-- **Views** (Dark 13): All, Instruments, Effects and your own folders. The wave shows the loops, see below. REAPER's Media Explorer is in the menu with the three dots. In Classic the views are in the menu All Sounds.
-- **Filters** (Dark 13): the button beside the search field shows only favourites, your own sounds, one kind or one plug-in.
-- **Two blue buttons at the top** (Dark 13): with Link to Selection an audio track shows the effects, an instrument track the instruments. With Replace Mode a click loads the sound. Without it a click only chooses, and a double click makes a new track with the sound.
-- **Below the list** (Dark 13) are the track and its sound. The arrow loads the sound again, without your changes to it. The other button keeps the track's plug-ins as your own setting. In Classic they are called Revert and Save... For the sound before, use Undo.
-- **The three dots** hold the rest: one list instead of columns, plug-in names, sorting, more sound folders (Add Location...), and a list of the views at the side.
-- Tracks with audio regions refuse sounds, because an instrument would silence the audio. Right-click the sound and choose New Track with Patch. Frozen tracks refuse sounds and effects.
-- Decent Sampler presets with key switches ("KS") are left out, they crash the plug-in.
-- Favourites and folders are in `~/.config/REAPER/Data/LogicLibrary`. They stay after an uninstall.
-- **Decent Sampler can hang REAPER while rendering**, about once in 20 to 75 renders in our tests. It also happened without the Library changing sounds. Save before you render.
-
-## Loops
-
-[Picture](docs/loops.png)
-
-The loops are a view of the Library: the button with the loop at the right of the control bar shows them, in Classic also `O`. The same button closes the panel again. In Dark 13 the wave in the Browser does it as well.
-
-- **Your loops** come from the folders `~/Samples` and `~/Loops`, your sound folders (Add Location...), the folders and databases of the Media Explorer, and the folder of the project. WAV, AIFF, FLAC, OGG, MP3 and MIDI. Your folders are only read. The samples of an instrument (SFZ, Decent Sampler) are left out, so a folder with nothing but instruments shows no loops.
-- **Click a loop** to hear it, click again to stop. The arrow keys go through the list and play. A loop plays in the tempo and at the play rate of the project, and starts on the beat while the project runs. When another panel covers the Library, it stops. The volume is at the bottom.
-- **Double-click or press Return** to put it at the playhead: on the selected track if it fits, else on a new one. Or **drag it into the tracks**, onto a track or below them. The pointer shows the region and where it will land. `Escape` puts it back. After a drop the keyboard belongs to the tracks: `Delete` removes the new region. After Return it stays in the list. While the project plays and Snap is on, Return puts the loop on the grid.
-- The region follows the tempo without changing its pitch, also when the tempo changes in the middle of it, and is exactly as many bars long as the loop. Loops with a tempo snap to the grid when Snap is on. One-shots and sounds without a tempo keep their length.
-- **Use Project Key** in the menu with the three dots also moves loops to the key of the project. It is off at first, drums never move.
-- **Search and filters**: name, instrument, Loops or One-Shots, key (also with related keys), tempo, favorites. Show Attributes makes it a table with key, bars and tempo. Click a column to sort.
-- Tempo and key come from the file itself, or from its name (`120bpm Am`). A `~` before the tempo means that it was worked out from the length and may be wrong.
-- MIDI loops need a track with an instrument, also to be heard.
-- **Add Region to Loops...** in the same menu saves the selected region in `~/Documents/My Loops`, with its tempo and key, its fades and its automation. The fader and the plug-ins of the track are not in it. With several regions selected, each becomes a loop with its own name. Muted regions are left out.
-- Loops are not copied into the project unless REAPER is set to copy imported media. REAPER keeps its peak files where its own settings say, that may be beside the loop.
-- Not there: REX files (REAPER for Linux does not play them), Loop Chords, several loops at once, and the first loop does not set the tempo of the project.
-
-## Smart Controls
-
-[Picture](docs/smart-controls.png)
-
-The most important knobs of the selected track without opening a plug-in: `Y` (`B` in the classic look) or the knob button in the control bar. `Track` shows the selected track, `Master` the Stereo Out; the arrows next to it choose a stack or a send target instead.
-
-- **Prepared controls** for Surge XT, Diva, Hive, Dexed, Vital, Odin2, TAL-U-No-LX, Six Sines, Surge XT Effects, the Dragonfly reverbs, CHOWTapeModel and REAPER's own plug-ins. Decent Sampler and sfizz show the knobs of the sound that is loaded. Every other plug-in gets a choice by the names of its parameters, marked `Automatic`.
-- **Turn:** drag up and down, with Shift or Ctrl in small steps, or use the mouse wheel. Double-click to type a value, Alt-click for the default. One drag is one undo step. A dim knob is not heard now, because another setting is off: its help text says which one.
-- **Your own knobs:** right-click a control, or open the inspector with the button at the left. `Learn`: click a control, then move a knob in the window of the plug-in; the bar above says what to do next, `Done` ends it. The name of a mapping opens the list of all parameters. One control can turn up to 8 parameters, each with its own range or turned round. This is kept with the plug-in in the project, also when it moves to another place or track, or the track is duplicated.
-- **For all projects:** click the name of the plug-in and choose `Save as Standard`. The files are in `~/.config/REAPER/Data/LogicSmartControls` and stay after an uninstall.
-- **Compare** switches between the sound before you turned the first knob here and the sound with your changes.
-- **EQ** shows ReaEQ as a curve. Drag the points; the wheel over a point changes its width. Right-click a point to turn its band on or off. With several ReaEQs on a strip, the button beside `EQ` chooses one.
-- **Automation:** in Touch or Latch a drag is written while the project plays. In Read and Trim a line decides, so its knob does not turn. A small sign beside the value marks a control with an automation line, right-click shows or hides the line.
-- The two buttons at the right open the window of the plug-in and the FX chain.
-
-## Step Sequencer
-
-[Picture](docs/step-sequencer.png)
-
-Ctrl+3 opens the Step Sequencer at the bottom. It shows the pattern of the selected region, or of the region under the playhead on the selected track. Without one, a button creates a pattern of 16 steps at the playhead.
-
-A pattern is a normal MIDI region: the panel writes its notes, and the piano roll, the mixer and the export see plain MIDI. The pattern itself is kept in the region, so it is still there after saving, copying, cutting and Undo. It repeats up to the end of the region.
-
-- Click a step to switch it on or off, drag to paint or erase. The menu at the top chooses what a drag changes: velocity, gate, tie, note, octave, loop, repeat, chance, offset, step rate or skip. The arrow of a row shows several of them at once.
-- `+` adds rows from a list, for drums, notes, controllers and pitch bend. Learn adds the note that you play. Each row has its own length, direction and step rate, for polymeters.
-- The browser holds patterns for drums, bass and melodies, and your own (Save Pattern).
-- With the panel in focus: arrows choose a step, `'` switches it, Alt+Up/Down changes its pitch. Space and all other keys go to REAPER.
-- Chance and the random direction are decided when the notes are written, and differ in every repetition. "Roll Again" throws the dice anew.
-- When the notes were changed elsewhere, the panel says so and overwrites nothing. You choose: take over the changes, or use the pattern again. Taking over changes only the steps in question, so swing, chance and muted rows stay; when that is not possible, it asks first.
-- Live record puts each note on the nearest step and goes on in the next region of the track. What you type, drag or play belongs to the region where you began.
-- After a click in the panel the keys for deleting work on steps and rows only: Delete clears the selected steps, Ctrl+Backspace deletes the selected rows.
-- Edit > Convert to Pattern Region turns a MIDI region into a pattern and says before what does not fit. The other way gives a plain region.
-
-Not as in Logic: rows for plug-in parameters are missing, and so are rows that follow the chord track. A pattern region can be edited in the piano roll as well.
-
-## New Tracks
-
-[Picture](docs/new-tracks.png)
-
-`Ctrl+Alt+N`, or New Tracks... in the right-click menu of a track, of the empty space below the tracks and of the mixer. The window has the four kinds from Logic: Software Instrument, Pattern, Audio and External MIDI. Session Players do not exist in REAPER.
-
-- **By keys**: the left and right arrows choose the kind, a digit sets the number, `Enter` creates, `Esc` or `Ctrl+Alt+N` closes. `Tab` walks through the fields, `Space` presses the one with the blue ring.
-- All tracks are one step for Undo. They stand below the selected track, the first one is selected. Names and colours are those of New Audio Track and New Software Instrument Track.
-- **Instrument**: an empty channel strip, one of your instruments, or one of your Library favorites. The instrument is loaded into each new track. For several slow ones a bar shows how far it is, and Stop takes all of them away again. You can go on working meanwhile. After a change of yours Stop keeps the tracks that are ready and says so. In another project tab the window waits until its project is in front again.
-- **Open Library** shows the instruments, also when the Library is open with the loops or behind another tab. The loops keep their search for later. For an audio track it shows the effects.
-- **Audio**: mono or stereo, the input, and Ascending, which gives each track the next input. When there are not enough inputs, an orange line says how many tracks get one, the others get No Input.
-- **Output**: Stereo Out (or the stack), none, or a hardware output.
-- **External MIDI**: the output and channel of your synthesizer. Its sound comes back over an audio track of its own.
-- Your choices are remembered when you press Create, not when you cancel. The number always starts at 1.
-- **Pattern** makes an instrument track and opens the Step Sequencer.
-
-## List editors
-
-[Picture](docs/list-editors.png)
-
-`D` opens them at the right, as tabs beside the Library. Events, markers, tempo and time signatures stand there as exact numbers.
-
-- **Event** first lists the regions. Double-click a region and it lists its notes, controllers, pitch bend and all other events. The arrow at the left goes back. A region you select in the arrange window opens itself. While the Piano Roll is open, both show the same selection. Walk through the list with the arrows, and the Piano Roll follows as soon as you rest.
-- **Change a number:** drag it up or down. Bar, beat, division and tick move by themselves. Or double-click it and type, from the left: `5 3` is bar 5, beat 3. Tab goes to the next number, Enter takes it, Escape leaves it.
-- **Several lines:** choose them with Shift or Ctrl. A change moves them all by the same amount and stops when one reaches its limit. With Alt the others go on, with Alt+Shift all get the same value.
-- **Keys:** the arrows walk through the list, Delete removes, `Ctrl+A`, `Ctrl+C`, `Ctrl+X` and `Ctrl+V` (paste at the playhead) work on the events of a region. The space bar and all other keys work as always.
-- **+** creates an event, marker, tempo change or time signature at the playhead. The menu beside it chooses the kind. `Q` moves the selected events to the grid, or all notes when nothing is selected.
-- **The blue buttons** hide kinds of events. Hidden events are never changed or deleted.
-- **Marker** has markers and arrangement markers (REAPER's regions). A click goes there. REAPER's own Region/Marker Manager is in the Options menu.
-- **Tempo:** click the small line to change between a step and a ramp. A new tempo moves the music as in REAPER's own tempo dialog: the time base of the project decides.
-- **Signature:** time signatures always start at a bar line. The key is the one of the control bar. It has no Undo there either.
-- A drag is one Undo step. The region changes when you let go, Escape before that leaves it as it was.
-- When something else changes the region while you drag or type, only your own events change in it. Are they gone, the list says so and leaves the edit out.
-- Bank, program, RPN and NRPN always keep their order, also when they stand at the same tick. Locked regions and markers cannot be changed.
-- The View menu shows times instead of bars, the end instead of the length, and positions from the start of the region.
-
-## Freeze button
-
-The snowflake beside `M S R I` in the track header. Click it and the track plays from an audio file, with its plug-ins switched off, to save processing power. It is blue while the track is frozen. Click again and the regions, notes and plug-ins are back.
-
-- A click on one of several selected tracks freezes or unfreezes all of them.
-- **A stack** becomes one audio file. The tracks in it are muted meanwhile, because they would still use processing power, and get their old state back afterwards. A track that also feeds a track outside the stack, such as a reverb, is not muted.
-- The click also selects the track, REAPER does that for all buttons of a theme.
-- A track without regions cannot be frozen, and nothing is frozen while you record.
-- A track list narrower than 300 pixels has no room for the button. Right-click the track and choose Freeze there.
-
-## Track icons
-
-- As in Logic, an icon is a drawing in the colour of the track. Only audio tracks, MIDI tracks and stacks without a fitting name have a small tile.
-- The name decides: "Kick", "BD", "Klavier", "Lead Vox 2" or "Flöte" get a fitting picture, in English and German. A track whose name says nothing takes the picture of its stack.
-- The pictures are only displayed. Nothing is written into your projects unless you choose an icon yourself.
-- **Choose one:** Functions > Assign Track Icon... **Back to automatic:** Functions > Track Icon by Name. **Switch all off or on:** View > Track Icons by Name.
-- In the mixer they appear above the pan knob when it is about 450 pixels high or more, see Mixer.
-- The words are in `scripts/logic_track_names.lua`. Install again after changing them.
+REAPER looks and works as before. Changes that you made in the meantime stay.
 
 ## Good to know
 
-- **i3 uses Super too.** A few of Logic's Control keys never reach REAPER. They work with Super+Alt instead, for example Super+Alt+R for record enable.
-- **New tracks:** Ctrl+Alt+A makes an audio track, Ctrl+Alt+S an instrument track that is ready to play and opens the library. Both get a name and a colour.
-- **R records on the selected tracks**, as long as you armed none yourself. You can select other tracks while it records, the take goes on.
-- **A held Delete or Ctrl+Backspace takes one track**, not all of them. Two presses about half a second apart look like a held key too, then press once more.
-- **Piano roll and mixer share the bottom of the window.** `P` or a double click on a region shows the piano roll, `X` the mixer.
-- **Delete does not remove tracks that contain regions.** Use Ctrl+Backspace for that.
-- **Selecting something is no undo step**, so Ctrl+Z takes back the last real change. In the piano roll REAPER still counts selections.
-- **Projects you already have keep their mixer layout.** For Logic's order right-click beside the strips and choose Stereo Out at the Right.
-- **Right-click menus may show a key that i3 keeps**, for example Super+L for Loop. Add Alt. The menus of the row above the tracks show the one that works.
-- **Clicking an empty spot no longer moves the playhead**, as in Logic. Click in the ruler.
-- **A click on the cycle strip** switches Cycle on or off. A cycle without a range gets the first four bars.
-- **A click on a marquee splits the regions** at its borders. Esc takes the marquee away.
-- **Right-click menus** have Logic's names and order. The last entry, REAPER, holds the complete original menu. If you already have menus of your own, yours stay and these are left out.
-- **The piano roll follows the selected region** and only edits that one. The yellow link button switches this off.
-- **Velocity and controllers in the piano roll:** the button with the curve, or `A`, shows and hides them. Regions you opened before keep the lanes they had.
-- **The two boxes above the keyboard** show the position and the note under the mouse. They are empty when the mouse is elsewhere.
-- **Panels without a tab:** a mixer or panel that stands alone has no tab strip. Right-click its thin left edge for REAPER's docker menu.
-- **A plug-in window in front** gets most keys itself. Only Space still reaches REAPER.
+- **Linux only.** It has not been tried on Windows or macOS.
+- **It changes more than colours:** keys, mouse actions, menus, toolbars and some settings. The [manual](MANUAL.md#what-it-changes) lists all of it.
+- **Not everything from Logic exists here.** There are no Live Loops, Flex or Session Players. [All differences](MANUAL.md#not-like-logic)
+- **REAPER is not found while building?** Name its folder: `REAPER_DIR=/opt/REAPER python3 build.py`
+- **Window managers such as i3** use the Super key themselves. Press Super+Alt instead.
 
-## Not like Logic
+## Read more
 
-- Dark 13: the header of a selected track is brighter than the header of a stack. In Logic 13 both have the same grey and are hard to tell apart.
-- The menus of the row above the tracks and of the piano roll open at the pointer, not below their button.
-- No Live Loops, Flex or Session Players. Smart Controls have one look for all plug-ins, no scaling graphs and no arpeggiator. Input FX are not shown.
-- Notes and waveforms use the full height of a region. Behind the name a field in the colour of the region hides them.
-- A region that starts left of the view shows its name with `<<` in front. No stereo or loop sign follows a name.
-- The lanes for markers and regions are above the bar numbers, Logic's are below. All lines in the ruler have the colour of the bar numbers.
-- Mute and solo buttons: Ctrl-click on M switches all mutes off and Alt-click mutes all other tracks, Ctrl-click on S switches all solos off. In Logic, Alt-click is for this track alone and Ctrl-click for all tracks. REAPER has these built in.
-- Clicking a track header does not select the regions of the track, a double click does. So Delete after a click never takes them all.
-- The upper right corner of a region does not loop it. Press the loop key, then drag the right edge.
-- Shift-dragging a region ignores the grid. In Logic it keeps the direction, REAPER has no such drag.
-- Super with the mouse (Logic's Control) stays with i3.
-- No Skip Cycle, track alternatives, Smart Tempo or Audio File Editor, so their keys do nothing.
-- The yellow cycle strip is thin and at the bottom of the ruler. It turns grey while Cycle is off.
-- There are two playheads: the grey one with the handle shows where playing starts, the white one runs.
-- Piano roll: no line for the velocity inside the notes, only their colour. The keyboard is wider and the ruler higher than in Logic, REAPER fixes both. The bar with the region name is off, View > Region Lane shows it at the bottom.
-- Piano roll: holding Shift while you change the length of several notes does not give them the same end.
-- Browser: a click on a sound loads it instead of playing a preview, plug-ins of other makers have none. There is no search for similar sounds.
-- One position number in the display instead of separate fields. The word KEEP is BEATS or TIME here.
-- No master volume slider with a meter in the control bar: REAPER's transport has none. The master is at the right end of the mixer and in the inspector.
-- Zoom has buttons for smaller and larger instead of two sliders.
-- Long names in the mixer fade out instead of being shortened.
-- Mixer: a silent track shows `-inf` in its peak field, Logic leaves it empty. Volumes between -10 and +10 dB have two decimals. A selected strip stays dark behind fader and meter. All three are drawn by REAPER itself.
-- Track headers: the level is a line at the lower edge of the volume slider. In Logic it runs behind the round thumb, but REAPER draws meters on top of everything. Gain reduction shows in the mixer only.
-- Automation lanes: the text is yellow for volume and green for pan as in Logic, and white for everything else. REAPER does not tell the theme more. The slider, the power switch and the red record button are extras of REAPER.
-- Inspector: no Pitch Source, Default Region Type, Internal MIDI In, MIDI Out Channel, Clip Length, Q-Flam or Flex, because REAPER has nothing like them. Reverse and Velocity Scale are extra. The faders go up to +12 dB, so 0 dB sits a little lower than in Logic.
-- Mixer: the meter numbers go in equal steps (0, 6, 12 ... 60), because REAPER's meters are linear.
-- The regions of a muted track, and of all others while one is soloed, are dark in their own colour instead of grey. REAPER has one setting for regions and lane together: with grey regions the lane would be black and dark track colours could not be seen any more.
-- Menus: the keys have the same white as the entries (grey in Logic), the corners are square and some letters are underlined. Windows: a check box has a cross instead of a blue field with a tick, the OK button is not blue, all rows of a list have one colour. REAPER draws these, a theme can only colour them.
+- [Manual](MANUAL.md): every panel in detail
+- [Keys](KEYS.md): the list to print
+- [For changes](MANUAL.md#for-changes): how the project is built and tested
+- [Sources and names](NOTICE.md)
 
-## Not tested
+Something does not work? [Open an issue](https://github.com/mtunix/reaper-logic-theme/issues) and say which version of REAPER and Linux you use.
 
-- Recording from a real microphone or MIDI keyboard. All tests ran without sound hardware.
-- Your real screen with i3. All tests ran on a hidden screen.
+## Please note
 
-## For changes
-
-| Folder | Content |
-|---|---|
-| `build.py` | builds all of it, into `dist/` |
-| `theme/` | the look. `palettes/*.toml` holds the colours. `python3 theme/build.py` builds both versions (1 to 2 minutes) |
-| `keymap/` | `mapping.tsv` holds the keys. `python3 keymap/build.py` builds the key maps and KEYS.md |
-| `scripts/` | Logic commands that REAPER lacks |
-| `menus/`, `swell/` | toolbars, icons, menu colours |
-| `panels/` | pictures for the inspector and library, `python3 panels/build.py`. The panels themselves are `scripts/logic_panel_*.lua` |
-| `trackicons/` | draws the track icons. `python3 trackicons/build.py`, then build the theme |
-| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 213 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
-| `RESEARCH.md`, `PLAN.md` | background and plan |
-
-After a change: build, close REAPER, install again.
-
-**Do not pass on the built theme.** It contains some images from REAPER's own Default 7 theme, taken from your copy of REAPER. The repository itself has none of them. See [NOTICE.md](NOTICE.md).
+This is a private project. It is not made by, or connected with, Apple or Cockos. All pictures in it are drawn by its own code. **Please do not pass on the built theme**, because it contains some images from REAPER's own theme. Share the link to this page instead.

@@ -399,7 +399,7 @@ RIGHT=[
  ('cut_section insert_silence','marquee','marquee','','the marquee stays on its content'),
  ('copy cut delete crop split_locators','regions','marquee','','with a marquee this is the selection'),
  ('track_zoom_focus track_zoom_toggle track_zoom_reset track_zoom_reset_all stack_open stack_close zoom_toggle','rest','','TRACKHEIGHT|BUSCOMP','heights belong to the track in REAPER: the same happens after dragging one with the mouse, and Undo does not bring them back'),
- (NOTE_SELECT,'redo','notes-.*','makes a step "(Logic: Select notes|MIDI editor: )','README: in the piano roll REAPER still counts selections'),
+ (NOTE_SELECT,'redo','notes-.*','makes a step "(Logic: Select notes|MIDI editor: )','MANUAL: in the piano roll REAPER still counts selections'),
  (NOTE_SELECT,'notes','notes-.*','','selecting notes is what it is for'),
  ('midi_paste paste_replace midi_split_locators midi_to_playhead_next','notes','notes-.*','','the new notes, both parts or the next note are selected'),
  ('nudge_left nudge_right shuffle_left shuffle_right to_playhead to_playhead_next paste_replace','level','automation','','automation moves and is copied with its region, REAPER\'s option'),

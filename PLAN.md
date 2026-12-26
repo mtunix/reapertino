@@ -1,7 +1,7 @@
 # Implementation plan
 
 **Status 2026-12-24:** all four packages are built, reviewed by three independent reviewers and fixed. Not installed on the live REAPER.
-How to install: [README.md](README.md). One rule changed during the work: the installer does add one marked block to `__startup.lua`.
+How to install: [MANUAL.md](MANUAL.md). One rule changed during the work: the installer does add one marked block to `__startup.lua`.
 
 Goal: REAPER 7.86 on Linux looks and responds as close to Logic Pro as REAPER allows. Background and proofs: [RESEARCH.md](RESEARCH.md).
 
@@ -18,7 +18,7 @@ Goal: REAPER 7.86 on Linux looks and responds as close to Logic Pro as REAPER al
 | `dist/track_icons/Logic/` | track icons |
 | `dist/libSwell-*.colortheme` | dark menus and dialogs on Linux |
 | `install.py` | install, check, undo. Never run on the live setup by the build |
-| `README.md`, `KEYS.md` | how to use it, printable key list |
+| `README.md`, `MANUAL.md`, `KEYS.md` | overview, how to use it, printable key list |
 
 ## Rules for everybody
 

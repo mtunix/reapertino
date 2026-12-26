@@ -6,9 +6,10 @@ HERE=os.path.dirname(os.path.abspath(__file__));ROOT=os.path.dirname(HERE);sys.p
 import kit
 NAMES={'classic':'LogicClassic','dark13':'LogicDark13'}
 PARTS=['arrange','tcp','envcp','mcp','transport','toolbar']   # order of the WALTER code
-BASE=[os.path.expanduser('~/.local/opt/REAPER/InstallData/ColorThemes/Default_7.0.ReaperThemeZip'),os.path.expanduser('~/.config/REAPER/ColorThemes/Default_7.0.ReaperThemeZip')]
 def base():
-    z=zipfile.ZipFile(next(p for p in BASE if os.path.exists(p)));imgs={};ini=''
+    own='ColorThemes/Default_7.0.ReaperThemeZip';p=next((p for p in(f'{kit.reaper()}/InstallData/{own}',os.path.expanduser('~/.config/REAPER/')+own) if os.path.exists(p)),None)
+    if not p: sys.exit(f"REAPER's own theme Default_7.0.ReaperThemeZip is missing in {kit.reaper()}/InstallData/ColorThemes.")
+    z=zipfile.ZipFile(p);imgs={};ini=''
     for n in z.namelist():
         if n.endswith('.ReaperTheme'):ini=z.read(n).decode('utf-8','replace')
         elif n.endswith('.png'):imgs[n.split('/',1)[1]]=z.read(n)
