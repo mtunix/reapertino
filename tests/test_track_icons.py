@@ -174,7 +174,7 @@ def test_lab():
         L('name(4,"Bus",true)');P[3]='-';shows('a stack keeps its own symbol when the name does not say more',' '.join(P));L('name(4,"Drum Bus",true)');P[3]='drums';shows('a stack with a clear name',' '.join(P))
         # REAPER's own window: a picture of ours becomes a choice by hand, other pictures stay as they are
         L(op);P=FIRST.split();shows('opened again',FIRST)
-        L('r.SetOnlyTrackSelected(T(2)) r.defer(function() r.Main_OnCommand(40899,0) end)');T("REAPER's window opens",wait(lambda:'Load image resource' in r.windows()));k=Keys(r.d);r.xkey('focus:Load image resource');[k.press(x) for x in('shift+l','o','g','i','c','slash','h','a','r','p','period','p','n','g','enter')]
+        L('r.SetOnlyTrackSelected(T(2)) r.defer(function() r.Main_OnCommand(40899,0) end)');T("REAPER's window opens",wait(lambda:'Load image resource' in r.windows()));k=Keys(r.d);r.xkey('focus:Load image resource');[k.press(x) for x in('shift+r','e','a','shift+p',*'ertino','slash',*'harp','period',*'png','enter')]
         P[1]='harp';shows("a picture chosen in REAPER's window",' '.join(P),4);v=L('return get(2,"P_ICON").."|"..get(2,"P_EXT:reapertino_icon").."|"..tostring(r.Undo_CanUndo2(0))');T('it is a choice by hand now, REAPER shows no column for it',v.startswith('|harp|') and 'icon' in v.lower(),v)
         L('name(2,"Snare",true)');time.sleep(.5);shows('a choice by hand stays when the name changes',' '.join(P))
         v=L('r.GetSetMediaTrackInfo_String(T(9),"P_ICON","amp.png",true) return get(9,"P_ICON")');time.sleep(2.5);T('a picture of the user stays',L('return get(9,"P_ICON")')==v and 'amp.png' in v,v);L('r.GetSetMediaTrackInfo_String(T(9),"P_ICON","",true)')
