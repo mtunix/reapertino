@@ -5,9 +5,9 @@ Below it the row that Logic has above the tracks: menus and view buttons at the 
 transport because only here a row can follow the width of the window and show values ("1/16 Note"); a toolbar of REAPER can do neither.
 REAPER cannot tell a theme whether an action is on. `menus/reapertino_control_bar_state.lua` therefore writes the states into the theme parameters
 of STATES and VALUES; without it these buttons work but always look switched off. Play, pause, record and cycle need no script (without it, play stays lit while paused)."""
-import math,subprocess
+import math,os
 from PIL import ImageFont
-from kit import mix,lighten,darken
+from kit import FONTS,mix,lighten,darken
 from parts import icons
 H,ROW=50,35                  # height of the control bar and of the row below it
 LCD_Y,LCD_H=4,42
@@ -266,5 +266,5 @@ def build(c):
     c.rt(walter)
 def TW(g): return {id(T_CATCH):30,id(T_WAVE):29,id(T_SNAP):26}.get(id(g),27)         # width of the buttons of a group in the row above the tracks
 FS=26.8                      # size of the digits of the position, as REAPER chooses it for an element of 340 x 34
-NOTO=subprocess.run(['fc-match','-f','%{file}','Noto Mono'],capture_output=True,text=True).stdout
+NOTO=os.path.join(FONTS,'NotoMono-Regular.ttf')
 def DIGIT(k): return {1:16,1.5:24,2:32}[k.f]                                          # width of a digit of the position as REAPER draws it

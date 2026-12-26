@@ -81,6 +81,14 @@ jobs:
       - run: python -u ci/report.py python -u ci/smoke.py ci/files classic
         if: "!cancelled()"
         env: {PYTHONUTF8: "1"}
+      - name: The theme can be built here too
+        if: "!cancelled()"
+        shell: bash
+        run: |
+          mv dist dist-linux
+          python -u ci/report.py python -u build.py
+          python -u ci/report.py python -u ci/same.py dist-linux dist
+          git diff --exit-code --stat
       - uses: actions/upload-artifact@v7
         if: always()
         with: {name: "pictures-${{ matrix.os }}", path: ci/files/shots, if-no-files-found: ignore, retention-days: 14}
