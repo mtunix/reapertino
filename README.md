@@ -48,18 +48,12 @@ There are two versions: **Dark 13** with the colours and keys of Logic 13 (all p
 You need:
 
 - [REAPER](https://www.reaper.fm/download.php) 7 on Linux. macOS and Windows work too, but are [new and hardly tried](#macos-and-windows). It was made and tested with 7.86. Start REAPER once before you install.
-- Python 3.11 or newer with Pillow: `sudo apt install python3-pil`, on macOS and Windows `python3 -m pip install pillow`
+- Python 3.11 or newer. Most Linux systems have it, for macOS and Windows get it from [python.org](https://www.python.org/downloads/)
 - the [SWS extension](https://www.sws-extension.org), a few keys need it
 
-**1. Download and build.** This takes about 2 minutes and does not change your REAPER yet.
+**1. Download** the file `reapertino-v….zip` from the [latest release](https://github.com/mtunix/reapertino/releases/latest) and unpack it.
 
-```
-git clone https://github.com/mtunix/reapertino.git
-cd reapertino
-python3 build.py
-```
-
-**2. Close REAPER and install.** Your old settings are saved first.
+**2. Close REAPER and install.** Open a terminal in the unpacked folder. Your old settings are saved first.
 
 ```
 python3 install.py install --variant dark13
@@ -68,6 +62,8 @@ python3 install.py install --variant dark13
 For the other version write `classic` instead of `dark13`. Add `--dry-run` to see what would happen without changing anything.
 
 **3. Start REAPER.** Press `Shift+/` for the list of all keys.
+
+Keep the folder: you need it to change the version or to go back.
 
 ### Only the look, please
 
@@ -83,11 +79,21 @@ python3 install.py uninstall
 
 REAPER looks and works as before. Changes that you made in the meantime stay.
 
+### Build it yourself
+
+The newest state between two releases, or your own changes. This also needs Pillow: `sudo apt install python3-pil`, on macOS and Windows `python3 -m pip install pillow`. It takes about 2 minutes, then install as above.
+
+```
+git clone https://github.com/mtunix/reapertino.git
+cd reapertino
+python3 build.py
+```
+
 ## macOS and Windows
 
 This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.py) installs it into a real REAPER, opens every panel, presses a few keys and takes [pictures](https://github.com/mtunix/reapertino/tree/pictures). Nobody has worked with it there yet, so please [tell us](https://github.com/mtunix/reapertino/issues) how it goes.
 
-- The same three commands install it. On Windows write `python` or `py` where it says `python3`.
+- The same command installs it. On Windows write `python` or `py` where it says `python3`.
 - **On a Mac** read Command for `Ctrl`, Option for `Alt` and Control for `Super` in the [list of keys](KEYS.md). Then they are the keys of Logic itself.
 - **On Windows** `Super` is the Windows key. Windows keeps some of these combinations for itself, for example Windows key + L.
 - Menus and system windows look like the rest of your computer: REAPER lets a theme colour them on Linux only.

@@ -4,13 +4,13 @@ Everything in detail. For a short overview and the installation in a few steps s
 
 ## Install
 
-First build it, because the finished theme is not part of this repository. You need Python 3.11 or newer and Pillow (`sudo apt install python3-pil`). This takes about 2 minutes.
+You need Python 3.11 or newer. Download the ZIP file of the [latest release](https://github.com/mtunix/reapertino/releases/latest) and unpack it. Or build it yourself, which also needs Pillow (`sudo apt install python3-pil`) and takes about 2 minutes:
 
        git clone https://github.com/mtunix/reapertino.git
        cd reapertino
        python3 build.py
 
-Then install it:
+Then install it, in a terminal in that folder:
 
 1. Save your work and close REAPER. Also stop jobs that start REAPER by themselves, such as renders.
 2. See what would happen. This changes nothing:
