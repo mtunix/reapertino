@@ -15,7 +15,7 @@ Rules
 import csv,os,sys
 sys.dont_write_bytecode=True
 HERE=os.path.dirname(os.path.abspath(__file__));ROOT=os.path.dirname(HERE)
-ACTIONS=ROOT+'/evidence/reaper-7.86-actions.tsv'
+ACTIONS=ROOT+'/keymap/reaper-7.86-actions.tsv'
 VARIANTS={'classic':('LogicClassic','11.2'),'dark13':('LogicDark13','13.0')}
 MAIN,MIDI,LIST=0,32060,32061
 FOLDER='Logic Pro'                     # under REAPER's Scripts folder

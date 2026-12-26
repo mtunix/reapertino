@@ -85,7 +85,7 @@ SECTIONS=[('Main toolbar','Logic: tracks',0,MAIN),('Floating toolbar 1','Logic: 
  ('Empty TCP area toolbar','Logic: nothing below the tracks',0,'')]      # else REAPER draws a round plus there. Double-click still makes a track
 def actions():
     known={}
-    for l in open(ROOT+'/evidence/reaper-7.86-actions.tsv',encoding='utf-8',errors='replace'):
+    for l in open(ROOT+'/keymap/reaper-7.86-actions.tsv',encoding='utf-8',errors='replace'):
         a=l.rstrip('\n').split('\t')
         if len(a)>2: known[(a[0],a[1])]=a[2]
     return known

@@ -1,10 +1,10 @@
 # A Logic Pro look and Logic keys for REAPER: research
 
 Date: 2026-12-23. REAPER 7.86 (Linux, X11), SWS 2.14.0.7, i3, one 1920x1080 screen at 100%.
-The implementation plan is in [PLAN.md](PLAN.md).
+This is where the project started. The first plan, the prototype and the drafts are in the history of the repository (`PLAN.md`, `evidence/`).
 
 **This is the research from before the build.** Where building and testing showed something else, a line marked *Update* says so.
-The final key mapping is `keymap/mapping.tsv`, the readable list is [KEYS.md](KEYS.md).
+The final key mapping is `keymap/mapping.tsv`, the readable list is [KEYS.md](../../KEYS.md).
 
 How to read the labels:
 
@@ -163,7 +163,7 @@ i3 also uses Super + mouse for moving windows, so mouse actions with Control can
 ### 6.5 First draft of the mapping
 
 *Update:* this was the starting point. Trying the actions one by one replaced several of them, for example 41039 (cycle around the selection)
-and 40495 (monitoring) by own scripts, and the list grew to 365 rows. Use [KEYS.md](KEYS.md).
+and 40495 (monitoring) by own scripts, and the list grew to 365 rows. Use [KEYS.md](../../KEYS.md).
 
 Checked by script: every Logic command exists in Apple's table with this key, every action ID exists in REAPER 7.86, no key is used twice.
 The keys are Logic 13's; section 2 lists the differences to Logic 11.
@@ -337,5 +337,5 @@ You were asleep, so I chose. Each one can be changed.
 
 ## 9. Evidence
 
-`evidence/` holds the action list of REAPER 7.86, the tested keymaps, the draft mapping, the press test and the first prototype with a screenshot.
+`keymap/reaper-7.86-actions.tsv` is the action list of REAPER 7.86.
 `lab/` is the isolated test setup.

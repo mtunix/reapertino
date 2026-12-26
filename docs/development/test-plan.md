@@ -213,7 +213,7 @@ This number, not the percentage of lines, says how good the tests are.
 
 ## 5. Order, effort and result
 
-Claude's working time, estimated from today's session test: 52 checks took about 25 minutes from the first line to the last green run. Most of it is waiting for REAPER. Bugs that the new tests find come on top.
+The times are estimates.
 
 | Order | Step | New checks, about | Time, about |
 |---|---|---|---|

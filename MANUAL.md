@@ -288,8 +288,10 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 | `trackicons/` | draws the track icons. `python3 trackicons/build.py`, then build the theme |
 | `ci/`, `.github/` | the tests at GitHub, after each push: all of `tests/` on Linux, a short one on macOS and Windows. They fetch REAPER and SWS from their makers |
 | `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 215 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
-| `RESEARCH.md`, `PLAN.md` | background and plan |
+| `docs/development/` | background, and the plan for the tests |
 
 After a change: build, close REAPER, install again.
+
+**Branches:** `main` is the version to install. New work goes to `dev`, and from there to `main` when all tests at GitHub are green. Please send pull requests to `dev`. The branch `pictures` is written by the tests: the last screenshots from macOS and Windows.
 
 Sources and names: [NOTICE.md](NOTICE.md).
