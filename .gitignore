@@ -1,2 +1,4 @@
 dist/
 __pycache__/
+ci/files/
+package/

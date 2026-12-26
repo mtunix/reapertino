@@ -23,6 +23,7 @@ UNITS=['POSITION',0,0,'TIME','SECONDS','SAMPLES','SMPTE']
 DIGITS,MINUS,BEAT2='lgBarDigits','lgBarMinus','lgBeatDigits'      # how many characters the bar number has, 1 = one of them is a minus, 1 = the beat has two digits
 KEY='lgKey'                  # key of the project: 0 = C major ... 11 = B major, 12 = C minor ... 23 = B minor
 KEYS=[n+q for q in('maj','min') for n in('C','Db' if q=='maj' else 'C#','D','Eb','E','F','F#','G','Ab' if q=='maj' else 'G#','A','Bb','B')]
+TALL='lgTallDigits'          # 1 = on Windows, where install.py puts Lucida Console in place of Noto Mono: it has less room above its digits, and REAPER makes them larger
 BASE,GRID,DRAG='lgTimebase','lgGrid','lgDrag'
 BASES=['BEATS','TIME']       # what happens to regions when the tempo changes. Logic has KEEP here
 GRIDS=['Grid','Bar','1/1 Note','1/2 Note','1/4 Note','1/8 Note','1/16 Note','1/32 Note','1/64 Note','1/128 Note','1/2 Triplet','1/4 Triplet','1/8 Triplet','1/16 Triplet','1/32 Triplet','Frames','Own Value']
@@ -134,7 +135,7 @@ def build(c):
     # text fields that REAPER draws itself
     for n in('transport_bpm_bg','transport_group_bg','transport_edit_bg'): c.img(n+'.png',8,8,lambda d,u:d.rect(0,0,8,8,p['lcd']),(3,3,3,3))
     c.font('trans_font',20,'Noto Mono',400);c.color('col_trans_bg',p['lcd']);c.color('col_trans_fg',p['lcd_text']);c.color('col_transport_editbk',p['lcd'])
-    c.head('trans_showborders 0\n'+'\n'.join(f"define_parameter {s} '{s}' 0 0 {n}" for s,n in [(s,1) for s in STATES]+list(VALUES.items())))
+    c.head('trans_showborders 0\n'+'\n'.join(f"define_parameter {s} '{s}' 0 0 {n}" for s,n in [(s,1) for s in STATES]+list(VALUES.items())+[(TALL,1)]))
     # ---- layout
     def col(a,b=None): return f"[{a[0]} {a[1]} {a[2]} 255 "+(f"{b[0]} {b[1]} {b[2]} 255]" if b else '0 0 0 0]')
     def walter(k):
@@ -193,13 +194,14 @@ def build(c):
         def label(n,t,pos,f,rgb,mid=.5): e=custom(n,t);add(e,pos);add(e+'.color',col(rgb));add(e+'.font',f'[{f+F}]');add(e+'.margin',f'[0 0 0 0 {mid}]');return e
         def field(n,pos,f): add(n,pos);add(n+'.color',col(p['lcd_text']));add(n+'.font',f'[{f+F}]');add(n+'.margin','[0 0 0 0 0.5]');front.append(n)
         # position. One bar number of three digits begins at DX
+        size=lambda w,h,low=0:f'- [0 {-k((h-28)/2+low)} 0 {-k((h-28)/2-low)}] + [0 0 {k(w)}] * [-1] [0 0 stw{{0}}]'
         DX,BW,BH=k(12),340,34;both=lambda x,y='[0]':f'{BARS} {x} {y} {y}'
         add('dn',f'{DIGITS}{{0}}==1 [{dw*2}] {DIGITS}{{0}}==2 [{dw}] [0]')
         for i in(1,2): add(custom(f'zero{i}','',0,'',f'cb_zero{i}'),both(f'{DIGITS}{{0}}=={3-i} ?{MINUS}{{0}} [0] + [lx{{0}}] [{DX} {k(LCD_Y+5)} {i*dw} {k(28)}] [0]'))
         # everything up to the beat is visible, with divisions also what comes after it
         add('stx',f'+ [{DX}] [dn{{0}}]');add('stw',f'- + + [{dw*5+k(1)}] [ex{{0}}] [eb{{0}}] [dn{{0}}]');add('stw',f'{SHORT}{{0}}==2 + [{3*dw}] [stw{{0}}] [stw{{0}}]')
         add('trans.status',both(f'+ + [lx{{0}}] [stx{{0}}] [0 {k(LCD_Y+5)} stw{{0}} {k(28)}]',f'+ [lx{{0}} 0 sw{{0}}] [{k(8)} {k(LCD_Y+4)} {-k(16)} {k(26)}]'))
-        add('trans.status.color',col(p['lcd_text'],p['lcd']));add('trans.status.margin',both(f'- [0 {-k((BH-28)/2)} 0 {-k((BH-28)/2)}] + [0 0 {k(BW)}] * [-1] [0 0 stw{{0}}]',f'{SHORT}{{0}}>=3 - [0 0 sw{{0}}] [0 0 {k(16)+k(250)}] [0 0 0 0]'));front.append('trans.status')
+        add('trans.status.color',col(p['lcd_text'],p['lcd']));add('trans.status.margin',both(f'?{TALL}{{0}} {size(298,30,-1.2)} {size(BW,BH)}',f'{SHORT}{{0}}>=3 - [0 0 sw{{0}}] [0 0 {k(16)+k(250)}] [0 0 0 0]'));front.append('trans.status')
         cy=30.5;dim=p['lcd_dim']
         for i,t in enumerate(UNITS):
             if t: label(f'l_unit{i}',t,f'{SHORT}{{0}}=={i} {at(9,cy,-16,11,False)} [0]',1,dim,0)

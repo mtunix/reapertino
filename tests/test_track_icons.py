@@ -154,7 +154,6 @@ def pictures(rep,r,L,shows,other,cmd):
     r.install_theme(ROOT+'/dist/ColorThemes/LogicDark13.ReaperThemeZip');shows('... back in our theme its symbol shows','- harp bass',5);L(STEP('name(1,"Kick")','x'));shows('... and after the next step','kick harp bass');T('... the picture is still there',both()=='harp.png|',both())
 def test_lab():
     rep=Report('track icons');T=rep.check;sys.path.insert(0,ROOT+'/theme')
-    import importlib.util;sp=importlib.util.spec_from_file_location('theme_build',ROOT+'/theme/build.py');TH=importlib.util.module_from_spec(sp);sp.loader.exec_module(TH)
     with start() as r:
         r.install_theme(ROOT+'/dist/ColorThemes/LogicDark13.ReaperThemeZip');r.scene(mixer=False);L=lambda c:r.lua(LUA+c);shown=lambda:L('return shown()')
         def shows(what,want,time=1.5): v=[''];ok=wait(lambda:v.__setitem__(0,shown()) or v[0]==want,time);return T(what,ok,v[0])
@@ -205,7 +204,7 @@ def test_lab():
         L('for i=1,80 do r.InsertTrackAtIndex(202,true) name(203,"Bass") end');T('after the 264th track the sound wave, and no error',wait(lambda:shown().split()[258:264]==['bass']*6,6),shown()[-90:])
         L('for i=1,80 do r.DeleteTrack(T(203)) end');time.sleep(1);v=float(L('local I=dofile(r.GetResourcePath().."/Scripts/Logic Pro/logic_track_icons.lua") I.update() local best=99 for i=1,80 do local a=r.time_precise() I.update() best=math.min(best,(r.time_precise()-a)*1000) end return best'));print(f'  one look at 202 tracks: {v:.2f} ms');T('a look at 202 tracks takes less than 5 ms',v<5,v)
         # another theme, and back
-        other=next(p for p in TH.BASE if os.path.exists(p));r.install_theme(other);time.sleep(2.5);T('without our theme the scripts go on',shown().startswith('?') and L('return r.GetExtState("test","user")')=='runs',shown()[:40]);r.install_theme(ROOT+'/dist/ColorThemes/LogicDark13.ReaperThemeZip');T('back in our theme',wait(lambda:'vocal' in shown(),4),shown()[:60])
+        other=os.path.expanduser(os.environ.get('REAPER_DIR') or '~/.local/opt/REAPER')+'/InstallData/ColorThemes/Default_7.0.ReaperThemeZip';r.install_theme(other);time.sleep(2.5);T('without our theme the scripts go on',shown().startswith('?') and L('return r.GetExtState("test","user")')=='runs',shown()[:40]);r.install_theme(ROOT+'/dist/ColorThemes/LogicDark13.ReaperThemeZip');T('back in our theme',wait(lambda:'vocal' in shown(),4),shown()[:60])
         stacks(rep,r,L,shows,cmd);pictures(rep,r,L,shows,other,cmd)
         # errors: all start scripts share one table "reaper", so the test can break a function for the helper
         L(OPEN%'plain');shows('before the error','- - bass');L('G=r.GetTrackGUID ERRORS=0 r.GetTrackGUID=function() ERRORS=ERRORS+1 error("broken by the test") end');L(STEP('name(1,"Kick")','x'));time.sleep(5);v=int(L('return ERRORS'));T('an error: a few tries with pauses, not a flood',1<=v<=3,v);T('... no window',not any(x in r.windows() for x in('rror','onsole')),r.windows())

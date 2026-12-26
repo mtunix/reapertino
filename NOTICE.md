@@ -3,10 +3,10 @@
 The code and pictures of this project are under the [GNU General Public License, version 3](LICENSE). What comes from elsewhere:
 
 - All pictures in this repository are drawn by its own code. Nothing from Apple or from other themes is included: no icons, no pictures, no fonts. Sizes and colours were measured in the pictures of Apple's public user guide.
-- The build reads some images from the Default 7 theme of your own REAPER and puts them into the built theme in `dist/`. They belong to Cockos. That is why `dist/` is not part of this repository. **Please do not pass on the built theme file**, build it yourself.
+- The built theme in `dist/` contains no picture and no file of REAPER's own theme either. `tests/test_theme.py` checks that.
 - `menus/reaper-7.86-*.ini` and `evidence/reaper-7.86-actions.tsv` were exported from REAPER 7.86, so that the menus and keys can name REAPER's own commands. These names and menus belong to Cockos, the licence of this project does not cover them.
 - `keymap/logic-keys.tsv` lists key commands as facts. The part for Logic 13 comes from [shortcut-mapper](https://github.com/federico-pepe/shortcut-mapper) by Federico Pepe (MIT licence, see below), the part for 11.2 from Apple's user guide.
-- The font on screen is Inter, which REAPER brings along.
+- The font in `fonts/` is [Inter](https://github.com/rsms/inter), copyright 2016 The Inter Project Authors, under the [SIL Open Font License](fonts/OFL.txt). It is needed to draw the pictures.
 
 Logic Pro is a trademark of Apple Inc., REAPER belongs to Cockos Incorporated. This is a private project that is not connected with either of them.
 

@@ -5,7 +5,7 @@
   python3 install.py status
   python3 install.py uninstall [--dry-run]
 
-Options: --resource DIR   REAPER's resource folder (default ~/.config/REAPER)
+Options: --resource DIR   REAPER's resource folder (default: ~/.config/REAPER, on macOS ~/Library/Application Support/REAPER, on Windows %APPDATA%\\REAPER)
          --no-mouse       leave the mouse as it is       --no-startup  do not start the helpers (control bar, track icons) with REAPER
          --no-keys        leave the keyboard as it is    --wait        wait until no REAPER uses the folder
          --without-backup (uninstall only) for a lost or damaged backup: takes out what belongs to this project, and sets the
@@ -19,7 +19,9 @@ How it works: the new content of every file is worked out first, then the old fi
 that REAPER or you changed since the installation keeps its changes, only the entries of this project leave it. After an interruption
 (power cut, full disk) simply run install or uninstall again. Installing again, or the other variant, replaces the installation.
 """
-import argparse,contextlib,datetime,errno,fcntl,hashlib,json,os,re,shutil,sys,time,traceback
+import argparse,contextlib,datetime,errno,hashlib,io,json,os,re,shutil,subprocess,sys,tempfile,time,traceback,zipfile
+try: import fcntl
+except ImportError: fcntl=None                        # Windows
 HERE=os.path.dirname(os.path.abspath(__file__))
 VARIANTS={'classic':'LogicClassic','dark13':'LogicDark13'}
 ICONS={'classic':'dist/toolbar_icons','dark13':'dist/toolbar_icons-dark13'}      # same file names, both go to Data/toolbar_icons
@@ -338,7 +340,23 @@ def scale(ini):
 def source(rel):
     p=os.path.join(HERE,rel)
     if os.path.isfile(p):
-        with open(p,'rb') as f: return f.read()
+        with open(p,'rb') as f: return fitted(rel,f.read())
+DIGITS={'darwin':'Menlo','win32':'Lucida Console'}          # the display needs a font whose digits all have one width; Noto Mono is not there, these are as wide
+def fitted(rel,b):
+    """a file of dist/ for this system"""
+    if sys.platform not in DIGITS: return b
+    # Ctrl+Win+!: on Windows a sign has no more keys beside it. There: the number key and Shift
+    if rel.endswith('.ReaperKeyMap'): return b if sys.platform!='win32' else re.sub(rb'(?m)^KEY (40|56) (33|35|64) ',lambda m:b'KEY %d %d '%(int(m[1])|5,{33:49,35:51,64:50}[int(m[2])]),b)
+    if not rel.endswith('.ReaperThemeZip'): return b
+    old,new=(n.encode().ljust(32,b'\0').hex().upper().encode() for n in('Noto Mono',DIGITS[sys.platform]));z=zipfile.ZipFile(io.BytesIO(b));o=io.BytesIO()
+    def font(m): f=bytearray.fromhex(m[1].decode().replace(old.decode(),new.decode()));f[-1]=sum(f[:-1])&255;return b'trans_font='+f.hex().upper().encode()
+    with zipfile.ZipFile(o,'w') as w:
+        for i in z.infolist():
+            d=z.read(i)
+            if i.filename.endswith('.ReaperTheme'): d=re.sub(rb'(?m)^trans_font=([0-9A-F]+)',font,d)
+            if i.filename.endswith('rtconfig.txt') and sys.platform=='win32': d=d.replace(b"'lgTallDigits' 0 ",b"'lgTallDigits' 1 ")
+            w.writestr(i,d)
+    return o.getvalue()
 def wanted(a,resource):
     """[(target, kind, data)] and messages about parts that do not exist"""
     n=VARIANTS[a.variant];out=[];miss=[]
@@ -354,7 +372,7 @@ def wanted(a,resource):
     zoom=scale(Ini(old('reaper.ini')))
     theme=f'ColorThemes/{n}.ReaperThemeZip';prefs=[[*place(k),round(v*zoom) if k.startswith('dockheight') else v,how] for k,v,how,_ in PREFS]
     if copy('dist/'+theme,theme) is not None: prefs.append(['reaper','lastthemefn5',os.fsencode(os.path.join(os.path.realpath(resource),theme)).decode('latin-1'),'set'])      # the bytes of the path, see lines()
-    copy(f'dist/libSwell-{a.variant}.colortheme','libSwell-user.colortheme')
+    if sys.platform not in DIGITS: copy(f'dist/libSwell-{a.variant}.colortheme','libSwell-user.colortheme')
     for src,dst in((ICONS[a.variant],'Data/toolbar_icons'),('dist/'+PICTURES,'Data/'+PICTURES)):
         icons=os.path.join(HERE,src);found=False
         for d,_,fs in sorted(os.walk(icons)):
@@ -603,6 +621,28 @@ def clean(root,m):
         except OSError: pass
 
 # ---- running REAPER ----
+def usual():
+    """REAPER's resource folder when nobody names another one"""
+    if sys.platform=='darwin': return '~/Library/Application Support/REAPER'
+    if sys.platform=='win32': return os.path.join(os.environ.get('APPDATA') or '~','REAPER')
+    return '~/.config/REAPER'
+def listed():
+    """(process number, command line) of each REAPER on macOS and Windows. The command line comes as one text there"""
+    if sys.platform=='darwin': cmd=['ps','-axww','-o','pid=,command=']
+    else: cmd=['powershell','-NoProfile','-Command',"[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Filter \"Name='reaper.exe'\" | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"]
+    try: t=subprocess.run(cmd,capture_output=True,timeout=60).stdout.decode('utf-8','replace')
+    except (OSError,subprocess.TimeoutExpired): return
+    for l in t.splitlines():
+        m=re.match(r'\s*(\d+) (.*)',l)
+        if m and (sys.platform!='darwin' or re.search(r'/Contents/MacOS/REAPER( |$)',m[2])): yield int(m[1]),m[2]
+def elsewhere(root,procs=None):
+    """users() for macOS and Windows"""
+    o=[]
+    for pid,line in (listed() if procs is None else procs):
+        m=re.search(r'-cfgfile\s+(?:"([^"]+)"|(.+?\.ini)(?=\s|$))',line);cfg=(m[1] or m[2]) if m else ''
+        here=os.path.dirname(cfg) if re.search(r'[/\\]',cfg) else os.path.expanduser(usual())
+        if os.path.normcase(os.path.realpath(here))==os.path.normcase(os.path.realpath(root)): o.append(pid)
+    return o
 def processes():
     for p in os.listdir('/proc'):
         if not p.isdigit(): continue
@@ -616,6 +656,7 @@ def processes():
         except OSError: continue
 def users(root,procs=None):
     """process numbers of the REAPERs that use this resource folder"""
+    if procs is None and sys.platform!='linux': return elsewhere(root)
     o=[]
     for pid,a,cwd,exe,home,xdg in (processes() if procs is None else procs):
         cfg=a[a.index('-cfgfile')+1] if '-cfgfile' in a[:-1] else ''
@@ -867,7 +908,7 @@ def status(a):
 def alone(a):
     """one installer at a time: a lock on the folder itself. Nothing is created for it, and it ends with this program, however that ends"""
     fd=None
-    if a.command!='status' and not a.dry_run:
+    if a.command!='status' and not a.dry_run and fcntl:
         try: fd=os.open(a.resource,os.O_RDONLY|os.O_DIRECTORY);fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError: os.close(fd);raise Stop('Another install.py is working in this folder. Wait until it has finished, then try again.') from None
         except OSError: pass                               # no such folder: said later; a disk without locks: the look at the files before each change has to do
@@ -877,7 +918,7 @@ def alone(a):
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('command',choices=['install','status','uninstall']);p.add_argument('--variant',choices=list(VARIANTS))
-    p.add_argument('--resource',default='~/.config/REAPER');p.add_argument('--dry-run',action='store_true')
+    p.add_argument('--resource',default=usual());p.add_argument('--dry-run',action='store_true')
     for n in OPTIONS: p.add_argument('--no-'+n,dest=n,action='store_false',default=None);p.add_argument('--'+n,dest=n,action='store_true',default=None)      # None: as installed
     p.add_argument('--wait',action='store_true');p.add_argument('--without-backup',action='store_true')
     a=p.parse_args(argv);a.resource=os.path.abspath(os.path.expanduser(a.resource));a.touched=False;a.asked={k:getattr(a,k) for k in('variant',*OPTIONS)}

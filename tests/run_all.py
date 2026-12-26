@@ -6,7 +6,7 @@
 Uses the displays N to N+9 for the first and N+10 to N+19 for the second REAPER (default 160 to 179), your own display and REAPER stay untouched."""
 import argparse,concurrent.futures as F,os,queue,subprocess,sys,time
 HERE=os.path.dirname(os.path.abspath(__file__))
-PARTS=[('mapping','check_mapping.py'),('tools','test_tools.py'),('panels','test_panels.py'),('menus files','check_menus.py files'),('menus lab','check_menus.py lab'),('installer files','test_install.py files'),('installer lab','test_install.py lab'),('installer trouble','test_install.py trouble'),('installer upgrade','test_install.py upgrade'),('installer again','test_install.py again'),('installer menu bar','test_install.py menubar'),('installer startup','test_install.py startup'),
+PARTS=[('mapping','check_mapping.py'),('theme files','test_theme.py'),('tools','test_tools.py'),('panels','test_panels.py'),('menus files','check_menus.py files'),('menus lab','check_menus.py lab'),('installer files','test_install.py files'),('installer systems','test_install.py systems'),('installer lab','test_install.py lab'),('installer trouble','test_install.py trouble'),('installer upgrade','test_install.py upgrade'),('installer again','test_install.py again'),('installer menu bar','test_install.py menubar'),('installer startup','test_install.py startup'),
  *((f'inspector {n}',f'test_inspector.py {n}') for n in('start','mouse','slots','odd','quantize','values','pieces','settings','parts','look','look classic')),
  *((f'freeze {n}',f'test_freeze.py {n}') for n in('act','look','look classic')),
  *((f'new tracks {n}',f'test_newtracks.py {n}') for n in('engine','load','meanwhile','busy','sounds','library','window','modal','handover','look','look classic','wm','bare')),
@@ -22,8 +22,8 @@ PARTS=[('mapping','check_mapping.py'),('tools','test_tools.py'),('panels','test_
  *((f'sweep {n}',f'test_sweep.py {c}') for n,c in(('regions 1','regions 1/3'),('regions 2','regions 2/3'),('regions 3','regions 3/3'),('transport','transport'),('tracks 1','tracks 1/2'),('tracks 2','tracks 2/2'),('views','views settings'),('notes','notes'))),
  *((f'sessions {n}',f'test_sessions.py {n}') for n in('song','takes','regions','piano','mix','library','newtracks','regression')),('windows dark13','test_windows.py dark13'),('windows classic','test_windows.py classic'),('mixer dark13','test_mixer.py dark13'),('mixer classic','test_mixer.py classic'),('piano dark13','test_piano.py dark13'),('piano classic','test_piano.py classic'),('arrange dark13','test_arrange.py dark13'),('arrange classic','test_arrange.py classic'),*((f'bars {n}',f'test_bars.py {n}') for n in('look','click','narrow')),('headers dark13','test_headers.py dark13'),('headers classic','test_headers.py classic'),('setup','test_setup.py'),('icons names','test_track_icons.py names'),('icons lab','test_track_icons.py lab')]
 def main():
-    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);p.add_argument('-j',type=int,default=2);p.add_argument('--display',type=int,default=160);p.add_argument('names',nargs='*');a=p.parse_args()
-    parts=[x for x in PARTS if not a.names or any(n in x[0] for n in a.names)];slots=queue.Queue();[slots.put(i) for i in range(a.j)];t0=time.time()
+    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);p.add_argument('-j',type=int,default=2);p.add_argument('--display',type=int,default=160);p.add_argument('--shard',default='1/1',help='2/16: only the second of 16 shares, for tests on several machines');p.add_argument('names',nargs='*');a=p.parse_args();i,n=map(int,a.shard.split('/'))
+    parts=[x for x in PARTS if not a.names or any(w in x[0] for w in a.names)][i-1::n];slots=queue.Queue();[slots.put(i) for i in range(a.j)];t0=time.time()
     def run(part):
         n,cmd=part;s=slots.get();t=time.time()
         try:

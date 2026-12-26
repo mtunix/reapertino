@@ -229,7 +229,7 @@ class Sweep:
         x['bad']=bad;s.open=None
         return x
 RULES='error step rest undo redo locked hidden level playhead playing regions tracks marquee range notes options cycle keys time others'.split()
-SLOWER=20          # a command may take this many times as long as one look at the whole project (now(), about 9 ms), measured in the same run
+SLOWER=float(os.environ.get('LOGIC_SLOWER') or 20)          # a command may take this many times as long as one look at the whole project (now(), about 9 ms), measured in the same run
 class Seen:
     """a snapshot taken apart: regions and tracks by their GUID, so that a new or deleted neighbour does not disturb a comparison"""
     def __init__(s,x):

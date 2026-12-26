@@ -4,7 +4,7 @@ Everything in detail. For a short overview and the installation in a few steps s
 
 ## Install
 
-First build it, because the finished theme is not part of this repository. You need Python 3.11 or newer, Pillow (`sudo apt install python3-pil`) and REAPER. This takes about 2 minutes. If REAPER is not found, name its folder: `REAPER_DIR=/opt/REAPER python3 build.py`.
+First build it, because the finished theme is not part of this repository. You need Python 3.11 or newer and Pillow (`sudo apt install python3-pil`). This takes about 2 minutes.
 
        git clone https://github.com/mtunix/reaper-logic-theme.git
        cd reaper-logic-theme
@@ -59,7 +59,7 @@ Keep the folder `~/.config/REAPER/LogicPro-Backups` until you have uninstalled.
 - **Key:** a note for you, saved in the project. It changes no sound.
 - **Tuner:** puts ReaTune on the input of the selected audio track and record enables it. Click again and the track is as before.
 - **Snap:** the blue button switches it, the field beside it sets the value. A value of REAPER that is not in the menu shows as "Own Value".
-- The numbers of the display use the font Noto Mono (`fonts-noto-mono`).
+- The numbers of the display use the font Noto Mono (`fonts-noto-mono`), on macOS Menlo and on Windows Lucida Console.
 
 ## Inspector
 
@@ -272,6 +272,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 ## Not tested
 
 - Recording from a real microphone or MIDI keyboard. All tests ran without sound hardware.
+- macOS and Windows, apart from the short test in `ci/smoke.py`. The sound folders of the synthesizers there come from their manuals.
 - Your real screen with i3. All tests ran on a hidden screen.
 
 ## For changes
@@ -285,9 +286,10 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 | `menus/`, `swell/` | toolbars, icons, menu colours |
 | `panels/` | pictures for the inspector and library, `python3 panels/build.py`. The panels themselves are `scripts/logic_panel_*.lua` |
 | `trackicons/` | draws the track icons. `python3 trackicons/build.py`, then build the theme |
-| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 213 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
+| `ci/`, `.github/` | the tests at GitHub, after each push: all of `tests/` on Linux, a short one on macOS and Windows. They fetch REAPER and SWS from their makers |
+| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 215 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
 | `RESEARCH.md`, `PLAN.md` | background and plan |
 
 After a change: build, close REAPER, install again.
 
-**Do not pass on the built theme.** It contains some images from REAPER's own Default 7 theme, taken from your copy of REAPER. The repository itself has none of them. See [NOTICE.md](NOTICE.md).
+Sources and names: [NOTICE.md](NOTICE.md).

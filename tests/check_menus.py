@@ -2,7 +2,7 @@
 """The toolbars, their menus and the right-click menus: files without REAPER, then every command and shortcut in a real REAPER.  check_menus.py [files] [lab]
 test_context_menus.py clicks every entry of the right-click menus. LOGIC_MENU_OUT: folder of a private build"""
 from common import *
-import re
+import difflib,re
 sys.path.insert(0,ROOT);import install as I
 FREE={x[8:].strip().lower() for x in open(ROOT+'/dist/KeyMaps/LogicClassic.ReaperKeyMap').read().split() if re.match('RSLOGIC_('+I.ALWAYS.replace(' ','$')+')',x)}      # scripts that are registered without our keys too
 MAIN_MENUS=[f'Floating toolbar {i}' for i in range(2,7)];MIDI_MENUS=[f'Floating MIDI toolbar {i}' for i in range(1,6)]
@@ -109,13 +109,20 @@ def export(r,row):
     r.xkey('click:150,22','sleep:0.8',*(['Home',*['Down']*row] if row>=0 else ['End',*['Up']*(-row-1)]),'Return','sleep:0.8','click:690,22','sleep:0.8','click:800,95');wait(lambda:'Save single menu' in r.windows());time.sleep(.5)
     r.xkey('click:300,324','sleep:0.3','ctrl+a',*name,'sleep:0.3','click:516,383');wait(lambda:os.path.exists(f));time.sleep(.5);r.xkey('click:618,537');wait(lambda:'Customize menus' not in r.windows())
     return open(f).read() if os.path.exists(f) else ''
+def export_named(r,row,name):
+    """the menu of this name: on other computers the list has a few entries more or less"""
+    for i in(0,5,1,-1,2,-2,3,-3,4,-4,-5):          # without the Media Explorer's five at the end
+        if (row<0)!=(row+i<0): continue
+        t=export(r,row+i)
+        if t.lstrip().startswith(f'[{name}]'): return t
+    return ''
 def test_lab():
     rep=Report('menus lab');T=rep.check;menu=sections(I.MENUS[True])
     with lab(2) as r:
         r.close_about();g=''.join(export(r,i).rstrip('\n')+'\n\n' for i in(1,4));T('the Edit and Item menus are still those of this REAPER',[x for x in g.split('\n') if x]==[x for x in open(ROOT+'/'+NATIVE).read().split('\n') if x],g[:600])
     with lab(2,sws=True) as r:
         r.close_about();own=open(ROOT+'/'+NATIVE_CLICK).read().split('\n\n\n')
-        for (n,i),x in zip(CLICK.items(),own): T(f'the right-click menu "{n}" is still that of this REAPER',export(r,i).strip('\n')==x.strip('\n'))
+        for (n,i),x in zip(CLICK.items(),own): q=export_named(r,i,n).strip('\n');T(f'the right-click menu "{n}" is still that of this REAPER',q==x.strip('\n'),[l for l in difflib.unified_diff(x.strip('\n').split('\n'),q.split('\n'),lineterm='',n=0)][:12])
     for off,(v,name) in enumerate(I.VARIANTS.items()):
         with lab(off,files={**files(v),'reaper-menu.ini':built(I.MENUS[True]),'Data/toolbar_icons':built(I.ICONS[v])},sws=True,ini={'custommenu':13,'undomaxmem':256}) as r:
             r.scene(mixer=False);code='local o={} local function f(s,n,c) local id=n:sub(1,1)=="_" and reaper.NamedCommandLookup(n) or tonumber(n) o[#o+1]=(id>0 and reaper.CountActionShortcuts(s,id) or -1) end '

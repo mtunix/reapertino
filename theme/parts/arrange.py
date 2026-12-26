@@ -127,7 +127,8 @@ misc_dpi_translate 174 200''')
     if dark: C('docker_shadow',(20,20,20));C('docker_selface',(70,70,70));C('docker_unselface',(47,47,47));C('docker_text',(222,222,222));C('docker_bg',(38,38,38));C('windowtab_bg',(38,38,38))      # the tabs of Logic's settings windows. Not its blue ones: a docker without tabs has a thin line of docker_selface
     # REAPER's old window colours (light grey in every theme) and the row and column under the mouse in the routing matrix
     face,ink,well=((37,37,37),(222,222,222),(23,23,23)) if dark else ((62,62,62),(232,232,232),(41,41,41))
-    C('col_main_bg',face);C('col_main_text',ink);C('col_main_editbk',well);C('io_text',ink);C('io_3dhl',lighten(face,.12));C('io_3dsh',lighten(face,.07));C('col_routinghl1',(200,200,200));C('col_routinghl2',p['accent'])
+    # with bit 31 REAPER fills the empty places of the main window from the theme, else with the system's window colour (light on macOS and Windows)
+    C('col_main_bg',face);c.raw('col_main_bg',c.colors['col_main_bg']-2**31);C('col_main_text',ink);C('col_main_editbk',well);C('io_text',ink);C('io_3dhl',lighten(face,.12));C('io_3dsh',lighten(face,.07));C('col_routinghl1',(200,200,200));C('col_routinghl2',p['accent'])
     # wiring diagram (Logic has none): REAPER's lavender and teal become the theme's plug-in blue and output greys
     for k,v in(('fader',(0,90,158)),('parent',(70,70,70)),('media',(34,78,46)),('recitem',(96,36,36)),('recinput',(128,44,44)),('tbg',face),('border',lighten(face,.3)),('grid',lighten(face,.03)),('grid2',lighten(face,.05))): C('wiring_'+k,v)
     images(c,note)

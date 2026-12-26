@@ -19,20 +19,14 @@ Ctx:
                                 draw3(d, u, i) paints state i. No border.
   c.vstack(name, w, h, draw3, n=3)    the same, stacked vertically (FX and send list images).
 """
-import functools,io,os,re,shutil,sys,tomllib,zipfile
+import io,os,tomllib
 from PIL import Image,ImageDraw,ImageFont
 HERE=os.path.dirname(os.path.abspath(__file__))
 SCALES=(1,1.5,2);SS=6
 PINK=(255,0,255,255);YELLOW=(255,255,0,255)
 INTER={400:'Inter-Regular.ttf',500:'Inter-Medium.ttf'}
-@functools.cache
-def reaper():
-    """the folder with the program REAPER: fonts and a few images are read from there. Another one: REAPER_DIR=/some/folder python3 build.py"""
-    own=os.environ.get('REAPER_DIR');exe=shutil.which('reaper')
-    for p in [own] if own else ['~/.local/opt/REAPER','/opt/REAPER','~/opt/REAPER','~/REAPER','/usr/lib/REAPER',*([os.path.dirname(os.path.realpath(exe))] if exe else [])]:
-        p=os.path.expanduser(p)
-        if os.path.exists(p+'/libSwell.so') and os.path.exists(f'{p}/Plugins/{INTER[500]}'): return p
-    sys.exit((f'REAPER 7 is not in {own}.' if own else 'REAPER 7 was not found in the usual folders.')+' Name the folder that holds the program "reaper", for example: REAPER_DIR=/opt/REAPER python3 build.py')
+FONTS=os.path.join(os.path.dirname(HERE),'fonts')
+def font(weight=500): return f'{FONTS}/{INTER[weight]}'
 def rgb(h): h=h.lstrip('#');return tuple(int(h[i:i+2],16) for i in(0,2,4))
 def native(c): return c[0]|c[1]<<8|c[2]<<16
 def mix(a,b,t): return tuple(round(x+(y-x)*t) for x,y in zip(a,b))
@@ -62,7 +56,7 @@ class Pen:
         g=Image.new('RGBA',(1,h));[g.putpixel((0,y),mix(t,m,y/max(1,h-1))) for y in range(h)]
         k=Image.new('L',(w,h),0);ImageDraw.Draw(k).rounded_rectangle((0,0,w-1,h-1),r*s.f,fill=255);s.im.paste(g.resize((w,h)),(b[0],b[1]),k)
     def text(s,x,y,t,size,fill,weight=500,anchor='mm'):
-        s.d.text(tuple(s.q(x,y)),t,font=ImageFont.truetype(f'{reaper()}/Plugins/{INTER[weight]}',size*s.f),fill=s.col(fill),anchor=anchor)
+        s.d.text(tuple(s.q(x,y)),t,font=ImageFont.truetype(font(weight),size*s.f),fill=s.col(fill),anchor=anchor)
 def border(im,n,k):
     """1px frame: pink marks the parts that must not stretch (left,top on the first row/column, right,bottom on the last)."""
     w,h=im.size;l,t,r,b=(round(v*k) for v in n);o=Image.new('RGBA',(w+2,h+2),(0,0,0,0));o.paste(im,(1,1))

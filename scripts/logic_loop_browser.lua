@@ -13,7 +13,7 @@ local S = ... or dofile(HERE .. "logic_sounds.lua")
 local N = S.names
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local EXT = "LogicKeys"
-local HOME = os.getenv("HOME") or ""
+local HOME = S.home
 local DATA = S.data
 local B = {list = {}, version = 0}             -- list: all loops, sorted by name; version goes up with every new list
 
@@ -298,10 +298,10 @@ end
 -- the folders and databases of REAPER's Media Explorer
 function B.explorer()
   local o, seen = {}, {}
-  local function add(p) p = p:gsub("/+$", ""); if p:sub(1, 1) == "/" and #p > 1 and p ~= HOME and not seen[p] then seen[p] = true; o[#o + 1] = p end end
+  local function add(p) p = S.slash(p):gsub("/+$", ""); if S.absolute(p) and #p > 1 and p ~= HOME and not seen[p] then seen[p] = true; o[#o + 1] = p end end
   local ini = (read(r.get_ini_file()) or ""):gsub("\r", ""); local part = ("\n" .. ini):match("\n%[reaper_sexplorer%]\n(.-)\n%[") or ("\n" .. ini):match("\n%[reaper_sexplorer%]\n(.*)$") or ""
   for v in part:gmatch("Shortcut%d+=([^\n]*)") do
-    if v:match("%.ReaperFileList$") then local s = read(v:sub(1, 1) == "/" and v or r.GetResourcePath() .. "/MediaDB/" .. v) or ""; for p in s:gmatch("PATH \"([^\"\r\n]*)\"") do add(p) end
+    if v:match("%.ReaperFileList$") then local s = read(S.absolute(S.slash(v)) and v or r.GetResourcePath() .. "/MediaDB/" .. v) or ""; for p in s:gmatch("PATH \"([^\"\r\n]*)\"") do add(p) end
     else add(v) end
   end
   return o
@@ -309,7 +309,7 @@ end
 local function documents() for _, q in ipairs(S.roots()) do local d = q[1]:match("^(.*)/SFZ instruments$"); if d then return d end end return HOME .. "/Documents" end
 B.mine = documents() .. "/My Loops"               -- what the user exports
 function B.project_folder()                       -- not a project that lies in the home folder itself: everything would be looked through
-  local _, p = r.EnumProjects(-1); local d = folder(p); return d ~= "" and (HOME .. "/"):sub(1, #d + 1) ~= d .. "/" and d or nil
+  local _, p = r.EnumProjects(-1); local d = folder(S.slash(p)); return d ~= "" and (HOME .. "/"):sub(1, #d + 1) ~= d .. "/" and d or nil
 end
 function B.places()                               -- folders to look into, none inside another one
   local l, o = {HOME .. "/Samples", HOME .. "/Loops", B.mine}, {}
@@ -363,19 +363,48 @@ local function cached()
   local s = read(DATA .. "loops.txt"); if not s or s:sub(1, #HEAD + 1) ~= HEAD .. "\n" then return end
   local list, stamps, i = {}, {}, 0
   for l in s:gmatch("[^\n]+") do
-    local st, how, kind, tempo, beats, num, key, len, name, by, path = l:match("^(%d+ %d+)\t(%l%l%l)\t(%l*)\t([%d%.]*)\t(%d*)\t(%d*)\t(%d*)\t([%d%.e%-]*)\t([^\t]+)\t([^\t]*)\t(/.+)$")
-    if st then
+    local st, how, kind, tempo, beats, num, key, len, name, by, path = l:match("^(%d+ %d+)\t(%l%l%l)\t(%l*)\t([%d%.]*)\t(%d*)\t(%d*)\t(%d*)\t([%d%.e%-]*)\t([^\t]+)\t([^\t]*)\t(.+)$")
+    if st and S.absolute(path) then
       local e = {id = path, path = path, name = legal(name), by = legal(by), au = true, loop = how:sub(1, 1) == "l", midi = how:sub(2, 2) == "m" or nil, guess = how:sub(3, 3) == "g" or nil, kind = B.kind[kind] and kind or nil, tempo = tempo_ok(tonumber(tempo)), beats = tonumber(beats), num = tonumber(num), key = tonumber(key), len = tonumber(len)}
       if e.key and e.key > 35 then e.key = nil end
       if (e.midi or e.len and e.len > 0) and (not e.loop or e.tempo and e.beats and e.beats > 0) then list[#list + 1] = finish(e); stamps[path] = st end
     end
-    if not st then st, path = l:match("^(%d+ %d+)\t%-\t(/.+)$"); if st then stamps[path] = st end end
+    if not st then st, path = l:match("^(%d+ %d+)\t%-\t(.+)$"); if st and S.absolute(path) then stamps[path] = st end end
     i = i + 1; if i % 40 == 0 then pause() end
   end
   use(list, stamps)
 end
 local INSTRUMENT = {sfz = true, dspreset = true, nki = true, exs = true, xml = true}          -- an instrument: the samples beside and below it are its parts, no one-shots
 B.scans = 0
+-- the search on Windows, where there is no find: in small steps. REAPER gives no dates, so a sum over the beginning and the end of the file stands for it
+local function walk(roots)
+  local files, todo = {}, {}; for i, d in ipairs(roots) do todo[i] = {d, 1} end
+  local function sum(f, size)
+    f:seek("set", 0); local a = f:read(256) or ""; f:seek("set", max(0, size - 256)); a = a .. (f:read(256) or ""); local n = 0
+    for i = 1, #a - 3, 4 do n = (n * 31 + ("<I4"):unpack(a, i)) % 2147483647 end return n
+  end
+  while #todo > 0 do
+    local q = table.remove(todo); local d, depth, above = q[1], q[2], q[3]; r.EnumerateFiles(d, -1); r.EnumerateSubdirectories(d, -1)
+    local fs, ds = {}, {}
+    while true do local n = r.EnumerateFiles(d, #fs); if not n then break end; fs[#fs + 1] = n; if #fs % 500 == 0 then pause() end end
+    while true do local n = r.EnumerateSubdirectories(d, #ds); if not n then break end; ds[#ds + 1] = n end
+    local me = {names = table.concat(fs, "\0") .. "\1" .. table.concat(ds, "\0"), above = above}; local a = above
+    while a and a.names ~= me.names do a = a.above end          -- the same content as a folder above it: a link that leads back
+    if not a or #fs == 0 then
+      for _, n in ipairs(fs) do
+        local k = (n:match("%.(%w+)$") or ""):lower()
+        if n:sub(1, 1) ~= "." and (TYPES[k] or INSTRUMENT[k] and (k ~= "xml" or n:lower():find("kit.*%.xml$"))) then
+          local f = io.open(d .. "/" .. n, "rb"); local size = f and f:seek("end") or 0
+          if size > 0 then files[#files + 1] = ("%d %d\t%s/%s\0"):format(size, sum(f, size), d, n); count = #files; if #files % 20 == 0 then pause() end end
+          if f then f:close() end
+        end
+      end
+      if depth < 16 then for _, n in ipairs(ds) do if n:sub(1, 1) ~= "." then todo[#todo + 1] = {d .. "/" .. n, depth + 1, me} end end end
+    end
+    pause()
+  end
+  count = 0; return table.concat(files)
+end
 -- quick: show the list of the last time first. side: also look into this folder (the project), its files are only shown in its own view
 function B.scan(quick, side)
   B.scans = B.scans + 1
@@ -387,11 +416,13 @@ function B.scan(quick, side)
     local roots = B.places(); local own = #roots; if side then local inside = false; for _, d in ipairs(roots) do if side == d or side:sub(1, #d + 1) == d .. "/" then inside = true end end if not inside then roots[#roots + 1] = side end end
     B.roots = roots
     r.RecursiveCreateDirectory(DATA:sub(1, -2), 0)
+    local s
+    if S.os == "win" then s = walk(roots) else
     local l, n = {}, {}; for i, d in ipairs(roots) do l[i] = quote(d) end
     for k in pairs(TYPES) do n[#n + 1] = "-iname '*." .. k .. "'" end; for k in pairs(INSTRUMENT) do n[#n + 1] = "-iname '" .. (k == "xml" and "*kit*." or "*.") .. k .. "'" end
     -- the last line says that all went well; files older than a day are left from a REAPER that was ended in between
     local sh = "LC_ALL=C; export LC_ALL\nfind " .. quote(DATA:sub(1, -2)) .. " -maxdepth 1 -name 'find-*' -mmin +1440 -exec rm -f {} + 2>/dev/null\nnice -n 10 find -L " .. table.concat(l, " ") .. " -mindepth 1 -maxdepth 16 -name '.*' -prune -o -type f -size +0 \\( " .. table.concat(n, " -o ")
-      .. " \\) -printf '%s %T@\\t%p\\0' > " .. quote(out .. ".part") .. " 2>/dev/null\nmv " .. quote(out .. ".part") .. " " .. quote(out) .. "\nrm -f " .. quote(out .. ".sh") .. "\n"
+      .. " \\) " .. (S.os == "mac" and "-exec stat -L -f '%z %m%t%N' {} + 2>/dev/null | tr '\\n' '\\0'" or "-printf '%s %T@\\t%p\\0'") .. " > " .. quote(out .. ".part") .. " 2>/dev/null\nmv " .. quote(out .. ".part") .. " " .. quote(out) .. "\nrm -f " .. quote(out .. ".sh") .. "\n"
     if not write(out .. ".sh", sh) then error("the folder " .. DATA .. " cannot be written", 0) end
     r.ExecProcess('/bin/sh "' .. out .. '.sh"', -2)
     local t0, next_ = r.time_precise(), 0
@@ -400,7 +431,8 @@ function B.scan(quick, side)
       if now > next_ then next_ = now + .1; if r.file_exists(out) then break end; if now - t0 > 900 then error("the search took too long", 0) end end
       coroutine.yield(true)                       -- nothing to do now
     end
-    local s = read(out) or ""; os.remove(out); pause()
+    s = read(out) or ""; os.remove(out); pause()
+    end
     local files, parts, top = {}, {}, {}; for _, d in ipairs(roots) do top[d] = true end
     for st, date, path in s:gmatch("(%d+) (%d+)[%d%.]*\t([^%z]+)%z") do
       local k = path:match("%.(%w+)$"):lower()
@@ -697,7 +729,7 @@ function B.build(seconds)                         -- true when a picture was fin
   local b = building; if not b then return false end
   if not b.src then
     links = links + 1; r.RecursiveCreateDirectory(DATA .. "wave", 0)
-    b.link = ("%swave/%d-%d.%s"):format(DATA, floor(r.time_precise() * 1000) % 1000000000, links, b.path:match("%w+$")); os.execute("ln -s " .. quote(b.path) .. " " .. quote(b.link) .. " 2>/dev/null")
+    b.link = ("%swave/%d-%d.%s"):format(DATA, floor(r.time_precise() * 1000) % 1000000000, links, b.path:match("%w+$")); if S.os ~= "win" then os.execute("ln -s " .. quote(b.path) .. " " .. quote(b.link) .. " 2>/dev/null") else local t = read(b.path); if t and #t < 60000000 then write(b.link, t) end end          -- a link needs special rights on Windows
     b.src = r.PCM_Source_CreateFromFileEx(b.link, true); b.len = b.src and r.GetMediaSourceLength(b.src) or 0
     b.more = b.len > 0 and r.PCM_Source_BuildPeaks(b.src, 0) ~= 0; if b.more then return false end
   end
@@ -757,7 +789,7 @@ local function same_file(a, b)
   if f then f:close() end if g then g:close() end return same
 end
 local function for_project(path)
-  local dir = r.GetProjectPath(); if not on(40263) or not B.project_folder() or path:sub(1, #dir + 1) == dir .. "/" then return path end
+  local dir = S.slash(r.GetProjectPath()); if not on(40263) or not B.project_folder() or path:sub(1, #dir + 1) == dir .. "/" then return path end
   local name, ext = base(path):match("^(.*)(%.%w+)$"); r.RecursiveCreateDirectory(dir, 0)
   for i = 1, 999 do
     local to = dir .. "/" .. name .. (i > 1 and " " .. i or "") .. ext

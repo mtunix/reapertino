@@ -151,6 +151,36 @@ def test_files():
     T('running: plain',U(h,P()));T('running: -newinst',U(h,P('-newinst')));T('running: -renderproject',U(h,P('-renderproject','a.rpp')));T('running: other cfgfile',not U(h,P('-newinst','-cfgfile','/tmp/x/reaper.ini')))
     T('running: relative cfgfile',U('/tmp/x',P('-cfgfile','x/reaper.ini',cwd='/tmp')));T('running: portable',U('/opt/REAPER',P()));T('running: XDG folder',U('/cfg/REAPER',P(xdg='/cfg')))
     return rep.end()
+def test_systems():
+    """macOS and Windows: which folder is meant, and which REAPER uses it. The lines are what ps and PowerShell print there"""
+    T=Report('installer systems');C=T.check;was=sys.platform;env=dict(os.environ);h=tempfile.mkdtemp()+'/home';lib=h+'/Library/Application Support/REAPER';own=h+'/My Folder/reaper own';os.makedirs(lib);os.makedirs(own)
+    try:
+        os.environ['HOME']=h;os.environ.pop('APPDATA',None);C('Linux: the usual folder',I.usual()=='~/.config/REAPER')
+        sys.platform='darwin';C('macOS: the usual folder',os.path.expanduser(I.usual())==lib);exe='/Applications/REAPER.app/Contents/MacOS/REAPER'
+        for n,line,lib_,own_ in(('plain start',exe,1,0),('with a project',exe+' /x/My Song.rpp',1,0),('own folder with spaces',f'{exe} -newinst -cfgfile {own}/reaper.ini -nosplash',0,1),('own folder, last word',f'{exe} -cfgfile {own}/reaper.ini',0,1),
+          ('own folder and a project',f'{exe} -cfgfile {own}/reaper.ini /x/a.ini b.rpp',0,1),('only a file name',exe+' -cfgfile other.ini',1,0),('the usual folder written out',f'{exe} -cfgfile {lib}/reaper.ini',1,0),('a third folder',f'{exe} -cfgfile {h}/reaper.ini',0,0)):
+            C('macOS: '+n,[bool(I.elsewhere(d,[(7,line)])) for d in(lib,own)]==[bool(lib_),bool(own_)],[I.elsewhere(d,[(7,line)]) for d in(lib,own)])
+        C('nothing runs',I.elsewhere(lib,[])==[]);C('all of them are named',I.elsewhere(lib,[(7,exe),(8,exe),(9,f'{exe} -cfgfile {own}/reaper.ini')])==[7,8])
+        import zipfile
+        b=open(ROOT+'/dist/ColorThemes/LogicDark13.ReaperThemeZip','rb').read()
+        for sys.platform,face in(('darwin','Menlo'),('win32','Lucida Console'),('linux','Noto Mono')):
+            n=I.fitted('a.ReaperThemeZip',b);x,y=zipfile.ZipFile(io.BytesIO(b)),zipfile.ZipFile(io.BytesIO(n));l=[k for k in x.namelist() if x.read(k)!=y.read(k)];f=bytes.fromhex(re.search(r'(?m)^trans_font=(\w+)',y.read('LogicDark13.ReaperTheme').decode())[1])
+            C(sys.platform+': the display has a font of the system, nothing else differs, every time the same bytes',f[28:60].rstrip(b'\0').decode()==face and f[-1]==sum(f[:-1])&255 and len(f)==61 and x.namelist()==y.namelist() and sorted(l)==([] if face=='Noto Mono' else ['LogicDark13.ReaperTheme']+['LogicDark13/rtconfig.txt']*(sys.platform=='win32')) and (b"'lgTallDigits' 1 " in y.read('LogicDark13/rtconfig.txt'))==(sys.platform=='win32') and n==I.fitted('a.ReaperThemeZip',b),(f,l))
+            q='dist/KeyMaps/LogicDark13.ReaperKeyMap';a,k=open(ROOT+'/'+q).read().split('\n'),I.source(q).decode().split('\n');d=[(u.split()[:4],v.split()[:4]) for u,v in zip(a,k) if u!=v];C(sys.platform+': signs with more keys beside them',len(a)==len(k) and len(d)==(15 if sys.platform=='win32' else 0) and all(int(u[1])|5==int(v[1]) and u[3]==v[3] and chr(int(v[2]))=={'!':'1','@':'2','#':'3'}[chr(int(u[2]))] for u,v in d) and len({tuple(x.split()[:3])+(x.split()[4],) for x in k if x.startswith('KEY')})==sum(x.startswith('KEY') for x in k),d)
+        sys.platform='darwin'
+        # the list itself: a stand-in for ps
+        out=f"""  101 /sbin/launchd\n  205 {exe} /x/My Song.rpp\n  206 {exe}\n  300 /bin/zsh -c open -a REAPER\n  301 /Applications/REAPER.app/Contents/MacOS/reaper_host_arm64 1\n  302 vim /x/REAPER.txt\n""".encode();real=I.subprocess.run
+        def fake(c,**k): fake.c=c;return subprocess.CompletedProcess(c,0,out,b'')
+        I.subprocess.run=fake
+        try:
+            C('macOS: only REAPER itself counts',[p for p,_ in I.listed()]==[205,206] and fake.c[0]=='ps',list(I.listed()));C('macOS: users() asks this list',I.users(lib)==[205,206])
+            sys.platform='win32';os.environ['APPDATA']=h+'/AppData/Roaming';win=h+'/AppData/Roaming/REAPER';os.makedirs(win);C('Windows: the usual folder',I.usual()==win)
+            out=f"""44 "C:\\Program Files\\REAPER (x64)\\reaper.exe" \r\n45 "C:\\REAPER\\reaper.exe" -newinst -cfgfile "{own}/reaper.ini" -nosplash\r\n46 C:\\REAPER\\reaper.exe -cfgfile {own}/reaper.ini\r\n""".encode()
+            C('Windows: plain start uses the usual folder',I.users(win)==[44],I.users(win));C('Windows: own folder, with and without quotation marks',I.users(own)==[45,46],I.users(own));C('Windows: PowerShell is asked','powershell' in fake.c[0])
+        finally: I.subprocess.run=real
+    finally:
+        sys.platform=was;os.environ.clear();os.environ.update(env);shutil.rmtree(os.path.dirname(h))
+    return T.end()
 def texts(o): return [x for x in o.split('\n') if x.startswith('  - ')]
 def backups(d): return sorted(os.path.join(d,I.BACKUPS,n) for n in os.listdir(os.path.join(d,I.BACKUPS)))
 def setkey(b,line):
@@ -281,7 +311,7 @@ def test_trouble():
             g(d);same and T(f'{n}: nothing was changed',tree(d)==b0);c,o=run(d,'install');T(f'{n}: works afterwards',c==0,o);run(d,'uninstall');T(f'{n}: and out',tree(d)==a)
     ch=lambda p,m:lambda d:os.chmod(os.path.join(d,p),m)
     fails('write-protected folder',ch('',0o555),ch('',0o755),('write-protected',));fails('write-protected Scripts',ch('Scripts',0o555),ch('Scripts',0o775),('write-protected','/Scripts'));fails('write-protected Scripts, installed',ch('Scripts',0o555),ch('Scripts',0o775),('write-protected','/Scripts'),('uninstall',))
-    fails('unreadable reaper.ini',ch('reaper.ini',0),ch('reaper.ini',0o664),('reaper.ini','access rights'))
+    fails('unreadable reaper.ini',ch('reaper.ini',0),ch('reaper.ini',0o666&~I.UMASK),('reaper.ini','access rights'))
     def mk(d): os.rename(d+'/Scripts',d+'/S');open(d+'/Scripts','w').close()
     def rm(d): os.remove(d+'/Scripts');os.rename(d+'/S',d+'/Scripts')
     fails('Scripts is a file',mk,rm,('/Scripts is a file',));fails('backup folder is a file',lambda d:open(d+'/'+I.BACKUPS,'w').close(),lambda d:os.remove(d+'/'+I.BACKUPS),(I.BACKUPS+' is a file',))
@@ -636,4 +666,4 @@ def test_lab():
         T('REAPER starts again with its old look','Logic' not in r.lua('return reaper.GetLastColorThemeFile()') and r.lua('return reaper.NamedCommandLookup("_RSLOGIC_STOP")')=='0')
     return rep.end()
 if __name__=='__main__':
-    a=sys.argv[1:] or ['files','trouble','upgrade','menubar','again','lab','startup'];sys.exit(max({'files':test_files,'trouble':test_trouble,'upgrade':test_upgrade,'menubar':test_menubar,'again':test_again,'lab':test_lab,'startup':test_startup}[x]() for x in a))
+    a=sys.argv[1:] or ['files','systems','trouble','upgrade','menubar','again','lab','startup'];sys.exit(max({'files':test_files,'systems':test_systems,'trouble':test_trouble,'upgrade':test_upgrade,'menubar':test_menubar,'again':test_again,'lab':test_lab,'startup':test_startup}[x]() for x in a))

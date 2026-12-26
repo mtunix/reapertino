@@ -3,7 +3,7 @@
 REAPER reads the file as `libSwell-user.colortheme` in its resource folder, once at start. The file replaces REAPER's own one completely, so sizes and fonts are in it too."""
 import os,sys
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));sys.path.insert(0,ROOT+'/theme')
-from kit import Ctx,mix,lighten,darken,reaper
+from kit import Ctx,mix,lighten,darken
 FACE=os.environ.get('LOGIC_UI_FONT','Inter')      # like the rest of the look; REAPER brings it along in its Plugins folder. If it is missing, REAPER takes another font
 SIZE=12           # as wide as REAPER's own Liberation Sans at 13 (the median of its texts is 1.6 % narrower), so labels fit
 SIZES=f'''default_font_face {FACE}
@@ -49,9 +49,9 @@ PAIRS=[('button_text','button_bg'),('button_text','_3dface'),('checkbox_text','_
 WEAK=[('menu_text_sel','menu_bg_sel'),('button_text_disabled','button_bg'),('edit_text_disabled','edit_bg_disabled'),('menu_text_disabled','menu_bg'),('label_text_disabled','_3dface'),('menubar_text_disabled','menubar_bg')]
 def main(out=ROOT+'/dist'):
     os.makedirs(out,exist_ok=True)
-    so=open(reaper()+'/libSwell.so','rb').read()      # some names are missing in REAPER's own libSwell.colortheme
+    lib=os.path.expanduser(os.environ.get('REAPER_DIR') or '~/.local/opt/REAPER')+'/libSwell.so';so=open(lib,'rb').read() if os.path.exists(lib) else None      # with REAPER at hand: check that it knows all names
     for v in('classic','dark13'):
-        t=table(v);c={k:x for k,x in t if x};bad=[k for k in c if b'\0'+k.encode()+b'\0' not in so];assert not bad,bad
+        t=table(v);c={k:x for k,x in t if x};bad=[k for k in c if so and b'\0'+k.encode()+b'\0' not in so];assert not bad,bad
         for need,pairs in((4.5,PAIRS),(2.6,WEAK)):
             for a,b in pairs: assert contrast(c[a],c[b])>=need,(v,a,b,round(contrast(c[a],c[b]),2))
         f=f'{out}/libSwell-{v}.colortheme'

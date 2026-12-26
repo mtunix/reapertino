@@ -15,7 +15,12 @@ local P = dofile(HERE .. "logic_plugins.lua")
 local N = dofile(HERE .. "logic_track_names.lua")
 local S = {plugins = P, names = N}
 local EXT = "LogicKeys"
-local HOME = os.getenv("HOME") or ""
+-- "win", "mac" or "linux". Folders have / between their parts everywhere, also on Windows: REAPER understands both there
+S.os = (os.getenv("LOGIC_OS") or r.GetOS()):lower(); S.os = S.os:find("^win") and "win" or (S.os:find("osx") or S.os:find("mac")) and "mac" or "linux"
+function S.slash(p) return S.os == "win" and (p:gsub("\\", "/")) or p end
+function S.absolute(p) return p:sub(1, 1) == "/" or S.os == "win" and p:find("^%a:/") ~= nil end
+local HOME = S.slash(S.os == "win" and os.getenv("USERPROFILE") or os.getenv("HOME") or "")
+S.home = HOME
 local DATA = r.GetResourcePath() .. "/Data/LogicLibrary/"          -- favourites, own folders, the list of the last search
 S.data = DATA
 
@@ -306,7 +311,7 @@ local function kind_of(t, i)                     -- which of our kinds plug-in i
   local _, a = r.TrackFX_GetNamedConfigParm(t, i, "fx_ident"); if not a or not a:find(".vst3", 1, true) then return nil end
   local f = ident(a)
   for k, n in pairs {surge = "Surge XT", ds = "DecentSampler", sfz = "sfizz", dexed = "Dexed", vital = "Vital", six = "Six Sines"} do local p = instrument(n); if p and is_plugin(t, i, p.ident) then return k end end
-  if r.EnumerateSubdirectories(HOME .. "/.u-he/" .. f:gsub("%.vst3$", ""), 0) then return "uhe" end
+  for _, q in ipairs(S.roots()) do if q[2] == "uhe" and r.EnumerateSubdirectories(q[1] .. "/" .. f:gsub("%.vst3$", ""), 0) then return "uhe" end end
 end
 
 -- finding the sounds -----------------------------------------------------------------------------------------------------------
@@ -337,6 +342,7 @@ local function finish(e)
   return e
 end
 local function documents()                       -- the user's folder for documents may have another name
+  if S.os ~= "linux" then return HOME .. "/Documents" end
   local d = (read(HOME .. "/.config/user-dirs.dirs", 5000) or ""):match('\nXDG_DOCUMENTS_DIR="([^"\n]*)"')
   d = d and d:gsub("^%$HOME", function() return HOME end)
   return d and d:sub(1, 1) == "/" and #d > 1 and d ~= HOME .. "/" and d or HOME .. "/Documents"
@@ -346,6 +352,15 @@ function S.roots()
   local data, doc = os.getenv("XDG_DATA_HOME") or "", documents(); if data == "" then data = HOME .. "/.local/share" end
   local o = {}
   local function add(p, how) for _, q in ipairs(o) do if q[1] == p then return end end o[#o + 1] = {p, how} end
+  if S.os ~= "linux" then                       -- from the manuals of the plug-ins, not tried with the real ones yet
+    local mac = S.os == "mac"; local app = mac and HOME .. "/Library/Application Support" or S.slash(os.getenv("APPDATA") or ""); local all = mac and "/Library/Application Support" or S.slash(os.getenv("ProgramData") or "")
+    for _, p in ipairs {all, app, S.slash(os.getenv("LOCALAPPDATA") or "")} do if p ~= "" then add(p .. "/Surge XT/patches_factory", "factory"); add(p .. "/Surge XT/patches_3rdparty", "author") end end
+    add(doc .. "/Surge XT/Patches", "user"); add(app .. "/DigitalSuburban/Dexed/Cartridges")
+    if mac then add(HOME .. "/Library/Audio/Presets/u-he", "uhe"); add("/Library/Audio/Presets/u-he", "uhe") else add(doc .. "/u-he", "uhe") end
+    add((mac and HOME .. "/Music" or doc) .. "/Vital"); add(doc .. "/SixSines"); add(HOME .. "/Samples"); add(doc .. "/SFZ instruments"); add(app .. "/DecentSampler/Sample Libraries")
+    for _, p in ipairs(S.folders()) do add(p) end
+    return o
+  end
   for _, p in ipairs {data, "/usr/share", "/usr/local/share"} do add(p .. "/surge-xt/patches_factory", "factory"); add(p .. "/surge-xt/patches_3rdparty", "author") end
   add(doc .. "/Surge XT/Patches", "user")
   add(data .. "/DigitalSuburban/Dexed/Cartridges"); add(HOME .. "/.u-he", "uhe")
@@ -354,7 +369,7 @@ function S.roots()
   for _, p in ipairs(S.folders()) do add(p) end
   return o
 end
-function S.folders() local o = {} for _, l in ipairs(lines("folders.txt")) do l = l:gsub("/+$", ""); if l:sub(1, 1) == "/" then o[#o + 1] = l end end return o end
+function S.folders() local o = {} for _, l in ipairs(lines("folders.txt")) do l = S.slash(l):gsub("/+$", ""); if S.absolute(l) then o[#o + 1] = l end end return o end
 function S.set_folders(l) return safe("folders.txt") and write("folders.txt", table.concat(l, "\n") .. (#l > 0 and "\n" or "")) end
 
 local READERS = {}                              -- by file type: (path, folders below the root as a list, how, root) -> sounds

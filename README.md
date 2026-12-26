@@ -1,6 +1,8 @@
 # Logic look and keys for REAPER
 
-Coming from Logic Pro, or simply fond of how it looks? This turns [REAPER](https://www.reaper.fm) on Linux into something very familiar: the look, about 365 key commands, and the panels you know.
+[![Tests](https://github.com/mtunix/reaper-logic-theme/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mtunix/reaper-logic-theme/actions/workflows/tests.yml)
+
+Coming from Logic Pro, or simply fond of how it looks? This turns [REAPER](https://www.reaper.fm) into something very familiar: the look, about 365 key commands, and the panels you know.
 
 ![REAPER with the Dark 13 look: tracks, inspector and mixer](docs/dark13.png)
 
@@ -43,8 +45,8 @@ There are two versions: **Dark 13** with the colours and keys of Logic 13 (all p
 
 You need:
 
-- Linux and [REAPER](https://www.reaper.fm/download.php) 7. It was made and tested with 7.86. Start REAPER once before you install.
-- Python 3.11 or newer with Pillow: `sudo apt install python3-pil`
+- [REAPER](https://www.reaper.fm/download.php) 7 on Linux. macOS and Windows work too, but are [new and hardly tried](#macos-and-windows). It was made and tested with 7.86. Start REAPER once before you install.
+- Python 3.11 or newer with Pillow: `sudo apt install python3-pil`, on macOS and Windows `python3 -m pip install pillow`
 - the [SWS extension](https://www.sws-extension.org), a few keys need it
 
 **1. Download and build.** This takes about 2 minutes and does not change your REAPER yet.
@@ -79,12 +81,19 @@ python3 install.py uninstall
 
 REAPER looks and works as before. Changes that you made in the meantime stay.
 
+## macOS and Windows
+
+This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.py) installs it into a real REAPER, opens every panel, presses a few keys and takes [pictures](https://github.com/mtunix/reaper-logic-theme/tree/pictures). Nobody has worked with it there yet, so please [tell us](https://github.com/mtunix/reaper-logic-theme/issues) how it goes.
+
+- The same three commands install it. On Windows write `python` or `py` where it says `python3`.
+- **On a Mac** read Command for `Ctrl`, Option for `Alt` and Control for `Super` in the [list of keys](KEYS.md). Then they are the keys of Logic itself.
+- **On Windows** `Super` is the Windows key. Windows keeps some of these combinations for itself, for example Windows key + L.
+- Menus and system windows look like the rest of your computer: REAPER lets a theme colour them on Linux only.
+
 ## Good to know
 
-- **Linux only.** It has not been tried on Windows or macOS.
 - **It changes more than colours:** keys, mouse actions, menus, toolbars and some settings. The [manual](MANUAL.md#what-it-changes) lists all of it.
 - **Not everything from Logic exists here.** There are no Live Loops, Flex or Session Players. [All differences](MANUAL.md#not-like-logic)
-- **REAPER is not found while building?** Name its folder: `REAPER_DIR=/opt/REAPER python3 build.py`
 - **Window managers such as i3** use the Super key themselves. Press Super+Alt instead.
 
 ## Read more
@@ -94,7 +103,7 @@ REAPER looks and works as before. Changes that you made in the meantime stay.
 - [For changes](MANUAL.md#for-changes): how the project is built and tested
 - [Sources and names](NOTICE.md)
 
-Something does not work? [Open an issue](https://github.com/mtunix/reaper-logic-theme/issues) and say which version of REAPER and Linux you use.
+Something does not work? [Open an issue](https://github.com/mtunix/reaper-logic-theme/issues) and say which system and which version of REAPER you use.
 
 ## Licence
 
@@ -102,4 +111,4 @@ Copyright (C) 2026 mtunix. Free software under the [GNU General Public License, 
 
 ## Please note
 
-This is a private project. It is not made by, or connected with, Apple or Cockos. All pictures in it are drawn by its own code. **Please do not pass on the built theme**, because it contains some images from REAPER's own theme, which belong to Cockos and are not covered by the licence. Share the link to this page instead.
+This is a private project. It is not made by, or connected with, Apple or Cockos. All pictures in it are drawn by its own code.

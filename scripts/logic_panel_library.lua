@@ -336,7 +336,7 @@ local function save_setting()
 end
 local function add_folder()
   local dir
-  if r.JS_Dialog_BrowseForFolder then local ok, d = r.JS_Dialog_BrowseForFolder("Folder with sounds", ""); dir = ok == 1 and d or nil
+  if r.JS_Dialog_BrowseForFolder then local ok, d = r.JS_Dialog_BrowseForFolder("Folder with sounds", ""); dir = ok == 1 and S.slash(d) or nil
   else local ok, f = r.GetUserFileNameForRead("", "Choose any file in the folder with sounds", ""); dir = ok and f:match("^(.*)[/\\]") or nil end
   if not dir or dir == "" then return end
   local l = S.folders(); for _, q in ipairs(l) do if q == dir then say("This folder is in the list already.", false, 5) return end end

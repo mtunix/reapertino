@@ -413,16 +413,21 @@ end
 -- a key of gfx.getchar as REAPER's shortcut knows it: virtual key, modifiers. false when REAPER has nothing on it, or without SWS
 local VK = {[LEFT] = 37, [UP] = 38, [RIGHT] = 39, [DOWN] = 40, [HOME] = 36, [END] = 35, [DEL] = 46, [1885828464] = 33, [1885824110] = 34, [6909555] = 45}
 -- signs have no virtual key here: the number of "." is that of Delete, "-" is Insert, "'" an arrow. So: which action has this sign as its shortcut?
+-- the shortcut of an action as (number like gfx.mouse_cap, key). The modifiers have other names on macOS and Windows
+local MODS = {Ctrl = 4, Cmd = 4, Command = 4, ["⌘"] = 4, Shift = 8, ["⇧"] = 8, Alt = 16, Opt = 16, Option = 16, ["⌥"] = 16, Logo = 32, Win = 32, Super = 32, Control = 32, ["⌃"] = 32}
+function U.shortcut(d) local m = 0; while true do local w, rest = d:match("^([^+]+)%+(.+)$"); if not w then return m, d end; m = m | (MODS[w] or 64); d = rest end end
+-- on Windows "#" is called Shift+3 there, as on an American keyboard
+local BELOW = {}; if r.GetOS():find("^Win") then local a, b = '!@#$%^&*()_+{}|:"<>?~', "1234567890-=[]\\;',./`"; for i = 1, #a do BELOW[a:sub(i, i)] = b:sub(i, i) end end
 local function sign(c, cap)
-  local s, star = (cap & 4 ~= 0 and "Ctrl+" or "") .. (cap & 16 ~= 0 and "Alt+" or "") .. (cap & 32 ~= 0 and "Logo+" or "") .. string.char(c), nil
-  local i = 0
+  local s, star = string.char(c), nil
+  local i, want, low = 0, cap & 52, BELOW[string.char(c)]
   while true do
     local id = r.kbd_enumerateActions(0, i); if not id or id == 0 then break end
     i = i + 1
     for n = 0, r.CountActionShortcuts(0, id) - 1 do
       local _, d = r.GetActionShortcutDesc(0, id, n)
-      if d == s then r.Main_OnCommand(id, 0) return true end
-      if s == "*" and cap & 8 == 0 and d == "NumPad *" then star = id end
+      local z = d:sub(-1); if z == s or z == low then local m, k = U.shortcut(d); if k == s and m == want or low and k == low and m == want | 8 then r.Main_OnCommand(id, 0) return true end end
+      if s == "*" and want == 0 and cap & 8 == 0 and d == "NumPad *" then star = id end
     end
   end
   if star then r.Main_OnCommand(star, 0) end
@@ -451,9 +456,8 @@ function U.own_key(c, command)
   local k = c > 256 and c <= 282 and c - 192 or c > 320 and c - 256 or c <= 26 and c + 64 or c >= 97 and c <= 122 and c - 32 or c
   if k < 65 or k > 90 or cap & 20 == 0 then return false end
   for n = 0, r.CountActionShortcuts(0, id) - 1 do
-    local _, d = r.GetActionShortcutDesc(0, id, n); local m = 0
-    for w in d:gmatch("([^+]+)%+") do m = m | (({Ctrl = 4, Shift = 8, Alt = 16, Logo = 32, Win = 32, Super = 32})[w] or 64) end
-    if d:match("([^+]+)$") == string.char(k) and m == cap & 60 then return true end
+    local _, d = r.GetActionShortcutDesc(0, id, n); local m, key = U.shortcut(d)
+    if key == string.char(k) and m == cap & 60 then return true end
   end
   return false
 end

@@ -1,0 +1,106 @@
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13"}
+      - run: pip install pillow==12.1.1
+      - run: python build.py
+      - uses: actions/upload-artifact@v7
+        with: {name: dist, path: dist, retention-days: 7}
+
+  linux:
+    name: Linux ${{ matrix.shard }}/16
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13"}
+      - uses: actions/download-artifact@v8
+        with: {name: dist, path: dist}
+      - uses: actions/cache@v6
+        with: {path: ci/files/cache, key: "reaper-linux-${{ hashFiles('ci/get_reaper.py') }}"}
+      - name: Programs for the tests
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends xvfb imagemagick x11-utils i3-wm fonts-noto-mono fonts-liberation libgtk-3-0t64 libasound2t64 libxtst6 libxi6 libcurl4t64
+          command -v magick || sudo ln -s "$(command -v convert)" /usr/local/bin/magick
+          pip install pillow==12.1.1
+          python ci/get_reaper.py ci/files
+          mkdir -p ~/.config/REAPER/UserPlugins && cp ci/files/reaper_sws* ~/.config/REAPER/UserPlugins/
+      - name: Tests
+        run: python -u ci/report.py python -u tests/run_all.py -j 2 --shard ${{ matrix.shard }}/16
+        env:
+          REAPER_DIR: ${{ github.workspace }}/ci/files/reaper
+          LOGIC_SLOWER: "40"          # rented machines answer less evenly, tests/test_sweep.py
+
+  smoke:
+    name: Smoke test ${{ matrix.os }} ${{ matrix.variant }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+        variant: [dark13, classic]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13"}
+      - uses: actions/download-artifact@v8
+        with: {name: dist, path: dist}
+      - uses: actions/cache@v6
+        with: {path: ci/files/cache, key: "reaper-${{ runner.os }}-${{ hashFiles('ci/get_reaper.py') }}"}
+      - run: pip install pillow==12.1.1
+      - run: python -u ci/report.py python -u ci/get_reaper.py ci/files
+      - run: python -u ci/report.py python -u ci/smoke.py ci/files ${{ matrix.variant }}
+        env: {PYTHONUTF8: "1"}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: "pictures-${{ matrix.os }}-${{ matrix.variant }}", path: ci/files/shots, if-no-files-found: ignore, retention-days: 14}
+
+  pictures:
+    name: Pictures of the smoke tests
+    needs: smoke
+    if: always() && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: {pattern: "pictures-*", path: shots, merge-multiple: true}
+      - name: Put them on the branch "pictures", which always holds only the last ones
+        run: |
+          cd shots
+          { echo "# Pictures of the last smoke tests"; echo; echo "Made by [these tests](../../actions). macOS is \`darwin\`, Windows is \`win32\`."; for f in *.png; do echo; echo "## ${f%.png}"; echo; echo "![${f%.png}](<$f>)"; done; } > README.md
+          git init -q -b pictures
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Pictures of the last smoke tests"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" pictures
+        env:
+          TOKEN: ${{ github.token }}
