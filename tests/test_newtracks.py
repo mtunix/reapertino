@@ -212,7 +212,7 @@ def modal(var='dark13'):
             w.main();w.open();K.press(how);w.gone();time.sleep(.3);K.press('space');T.until(f'closed with {how}: Space plays',lambda:L('return r.GetPlayState()')=='1');K.press('space');wait(lambda:L('return r.GetPlayState()')=='0')
             L('if ts(ids"LIBRARY")==1 then run"LIBRARY" end if r.CountTracks(0)>12 then r.Undo_DoUndo2(0) end tsel(3)');time.sleep(1.1)
         # only once, and its command closes it from outside
-        w.main();w.open();L('run"NEW_TRACKS"');ck('the command again: closed',w.gone(3));time.sleep(1.2);w.open(False);ck('... and once more: open',bool(w.rect()));x,y,*_=w.rect();K.click(1500,250);K.press('cmd+alt+n');ck('its key pressed in the main window closes it',w.gone(3));time.sleep(1.2)
+        w.main();w.open();L('run"NEW_TRACKS"');ck('the command again: closed',w.gone(3));time.sleep(1.2);w.open(False);ck('... and once more: open',bool(w.rect()));x,y,*_=w.rect();K.click(1500,250);r.keys();time.sleep(.2);K.press('cmd+alt+n');ck('its key pressed in the main window closes it',w.gone(3));time.sleep(1.2)          # r.keys(): what a window manager does at a click, the lab has none
         w.open();q=L('local n=0 local function look(h) while h do if select(2,r.BR_Win32_GetWindowText(h))=="New Tracks" then n=n+1 end h=r.BR_Win32_GetWindow(h,2) end end look(r.BR_Win32_GetWindow(r.GetMainHwnd(),0)) return n');ck('there is one',q=='1',q)
         for how in('escape','cmd+alt+n'): K.press(how);w.gone();K.press('cmd+alt+n');ck(f'closed with {how}, its key again at once: open',wait(w.rect,3));K.seen(3)
         # playing goes on, an idle window costs nothing

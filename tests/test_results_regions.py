@@ -14,7 +14,7 @@ Heard: the clicks of the audio track as REAPER plays them, "time:number of the c
 from project import *
 import argparse,ast,re
 from test_scripts import KIT
-SONG=r'''
+SONG=f'OLD={str(VERSION<7070).lower()}'+r'''
 function wipe() for i=r.CountTracks(0)-1,0,-1 do r.DeleteTrack(r.GetTrack(0,i)) end for i=r.CountProjectMarkers(0)-1,0,-1 do r.DeleteProjectMarkerByIndex(0,i) end for i=r.CountTempoTimeSigMarkers(0)-1,0,-1 do r.DeleteTempoTimeSigMarker(0,i) end r.GetSet_LoopTimeRange2(0,true,true,0,0,false) r.GetSet_LoopTimeRange2(0,true,false,0,0,false) end
 function track(n,depth) r.InsertTrackAtIndex(r.CountTracks(0),false) local t=T(r.CountTracks(0)) r.GetSetMediaTrackInfo_String(t,"P_NAME",n,true) r.SetMediaTrackInfo_Value(t,"I_FOLDERDEPTH",depth or 0) return t end
 -- a MIDI region with a note of half a second at every full second, 60 62 64 65 67 69 71 72 ...
@@ -34,6 +34,8 @@ function S(it,k,v) r.SetMediaItemInfo_Value(it,k,v) end function K(it,k,v) r.Set
 function cursor(t) r.SetEditCurPos2(0,t,false,false) end
 function qn(t) return r.TimeMap2_timeToQN(0,t) end
 function num(x) local s=string.format("%.6f",x):gsub("0+$",""):gsub("%.$","") return s=="-0" and "0" or s end
+-- before 7.70 REAPER leaves the group's number to the last region of a group. A group of one does nothing: not compared there
+function lonely(g) local n=0 for i=0,r.CountMediaItems(0)-1 do if r.GetMediaItemInfo_Value(r.GetMediaItem(0,i),"I_GROUPID")==g then n=n+1 end end return n<2 end
 function region(it,tname)
   local g=function(k) return r.GetMediaItemInfo_Value(it,k) end local p,l=P(it),L(it) local o={(r.IsMediaItemSelected(it) and "*" or "")..num(p).."+"..num(l)} local function add(s) o[#o+1]=s end
   local n=r.CountTakes(it) local a=r.GetActiveTake(it) local MID=a and r.TakeIsMIDI(a)
@@ -43,7 +45,7 @@ function region(it,tname)
   if a then if n==1 then local s=one(a) if s~="" then add(s) end else local z={} local at=0 for i=0,n-1 do local tk=r.GetTake(it,i) if tk==a then at=i+1 end z[#z+1]=tk and one(tk) or "" end add(at.."/"..n.."("..table.concat(z,"; ")..")") end end
   for _,k in ipairs{{"D_FADEINLEN","fi"},{"D_FADEOUTLEN","fo"},{"D_SNAPOFFSET","snap"}} do if g(k[1])>1e-7 and not (not MID and k[1]:find"FADE" and math.abs(g(k[1])-.01)<1e-7) then add(k[2]..num(g(k[1]))) end end
   for _,k in ipairs{{"D_FADEINLEN_AUTO","ai"},{"D_FADEOUTLEN_AUTO","ao"}} do if g(k[1])>1e-7 then add(k[2]..num(g(k[1]))) end end
-  if g"I_GROUPID">0 then local G=math.floor(g"I_GROUPID") if not GROUPS[G] then GROUPS.n=GROUPS.n+1 GROUPS[G]=string.char(64+GROUPS.n) end add("grp"..GROUPS[G]) end
+  if g"I_GROUPID">0 and not (OLD and lonely(g"I_GROUPID")) then local G=math.floor(g"I_GROUPID") if not GROUPS[G] then GROUPS.n=GROUPS.n+1 GROUPS[G]=string.char(64+GROUPS.n) end add("grp"..GROUPS[G]) end
   if g"D_VOL"~=1 then add("vol"..num(g"D_VOL")) end if g"C_LOCK">0 then add"lock" end if g"B_MUTE">0 then add"mute" end if g"I_CUSTOMCOLOR"~=0 then local R,G,B=r.ColorFromNative(math.floor(g"I_CUSTOMCOLOR")&0xFFFFFF) add("color"..R.."."..G.."."..B) end
   if g"B_LOOPSRC"~=0 then add"loop" end local _,lp=r.GetSetMediaItemInfo_String(it,"P_EXT:reapertino_loop","",false) if lp~="" then add"looped" end
   if a and r.TakeIsMIDI(a) then local z={} local n0=select(2,r.MIDI_CountEvts(a)) local round=g"B_LOOPSRC">0 and (r.GetMediaSourceLength(r.GetMediaItemTake_Source(a))) or 1e9          -- in quarter notes: a loop repeats by them, also over a change of tempo
@@ -137,12 +139,16 @@ def run(rep,p,c,verbose):
     if b[3]!='': bad.append('check: '+b[3])
     rep.check(f'{who}: result',not bad,'\n    '+'\n    '.join(bad) if bad else '')
     if c['undo'] is None:
-        rep.check(f'{who}: nothing changed, Undo and Redo as before',s1['undo']==s0['undo'] and not diff(s0,s1),(s1['undo'],diff(s0,s1)))
+        # before 7.50 an undo block that changed nothing leaves an empty step when something else was selected before it. Commands that only select go without a block
+        empty=VERSION<7050 and 'select_' not in str(last) and s1['undo']=='(Unknown action)|nil'
+        rep.check(f'{who}: nothing changed, Undo and Redo as before',(s1['undo']==s0['undo'] or empty) and not diff(s0,s1),(s1['undo'],diff(s0,s1)))
     else:
         u=f"ReaPertino: {c['undo']}" if c['undo'][0]!='=' else c['undo'][1:]
         rep.check(f'{who}: undo step',s1['undo'].split('|')[0]==u,s1['undo'])
         p.undo();x=parts(p.lua('return snap()'));rep.check(f'{who}: one Undo gives back everything',not diff(s0,x) and x['undo'].split('|')[0]==s0['undo'].split('|')[0],(x['undo'],diff(s0,x)))
-        p.redo();y=parts(p.lua('return snap()'));rep.check(f'{who}: Redo',not diff(s1,y),diff(s1,y))
+        p.redo();y=parts(p.lua('return snap()'));d=diff(s1,y)
+        if VERSION<7050: d=[x for x in d if not re.search(': - (KEYSNAP|TRACKSEL) 0$',x)]          # settings of the piano roll that nobody changed
+        rep.check(f'{who}: Redo',not d,d)
     if verbose: print(f'  {time.time()-t:.2f} s  {who}',flush=True)
 V=lambda p,l=4,off=0,more='',rate=1: f'{p}+{l:.10g}'+(f' off{off:.10g}' if off else '')+(f' rate{rate:.10g}' if rate!=1 else '')+(' '+more if more else '')          # an audio region
 STAR=lambda *a:J(*a)

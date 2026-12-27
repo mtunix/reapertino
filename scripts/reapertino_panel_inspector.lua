@@ -411,7 +411,7 @@ local function region_groups(list, kind)        -- kind: midi, audio, empty or m
       fades[#fades + 1] = {function() number(e[1], e[2], F {name = e[2], get = function(it) return ival(e[3])(it) * 1000 end, set = function(it, v) r.SetMediaItemInfo_Value(it, e[3], min(v / 1000, ival("D_LENGTH")(it))) r.SetMediaItemInfo_Value(it, e[3] .. "_AUTO", -1) end,
         text = plain("%.0f"), parse = amount, step = 4, round = 1, low = 0, high = 600000, normal = 0, unit = "ms"}, "Length of the fade") end}
       fades[#fades + 1] = {function() local none = same(list, function(it) return ival(e[3])(it) == 0 end) == true
-        number(e[1] .. "_curve", "Curve", F {name = e[2] .. " curve", get = function(it) return ival(e[4])(it) * 100 end, set = function(it, v) r.SetMediaItemInfo_Value(it, e[4], v / 100) end,
+        number(e[1] .. "_curve", "Curve", F {name = e[2] .. " curve", get = function(it) return ival(e[4])(it) * 100 end, set = function(it, v) r.SetMediaItemInfo_Value(it, e[4], v / 100); r.MarkTrackItemsDirty(r.GetMediaItem_Track(it), it) end,          -- REAPER 7.86 makes no undo step of a new curve by itself
           text = signed, parse = amount, step = .7, round = 1, low = -99, high = 99, normal = 0}, "How the fade bends: 0 is even", none) end}
     end
     if not DARK then return {{id = "main", rows = {rows.mute, rows.loop, rows.transpose, rows.fine, rows.gain}, more = {fades[1], fades[2], fades[3], fades[4], rows.reverse, rows.color, rows.position, rows.length, rows.lock}}} end

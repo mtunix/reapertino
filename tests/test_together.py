@@ -42,9 +42,11 @@ class Desk:
     def tab(s,t):
         """a click on the tab of a panel that is covered: Mixer, Step Sequencer, Smart Controls below, the List Editors and the Library at the right edge"""
         ok=False
+        push=lambda x:STRIP and t=='Library' and (s.L(f'r.BR_Win32_SetWindowPos(r.GetMainHwnd(),"",{x},0,{1920+2*STRIP},1080,4)'),time.sleep(.5))          # an older REAPER's strip of tabs lies beside the screen in our tests (common.py): it is moved in for this click
+        push(-2*STRIP)
         for at in {'Smart Controls':((355,1072),(470,1072)),'Library':((1912,1040),)}[t]:          # REAPER sorts the tabs, the other place belongs to the panel in front
             if not ok: s.k.click(*at);ok=wait(lambda:s.shown(t),4)
-        time.sleep(.6);return bool(ok)
+        push(-STRIP);time.sleep(.6);return bool(ok)
 def covered(T):
     with Desk(T) as d:
         k,L=d.k,d.L;state=lambda:L('return notes(K(1))');steps=lambda:L('return I(1) and hist().." "..notes(K(1)) or "region gone"')
