@@ -39,7 +39,7 @@ Keep the folder `~/.config/REAPER/ReaPertino-Backups` until you have uninstalled
 
 ### Older versions of REAPER
 
-Recommended is REAPER 7.78 or newer, made and tested it was with 7.86. It works with 7.19 or newer, and with 7.02 to 7.18 as far as possible. The installer looks which REAPER ran last with your settings, and leaves out of the menus and keys what that version does not know. Nothing important is among it:
+REAPER 7.78 or newer is recommended; ReaPertino was made and tested with 7.86. It also works with 7.19 or newer, and with 7.02 to 7.18 as far as possible. The installer looks up which REAPER ran last with your settings and leaves out of the menus and keys what that version does not know. Nothing important is missing:
 
 - before 7.83: MIDI/OSC Learn in the submenu REAPER of a track. Before 7.81: `Alt+C` opens the older colour window
 - before 7.80 and 7.75: Repair Pops/Clicks, spectral repair, and the options for empty slots in the lists of plug-ins and sends
@@ -48,7 +48,7 @@ Recommended is REAPER 7.78 or newer, made and tested it was with 7.86. It works 
 - before 7.46: the submenu Curve in the menu of an automation line. In the menu of a point it is there
 - before 7.43: Delete Redundant Automation Points. Before 7.67 REAPER deletes all points of a line that is flat from end to end, Undo brings them back
 
-After you updated REAPER, start and close it once, then install ReaPertino again. That brings the complete menus. A menu that you changed yourself stays as it is.
+After updating REAPER, start and close it once, then install ReaPertino again. That brings the complete menus. A menu that you changed yourself stays as it is.
 
 **From the time before the name:** until 26 December 2026 the project was called "Logic look and keys for REAPER". Install ReaPertino as usual: it replaces that version and takes over your settings, favourites and own shortcuts. The old folder `LogicPro-Backups` stays.
 
