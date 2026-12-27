@@ -44,6 +44,20 @@ function r.GetMediaTrackInfo_Value(t, k)
   if k == "B_MUTE" and t == r.GetMasterTrack(0) then return (r.GetMasterMuteSoloFlags() & 1) + .0 end
   return value(t, k)
 end
+-- before 7.62 locked regions were split and cropped like all others. They leave the selection meanwhile, but not with a marquee: that one does it right, and would be gone when the selection changes
+local SPLIT = {[40012] = true, [40061] = true, [40508] = true}          -- at the playhead (the new parts are the selection then), at the locators, crop
+local plain, split = r.Main_OnCommand, r.SplitMediaItem
+local function locked(it) return math.floor(r.GetMediaItemInfo_Value(it, "C_LOCK")) & 1 == 1 end
+local function marquee() for i = 0, r.CountTracks(0) - 1 do if select(2, r.GetSetMediaTrackInfo_String(r.GetTrack(0, i), "P_RAZOREDITS", "", false)) ~= "" then return true end end end
+function r.SplitMediaItem(it, t) if not locked(it) then return split(it, t) end end
+function r.Main_OnCommand(id, flag)
+  if not SPLIT[id] or id ~= 40012 and marquee() then return plain(id, flag) end
+  local n, stay = r.CountSelectedMediaItems(0), {}
+  for i = 0, n - 1 do local it = r.GetSelectedMediaItem(0, i); if locked(it) then stay[#stay + 1] = it end end
+  if #stay > 0 and #stay == n then return end
+  for _, it in ipairs(stay) do r.SetMediaItemSelected(it, false) end; plain(id, flag)
+  if id ~= 40012 then for _, it in ipairs(stay) do r.SetMediaItemSelected(it, true) end end
+end
 if not r.GetRegionOrMarker then dofile(HERE .. "reapertino_compat_markers.lua") end
 if V >= 7050 then return C end
 

@@ -413,6 +413,7 @@ RIGHT=[
  (' '.join(n for n in SELECT.split() if not re.search('following|color|equal|similar|subposition',n))+' nudge_left nudge_right nudge_longer nudge_shorter','marquee','marquee','','the arrow keys and the commands for the selection move the marquee, or a new selection replaces it (KEYS.md)'),
  ('delete cut split_locators','marquee','marquee','','the marquee is used up'),
  ('paste_replace','others','nothing','','without a selected track the paste goes to the track touched last'),
+ *([('hide_tracks','marquee','marquee','','before 7.73 REAPER takes the marquee off a track that is hidden')] if VERSION<7073 else []),
  ('trim_end_prev','undo','','^Redo .*FADEIN','a region shorter than its fades: REAPER shortens them when it reads the region again, it sounds the same'),
  ('remove_overlaps','undo','looped','^Redo .*FADEOUT 1 0 -1','"no automatic fade" (-1) comes back as one of length 0, it sounds the same'),
  ('autopunch replace','options','','Record: |New recording','this is what it is for'),
