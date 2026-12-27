@@ -59,7 +59,7 @@ def test_lab(T):
     r=installed(ini={'diskcheck':0})          # no warning about a full disk when the test records
     # sounds without foreign plug-ins: presets that REAPER keeps for ReaSynth
     presets(r)
-    r.start();r.close_about();r.scene();time.sleep(1);k=Docked(r.d,r)
+    r.start();r.close_about();r.scene();time.sleep(1);k=Keys(r.d,r)
     try:
         L=lambda c:r.lua('local r=reaper '+c);st=lambda:L(STATE);undo=lambda:L('return tostring(r.Undo_CanUndo2(0))')
         on=lambda:int(L('return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"))'))==1
@@ -119,7 +119,7 @@ def test_lab(T):
     finally: r.stop()
 def test_look(T):
     from PIL import Image
-    dark=len(sys.argv)<3 or sys.argv[2]!='classic';r=installed(variant='dark13' if dark else 'classic',ini={'diskcheck':0});presets(r);r.start();r.close_about();r.scene();k=Docked(r.d,r)
+    dark=len(sys.argv)<3 or sys.argv[2]!='classic';r=installed(variant='dark13' if dark else 'classic',ini={'diskcheck':0});presets(r);r.start();r.close_about();r.scene();k=Keys(r.d,r)
     L=lambda c:r.lua('local r=reaper '+c);near=lambda a,b,t=3:max(abs(p-q) for p,q in zip(a,b))<=t
     def pic(): k.move(1500,300);time.sleep(.5);r.shot(r.dir+'/p.png');return Image.open(r.dir+'/p.png').convert('RGB')
     def runs(im,c,y,x0=1600,x1=1920,t=3,least=5):         # parts of a row in one colour, small gaps (letters, icons) are filled

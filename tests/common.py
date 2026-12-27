@@ -16,11 +16,14 @@ XK={'semicolon':'semicolon','equal':'equal','comma':'comma','minus':'minus','per
  'left':'Left','right':'Right','up':'Up','down':'Down','home':'Home','end':'End','pageup':'Prior','pagedown':'Next','insert':'Insert','delete':'Delete','backspace':'BackSpace','enter':'Return','tab':'Tab','space':'space','escape':'Escape',
  'kp:multiply':'KP_Multiply','kp:plus':'KP_Add','kp:minus':'KP_Subtract','kp:period':'KP_Decimal','kp:slash':'KP_Divide','kp:enter':'KP_Enter',**{f'kp:{i}':f'KP_{i}' for i in range(10)},**{f'f{i}':f'F{i}' for i in range(1,13)}}
 MOD={'cmd':'Control_L','alt':'Alt_L','ctrl':'Super_L','shift':'Shift_L'}
+# before 7.68 a docker with a single window has its strip of tabs too: 15 pixels at the outer edge. The window of an installed lab hangs over the screen by that much at both sides, so all places are
+# the same as with the present REAPER, only the buttons at the top stand further out and what belongs to the lower edge of a panel at the side is 6 pixels lower
+STRIP,LOW=(15,6) if VERSION<7068 else (0,0)
 class Keys:
     """sends real key and mouse events (XTEST) to one display. With a lab as the second argument it waits after each click, move while dragging and key until REAPER
     and its panels have seen it: a panel reads the mouse once per round, on a busy machine a short click would fall between two rounds"""
     def __init__(s,display,lab=None):
-        s.seen=lab.rounds if lab else lambda n=2:None
+        s.seen=lab.rounds if lab else lambda n=2:None;s.wide=getattr(lab,'wide',0)
         X=s.X=C.CDLL('libX11.so.6');T=s.T=C.CDLL('libXtst.so.6')
         X.XOpenDisplay.restype=C.c_void_p;X.XOpenDisplay.argtypes=[C.c_char_p]
         X.XStringToKeysym.restype=C.c_ulong;X.XStringToKeysym.argtypes=[C.c_char_p]
@@ -46,7 +49,9 @@ class Keys:
     def press(s,ch,hold=.05,seen=True):
         s.down(ch);time.sleep(hold);s.up();time.sleep(hold)
         if seen: s.seen()
-    def move(s,x,y): s.T.XTestFakeMotionEvent(s.d,-1,int(x),int(y),0);s.X.XSync(s.d,0)
+    def move(s,x,y):
+        if s.wide: x,y=x+(0 if y>100 else -STRIP if x<s.wide*.36 else STRIP if x>s.wide*.64 else 0),y+(LOW if x<235 and y>450 or x>s.wide-300 and y>900 else 0)
+        s.T.XTestFakeMotionEvent(s.d,-1,int(x),int(y),0);s.X.XSync(s.d,0)
     def button(s,b,down): s.T.XTestFakeButtonEvent(s.d,b,down,0);s.X.XSync(s.d,0)
     def click(s,x,y,mods=()): s.drag(x,y,x,y,mods)
     def drag(s,x,y,x2,y2,mods=()):
@@ -66,13 +71,6 @@ def files(variant,kb=None):
         if n.endswith('.lua'): f[SCR_DIR+'/'+n]=ROOT+'/scripts/'+n
     f[SCR_DIR+'/panels']=ROOT+'/dist/panels'+('-dark13' if variant=='dark13' else '')
     return f
-# before 7.68 a docker with a single window has its strip of tabs too: 15 pixels at the outer edge. What hangs at the lower edge of a panel is 6 pixels lower
-STRIP,LOW=(15,6) if VERSION<7068 else (0,0)
-class Docked(Keys):
-    """for places in the inspector (left) and in the panels at the right that are written down for the present REAPER in a window of 1920x1080"""
-    def move(s,x,y):
-        if y>100: x,y=(x-STRIP,y+(LOW if y>900 else 0)) if x>1600 else (x+STRIP,y+(LOW if x<260 and y>450 else 0))
-        super().move(x,y)
 class TestLab(Lab):
     about=False;counting=None;still=False;up=None;patience=60
     def lua(s,code,timeout=20):
@@ -98,7 +96,8 @@ def lab(offset=0,**k): return TestLab(DISPLAY+offset,**k)
 def installed(offset=0,variant='dark13',more=(),ini=None,**k):
     """a lab with a real installation of this project, not started yet"""
     import subprocess
-    r=lab(offset,sws=True,ini={'mixwnd_vis':1,'mixwnd_dock':1,'dockheight':285,'undomaxmem':100,**({'dockheight_l':235+STRIP,'dockheight_r':300+STRIP} if STRIP else {}),**(ini or {})},**k)
+    wide=k.get('size',(1920,))[0];r=lab(offset,sws=True,ini={'mixwnd_vis':1,'mixwnd_dock':1,'dockheight':285,'undomaxmem':100,**({'dockheight_l':235+STRIP,'dockheight_r':300+STRIP,'wnd_x':-STRIP,'wnd_w':wide+2*STRIP} if STRIP else {}),**(ini or {})},**k)
+    r.wide=wide if STRIP else 0
     # the font of the panels comes with REAPER since 7.70. The tests know the columns of the panels with it, so an older REAPER can be given a folder with Inter-Regular.ttf and Inter-Medium.ttf
     if VERSION<7070 and os.environ.get('REAPERTINO_TEST_FONTS'): [r.put('home/.local/share/fonts/'+n,os.path.join(os.environ['REAPERTINO_TEST_FONTS'],n)) for n in('Inter-Regular.ttf','Inter-Medium.ttf')]
     p=subprocess.run([sys.executable,'-B',ROOT+'/install.py','install','--variant',variant,'--resource',r.dir,*more],capture_output=True,text=True)

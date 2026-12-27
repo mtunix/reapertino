@@ -500,7 +500,7 @@ def panel_lab(variant='dark13',**k):
 EV,LI=280,229
 X=dict(bar=1645,beat=1656,div=1667,tick=1692,status=1712,ch=1765,num=1792,val=1822,len=1890)
 def test_panel(T):
-    r=panel_lab();k=Docked(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))')
+    r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))')
     def page(p): L(f'r.SetExtState("ReaPertinoLive","ListsPage","{p}",false)');wait(lambda:L('return r.GetExtState("ReaPertinoLive","ListsPage")')=='');k.seen(4)
     def say(t):
         for c in t: k.press({' ':'space','.':'period','/':'slash','#':'shift+3'}.get(c,c),.02,seen=False)
@@ -573,7 +573,7 @@ def test_panel(T):
     finally: r.stop()
 def test_hands(T):
     """the panel while other things happen: another take, the piano roll, a script, Undo in the middle of a drag, another project tab, typing that ends with a click elsewhere, odd texts"""
-    r=panel_lab();k=Docked(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))');redo=lambda:L('return tostring(r.Undo_CanRedo2(0))');row=lambda i,base=EV:base+20*i
+    r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))');redo=lambda:L('return tostring(r.Undo_CanRedo2(0))');row=lambda i,base=EV:base+20*i
     def is_(what,f,want,timeout=4): v=[None];T.until(what,lambda:(v.__setitem__(0,f()),v[0]==want)[1],lambda:v[0],timeout)
     def page(p): L(f'r.SetExtState("ReaPertinoLive","ListsPage","{p}",false)');wait(lambda:L('return r.GetExtState("ReaPertinoLive","ListsPage")')=='');k.seen(4)
     def say(t):
@@ -628,7 +628,7 @@ def test_hands(T):
     finally: r.stop()
 def test_follow(T):
     """the list and the rest of REAPER: arrange window, piano roll, takes, other projects, closing in the middle of a drag, playback"""
-    r=panel_lab();k=Docked(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))');row=lambda i:EV+20*i
+    r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))');row=lambda i:EV+20*i
     def is_(what,f,want,timeout=4): v=[None];T.until(what,lambda:(v.__setitem__(0,f()),v[0]==want)[1],lambda:v[0],timeout)
     N0='0+240 c1 p60 v80, 480+240 c1 p61 v81, 960+240 c1 p62 v82, 1440+240 c1 p63 v83';hold=lambda x,y:(k.move(x,y),time.sleep(.2),k.button(1,1),time.sleep(.2),[(k.move(x,y-i),time.sleep(.05)) for i in range(0,21,2)],k.seen())
     try:
@@ -667,7 +667,7 @@ def test_follow(T):
 def test_big(T):
     """ten thousand notes in one region, 1200 regions, 200 markers: how long the work takes, what an idle panel costs"""
     import glob
-    r=panel_lab();k=Docked(r.d,r);L=lambda c:r.lua(c);row=lambda i:EV+20*i
+    r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);row=lambda i:EV+20*i
     def pid():
         for p in glob.glob('/proc/[0-9]*'):
             try:

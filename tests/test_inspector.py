@@ -9,7 +9,7 @@ from common import panel_double as double
 LUA='local r=reaper local t=r.GetTrack(0,2) local m=r.GetMasterTrack(0) local it=r.GetSelectedMediaItem(0,0) local tk=it and r.GetActiveTake(it) '
 def panel(n='inspector'): return f'reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_{n.upper()}"))'
 def begin(offset=0):
-    r=installed(offset);r.start();r.close_about();r.scene();time.sleep(1.2);return r,Docked(r.d,r),lambda c:r.lua(LUA+'return tostring('+c+')'),lambda:r.lua('return tostring(reaper.Undo_CanUndo2(0))')
+    r=installed(offset);r.start();r.close_about();r.scene();time.sleep(1.2);return r,Keys(r.d,r),lambda c:r.lua(LUA+'return tostring('+c+')'),lambda:r.lua('return tostring(reaper.Undo_CanUndo2(0))')
 def test_start(T):
     r,k,q,undo=begin()
     try:
@@ -66,7 +66,7 @@ def test_slots(T):
         k.drag(57,615,172,631,('alt',));time.sleep(.4);T.until('a copy from it is allowed',lambda:fx()=='ReaEQ' and sorted(fx('m').split())==['ReaComp','ReaEQ'],lambda:both())
     finally: r.stop()
 def test_odd(T):
-    r=installed();r.start();r.close_about();time.sleep(1.5);k=Docked(r.d,r)
+    r=installed();r.start();r.close_about();time.sleep(1.5);k=Keys(r.d,r)
     try:
         L=lambda c:r.lua('local r=reaper '+c)
         on=lambda:int(r.lua('return '+panel()))==1
@@ -215,7 +215,7 @@ def test_parts(T):
         inp='r.GetMediaTrackInfo_Value(t,"I_RECINPUT")';click(32,566);T.until('two rings: stereo input',lambda:f(inp)==1024 and undo()=='ReaPertino: Input format',lambda:(q(inp),undo()));click(32,566);T.until('... and mono',lambda:f(inp)==0,lambda:q(inp))
         # a strip that is higher than its room: the wheel shows the rest
         L('for i=1,9 do r.TrackFX_AddByName(t,"ReaComp",false,-1) end');time.sleep(.6);n=int(f('r.TrackFX_GetCount(t)'));y=1074-(399+30+9+n*21+10)+10;T.check('its first slot lies under the settings',y<443,y)
-        k.move(57,800);[(k.button(4,1),k.button(4,0),time.sleep(.08)) for _ in range(9)];time.sleep(.4);a=r.dir+'/w.png';r.shot(a);from PIL import Image;im=Image.open(a).convert('RGB');col=[im.getpixel((24+STRIP,y)) for y in range(450,1000)];T.check('the wheel shows all slots',sum(1 for i in range(1,len(col)) if col[i]==(0,100,179) and col[i-1]!=(0,100,179))>=n,col.count((0,100,179)))
+        k.move(57,800);[(k.button(4,1),k.button(4,0),time.sleep(.08)) for _ in range(9)];time.sleep(.4);a=r.dir+'/w.png';r.shot(a);from PIL import Image;im=Image.open(a).convert('RGB');col=[im.getpixel((24,y)) for y in range(450,1000)];T.check('the wheel shows all slots',sum(1 for i in range(1,len(col)) if col[i]==(0,100,179) and col[i-1]!=(0,100,179))>=n,col.count((0,100,179)))
         restart(r);time.sleep(2);r.scene();time.sleep(1);r.rounds();T.check('groups are remembered',r.lua('return reaper.GetExtState("ReaPertino","inspector_region_details")')=='0')
     finally: r.stop()
 def test_look(T):

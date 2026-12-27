@@ -360,7 +360,7 @@ def probe(r):
     p=r.dir+'/'+SCR_DIR+'/reapertino_ui.lua';s=open(p).read();a='faults = faults + 1;';assert s.count(a)==1;open(p,'w').write(s.replace(a,a+' r.SetExtState("LoopTest","fault",tostring(res),false);'))
 def ready(r):
     r.close_about();L=lambda c,t=30:r.lua('local r=reaper '+c,timeout=t);L('function run(n) r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_"..n),0) end function lamp(n) return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_"..n)) end')
-    see=lambda:dict(zip(('page','what','now','key','rows','text','carried','version','first','saved','sort','table','tempo','inkey','volume','said','sorted','pop'),L('return r.GetExtState("LoopTest","s")').split('|')));return L,see,Docked(r.d,r)
+    see=lambda:dict(zip(('page','what','now','key','rows','text','carried','version','first','saved','sort','table','tempo','inkey','volume','said','sorted','pop'),L('return r.GetExtState("LoopTest","s")').split('|')));return L,see,Keys(r.d,r)
 ROW=lambda i:242+19*i
 def faults(T,L): T.check('no fault inside the panel',L('return r.GetExtState("LoopTest","fault")')=='',L('return r.GetExtState("LoopTest","fault")'))
 def test_panel(T):
