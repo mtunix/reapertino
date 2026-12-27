@@ -1,0 +1,208 @@
+desc:ReaPertino Voice (pitch of a single voice)
+//tags: pitch voice formant
+//author: ReaPertino
+// Moves the pitch of one voice or one line and leaves its sound as it is. For take FX: Flex Pitch writes the envelopes of the sliders.
+// The pitch that is sung is known, so nothing has to be guessed here:
+//   1. marks: one place per period where the energy sits, each found from the one before by comparing the two periods (next_mark)
+//   2. the tract (envelope of the spectrum) at each mark: a line through the harmonics, their places are known, as an all-pole filter (tract)
+//   3. what is left without the tract, one period long pieces, is laid down at the new distance, at fractions of a sample (grain)
+//   4. the filter runs over that in the time of the output (@sample). So formants keep their place and ring on naturally between far periods
+// Where nothing is to do (no pitch, or no shift and no formants) the sound passes sample for sample. On the way there the last periods glide back onto their own places.
+// GPL-3.0, part of ReaPertino.
+
+slider1:0<-24,24,0.001>Shift (semitones)
+slider2:0<0,127,0.001>Pitch sung (MIDI note, 0 = pass through)
+slider3:0<-12,12,0.001>Formants (semitones)
+slider4:0<-60,24,0.001>Gain (dB)
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+options:maxmem=2000000
+
+@init
+ext_tail_size = 0;
+RS = 65536; RM = RS - 1;                      // rings; the sound stands there twice so that any stretch can be read without a wrap
+XL = 0; XR = XL + 2*RS; EL = XR + 2*RS; ER = EL + RS;
+FB = ER + RS;                                 // fft: one page of 65536, which none may cross. Two halves of up to 16384 complex values in grain
+PB = FB + RS; HB = PB + 32768;                // power, harmonics (log)
+AC = HB + 4096; TM = AC + 128; SK = TM + 256; // autocorrelation, for the recursion, kernel of a grain
+NM = 64; MK = SK + 256; AA = MK + NM; SA = AA + NM*80; GG = SA + NM*80;   // marks, filters of analysis and synthesis, their gains
+MQ = GG + NM; QN = 64; QT = MQ + NM; QS = QT + QN;                       // how sure each mark is; queue: when the filter changes, to which
+YL = QS + QN; YR = YL + 512; UB = YR + 512;                              // what the filter gave, newest first, twice; a period with a window
+TAPS = 32; PH = 512; KT = UB + 65536;
+memset(XL, 0, 6*RS);
+function bessel(x) local(s, a, k) ( s = a = k = 1; while(a > 0.0000000001*s ? (a *= sqr(x/(2*k)); s += a; k += 1; 1) : 0); s );
+KT[0] != 1 || KT[TAPS] == 0 ? (               // fractions of a sample: sinc with a Kaiser window
+  i = 0; loop(PH + 1, s = 0; k = 0;
+    loop(TAPS, z = k - TAPS/2 + 1 - i/PH; w = 1 - sqr(z/(TAPS/2)); w = w > 0 ? bessel(9*sqrt(w))/bessel(9) : 0;
+      w *= abs(z) < 0.000000001 ? 1 : sin($pi*z)/($pi*z); KT[i*TAPS + k] = w; s += w; k += 1);
+    k = 0; loop(TAPS, KT[i*TAPS + k] /= s; k += 1); i += 1);
+);
+ORD = min(64, 4*ceil(srate/4000 + .9));       // a multiple of 4
+LAT = ceil(srate*.06); pdc_delay = LAT; pdc_bot_ch = 0; pdc_top_ch = 2;
+EPS = 0.000000000001;
+FMIN = 50; PMIN = 69 + 12*log(FMIN/440)/log(2);
+CUT = .65;                                    // half a piece reaches so far, in periods; it is flat up to 1 - CUT
+GN = 1024;                                    // grid of the envelope
+n = 0; on = 0; w = 0; dw = 0; q0 = q1 = 0; mono = 1; differ = -1000000000; pitched = 0; calm = 4; steep = 2000/srate; leave = 0; ys = 0; sl = 0; T = srate/200;
+v1 = slider1; v2 = slider2; v3 = slider3; v4 = slider4;
+
+// the sound at i (a whole number), one stretch readable up to RS from there
+function at_l(i) ( XL + (i & RM) );
+function at_r(i) ( XR + (i & RM) );
+
+// the place near p where the energy sits: the angle of the first harmonic of the energy, over two periods
+function center(p, T) local(i, k, c, s, dc, ds, a, z, re, im, hc, hs, dh, dg, l, r, st)
+( st = max(1, floor(T/100)); i = ceil(p - T); k = floor((p + T - i)/st) + 1; l = at_l(i); r = at_r(i);
+  a = 2*$pi*(i - p)/T; c = cos(a); s = sin(a); z = 2*$pi*st/T; dc = cos(z); ds = sin(z);
+  hc = cos(a*.5); hs = sin(a*.5); dh = cos(z*.5); dg = sin(z*.5); re = im = 0;
+  loop(k, a = l[] + sgn*r[]; a *= a*(1 + hc); re += a*c; im += a*s;
+    z = c*dc - s*ds; s = s*dc + c*ds; c = z; z = hc*dh - hs*dg; hs = hs*dh + hc*dg; hc = z; l += st; r += st);
+  re == 0 && im == 0 ? p : p + atan2(im, re)*T/(2*$pi) );
+
+// the mark after p, one period T0 further as far as known: where the sound is most alike. Leaves in sure how much
+function like(i, c, st) local(l, r, s, u)      // the period in UB against the sound from i on
+( l = at_l(i); r = at_r(i); u = UB; s = 0; mono ? loop(c, s += l[]*u[]; l += st; u += 1) : loop(c, s += (l[] + sgn*r[])*u[]; l += st; r += st; u += 1); s );
+function loud(i, c, st) local(l, r, e, a) ( l = at_l(i); r = at_r(i); e = 0; loop(c, a = l[] + sgn*r[]; e += a*a; l += st; r += st); e );
+function seek(p, T0, wide) local(H, st, i, c, k, d, d0, d1, l, r, u, eu, b, best, y0, y1, y2, dd, q, a, e0, e1, big)
+( H = ceil(T0*.75); st = max(1, floor(T0/90)); c = floor(2*H/st) + 1; i = floor(p + .5) - H; l = at_l(i); r = at_r(i); u = UB; k = 0; eu = 0;
+  loop(c, a = (l[] + sgn*r[])*(.5 - .5*cos($pi*(k*st + 1)/(H + 1))); u[k] = a; eu += a*a; l += st; r += st; k += 1); mono ? eu *= .25;
+  d0 = min(floor(T0*(1 - wide) + .5), floor(T0 + .5) - 2) - 1; d1 = max(floor(T0*(1 + wide) + .5), d0 + 5) + 1;
+  e0 = loud(i + d0, c, st); e1 = (loud(i + d1, c, st) - e0)/(d1 - d0); mono ? (e0 *= .25; e1 *= .25);                 // the energy in between: nearly a straight line
+  big = T0 > 250 ? 3 : T0 > 120 ? 2 : 1; best = -2; d = d0 + 1;                                     // first in larger steps, then around the best
+  while(d < d1 ? (a = like(i + d, c, st)/sqrt(e0 + e1*(d - d0) + EPS); a > best ? (best = a; b = d); d += big; 1) : 0);
+  big > 1 ? (k = b; d = max(d0 + 1, k - big + 1); loop(2*big - 1, d != k && d < d1 ? (a = like(i + d, c, st)/sqrt(e0 + e1*(d - d0) + EPS); a > best ? (best = a; b = d)); d += 1));
+  y0 = like(i + b - 1, c, st)/sqrt(e0 + e1*(b - 1 - d0) + EPS); y1 = best; y2 = like(i + b + 1, c, st)/sqrt(e0 + e1*(b + 1 - d0) + EPS);
+  dd = y0 - 2*y1 + y2; q = dd < 0 ? max(-.5, min(.5, .5*(y0 - y2)/dd)) : 0;
+  sure = best/sqrt(eu + EPS)*1.29;            // 1: the same period again (1.29: only one of the two has the window)
+  sure > .25 ? (q += p + b; a = .1*T0; q += .1*max(-a, min(a, center(q, T0) - q))) : q = p + T0;
+  q );
+function next_mark(p, T0) local(q, z, was)
+( q = seek(p, T0, .06); sure < .6 ? ( was = sure; z = seek(p, T0, .2); sure > was + .1 ? q = z : sure = was );      // at the border of two notes the period may be another one already
+  q );
+
+// the filters of mark j at p with the period T: a line through the harmonics -> autocorrelation -> all-pole filter
+function levinson(a) local(i, j, e, k, z)      // from AC into a[0..ORD], gives back the rest of the energy
+( memset(a, 0, ORD + 1); a[0] = 1; e = AC[0]; i = 1;
+  loop(ORD, k = 0; j = 0; loop(i, k += a[j]*AC[i - j]; j += 1); k = -k/e;
+    j = 0; loop(i + 1, TM[j] = a[j] + k*a[i - j]; j += 1); memcpy(a, TM, i + 1); e *= 1 - k*k; i += 1);
+  max(e, 0.000000000000000000000000000001) );
+function fit(a, r) local(i, k, z, h, q, x, y, f)     // the line, moved by the factor r, -> a. HB: logarithm of the energy at 0, 1, 2 .. HK times the pitch
+( h = srate/(2*GN)/HF/r; i = 0; k = 0; x = FB; y = FB + 4*GN;
+  while(i <= GN ? (                           // straight in the logarithm between two harmonics: each value is the one before times q
+    f = i*h - k; k >= HK ? (q = 1; z = exp(HB[HK]); f = GN - i + 1) : (q = HB[k + 1] - HB[k]; z = exp(HB[k] + q*f); q = exp(q*h); f = min(GN - i + 1, max(0, ceil((1 - f)/h))));
+    loop(f, x[0] = y[0] = z; x[1] = y[1] = 0; x += 2; y -= 2; z *= q); i += f; k += 1; 1) : 0);
+  fft(FB, 2*GN); fft_permute(FB, 2*GN);
+  k = 0; z = -.5*sqr(2*$pi*20/srate); loop(ORD + 1, AC[k] = FB[2*k]/(2*GN)*exp(z*k*k); k += 1); AC[0] = AC[0]*1.00001 + EPS*.1;
+  levinson(a) );
+function tract(j, p, T) local(h, i, k, N, l, r, z, c, s, dc, ds, b, lo, hi, e, g, m, y)
+( h = floor(max(1.5*T, srate*.008)); i = floor(p + .5) - h; N = 512; while(N < 2*h + 1 ? (N *= 2; 1) : 0); l = at_l(i); r = at_r(i);
+  dc = cos($pi/(h + 1)); ds = sin($pi/(h + 1)); c = dc; s = ds; k = FB;
+  loop(2*h + 1, z = .5 - .5*c; k[0] = l[]*z; k[1] = r[]*z; k += 2; l += 1; r += 1; z = c*dc - s*ds; s = s*dc + c*ds; c = z);
+  memset(k, 0, 2*(N - 2*h - 1)); fft(FB, N); fft_permute(FB, N);
+  PB[0] = 0; e = sqr(FB[0]) + sqr(FB[1]); PB[1] = e; k = 1;                                        // PB[k]: energy of all lines below k
+  loop(N/2 - 1, l = FB + 2*k; r = FB + 2*(N - k); e += .5*(sqr(l[0]) + sqr(l[1]) + sqr(r[0]) + sqr(r[1])); k += 1; PB[k] = e);
+  b = N/T; HF = srate/T; HK = max(2, floor(N/2/b)); k = 1; g = 1/(h*.75);                          // the energy around each harmonic
+  loop(HK - 1, lo = floor((k - .5)*b + .5); hi = min(N/2, floor((k + .5)*b + .5)); HB[k] = log((PB[hi] - PB[lo])/max(1, hi - lo)*g + EPS*.1); k += 1);
+  HB[0] = HB[1] - .36; HB[HK] = HB[HK - 1];
+  m = j & (NM - 1); z = fit(AA + m*80, 1); GG[m] = 1; fr != 1 ? (y = fit(SA + m*80, fr); GG[m] = sqrt(y/z)) : memcpy(SA + m*80, AA + m*80, ORD + 1) );
+
+// lays the period around mark j down at u, g: how loud. One filter does both: it takes the tract away and moves by a fraction of a sample
+function grain(j, u, g) local(m, p, tl, tr, a, b, i, f, z, k, c, h, N, x, y, l, r, w)
+( m = j & (NM - 1); p = MK[m]; tl = p - MK[(j - 1) & (NM - 1)]; tr = MK[(j + 1) & (NM - 1)] - p;
+  a = max(ceil(u - CUT*tl), now); b = floor(u + CUT*tr) - a + 1; z = p + a - u; i = floor(z); f = (z - i)*PH; c = AA + m*80; g *= GG[m];
+  b > 0 ? (
+    h = ORD + TAPS; N = 256; while(N < b + h ? (N *= 2; 1) : 0); x = FB; y = FB + 32768; g /= N;
+    memset(y, 0, 2*N); z = floor(f); f -= z; l = KT + z*TAPS; k = TAPS;                             // the kernel, from its end to its beginning
+    loop(TAPS, k -= 1; z = (l[k]*(1 - f) + l[k + TAPS]*f)*g; m = y; p = c; loop(ORD + 1, m[] += z*p[]; m += 2; p += 1); y += 2); y = FB + 32768;
+    i -= TAPS/2 - 1 + ORD; l = at_l(i); r = at_r(i); k = x; loop(b + h - 1, k[0] = l[]; k[1] = r[]; k += 2; l += 1; r += 1); memset(k, 0, 2*(N - b - h + 1));
+    fft(x, N); fft(y, N); convolve_c(x, y, N); ifft(x, N); x += 2*(h - 1); i = 0;                   // left and right go through together as one complex sound
+    loop(b, z = a + i - u; z = z < 0 ? -z/tl : z/tr; w = z <= 1 - CUT ? 1 : z >= CUT ? 0 : .5 + .5*cos($pi*(z - 1 + CUT)/(2*CUT - 1));
+      k = (a + i) & RM; EL[k] += x[0]*w; ER[k] += x[1]*w; x += 2; i += 1)
+  ) );
+
+function add_mark(T0) local(m, p) ( p = next_mark(MK[jm & (NM - 1)], T0); jm += 1; m = jm & (NM - 1); MK[m] = p; MQ[m] = sure );
+function mark(j) ( MK[j & (NM - 1)] );
+function near(u) local(j) ( j = jm; while(j > jm - 20 && abs(mark(j - 1) - u) < abs(mark(j) - u) ? (j -= 1; 1) : 0); j );
+function need(u) local(c) ( c = 0; while(mark(jm) < u + .55*T && c < 40 ? (add_mark(pitched ? T : mark(jm) - mark(jm - 1)); c += 1; 1) : 0) );
+function tract_of(j) local(m, k)                // at high notes not for each period: a voice does not change that fast
+( jt < j ? (k = jt & (NM - 1); jt = j; m = j & (NM - 1);
+    mark(j) - tp >= srate*.005 || abs(fr - tf) > .001 ? ( tp = mark(j); tf = fr; tract(j, tp, .5*(mark(j + 1) - mark(j - 1))) )
+    : ( memcpy(AA + m*80, AA + k*80, ORD + 1); memcpy(SA + m*80, SA + k*80, ORD + 1); GG[m] = GG[k] )) );
+
+// the engine begins: marks from here on, up to the first one the sound itself is heard
+function begin() local(p, i, l, r, s)
+( i = now - floor(srate*.01); l = at_l(i); r = at_r(i); s = 0; loop(floor(srate*.03), s += l[]*r[]; l += 1; r += 1); sgn = s < 0 ? -1 : 1;
+  mono = differ < now - srate*.05;
+  p = now + .6*T; loop(3, p = center(p, T)); while(p < now + 1 ? (p += T; 1) : 0); while(p > now + T + 1 ? (p -= T; 1) : 0);
+  jm = 1; MK[0] = p - T; MK[1] = p; MQ[1] = 1; jt = 0; add_mark(T); MK[0] = 2*p - mark(2);
+  u = p; first = ceil(p); on = 1; w = 0; dw = 0; leave = 0; q0 = q1 = 0; run = 0; cs = -1; tp = -srate );
+
+function hush() ( leave = 4; dw = -1/min(T, srate*.004) );      // nothing sung any more: over to the sound itself at once
+
+// the next period at u. When leaving, the places come back to those of the original
+function step() local(j, d, s, z, a, b, len)
+( need(u); j = near(u); j >= jm ? j = jm - 1;
+  leave == 1 ? ( d = abs(u - mark(j))/T; hop = min(ceil(min(12, d*25)), floor(.04*srate/T) + 1); leave = 2; fr = 1 );
+  leave == 2 && hop <= 0 ? ( leave = 3; fade_at = mark(j); fade_dw = -1/T );
+  leave == 3 ? u = mark(j);
+  leave && MQ[(j + 1) & (NM - 1)] < .6 ? hush();                  // the voice has ended meanwhile
+  tract_of(j); s = leave ? 0 : max(-24, min(24, v1 + max(-.3, min(.3, sl*(u + .5*T - now))))); z = 2^(-s/12);
+  // the distance to the next one is the period in the middle between the two
+  a = mark(j) - mark(j - 1); len = mark(j + 1) - mark(j); b = max(-1, min(.5, (u - mark(j) + .5*len*(z - 1))/len)); d = u - mark(j);
+  grain(j, u, sqrt(z));
+  QT[q1 & (QN - 1)] = j == cs ? 0 : u - .5*len*z; QS[q1 & (QN - 1)] = j; q1 += 1; cs = j;
+  leave == 2 ? (u += len - d/hop; hop -= 1) : u += leave == 3 ? len : max(.5*len, min(2*len, len + (len - a)*b))*z );
+
+@slider
+
+@block
+v1 = slider1; v2 = slider2; v3 = slider3; v4 = slider4; bn = 0;
+p1 = slider_next_chg(1, t1); d1 = p1 > 0 ? (t1 - v1)/p1 : 0;
+p2 = slider_next_chg(2, t2); d2 = p2 > 0 ? (t2 - v2)/p2 : 0;
+p3 = slider_next_chg(3, t3); d3 = p3 > 0 ? (t3 - v3)/p3 : 0;
+p4 = slider_next_chg(4, t4); d4 = p4 > 0 ? (t4 - v4)/p4 : 0;
+
+@sample
+bn > 0 ? (                                    // the envelopes, for each sample
+  bn == p1 ? (v1 = t1; p1 = slider_next_chg(1, t1); d1 = p1 > bn ? (t1 - v1)/(p1 - bn) : 0);
+  bn == p2 ? (v2 = t2; p2 = slider_next_chg(2, t2); d2 = p2 > bn ? (t2 - v2)/(p2 - bn) : 0);
+  bn == p3 ? (v3 = t3; p3 = slider_next_chg(3, t3); d3 = p3 > bn ? (t3 - v3)/(p3 - bn) : 0);
+  bn == p4 ? (v4 = t4; p4 = slider_next_chg(4, t4); d4 = p4 > bn ? (t4 - v4)/(p4 - bn) : 0);
+);
+i = n & RM; XL[i] = XL[i + RS] = spl0; XR[i] = XR[i + RS] = spl1; now = n - LAT;
+spl0 != spl1 ? (differ = n; mono && on ? (mono = 0; memcpy(YR, YL, 2*ORD)));
+x0 = XL[now & RM]; x1 = XR[now & RM];
+// on the way from a pitch to 0 or back the values in between mean nothing: as before until it is there. The last sample of a block has no slope any more, so wait a little
+calm = abs(d2) > steep ? 0 : calm + 1;
+calm < 4 ? 0 : (pitched = v2 >= PMIN; pitched ? T = srate/(440*2^((v2 - 69)/12))); wish = pitched && (abs(v1) > .002 || abs(v3) > .002);
+wish && !on && now >= 0 ? (sl = 0; fr = 2^(v3/12); begin());
+on ? (
+  sl = d1;
+  wish ? (
+    fr = abs(v3) > .002 ? 2^(v3/12) : 1;
+    leave ? (leave = 0; w < 1 && dw < 0 ? dw = -dw);
+  ) : leave == 0 ? (
+    leave = 1; j = near(now); MQ[(j + 1) & (NM - 1)] < .6 ? hush();
+  );
+  k = 32; leave < 4 ? while(k > 0 && u - (CUT + .03)*T - 6 <= now ? (step(); k -= 1; 1) : 0);
+  now >= first && !run ? (                    // the filter starts with what the sound left in it
+    run = 1; dw = 1/T; k = 0; ys = 0; loop(ORD, YL[k] = YL[k + ORD] = XL[(now - 1 - k) & RM]; YR[k] = YR[k + ORD] = XR[(now - 1 - k) & RM]; k += 1);
+    c = SA + (QS[0] & (NM - 1))*80 + 1; q0 = 1;
+  );
+  run ? (
+    while(q0 < q1 && QT[q0 & (QN - 1)] <= now ? (c = SA + (QS[q0 & (QN - 1)] & (NM - 1))*80 + 1; q0 += 1; 1) : 0);
+    i = now & RM; y0 = EL[i]; y1 = ER[i]; EL[i] = ER[i] = 0; a = c; b = YL + ys; loop(ORD/4, y0 -= a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]; a += 4; b += 4);
+    mono ? y1 = y0 : (a = c; b = YR + ys; loop(ORD/4, y1 -= a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3]; a += 4; b += 4));
+    abs(y0) + abs(y1) < 16 ? 0 : (y0 = x0; y1 = x1);
+    ys = ys > 0 ? ys - 1 : ORD - 1; YL[ys] = YL[ys + ORD] = y0; YR[ys] = YR[ys + ORD] = y1;
+    leave == 3 && now >= fade_at ? dw = fade_dw;
+    w = min(1, w + dw); x0 += w*(y0 - x0); x1 += w*(y1 - x1);
+    w <= 0 && dw < 0 ? (on = 0; memset(EL, 0, 2*RS));
+  ) : leave == 4 ? (on = 0; memset(EL, 0, 2*RS));
+);
+abs(v4) > .0005 ? (a = exp(v4*.11512925464970229); x0 *= a; x1 *= a);
+spl0 = x0; spl1 = x1;
+n += 1; bn += 1; v1 += d1; v2 += d2; v3 += d3; v4 += d4;
