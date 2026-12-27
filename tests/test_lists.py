@@ -326,6 +326,7 @@ def test_tempo(T):
         def same(what,base,a,b,q):
             if VERSION<7061: a,b=(re.sub(r'flag ([4567])\.',lambda m:f'flag {int(m[1])-4}.',x) for x in(a,b))
             if VERSION<7023 and 'later' in what: T.check(f'{what} {base}: at its bar',('tempo 13.142857 28.000000 140.000000 7' if 'signature' in what else 'tempo 11.000000 22.000000 140.000000 -1') in b,(q,b));return
+            if VERSION<7023 and what=='signature earlier' and a!=b: T.check(f'{what} {base}: times that fit the tempos',base==(0,0) and 'tempo 18.500000 40.500000 100.000000 4' in b,(q,b));return          # its dialog says 17.43: 24.5 beats at 140 after 8 s are 18.5
             T.check(f'{what} {base}: as with the dialog',a==b,(q,[x for x in zip(a.split('\n'),b.split('\n')) if x[0]!=x[1]][:4]))
         for base in((0,0),(1,1)):
             for name,steps,code in(('tempo of the first one',(0,'100'),'E.set_tempo(T_{1},-20)'),('tempo of the second',(1,'90.5'),'E.set_tempo(T_{2},-49.5)'),('a tempo later',(1,(235,22,'6.3.00')),'E.move_tempos(T_{2},6)'),('a tempo earlier',(1,(235,22,'4.2.50')),'E.move_tempos(T_{2},-2.5)'),
