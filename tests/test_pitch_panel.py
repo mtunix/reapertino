@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""The Pitch side of the Flex panel (scripts/reapertino_panel_pitch.lua) with real mouse and keys. What comes out is read from the take: its text and the undo step.
+  python3 tests/test_pitch_panel.py hands      drag, fine, snap off, handles, several, rubber band, right-click menu, Escape
+  python3 tests/test_pitch_panel.py keys       arrows, Q, Delete, Select All, undo, what goes on to REAPER
+  python3 tests/test_pitch_panel.py settings   Correct, Steady, scale, the sliders of a note, typed values, Alt-click, Flex Pitch off
+  python3 tests/test_pitch_panel.py regions    several regions, none, MIDI, locked, chords, the switch to Time and back, removing"""
+import math,re,struct,sys,wave
+from common import *
+from test_pitch_region import voice,NOTES,SCR_DIR as _
+PART=(sys.argv+['hands'])[1];X0,Y0,SIDE,KEYS,EDGE=235,687,250,34,14
+INFO='''local r=reaper local it=r.GetSelectedMediaItem(0,0) or r.GetMediaItem(0,0) local tk=r.GetActiveTake(it) return (r.Undo_CanUndo2(0) or "-").."#"..r.TakeFX_GetCount(tk).."#"..select(2,r.GetSetMediaItemTakeInfo_String(tk,"P_EXT:reapertino_pitch","",false))'''
+class Panel:
+    def __init__(s,T,r): s.T,s.r=T,r;r.close_about();s.k=Keys(r.d,r);s.len=4.2
+    def open(s):
+        s.r.lua('reaper.SetExtState("ReaPertino","flex_mode","pitch",true) local c=reaper.NamedCommandLookup("_RSREAPERTINO_FLEX") if reaper.GetToggleCommandState(c)~=1 then reaper.Main_OnCommand(c,0) end');time.sleep(2)
+    def region(s,more='',n=1):
+        f=s.r.dir+'/voice.wav'
+        if not os.path.exists(f): voice(f)
+        s.r.lua('''local r=reaper while r.CountTracks(0)>0 do r.DeleteTrack(r.GetTrack(0,0)) end for i=1,%d do r.InsertTrackAtIndex(i-1,true) local t=r.GetTrack(0,i-1) r.GetSetMediaTrackInfo_String(t,"P_NAME","Voice "..i,true) r.SetTrackColor(t,r.ColorToNative(70,140,230)|0x1000000) local it=r.AddMediaItemToTrack(t) local k=r.AddTakeToMediaItem(it)
+          r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile([[%s]])) r.SetMediaItemInfo_Value(it,"D_LENGTH",4.2) r.SetMediaItemInfo_Value(it,"B_LOOPSRC",0) r.SetMediaItemSelected(it,true) %s end r.SetOnlyTrackSelected(r.GetTrack(0,0)) r.SetEditCurPos(0,false,false) r.UpdateArrange() r.Undo_OnStateChangeEx2(0,"base",-1,-1)'''%(n,f,more));time.sleep(1.4)
+    def info(s): u,fx,t=s.r.lua(INFO).split('#',2);return u,int(fx),t
+    def undo(s): return s.info()[0]
+    def notes(s):
+        """[{p, to, t0, t1, vib, gain, form}] in semitones, None: untouched"""
+        t=s.info()[2]
+        if not t: return []
+        o=[]
+        for x in t.split('|')[3].split(','): q=x.split(':');o.append({k:(int(q[i])/1e4 if len(q)>i and q[i] else None) for i,k in enumerate(('p','to','t0','t1','vib','gain','form'),2)})
+        return o
+    def set(s): return dict(x.split('=') for x in s.info()[2].split('|')[2].split(';')) if s.info()[2] else {}
+    def x(s,t): return int(X0+SIDE+KEYS+EDGE+t*(1920-X0-SIDE-KEYS-2*EDGE)/s.len)
+    def rows(s):                                 # the voice goes from 57.3 to 64.35: the view shows 57 to 65 and two more at each side, at most 22 pixels for each
+        lh=378-36-22-17;h=min(22,max(9,lh/(65-57+4)));return Y0+36+22,h,(65+57)/2+lh/h/2
+    def y(s,p): a,h,top=s.rows();return round(a+(top-p)*h)
+    def at(s,i): a,b,p=NOTES[i];return s.x((a+b)/2+.02),s.y(p)
+def close(a,b,e=.02): return a is not None and abs(a-b)<=e
+def hands(T,r):
+    p=Panel(T,r);k=p.k;p.region();p.open();a,h,_=p.rows()
+    x,y=p.at(1);k.drag(x,y,x,y-round(2*h));T.until('dragged by two: on the note',lambda:p.notes() and p.notes()[1]['to']==62,p.notes);T.check('one step, one effect',p.info()[:2]==('ReaPertino: Move note',1),p.info());T.check('the others are as they were',all(n['to'] is None for i,n in enumerate(p.notes()) if i!=1),p.notes())
+    k.press('cmd+z',.2);T.until('undone',lambda:p.info()[1:]==(0,''),p.info)
+    k.drag(x,y,x,y-round(1.5*h),('cmd',));T.until('Ctrl: free',lambda:p.notes() and close(p.notes()[1]['to'],61.3,.12),p.notes);k.press('cmd+z',.2);time.sleep(.6)
+    # a handle: the note under the mouse, then the point below its middle
+    b=max(7,min(20,round(h)-1));low=y-b//2+b+6;k.move(x,y);k.seen();k.drag(p.x(1.05),low,p.x(1.05),low+34);T.until('the handle for the vibrato',lambda:p.notes() and p.notes()[1]['vib'] is not None and p.notes()[1]['vib']<.4,p.notes);T.check('named so',p.undo()=='ReaPertino: Vibrato of note',p.undo());k.press('cmd+z',.2);time.sleep(.6)
+    k.move(x,y);k.seen();k.drag(p.x(.8)+3,low,p.x(.8)+3,low-40);T.until('the handle for the loudness',lambda:p.notes() and close(p.notes()[1]['gain'],5,.6),p.notes);k.press('cmd+z',.2);time.sleep(.6)
+    up=y-b//2-6;k.move(x,y);k.seen();k.drag(p.x(1.05),up,p.x(1.05),up-30);T.until('the handle for fine pitch',lambda:p.notes() and close(p.notes()[1]['to'],60.05,.06),p.notes);k.press('cmd+z',.2);time.sleep(.6)
+    # several, with a rubber band around the first two
+    k.drag(p.x(.1),p.y(62.5),p.x(1.1),p.y(56.2));k.seen();x0,y0=p.at(0);k.drag(x0,y0,x0,y0-round(h));T.until('two at once',lambda:p.notes() and p.notes()[0]['to']==58 and p.notes()[1]['to']==61,p.notes);T.check('named so',p.undo()=='ReaPertino: Move notes',p.undo());k.press('cmd+z',.2);time.sleep(.6)
+    # Escape in the middle of a drag
+    k.move(x,y);k.seen();k.button(1,1);k.seen();k.move(x,y-40);k.seen();k.press('escape');k.button(1,0);k.seen();T.check('Escape takes a drag back',p.info()[2]=='',p.info())
+    panel_double(k,x,y);k.seen();T.check('a double-click on an untouched note does nothing',p.info()[2]=='',p.info())
+def keys(T,r):
+    p=Panel(T,r);k=p.k;p.region();p.open();x,y=p.at(1);k.click(x,y);T.check('a click only selects',p.info()==('base',0,''),p.info())
+    k.press('up');k.press('up');T.until('two up, one step',lambda:p.notes() and p.notes()[1]['to']==62,p.notes);T.check('one undo step',p.undo()=='ReaPertino: Move note',p.undo());k.press('cmd+z',.2);T.until('one Undo for both',lambda:p.info()[2]=='',p.info)
+    k.press('right');k.press('alt+up',.15);k.press('alt+up',.15);T.until('Alt: cents, on the next note',lambda:p.notes() and close(p.notes()[2]['to'],p.notes()[2]['p']+.02,.002),p.notes)
+    k.press('delete');T.until('Delete: as sung, the region stays',lambda:p.notes() and p.notes()[2]['to'] is None,p.notes);T.check('the region is there',r.lua('return reaper.CountMediaItems(0)')=='1')
+    k.press('q');T.until('Q corrects all',lambda:p.set().get('correct')=='100',p.info);k.press('q');T.until('Q again: off',lambda:p.set().get('correct')=='0',p.info)
+    k.press('cmd+a',.2);k.press('down');T.until('all notes down',lambda:all(n['to'] is not None for n in p.notes()),p.notes)
+    k.press('escape');k.press('space');time.sleep(.5);T.check('Space plays',r.lua('return reaper.GetPlayState()')=='1');k.press('space')
+def settings(T,r):
+    p=Panel(T,r);k=p.k;p.region();p.open();sx,sw=X0+12+74+5,250-24-74-46-10;h=24;y=Y0+36+8+25+12
+    def slide(n,v,mods=()): k.drag(sx,y+n*h,sx+round(sw*v),y+n*h,mods);k.seen()
+    slide(1,.5);T.until('Correct',lambda:47<=float(p.set().get('correct',0))<=53,p.info);T.check('one step',p.undo()=='ReaPertino: Correct pitch',p.undo())
+    slide(2,.6);T.until('Steady',lambda:57<=float(p.set().get('steady',0))<=63,p.info)
+    k.click(sx+sw//2,y+h,('alt',));T.until('Alt-click: back to 0',lambda:p.set().get('correct')=='0',p.info)
+    k.click(X0+663-235,Y0+18);T.until('the button',lambda:float(p.set().get('correct',0))>40,p.info)
+    k.click(X0+604-235,Y0+18);T.until('Flex Pitch off: no effect, all is remembered',lambda:p.info()[1]==0 and p.set().get('on')=='no',p.info);k.click(X0+604-235,Y0+18);T.until('and on',lambda:p.info()[1]==1 and p.set().get('on')=='yes',p.info)
+    k.click(*p.at(3));panel_double(k,X0+12+226-20,y+4*h+6);k.press('5');k.press('0');k.press('enter');T.until('vibrato typed',lambda:close(p.notes()[3]['vib'],.5),p.notes);T.check('Enter did not reach REAPER',r.lua('return reaper.GetPlayState()')=='0')
+def regions(T,r):
+    p=Panel(T,r);k=p.k;p.region(n=2);p.open();time.sleep(1);k.press('q') if k.move(*p.at(1)) else k.click(X0+663-235,Y0+18)
+    both='local r=reaper local o={} for i=0,1 do o[#o+1]=select(2,r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(r.GetMediaItem(0,i)),"P_EXT:reapertino_pitch","",false)):match("correct=(%d+)") or "-" end return table.concat(o," ")'
+    T.until('two regions, one command',lambda:r.lua(both)=='100 100',lambda:r.lua(both));T.check('one step',p.undo()=='ReaPertino: Correct pitch',p.undo())
+    k.click(514,Y0+18);time.sleep(1.5);k.click(560,Y0+18);time.sleep(1);T.check('Time and back changes nothing',p.undo()=='ReaPertino: Correct pitch',p.undo())
+    p.region('r.SetMediaItemInfo_Value(it,"C_LOCK",1)');k.click(X0+663-235,Y0+18);k.seen();T.check('locked: nothing happens',p.info()==('base',0,''),p.info())
+    p.region('r.SetMediaItemInfo_Value(it,"D_POSITION",300)');r.lua('reaper.SelectAllMediaItems(0,false)');time.sleep(.8);k.click(X0+663-235,Y0+18);T.check('no region: nothing to click',p.undo()=='base',p.undo())
+if __name__=='__main__':
+    T=Report('pitch panel '+PART)
+    with installed(ini={'dockheight':398}) as r: {'hands':hands,'keys':keys,'settings':settings,'regions':regions}[PART](T,r)
+    sys.exit(T.end())

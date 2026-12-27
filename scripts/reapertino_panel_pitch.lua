@@ -50,7 +50,7 @@ local function heard(b)                        -- the ear is done with it: the n
   if b.job.poly and not b.doc.notes then b.no = "Several notes sound at once here. Flex Pitch is for one voice or one instrument that plays single notes."
   elseif #b.notes == 0 then b.no = "No notes found here. Flex Pitch is for singing and for instruments that play single notes." end
   if not b.doc.notes then local root, scale = R.key(); if root then b.doc.set.root, b.doc.set.scale = root, scale end end
-  if not b.no then b.doc.changed = b.doc.notes ~= nil and not R.same({it = b.doc.it, tk = b.doc.tk, set = b.doc.set, notes = b.notes, now = b.doc.now, start = b.doc.start, from = b.doc.from, to = b.doc.to, rounds = b.doc.rounds, len = b.doc.len, rate = b.doc.rate}, curve(b), b.track) end
+  if not b.no then b.doc.changed = b.doc.notes ~= nil and not R.same({it = b.doc.it, tk = b.doc.tk, set = b.doc.set, notes = b.notes, now = b.doc.now, start = b.doc.start, from = b.doc.from, to = b.doc.to, rounds = b.doc.rounds, len = b.doc.len, rate = b.doc.rate}, curve(b)) end
 end
 local function take_in(b)
   b.due, b.no, b.ready, b.curve = nil, nil, false, nil; b.doc, b.no = R.read(b.it); if not b.doc then return end
@@ -140,7 +140,7 @@ function A.power()
   if begin(on and "Flex Pitch off" or "Flex Pitch on", true) then local fn = function(s) s.on = not on end; preview(fn); cur.doc.set.on = not on; refresh(); commit() end
 end
 function A.correct()                           -- the button and Q: all notes to their notes, and back
-  if not cur then return end local on = cur.doc.set.on and cur.doc.set.correct > 0; local v = tonumber(setting("pitch_amount")) or 100
+  if not cur then return end local on = cur.doc.set.on and cur.doc.set.correct > 0; local v = cur.amount or 100
   every("correct", on and "Pitch correction off" or "Correct pitch", function(s) s.correct = on and 0 or max(1, v) end)
 end
 function A.perfect() once("Set %s to perfect pitch", function(s, n) E.perfect(s, n) end) end
@@ -161,7 +161,7 @@ end
 function A.nudge(by, fine)                     -- up and down: a step of the scale; fine: cents
   if #chosen() == 0 then return end if not (work and work.nudge) then if not begin(words(#chosen(), "Move note", "Move notes")) then return end work.nudge, work.by = true, 0 end
   work.by = work.by + by; local n = work.by; work.name = words(#chosen(), "Move note", "Move notes"); work.fine = fine
-  preview(function(s, notes) for i in pairs(work.pick) do local q = notes[i]; local p = E.goal(s, q); if fine then p = p + n / 100 else for _ = 1, abs(n) do p = E.step(s, p, n > 0 and 1 or -1) end end E.put(q, p) end end); work.at = r.time_precise()
+  preview(function(s, notes) for i in pairs(work.pick) do local q = notes[i]; local p = E.goal(s, q); if fine then p = p + n / 100 else p = E.nearest(s, p); for _ = 1, abs(n) do p = E.step(s, p, n > 0 and 1 or -1) end end E.put(q, p) end end); work.at = r.time_precise()
 end
 function A.split(t)
   local s = cur.doc.fold(cur.doc.place(t)); local i = E.at(cur.notes, s); if not i or not begin("Split note") then return end local m = measure(cur)
@@ -311,8 +311,9 @@ local function drag()
   if not work then if not begin(NAMES[S.kind][#chosen() == 1 and 1 or 2]) then S = nil return end end
   S.at = S.at + (S.y - M.y) * (M.shift and .1 or 1); S.y = M.y; local free = see.snap == (M.ctrl or false); local k, up = S.kind, S.at
   preview(function(s, notes)
-    if k == "move" then local d = up / row; local lead = notes[S.i]; local from = E.goal(s, lead); if not free and not M.shift then d = E.nearest(s, from + d) - from end
-      for i in pairs(work.pick) do local q = notes[i]; local p = E.goal(s, q) + d; if not free and not M.shift and i ~= S.i then p = E.nearest(s, p) end if abs(d) > 1e-9 then E.put(q, p) end end
+    if k == "move" then local d = up / row; local lead = notes[S.i]; local from = E.goal(s, lead); local whole = not free and not M.shift; local steps = 0          -- a flat C two higher is a D, and so for all that are selected
+      if whole then steps = E.nearest(s, from + d) - E.nearest(s, from); if abs(up) < 3 then d = 0 end end
+      for i in pairs(work.pick) do local q = notes[i]; local p = E.goal(s, q) + d; if whole then p = E.nearest(s, E.nearest(s, E.goal(s, q)) + steps) end if abs(d) > 1e-9 then E.put(q, p) end end
     elseif k == "fine" then for i in pairs(work.pick) do local q = notes[i]; if abs(up) >= 1 then E.put(q, E.goal(s, q) + up / px(120)) end end
     else for i in pairs(work.pick) do local q = notes[i]; E.change(q, k, (q[k] or k == "vib" and 1 or 0) + up / px(40) * SPAN[k]) end end end)
 end
@@ -447,7 +448,7 @@ function D.side()
   U.box(x, y + px(2), px(4), px(16), px(2), cur.ink); local short = #all > 1 and U.w / U.k < 940; local tw = w - px(11) - (short and px(51) + U.width(#all .. " of " .. #all, 11) or 0); U.text(cur.name, x + px(11), y, tw, px(20), 12, C.sq_text); if short then D.which(x + px(11) + tw, y, px(20)) end y = y + px(25)
   local h, s = G.row, cur.doc.set; local lw = px(74); local fx, fw = x + lw + px(3), w - lw - px(3); local fh = min(h - px(3), px(20)); local fy = (h - fh) // 2
   U.text("Scale", x, y, lw, h, 11, C.sq_text); T.pop("scale", fx, y + fy, fw, fh, scale_name(s), scale_menu, "The notes that are allowed", not cur.ready or waiting(), C.sq_side_box); y = y + h
-  value("correct", "Correct", "How far all notes go to their pitch. Notes you moved by hand stay. Alt-click: 0 %", x, y, w, h, 0, 100, 0, function() return s.correct end, "Correct pitch", true, function(q, _, v) q.correct = v; if v > 0 and q == cur.doc.set then D.amount = v end end, pct); s = cur.doc.set; y = y + h
+  value("correct", "Correct", "How far all notes go to their pitch. Notes you moved by hand stay. Alt-click: 0 %", x, y, w, h, 0, 100, 0, function() return s.correct end, "Correct pitch", true, function(q, _, v) q.correct = v; if v > 0 and q == cur.doc.set then cur.amount = v end end, pct); s = cur.doc.set; y = y + h
   value("steady", "Steady", "Takes out how a note wanders, not its vibrato. Alt-click: 0 %", x, y, w, h, 0, 100, 0, function() return cur.doc.set.steady end, "Steady pitch", true, function(q, _, v) q.steady = v end, pct); y = y + h
   -- the selected notes
   local l = chosen(); local n = l[1] and cur.notes[l[1]]; local off = not n and "off" or nil; U.rect(x, y + px(3), w, 1, C.sq_side_edge); y = y + px(6)
@@ -485,7 +486,7 @@ end
 -- what the panel calls ----------------------------------------------------------------------------------------------------------------------------------
 function V.draw()
   G.bottom = U.note_hit(U.h); layout(); D.main(); if G.cw > 0 then D.side() end D.bar()
-  if work and not work.nudge and (M.released or not M.held and not M.down) then T.home(function() if D.amount then setting("pitch_amount", D.amount); D.amount = nil end commit() end) end
+  if work and not work.nudge and (M.released or not M.held and not M.down) then T.home(function() commit() end) end
   if M.released or not M.down then S = nil end U.keep = cur and (U.keep or M.pressed or M.right) or nil; U.note_draw(); U.over = over
 end
 function V.key(c)

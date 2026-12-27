@@ -8,6 +8,7 @@ local E = {}
 local floor, ceil, max, min, abs, huge = math.floor, math.ceil, math.max, math.min, math.abs, math.huge
 local LEGATO = .045                              -- notes with a smaller gap between them are sung in one breath: the correction glides from one to the other
 local GLIDE = .070                               -- so far into each note such a glide may reach
+local SOFT = .05                               -- seconds a correction takes at least to change between two notes that touch
 local SWING = .20                                -- the window that tells drift from vibrato, about one swing of a slow vibrato
 local TINY = 1e-4                                -- a hundredth of a cent: nothing
 E.RANGE = {correct = {0, 100}, steady = {0, 100}, gain = {-24, 12}, form = {-12, 12}, vib = {0, 3}, tilt = {-3, 3}}
@@ -97,16 +98,22 @@ function E.curve(tr, notes, set)
     parts[x] = {q = q, c = c, z = z, after = after, by = by}
     for k = 1, m do local i = q.i + k - 1; S[i], G[i], O[i], W[i] = c[k], n.gain or 0, n.form or 0, x end
   end
-  -- From one note into the next: the correction changes as far as the voice has come on its way. A glide of 5 semitones that shall be one of 4 stays a glide of the same shape
+  -- From one note into the next: the correction changes once and softly, just while the voice glides. So a glide of 5 semitones that shall be one of 4 stays a glide of the same
+  -- shape, and what the voice does shortly before and after it stays as it was sung
   for x, A in ipairs(parts) do local B = A.after and parts[x + 1]; if B then
     local n, o = notes[x], notes[x + 1]; local i0, i1 = A.q.j - A.z + 1, B.q.i + B.z - 1; local ca, cb = A.c[A.q.m], B.c[1]
     if abs(ca - cb) > TINY or i1 - i0 > A.z + B.z then
-      local span, far, u = max(1, i1 - i0), o.p - n.p, 0
+      local far = o.p - n.p; local from, to
+      if abs(far) > .4 then                      -- the glide: around the place where the voice is half way
+        local edge, half, best = (A.q.j + B.q.i) / 2, nil, nil; local function way(i) local h = tr.p[i]; return h and (h - n.p) / far end
+        for i = i0, i1 - 1 do local a, b = way(i), way(i + 1); if a and b and a < .5 and b >= .5 then local d = abs(i - edge); if not best or d < best then half, best = i, d end end end
+        if half then from, to = half, half + 1; while from > i0 and (way(from) or 0) > .1 do from = from - 1 end while to < i1 and (way(to) or 1) < .9 do to = to + 1 end end
+      end
+      if not from then from, to = A.q.j, B.q.i end
+      local least = SOFT / tr.dt; if to - from < least then local c = (from + to) / 2; from, to = c - least / 2, c + least / 2 end          -- a voice never jumps
+      if from < i0 then to, from = min(i1, max(to, i0 + least)), i0 end if to > i1 then from, to = max(i0, min(from, i1 - least)), i1 end
       for i = i0, i1 do
-        local time = (i - i0) / span; local h = tr.p[i]; local v = ease(time)
-        if abs(far) > .4 and h then v = max(0, min(1, (h - n.p) / far)); u = max(u, v); v = u elseif abs(far) > .4 then v = max(u, v); u = v end
-        local r = 4 * time; v = min(v, r); v = max(v, 1 - 4 * (1 - time)); v = max(0, min(1, v))          -- and at both ends of the glide it is where it has to be
-        local a, b = i <= A.q.j and A.c[i - A.q.i + 1] or ca, i >= B.q.i and B.c[i - B.q.i + 1] or cb
+        local v = ease((i - from) / max(1, to - from)); local a, b = i <= A.q.j and A.c[i - A.q.i + 1] or ca, i >= B.q.i and B.c[i - B.q.i + 1] or cb
         S[i] = a + (b - a) * v; if not W[i] then W[i], G[i], O[i] = x, n.gain or 0, n.form or 0 end
       end
     end

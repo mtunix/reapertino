@@ -129,13 +129,15 @@ function R.write(d, curve, track)              -- the caller makes the undo step
   d.text = ("tune=%.6f|"):format(d.tune) .. E.text(d.set, d.notes); r.GetSetMediaItemTakeInfo_String(d.tk, KEY, d.text, true); d.changed = false
   r.MarkTrackItemsDirty(r.GetMediaItemTrack(d.it), d.it); r.UpdateItemInProject(d.it) return true
 end
-function R.same(d, curve, track)               -- does the region sound like this? Asked where the points should be, and between them
-  curve.busy = busy(d.set, d.notes); local any = false; for _, b in pairs(curve.busy) do any = any or b end local fx = find(d.tk); if not fx or not any then return not fx == not any end
+-- Does the region sound like this? Asked in the middle of each note, not in the glides: a later version may draw those a little better, that is no change by somebody else
+function R.same(d, curve)
+  local todo = busy(d.set, d.notes); local any = false; for _, b in pairs(todo) do any = any or b end local fx = find(d.tk); if not fx or not any then return not fx == not any end
   if not r.TakeFX_GetEnabled(d.tk, fx) then return true end          -- switched off by somebody: not ours to say
-  for _, k in ipairs {1, 3, 4} do local l, e, tol = points(d, curve, track, k), lane(d.tk, fx, k), LANES[k][3] * 3; local size = d.len * d.rate
-    if #l > 0 and not e then return false end
-    if e then for i = 1, #l do local a, b = l[i], l[i + 1]; for _, q in ipairs {a, b and {(a[1] + b[1]) / 2, (a[2] + b[2]) / 2}} do if q[1] >= 0 and q[1] <= size then
-      local _, v = r.Envelope_Evaluate(e, q[1], 0, 0); if abs(v - q[2]) > tol then local near; for w = -1, 1, 2 do local _, z = r.Envelope_Evaluate(e, q[1] + w * .003, 0, 0); if abs(z - q[2]) <= tol then near = true end end if not near then return false end end end end end end end
+  local size = d.len * d.rate
+  for _, k in ipairs {1, 3, 4} do local e = lane(d.tk, fx, k); local v = curve[LANES[k][1]]
+    for _, o in ipairs(d.rounds) do for i, n in ipairs(d.notes) do local s = (n.a + n.b) / 2; local p = F.place_of(d.now, d.start, s + o)
+      if p >= 0 and p <= size then local want = todo[i] and v[floor((s - curve.t0) / curve.dt + .5) + 1] or LANES[k][2]; local is = LANES[k][2]; if e then _, is = r.Envelope_Evaluate(e, p, 0, 0) end
+        if abs(is - want) > (k == 1 and .06 or .2) then return false end end end end end
   return true
 end
 function R.clear(d)                            -- as it was before Flex Pitch
