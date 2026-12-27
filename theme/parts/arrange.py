@@ -10,6 +10,8 @@ FONTS=(9,10,11,12,14)          # px of WALTER font 1-5; 6-10 and 11-15 are the 1
 def dm(alpha,mode=0):          # REAPER draw mode: opacity 0..1, blend mode (0 normal, 1 add, 3 multiply, 4 overlay, 5 hue/saturation/value)
     return 0x20000|round(alpha*256)<<8|mode
 
+TINT=1832          # regions in the colour of the track, as tinttcp in install.py. Who installs only the theme file has other settings, so there the theme decides, as REAPER's Default 7 does
+
 def cursor(c): return (188,)*3      # edit cursor: Logic's playhead while it stands still
 
 def build(c):
@@ -24,7 +26,7 @@ envcp_min_height 24
 tcp_vol_zeroline 00000000
 tcp_pan_zeroline 00000000
 tcp_width_zeroline 00000000
-tcp_vupeakwidth 2
+tcp_vupeakwidth 2{chr(10)+f'tinttcp {TINT}' if c.bare else ''}
 no_meter_reclbl 1
 item_volknobfg FFFFFFFF FFFFFFFF FFFFFFFF
 misc_dpi_translate 50 100
@@ -76,7 +78,7 @@ misc_dpi_translate 174 200''')
     # Track and automation lane sliders have a transparent groove and do not show it
     groove=(10,10,10) if dark else (57,57,57);C('col_fadearm',(190,40,36));C('col_fadearm2',groove);C('col_fadearm3',groove)
     C('fadezone_color',W);R('fadezone_drawmode',dm(.20));C('fadearea_color',W);R('fadearea_drawmode',dm(0));C('col_mi_fade2',W);R('col_mi_fade2_drawmode',dm(0))
-    for k in('col_mi_left','col_mi_leftsel'):C(k,K);R(k+'b',dm(0))      # the item image has its own edge
+    for k in('col_mi_left','col_mi_leftsel'):C(k,bg);R(k+'b',dm(1))      # the gap between two regions, one pixel at every scale. Not in the item image: REAPER draws notes and waveforms over that, but under this line
     C('item_grouphl',W);C('col_offlinetext',(60,60,60));C('selitem_tag',W);C('selitem_dot',W);C('activetake_tag',p['accent'])
     # stretch markers, also those of the Flex panel: quiet, a quantized region has one at each hit. The handles stay to be dragged, the numbers are dark so that they do not mix with the waveform
     C('col_stretchmarker',W)
@@ -161,13 +163,15 @@ def item_icons(c):
 def images(c,note):
     p=c.p;bg=p['arrange'];edge=(0,0,0,220)
     def item(sel):
-        # one flat colour with a dark line at the left (1 pixel) and at the bottom (2), like the gaps between Logic's regions. A selected region has a light title band and a light outline.
+        # one flat colour with a dark line at the bottom (2 pixels), like the gaps between Logic's regions. A selected region has a light title band and a light outline.
         # The top row is plain, because REAPER's field behind the title starts there
         def f(d,u):
             box=(1,0,24,38)
             d.rect(0,0,24,40,bg);d.rect(0,-4,24,40,edge,r=3,corners=(False,False,False,True))
             d.rect(*box,(0,0,0,0),r=2)
             if sel: d.rect(*box,(255,255,255,191),r=2);d.rect(2,1,23,37,(0,0,0,0),r=1);d.rect(1,0,24,14,SELECTED+(191,),r=2,corners=(True,True,False,False))
+            if sel: d.rect(0,3,1,14,SELECTED+(191,));d.rect(0,14,1,36,(255,255,255,191))      # the gap at the left is col_mi_left. Here it would be two pixels wide from 150% on, and notes would stick out into it
+            else: d.rect(0,3,1,36,(0,0,0,0))
         return f
     c.img('item_bg.png',24,40,item(0),(3,3,3,4));c.img('item_bg_sel.png',24,40,item(1),(3,15,3,4))
     # on muted regions REAPER ignores the transparency of the edge parts, so give the clear pixels a middle grey instead of black

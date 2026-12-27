@@ -514,6 +514,15 @@ def panel_lab(variant='dark13',**k):
 # places in a window of 1920x1080: the middle of the first line, of the columns
 EV,LI=280,229
 X=dict(bar=1645,beat=1656,div=1667,tick=1692,status=1712,ch=1765,num=1792,val=1822,len=1890)
+def test_own(T):
+    """somebody who keeps the own keys and settings, so REAPER counts selecting as an undo step: Undo after an edit stays in the notes, and the next Delete does not hit the region"""
+    r=panel_lab(more=('--no-keys','--no-mouse','--no-menus','--no-prefs'));k=Keys(r.d,r);L=r.lua;row=lambda i:EV+20*i;now=lambda:(len(re.findall(' p',L('return NOTES()'))),L('return r.CountMediaItems(0).." "..r.CountSelectedMediaItems(0)'))
+    try:
+        T.check('selecting is an undo step here',int(L('return select(2,r.get_config_var_string("undomask"))'))&1==1)
+        k.click(1720,row(1));k.seen(8);T.check('chosen in the list: a step, as in REAPER itself',L('return tostring(r.Undo_CanUndo2(0))')=='Change media item selection');panel_double(k,1720,row(0));k.seen(12)
+        for i in(1,2):
+            k.click(1720,row(1));k.press('delete');T.until(f'{i}: Delete takes a note',lambda:now()==(3,'3 1'),now);k.press('cmd+z');T.until(f'{i}: Ctrl+Z brings it back, the region stays chosen',lambda:now()==(4,'3 1'),now);k.seen(6)
+    finally: r.stop()
 def test_panel(T):
     r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))')
     def page(p): L(f'r.SetExtState("ReaPertinoLive","ListsPage","{p}",false)');wait(lambda:L('return r.GetExtState("ReaPertinoLive","ListsPage")')=='');k.seen(4)

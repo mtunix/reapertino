@@ -112,7 +112,10 @@ local function choose(set)                      -- set: {[line] = true}
     local base = in_editor(open.tk) and (mine and mine.base or set_of(O)) or nil
     if E.select(O, set, true) then mine = {it = open.it, sets = {set_of(O)}, base = base, at = r.time_precise()}; mine.mx, mine.my = r.GetMousePosition() end
   elseif k == "regions" then
-    r.PreventUIRefresh(1); r.SelectAllMediaItems(0, false); for x in pairs(set) do if item_ok(x.it) then r.SetMediaItemSelected(x.it, true) end end r.PreventUIRefresh(-1); r.UpdateArrange(); own_items = item_key()
+    r.PreventUIRefresh(1); r.SelectAllMediaItems(0, false); for x in pairs(set) do if item_ok(x.it) then r.SetMediaItemSelected(x.it, true) end end r.PreventUIRefresh(-1); r.UpdateArrange()
+    -- When selecting is an undo step in REAPER's settings, it is one here too. Otherwise Undo after an edit takes the selection back as well, the list shows regions again, and the next Delete hits a region
+    local key = item_key(); if key ~= own_items and (math.tointeger(tonumber((select(2, r.get_config_var_string("undomask"))))) or 0) & 1 == 1 then r.Undo_OnStateChangeEx2(0, "Change media item selection", 4, -1) end
+    own_items = key
   else picked[page] = {}; for x in pairs(set) do picked[page][id(x)] = true end end
   U.dirty = true
 end

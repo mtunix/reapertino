@@ -67,8 +67,9 @@ def border(im,n,k):
     for y in range(h+1-b,h+2):o.putpixel((w+1,y),PINK)
     return o
 class Ctx:
-    def __init__(s,variant):
-        s.variant=variant;s.pal=tomllib.load(open(f'{HERE}/palettes/{variant}.toml','rb'));s.p={k:rgb(v) for k,v in s.pal['colors'].items()}
+    def __init__(s,variant,bare=False):
+        """bare: only the layout, for REAPER without our scripts. Its pictures are those of the full theme, so they are not painted again"""
+        s.bare=bare;s.variant=variant;s.pal=tomllib.load(open(f'{HERE}/palettes/{variant}.toml','rb'));s.p={k:rgb(v) for k,v in s.pal['colors'].items()}
         s.files={};s.colors={};s.fonts={};s.heads=[];s.rts=[]
     def color(s,k,c): s.colors[k]=native(rgb(c) if isinstance(c,str) else c)
     def raw(s,k,v): s.colors[k]=int(v)
@@ -79,6 +80,7 @@ class Ctx:
     def rt(s,fn): s.rts.append(fn)
     def _put(s,name,k,im): s.files[('' if k==1 else f'{round(k*100)}/')+name]=im
     def _render(s,w,h,k,paint):
+        if s.bare: return Image.new('RGBA',(round(w*k),round(h*k)))
         im=Image.new('RGBA',(round(w*k)*SS,round(h*k)*SS),(0,0,0,0));paint(im,k*SS);return im.resize((round(w*k),round(h*k)),Image.BOX)
     def img(s,name,w,h,draw,nine=None):
         for k in SCALES:

@@ -24,7 +24,7 @@ class Keys:
     """sends real key and mouse events (XTEST) to one display. With a lab as the second argument it waits after each click, move while dragging and key until REAPER
     and its panels have seen it: a panel reads the mouse once per round, on a busy machine a short click would fall between two rounds"""
     def __init__(s,display,lab=None):
-        s.seen=lab.rounds if lab else lambda n=2:None;s.wide=WIDE.get(display,0)
+        s.seen=lab.rounds if lab else lambda n=2:None;s.wide=WIDE.get(display,0);s.lab=lab if '--no-keys' in os.environ.get('REAPERTINO_TEST_PARTS','') else None
         X=s.X=C.CDLL('libX11.so.6');T=s.T=C.CDLL('libXtst.so.6')
         X.XOpenDisplay.restype=C.c_void_p;X.XOpenDisplay.argtypes=[C.c_char_p]
         X.XStringToKeysym.restype=C.c_ulong;X.XStringToKeysym.argtypes=[C.c_char_p]
@@ -47,7 +47,13 @@ class Keys:
     def up(s):
         if s.k!='wheel': s.raw(XK.get(s.k,s.k),0)
         for x in reversed(s.m): s.raw(x,0)
+    def opens(s,ch):
+        """a key of ours that opens a panel. In an installation without our keys its command runs instead, as from the button"""
+        n={**({'cmd+3':'STEPS'} if 'test_steps' in sys.argv[0] else {}),'cmd+alt+n':'NEW_TRACKS','smart':'SMART'}.get(ch) if s.lab else None
+        if n: s.lab.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_{n}"),0)')
+        return bool(n)
     def press(s,ch,hold=.05,seen=True):
+        if s.lab and '+' in ch and s.opens(ch): return
         s.down(ch);time.sleep(hold);s.up();time.sleep(hold)
         if seen: s.seen()
     def move(s,x,y):
@@ -100,14 +106,14 @@ class TestLab(Lab):
         s.lua('local r=reaper r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(r.GetTrackMediaItem(r.GetTrack(0,2),1),true) r.SetOnlyTrackSelected(r.GetTrack(0,2)) r.SetEditCurPos(4,false,false) r.GetSet_ArrangeView2(0,true,0,0,0,26) r.UpdateArrange()')
 def lab(offset=0,**k): WIDE.pop(f':{DISPLAY+offset}',None);return TestLab(DISPLAY+offset,**k)
 def installed(offset=0,variant='dark13',more=(),ini=None,**k):
-    """a lab with a real installation of this project, not started yet"""
+    """a lab with a real installation of this project, not started yet. REAPERTINO_TEST_PARTS="--no-keys --no-menus" leaves parts out"""
     import subprocess
     wide=k.get('size',(1920,))[0];r=lab(offset,sws=True,ini={'mixwnd_vis':1,'mixwnd_dock':1,'dockheight':285,'undomaxmem':100,**({'dockheight_l':235+STRIP,'dockheight_r':300+STRIP,'wnd_x':-STRIP,'wnd_w':wide+2*STRIP} if STRIP else {}),**(ini or {})},**k);v=reaper_version()
     WIDE[r.d]=wide if STRIP else 0
     # the font of the panels comes with REAPER since 7.70. The tests know the columns of the panels with it, so an older REAPER can be given a folder with Inter-Regular.ttf and Inter-Medium.ttf
     if VERSION<7070 and os.environ.get('REAPERTINO_TEST_FONTS'): [r.put('home/.local/share/fonts/'+n,os.path.join(os.environ['REAPERTINO_TEST_FONTS'],n)) for n in('Inter-Regular.ttf','Inter-Medium.ttf')]
     if v: r.put('reaper-install-rev.txt',b'%d.%02d\n'%v)          # as if this REAPER had run here once ...
-    p=subprocess.run([sys.executable,'-B',ROOT+'/install.py','install','--variant',variant,'--resource',r.dir,*more],capture_output=True,text=True)
+    p=subprocess.run([sys.executable,'-B',ROOT+'/install.py','install','--variant',variant,'--resource',r.dir,*more,*os.environ.get('REAPERTINO_TEST_PARTS','').split()],capture_output=True,text=True)
     if v: os.remove(r.dir+'/reaper-install-rev.txt')               # ... but it has not: without this file it brings its own plug-ins at the first start
     if p.returncode: raise RuntimeError(p.stdout+p.stderr)
     return r

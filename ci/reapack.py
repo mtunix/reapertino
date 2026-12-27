@@ -23,14 +23,16 @@ After an update of this package, run "ReaPertino Setup" again to bring the new v
 To remove ReaPertino, run "ReaPertino Setup" and press "Remove ReaPertino" BEFORE you uninstall this package. The package is only the setup.'''),
  ('ReaPertino Look','theme','ReaPertino Look: only the colours and graphics, no keys and no panels','''Only the theme files, for people who want to keep their keys, menus and settings.
 
-After installing choose it in Options > Themes. Colours of regions, the place of the control bar and the order of the mixer are settings of REAPER, so they stay as you have them. You do not need this package if you use ReaPertino Setup.''')]
+After installing choose it in Options > Themes. The place of the control bar and the order of the mixer are settings of REAPER, so they stay as you have them. The control bar has only the buttons that REAPER can do itself: Library, Inspector, Smart Controls and the other panels need scripts.
+
+Would you like to have them and keep your own keys? Install the other package, run ReaPertino Setup and choose "Look and panels". Then you do not need this one.''')]
 def themes():
     sys.path.insert(0,ROOT);import install as I
     was=sys.platform;os.makedirs(ROOT+'/package',exist_ok=True)
     try:
         for system,sys.platform in SYSTEMS.items():
             for look in LOOKS:
-                with open(f'{ROOT}/package/{theme(look,system)}','wb') as f: f.write(I.source(f'dist/ColorThemes/ReaPertino{look}.ReaperThemeZip'))
+                with open(f'{ROOT}/package/{theme(look,system)}','wb') as f: f.write(I.source(f'dist/ColorThemes/ReaPertino{look}.ReaperThemeZip',look=True))
     finally: sys.platform=was
     print(len(SYSTEMS)*len(LOOKS),'theme files in package/')
 def rtf(t): return '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 \\fswiss Helvetica;}}\\f0 '+re.sub(r'([\\{}])',r'\\\1',t).replace('\n','\\line\n')+'}'
