@@ -118,8 +118,8 @@ local function take_in(b)                      -- reads a set as it stands now, 
   local it = b.set[1]; b.name = alive(it, "MediaItem*") and audio(it) and name_of{it = it, tk = audio(it)} or b.name or "?"
   b.due, b.no, b.lanes, b.ready = nil, nil, {}, true; b.doc, b.no = F.read(b.set); if not b.doc then return end
   for i, m in ipairs(b.doc.members) do local id = who(m.tk); local z = jobs[id] or {id = id}; jobs[id], b.lanes[i] = z, z; z.name = name_of(m)
-    z.long = m.loop and m.size > .01 and m.size or nil
-    local p, q = F.src(m, m.pos), F.src(m, m.pos + m.len); if p ~= z.from or q ~= z.to then z.from, z.to, z.gain = p, q, nil end
+    local p, q = F.src(m, m.pos), F.src(m, m.pos + m.len); z.long = m.loop and m.size > .01 and (min(p, q) < -.001 or max(p, q) > m.size + .001) and m.size or nil          -- a loop only when it really goes round
+    if p ~= z.from or q ~= z.to then z.from, z.to, z.gain = p, q, nil end
     -- of a long file only the part of the region is heard, with some room for trimming. A loop needs all of it
     if not z.job or not z.whole and (z.long or p < z.heard_a or q > z.heard_b) then
       z.whole = z.long ~= nil; if z.whole then z.job = ear.job(m.src) else z.heard_a, z.heard_b = p - 5, q + 5; z.job = ear.job(m.src, max(0, z.heard_a), max(0, z.heard_b)) end end
@@ -229,7 +229,7 @@ local function each(name, fn)
   U.change(name, function() for i, b in ipairs(all) do
     local d = i == shown and doc or b.doc; local ok, no = false, b.no; if not no then no = F.blocked(d); if not no then ok, no = fn(d, i == shown and plan or nil, b) end end
     if no then l[#l + 1] = {b.name, no} elseif ok then done = true end end return done end, 4)
-  seen = nil; left_out(l)
+  seen = nil; left_out(l); return #l == 0
 end
 local function everything()                    -- the other sets as they stand now. false: the ear still needs time for one of them
   if not ready then return false end local left = 0
@@ -300,7 +300,7 @@ local function type_in(id, text, fn) U.type(id, text, function(s) home(function(
 -- Another project is in front, or another file was opened in the same tab. Two versions of a song have regions with the same GUID, and REAPER even gives them the same
 -- addresses: so nothing is taken along, above all no command that waits
 function D.leave(reason)
-  D.drop(reason); D.tune = nil; if U.edit then U.finish(false) end work, S, M.held = nil, nil, nil
+  D.drop(reason); if D.tune then say("Not done: the hits of the notes. " .. reason .. " while Flex was listening.", true, 10) end D.tune = nil; if U.edit then U.finish(false) end work, S, M.held = nil, nil, nil
   sets, all, shown, picked, rest, doc, seen, known = nil, {}, 1, "", 0, nil, nil, nil
 end
 function D.signature()
@@ -359,7 +359,7 @@ function A.notes()
   if D.tune then D.tune = nil; U.dirty = true return end fresh(); if later("notes", "the hits of the notes", A.notes) or off() then return end
   local q = {of = D.sounds(), all = all, jobs = {}, at = 1, percent = 0}
   for _, b in ipairs(all) do if b.doc and not b.no and not F.blocked(b.doc) then for _, m in ipairs(b.doc.members) do
-    local job = m.loop and D.voice().job(m.src) or D.voice().job(m.src, max(0, F.src(m, m.pos) - 1), F.src(m, m.pos + m.len) + 1); q.jobs[#q.jobs + 1] = job; q[m.tk] = job end end end
+    local p, q_ = F.src(m, m.pos), F.src(m, m.pos + m.len); local job = m.loop and (p < -.001 or q_ > m.size + .001) and D.voice().job(m.src) or D.voice().job(m.src, max(0, p - 1), q_ + 1); q.jobs[#q.jobs + 1] = job; q[m.tk] = job end end end
   if #q.jobs == 0 then local no = F.blocked(doc); if no then say(no, true, 6) end return end D.tune = q; U.dirty = true
 end
 function D.tuning()                            -- goes on listening, and sets the points when all is heard
@@ -368,12 +368,12 @@ function D.tuning()                            -- goes on listening, and sets th
   local now = floor(100 * (q.at - 1 + (q.jobs[q.at] and q.jobs[q.at].progress or 0)) / #q.jobs); if now ~= q.percent then q.percent = now; U.dirty = true end
   if q.jobs[q.at] or M.down or work or S then return end D.tune = nil; fresh(); if not doc or not everything() or q.of ~= D.sounds() then return end
   local n, sung = 0, false
-  each("Hits from notes", function(d, p, b)
+  local all_in = each("Hits from notes", function(d, p, b)
     local best; for _, m in ipairs(d.members) do local job = q[m.tk]
       if job and not job.fault and #job.notes > 0 then local l = {}; for i, x in ipairs(job.notes) do l[i] = {s = x.s0, v = 1} end l = F.hits(d, m, l); if not best or #l > #best then best = l end end end          -- the microphone that heard the voice best
     if not best or #best == 0 then return false end sung = true; local l = {}; for i, h in ipairs(best) do l[i] = h.t end
-    p = p or F.plan(d, hits_of(d, b.lanes)); local add = F.mark(d, p, l); if add == 0 then return false end n = n + add; d.set.on = true; return F.write(d, F.plan(d, hits_of(d, b.lanes))) end)
-  say(n > 0 and (n == 1 and "1 note had no hit. It has one now." or n .. " notes had no hit. They have one now.") or sung and "Every note has a hit already." or "No single voice was heard here.", false, 6)
+    p = p or F.plan(d, hits_of(d, b.lanes)); local add = F.mark(d, p, l); if add == 0 then return false end d.set.on = true; local ok, no = F.write(d, F.plan(d, hits_of(d, b.lanes))); if ok then n = n + add end return ok, no end)
+  if all_in then say(n > 0 and (n == 1 and "1 note had no hit. It has one now." or n .. " notes had no hit. They have one now.") or sung and "Every note has a hit already." or "No single voice was heard here.", false, 6) end          -- else it has been said which ones were left out
 end
 function A.clear()
   if later("clear", "Remove Flex", A.clear) or off() then return end

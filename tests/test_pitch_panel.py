@@ -74,6 +74,9 @@ def regions(T,r):
     T.until('two regions, one command',lambda:r.lua(both)=='100 100',lambda:r.lua(both));T.check('one step',p.undo()=='ReaPertino: Correct pitch',p.undo())
     power=both.replace('correct=(%d+)','[|;]on=(%a+)');k.click(X0+369,Y0+18);T.until('off, both',lambda:r.lua(power)=='no no',lambda:r.lua(power));k.press('q',.15);T.until('a new setting switches both on again',lambda:r.lua(power)=='yes yes',lambda:r.lua(power));[(k.press('cmd+z',.2),time.sleep(.7)) for _ in range(2)]
     T.until('undone: as it was',lambda:r.lua(both)=='100 100' and r.lua(power)=='yes yes',lambda:(r.lua(both),r.lua(power)))
+    # Update is for what was changed: another region that is off stays off
+    pickone=lambda *l:(r.lua('local r=reaper r.SelectAllMediaItems(0,false) '+' '.join(f'r.SetMediaItemSelected(r.GetMediaItem(0,{i}),true)' for i in l)+' r.UpdateArrange()'),time.sleep(1.2))
+    pickone(1);k.click(X0+369,Y0+18);T.until('the second one is off',lambda:r.lua(power)=='yes no',lambda:r.lua(power));r.lua('local r=reaper r.SetMediaItemTakeInfo_Value(r.GetActiveTake(r.GetMediaItem(0,0)),"D_PITCH",1.3) r.UpdateArrange()');pickone(0,1);u=p.undo();k.click(1880,Y0+36+13);T.until('Update',lambda:p.undo()=='ReaPertino: Update Flex Pitch',lambda:(u,p.undo()));T.check('the other one is still off',r.lua(power)=='yes no' and r.lua('return reaper.TakeFX_GetCount(reaper.GetActiveTake(reaper.GetMediaItem(0,1)))')=='0',r.lua(power));[(k.press('cmd+z',.2),time.sleep(.7)) for _ in range(2)];T.until('undone, both on',lambda:r.lua(power)=='yes yes',lambda:(p.undo(),r.lua(power)))
     k.click(514,Y0+18);time.sleep(1.5);k.click(560,Y0+18);time.sleep(1);T.check('Time and back changes nothing',p.undo()=='ReaPertino: Correct pitch',p.undo())
     p.region('r.SetMediaItemInfo_Value(it,"C_LOCK",1)');k.click(X0+663-235,Y0+18);k.seen();T.check('locked: nothing happens',p.info()==('base',0,''),p.info())
     p.region('r.SetMediaItemInfo_Value(it,"D_POSITION",300)');r.lua('reaper.SelectAllMediaItems(0,false)');time.sleep(.8);k.click(X0+663-235,Y0+18);T.check('no region: nothing to click',p.undo()=='base',p.undo())
@@ -85,6 +88,7 @@ def tabs(T,r):
     cmd(40859);p.region();time.sleep(2.5);a,h,_=p.rows();x,y=p.at(1);k.drag(x,y,x,y-round(2*h));T.until('a second project: a dragged note is written there',lambda:p.notes() and p.notes()[1]['to']==62,p.notes)
     tab(0);T.check('the first one is as it was',p.info()[2]=='',p.info())
     x,y=p.at(1);k.click(x,y);k.press('up',.15);tab(1);T.check('a key just before the change: not in the second one',p.notes()[1]['to']==62,p.notes());tab(0);T.until('but in the first',lambda:p.notes() and p.notes()[1]['to']==61,p.notes)
+    panel_double(k,X0+12+226-20,Y0+81+24);k.press('5');k.press('0');tab(1);T.check('typed, no Enter, another project: not there',p.set().get('correct')=='0',p.set());tab(0);T.until('but where it was typed',lambda:p.set().get('correct')=='50',p.set);k.press('cmd+z',.2);time.sleep(.8)
     # away while it listens to a long file, and back
     q=f'{r.dir}/round.wav'
     if not os.path.exists(q):

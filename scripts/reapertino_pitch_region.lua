@@ -89,7 +89,10 @@ function R.read(it)
   local tune, text = s:match("^tune=([^|]*)|(.*)$"); local was, rest = (text or ""):match("^part=([^|]*)|(.*)$"); if was then text = rest end d.part = part(src); local q, newer = E.parse(text or ""); if newer then return nil, "Flex Pitch was used here with a newer version of ReaPertino." end
   d.set = q and q.set or E.defaults(); d.notes = q and q.notes
   if d.notes and was then local a, b, c, back = was:match("^([^:]+):([^:]+):([^:]+):(%d)$"); a, b, c = tonumber(a), tonumber(b), tonumber(c); if a and b and c then d.notes = carry(d.notes, {a, b, c, back == "1"}, d.part); d.strange = not d.notes end end
-  local by = d.tune - (tonumber(tune) or d.tune); if d.notes and abs(by) > 1e-6 then for _, n in ipairs(d.notes) do n.p = n.p + by; n.to = n.to and n.to + by end end
+  local by = d.tune - (tonumber(tune) or d.tune); if d.notes and abs(by) > 1e-6 then for _, n in ipairs(d.notes) do n.p = n.p + by; n.to = n.to and n.to + by end
+    -- what was meant is transposed as well: the singer is flat by another amount now, and the scale moves by whole semitones. So it goes on sounding as it does
+    local shift = by; if d.set.tune ~= 0 then local t = d.set.tune + by * 100; t = t - 100 * floor(t / 100 + .5); if abs(t) < .01 then t = 0 end shift = by - (t - d.set.tune) / 100; d.set.tune = t end
+    d.set.root = (d.set.root + floor(shift + .5)) % 12 end
   return d
 end
 function R.name(d) local n = r.GetTakeName(d.tk); if n == "" then n = select(2, r.GetTrackName(r.GetMediaItemTrack(d.it))) end return (n:gsub("%.%w%w%w%w?$", "")) end
@@ -179,7 +182,7 @@ function R.midi(d, notes, track)               -- a new track below with these n
   local top = -90; for i = 1, track.n do top = max(top, track.e[i] or -90) end
   for _, o in ipairs(d.rounds) do for _, n in ipairs(notes) do local a, b = max(d.pos, d.time(n.a + o)), min(d.pos + d.len, d.time(n.b + o)); if b - a > .01 then
     local v = -90; for i = max(1, floor((n.a - track.t0) / track.dt) + 1), min(track.n, floor((n.b - track.t0) / track.dt) + 1) do v = max(v, track.e[i] or -90) end
-    r.MIDI_InsertNote(tk, false, false, r.MIDI_GetPPQPosFromProjTime(tk, a), r.MIDI_GetPPQPosFromProjTime(tk, b), 0, floor(max(0, min(127, d.set.on and E.goal(d.set, n) or n.p)) + .5), max(20, min(127, floor(110 + (v + (n.gain or 0) - top) * 2.2))), true) end end end
+    r.MIDI_InsertNote(tk, false, false, r.MIDI_GetPPQPosFromProjTime(tk, a), r.MIDI_GetPPQPosFromProjTime(tk, b), 0, max(0, min(127, E.named(d.set, n))), max(20, min(127, floor(110 + (v + (n.gain or 0) - top) * 2.2))), true) end end end
   r.MIDI_Sort(tk) return true
 end
 return R

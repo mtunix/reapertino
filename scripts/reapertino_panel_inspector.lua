@@ -10,7 +10,7 @@ local P = dofile(HERE .. "reapertino_plugins.lua")
 local Q = dofile(HERE .. "reapertino_region_quantize.lua")
 local L = dofile(HERE .. "reapertino_core.lua")
 local I = dofile(HERE .. "reapertino_track_icons.lua")
-local retune = dofile(HERE .. "reapertino_pitch_tune.lua")
+local tune = dofile(HERE .. "reapertino_pitch_tune.lua"); local retune = tune.to
 U.em = true
 local C, M, px = U.c, U.mouse, U.px
 local floor, max, min = math.floor, math.max, math.min
@@ -406,7 +406,7 @@ local function region_groups(list, kind)        -- kind: midi, audio, empty or m
       set = function(it, v) local t = take(it); if not t then return false end retune(t, semis(it) + min(49.9, max(-49.9, v)) / 100) end}, "Hundredths of a semitone") end}
     rows.reverse = {function()
       local back = same(list, function(it) local s = r.GetMediaItemTake_Source(take(it)); local _, _, _, rev = r.PCM_Source_GetSectionInfo(s); return rev == true end)
-      check("region_reverse", "Reverse", back, function() U.change("Reverse regions", function() r.Main_OnCommand(41051, 0) end) end, "Play the region backwards") end}
+      check("region_reverse", "Reverse", back, function() U.change("Reverse regions", function() r.Main_OnCommand(41051, 0); for i = 0, r.CountSelectedMediaItems(0) - 1 do tune.mirror(r.GetSelectedMediaItem(0, i)) end end) end, "Play the region backwards") end}
     local fades = {}
     for _, e in ipairs {{"region_fadein", "Fade In", "D_FADEINLEN", "D_FADEINDIR"}, {"region_fadeout", "Fade Out", "D_FADEOUTLEN", "D_FADEOUTDIR"}} do
       fades[#fades + 1] = {function() number(e[1], e[2], F {name = e[2], get = function(it) return ival(e[3])(it) * 1000 end, set = function(it, v) r.SetMediaItemInfo_Value(it, e[3], min(v / 1000, ival("D_LENGTH")(it))) r.SetMediaItemInfo_Value(it, e[3] .. "_AUTO", -1) end,

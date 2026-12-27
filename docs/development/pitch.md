@@ -19,7 +19,7 @@ drag a bar to another note, pull it to perfect pitch, straighten a drift, take a
 | `scripts/reapertino_pitch_ear.lua` | listens: pitch curve, voicing, loudness, notes. Knows nothing about regions |
 | `scripts/reapertino_pitch_engine.lua` | notes and edits -> curves, the text a take remembers. Knows nothing about REAPER |
 | `scripts/reapertino_pitch_region.lua` | which regions; reads them, writes effect, envelopes and memory; follows Flex Time |
-| `scripts/reapertino_pitch_tune.lua` | Transpose and Fine Tune in the inspector use it: the sung pitch in the effect goes along, also while the panel is closed |
+| `scripts/reapertino_pitch_tune.lua` | Transpose, Fine Tune and Reverse use it: the envelopes of the effect go along, also while the panel is closed |
 | `effects/reapertino_voice.jsfx` | our own pitch shifter for single voices |
 | `scripts/reapertino_panel_pitch.lua` | the Pitch side of the window |
 | `scripts/reapertino_panel_flex.lua` | the window itself: Time, and the switch between both |

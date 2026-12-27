@@ -159,7 +159,7 @@ both	main	Regions: edit	Main Windows Tracks and Various Editors	Mute Notes/Regio
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Quantize Selected Regions/Cells/Events	Q	q	@quantize	ReaPertino: Quantize regions to the grid	close	note starts in MIDI regions, start of audio regions; to the grid of the arrange window
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Lock SMPTE Position	Command-Page Down (⇟)	cmd+pagedown	@lock	ReaPertino: Lock region position	close	locks the regions completely
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Unlock SMPTE Position	Command-Page Up (⇞)	cmd+pageup	@unlock	ReaPertino: Unlock region position	same	
-both	main	Regions: edit	Main Windows Tracks and Various Editors	Reverse On/Off	Control-Shift-R	ctrl+shift+r	41051	Item properties: Toggle take reverse	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Reverse On/Off	Control-Shift-R	ctrl+shift+r	@reverse	ReaPertino: Reverse regions	same	
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event +1 Semitone, Nudge Automation Up 1 Step or Move Marquee Top Up 1 Track	Option-Up Arrow (↑)	alt+up	@transpose_up	ReaPertino: Transpose up a semitone	same	
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Transpose KeySignature/Chord/Region/Event -1 Semitone, Nudge Automation Down 1 Step or Move Marquee Top Down 1 Track	Option-Down Arrow (↓)	alt+down	@transpose_down	ReaPertino: Transpose down a semitone	same	
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Transpose Region/Event +12 Semitone, Nudge Automation Up 10 Steps or Move Marquee Bottom Up 1 Track	Option-Shift-Up Arrow (↑)	alt+shift+up	@transpose_octave_up	ReaPertino: Transpose up an octave	same	
@@ -305,8 +305,8 @@ dark13	main	Windows	Global Commands	Show/Hide Browser	B	b	@library	ReaPertino: S
 dark13	main	Windows	Global Commands	Show/Hide Smart Controls	Y	y	@smart	ReaPertino: Show/hide Smart Controls	same	
 classic	main	Windows	Global Commands	Show/Hide Smart Controls	B	b	@smart	ReaPertino: Show/hide Smart Controls	same	
 both	main	Windows	Global Commands	Open Step Sequencer	Command-3	cmd+3	@steps	ReaPertino: Show/hide Step Sequencer	same	
-dark13	main	Windows	Main Window Tracks	Show/Hide Flex Pitch/Time	F	f	@flex	ReaPertino: Show/hide Flex	close	timing only, in a panel at the bottom
-classic	main	Windows	Main Window Tracks	Show/Hide Flex Pitch/Time	Command-F	cmd+f	@flex	ReaPertino: Show/hide Flex	close	timing only, in a panel at the bottom
+dark13	main	Windows	Main Window Tracks	Show/Hide Flex Pitch/Time	F	f	@flex	ReaPertino: Show/hide Flex	close	in a panel at the bottom, not in the tracks
+classic	main	Windows	Main Window Tracks	Show/Hide Flex Pitch/Time	Command-F	cmd+f	@flex	ReaPertino: Show/hide Flex	close	in a panel at the bottom, not in the tracks
 dark13	main	Regions: edit	Main Windows Tracks and Various Editors	Flex On/Off	Control-F	ctrl+f	@flex_power	ReaPertino: Flex on/off	close	opens the Flex panel first when it is closed
 classic	main	Regions: edit	Main Windows Tracks and Various Editors	Flex/Follow Tempo On/Off	Control-F	ctrl+f	@flex_power	ReaPertino: Flex on/off	close	opens the Flex panel first when it is closed; the tempo part is missing
 both	main	Windows	Global Commands	Open Tempo List	Option-Shift-T	alt+shift+t	@lists_tempo	ReaPertino: Open tempo list	same	

@@ -566,6 +566,11 @@ def notes(T):
         fn(SET);T.until('once more: nothing to add, no undo step',lambda:any('Every note has a hit' in w for w in p.words()),lambda:list(p.words())[-12:]);T.check('still the same step',p.undo()=='Hits from notes',p.undo())
         p.L('r.Undo_DoUndo2(0) r.Undo_DoUndo2(0)');T.until('undo takes all of it back',lambda:not p.marks(),p.marks)
         p.region();time.sleep(.5);fn(SET);T.until('clicks are no notes, and it says so',lambda:any('No single voice' in w for w in p.words()),lambda:list(p.words())[-12:]);T.check('nothing was written',not p.marks() and p.undo()=='base',p.undo())
+        p.L(f'clear() {add(POS)} {add(POS+8)} r.SetMediaItemInfo_Value(I(2),"C_LOCK",1) done() r.SelectAllMediaItems(0,true) r.UpdateArrange()');time.sleep(1);fn(SET);T.until('one of two is locked: it says so',lambda:p.undo()=='Hits from notes' and any('Left out' in w and 'locked' in w for w in p.words()),lambda:(p.undo(),list(p.words())[-12:]),timeout=20)
+        # four seconds of a long file, "loop source" on as REAPER does it: only what is seen is listened to
+        with wave.open(f) as w: q,d=w.getparams(),w.readframes(w.getnframes())
+        with wave.open(r.dir+'/long.wav','wb') as w: w.setparams(q);[w.writeframes(d) for _ in range(150)]
+        p.L(f'clear() add([[{r.dir}/long.wav]],{POS},{LEN}) r.SetMediaItemInfo_Value(I(1),"B_LOOPSRC",1) done()');time.sleep(1);a=time.time();fn(SET);T.until('ten minutes of file behind four seconds: no waiting',lambda:p.undo()=='Hits from notes',p.undo,timeout=60);T.check('  under 15 seconds',time.time()-a<15,round(time.time()-a,1))
         p.L(f'clear() {add(POS)} {add(POS+8)} done() r.SelectAllMediaItems(0,true) r.UpdateArrange()');time.sleep(1);fn(SET);T.until('two regions, one step, both have the points',lambda:p.undo()=='Hits from notes' and all((p.L(f'return select(2,r.GetSetMediaItemTakeInfo_String(K({i}),"P_EXT:reapertino_flex","",false))')).count('own')>=5 or p.setting('quantize',i) for i in(1,2)),lambda:[p.undo()]+[p.L(f'return select(2,r.GetSetMediaItemTakeInfo_String(K({i}),"P_EXT:reapertino_flex","",false))')[:300] for i in(1,2)],timeout=30)
         p.clean()
 def playing(T):

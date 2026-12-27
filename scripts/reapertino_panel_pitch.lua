@@ -109,7 +109,8 @@ local function commit()                        -- as one undo step
     for i, b in ipairs(all) do if i == shown or w.wide then
       if i ~= shown and b.due then take_in(b) end
       local ok, no = false, b.no
-      if not no and b.doc and b.ready then if i ~= shown then w.fn(b.doc.set, b.notes, b); b.doc.set.on = cur.doc.set.on end ok, no = store(b) end
+      if w.again and not (b.doc and b.doc.changed) then no = nil          -- Update: only what needs it, each with its own settings
+      elseif not no and b.doc and b.ready then if i ~= shown and not w.again then w.fn(b.doc.set, b.notes, b); b.doc.set.on = cur.doc.set.on end ok, no = store(b) end
       if ok then done = true elseif no then left[#left + 1] = {b.name or "?", no} end end end
     return done end, 4)
   if #left > 0 then if #all == 1 then restore(w); say(left[1][2], true, 6) else say(('Left out: "%s". %s'):format(left[1][1], left[1][2]) .. (#left > 1 and " And " .. #left - 1 .. " more." or ""), true, 10) end end
@@ -152,7 +153,7 @@ function A.flat() once("Take vibrato out of %s", function(s, n) E.change(n, "vib
 function A.select_all() sel = {}; if cur then for _, n in ipairs(cur.notes) do sel[n] = true end last = cur.notes[1] end U.dirty = true end
 function A.select_off() sel = {}; if cur then for _, n in ipairs(cur.notes) do if abs(E.beside(cur.doc.set, n, true)) > .2 then sel[n] = true end end end U.dirty = true end
 function A.same()                              -- every note on the pitch of the last one: A2, A2, A2 ...
-  if not last then return end local p = round(last.p) sel = {}; for _, n in ipairs(cur.notes) do if round(n.p) == p then sel[n] = true end end U.dirty = true
+  if not last then return end local s = cur.doc.set; local p = E.named(s, last) sel = {}; for _, n in ipairs(cur.notes) do if E.named(s, n) == p then sel[n] = true end end U.dirty = true
 end
 function A.step(by)                            -- the arrow keys left and right: from note to note
   if not cur or #cur.notes == 0 then return end local i; for k, n in ipairs(cur.notes) do if n == last then i = k end end
@@ -262,7 +263,7 @@ function D.paint()
         for k = 0, #c do local t = max(1, bh * c[k]); if base + k < xz then U.rect(base + k, y + (bh - t) / 2, 1, t, ink, .62) end end
         if hand and xz - xa > px(6) then U.rect(xa + px(2), y + bh - max(1, px(1.5)), xz - xa - px(4), max(1, px(1.5)), C.fx_hand, .95) end
         G.boxes[#G.boxes + 1] = {q, i, xa, y, xz - xa, bh, o}
-        if q ~= nil and xz - xa >= px(30) and bh >= px(12) then local s = E.name(round(set.on and (q.to or set.correct > 0 and E.meant(set, q)) or q.p - set.tune / 100)); local tw = U.width(s, 10); if xz - xa >= tw + px(12) then names[#names + 1] = {s, xa + px(5), y, tw + px(2)}; names[q] = names[q] or {}; names[q][o] = names[#names] end end
+        if q ~= nil and xz - xa >= px(30) and bh >= px(12) then local s = E.name(E.named(set, q)); local tw = U.width(s, 10); if xz - xa >= tw + px(12) then names[#names + 1] = {s, xa + px(5), y, tw + px(2)}; names[q] = names[q] or {}; names[q][o] = names[#names] end end
       end end)
     visible(function(q, i, x, z, o) local s = names[q] and names[q][o]; stroke(path(q, o, true), WHITE, .85, max(1, round(px(1.4))), s and s[2] - px(2), s and s[2] + s[4]) end)
     for _, s in ipairs(names) do U.text(s[1], s[2], s[3], s[4], bh, 10, WHITE, nil, .95) end
@@ -447,7 +448,7 @@ function D.picture(x, y, w, h)                 -- how the notes lie around their
 end
 function D.hint(x, y, w, h)
   if not cur.ready then return end local s, k = cur.doc.set, cur.key
-  if k and k.sure > .5 and s.scale == "chromatic" then T.group(x, y, h, {{id = "hint", text = "Sounds like " .. E.NAMES[k.root] .. " " .. k.scale .. ": use it", w = w, fn = A.fit_key, tip = "Click, and notes are only moved to those of this scale", off = waiting()}})
+  if k and k.sure > .5 and s.scale == "chromatic" then T.group(x, y, h, {{id = "hint", text = "Sounds like " .. E.NAMES[k.root] .. " " .. k.scale .. ": use it", w = w, fn = A.fit_key, tip = "Click, and notes are only moved to those of this scale" .. (A.tuning(cur) ~= 0 and ". It also allows for " .. abs(A.tuning(cur)) .. " cents " .. (cur.tune > 0 and "sharp" or "flat") or ""), off = waiting()}})
   elseif A.tuning(cur) ~= 0 and s.tune == 0 then T.group(x, y, h, {{id = "hint", text = "All " .. abs(A.tuning(cur)) .. " cents " .. (cur.tune > 0 and "sharp" or "flat") .. ": allow for it", w = w, fn = A.fit_tune, tip = "Click, and each note goes to the one that was meant, not to the one that happens to be nearest", off = waiting()}}) end
 end
 function D.side()
@@ -469,7 +470,7 @@ function D.side()
 end
 local function banner()
   if not cur then return end local no = R.blocked(cur.doc); if no then return no end
-  if cur.doc.changed and cur.ready and not work then return "This region was changed after Flex Pitch. You see the notes, but may hear them beside their place.", "Update", function() if begin("Update Flex Pitch") then work.changed, work.wide, work.fn = true, true, function() end; commit() end end end
+  if cur.doc.changed and cur.ready and not work then return "This region was changed after Flex Pitch. You see the notes, but may hear them beside their place.", "Update", function() if begin("Update Flex Pitch") then work.changed, work.wide, work.again = true, true, true; commit() end end end
 end
 local function layout()
   local W = U.w / U.k; G.note, G.answer, G.fn = banner(); G.cw = cur and see.side and W >= 520 and px(W >= 760 and 250 or 220) or 0
@@ -514,11 +515,12 @@ function V.step()
   if r.GetExtState("ReaPertinoLive", "FlexPower") ~= "" then r.DeleteExtState("ReaPertinoLive", "FlexPower", false); A.power() end
   if not cur or U.covered then return end
   local d = cur.doc; if see.catch and playing() and not fit and not S and not work and G.w then local p = r.GetPlayPosition2(); local w = G.w / pps; if p >= d.pos and p < d.pos + d.len and (p < v0 or p > v0 + w * .97) then v0 = p - w * .04; U.dirty = true end end
-  local on; if playing() and cur.ready then local p = r.GetPlayPosition2(); if p >= d.pos and p < d.pos + d.len then local s = d.fold(d.place(p)); local i = E.at(cur.notes, s); on = i and round(d.set.on and E.goal(d.set, cur.notes[i]) or cur.notes[i].p) end end
+  local on; if playing() and cur.ready then local p = r.GetPlayPosition2(); if p >= d.pos and p < d.pos + d.len then local s = d.fold(d.place(p)); local i = E.at(cur.notes, s); on = i and E.named(d.set, cur.notes[i]) end end
   if on ~= D.sounding then D.sounding = on; U.dirty = true end follow()
 end
 function V.leave(drop)                         -- drop: these regions are gone, there is nothing to finish
-  if U.edit then U.finish(false) end if work then if not drop and (work.nudge or work.changed) then T.home(commit) end work = nil end S, M.held, soon = nil, nil, nil; jobs = {}; all, cur, picked, seen, sel, shown = {}, nil, "", "", {}, 1; D.painted, D.hands = nil, nil
+  if U.edit then if drop then U.finish(false) else T.home(function() U.finish(true) end) end end if soon then say("Not done: " .. soon.name .. ". You went on while Flex was listening.", true, 10) end
+  if work then if not drop and (work.nudge or work.changed) then T.home(commit) end work = nil end S, M.held, soon = nil, nil, nil; jobs = {}; all, cur, picked, seen, sel, shown = {}, nil, "", "", {}, 1; D.painted, D.hands = nil, nil
 end
 function V.view(a, b, c) if a then v0, pps, fit = a, b, c end return v0, pps, fit end
 return V

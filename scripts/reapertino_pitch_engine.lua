@@ -48,8 +48,12 @@ local EDITS = {"to", "t0", "t1", "vib", "gain", "form"}
 function E.touched(n) for _, k in ipairs(EDITS) do if n[k] then return true end end return false end
 function E.goal(set, n) if n.to then return n.to end if set.correct <= 0 then return n.p end return n.p + (E.nearest(set, n.p - (set.tune or 0) / 100) - n.p) * set.correct / 100 end          -- where its centre is going
 function E.meant(set, n) return E.nearest(set, n.p - (set.tune or 0) / 100) end          -- the note that was sung
-function E.target(set, n) return n.to and E.nearest(set, n.to) or E.meant(set, n) end          -- the perfect note for it
-function E.beside(set, n, now) if now and set.on and n.to then return n.to - E.nearest(set, n.to) end return (now and set.on and E.goal(set, n) or n.p) - E.meant(set, n) end          -- how far it is from that, in semitones; now: after the correction
+-- where the hand put a note, which note is that? With a tuning a place between the sung pitch and the note that was meant still means that one: a note left as sung does not become another
+local function still(set, n) if (set.tune or 0) ~= 0 then local m = E.meant(set, n); if abs(n.to - m) <= abs(n.p - m) + .15 then return m end end end
+local function aim(set, n) return still(set, n) or E.nearest(set, n.to) end
+function E.named(set, n) if set.on and n.to then return still(set, n) or floor(n.to + .5) end if set.on and set.correct > 0 then return E.meant(set, n) end return floor(n.p - (set.tune or 0) / 100 + .5) end          -- the name it has everywhere
+function E.target(set, n) return n.to and aim(set, n) or E.meant(set, n) end          -- the perfect note for it
+function E.beside(set, n, now) if now and set.on and n.to then return n.to - aim(set, n) end return (now and set.on and E.goal(set, n) or n.p) - E.meant(set, n) end          -- how far it is from that, in semitones; now: after the correction
 local function clean(n) for _, k in ipairs(EDITS) do local v = n[k]; if v and (k == "vib" and abs(v - 1) < 1e-6 or k ~= "vib" and k ~= "to" and abs(v) < 1e-6) then n[k] = nil end end return n end
 local function held(k, v) local q = E.RANGE[k]; return max(q[1], min(q[2], v)) end
 function E.copy(notes) local o = {}; for i, n in ipairs(notes) do local c = {}; for k, v in pairs(n) do if k ~= "body" then c[k] = v end end o[i] = c end return o end

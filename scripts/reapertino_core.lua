@@ -814,7 +814,7 @@ function L.transpose(n)
   local env = by_key() and r.GetCursorContext2(true) == 2 and r.GetSelectedEnvelope(0)
   if env then for i = 0, r.CountEnvelopePoints(env) - 1 do local _, _, _, _, _, sel = r.GetEnvelopePoint(env, i)
     if sel then edit("Nudge automation", function() for _ = 1, math.abs(n) == 12 and 10 or 1 do main(n > 0 and 41180 or 41181) end end) return end end end
-  local retune = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_pitch_tune.lua")
+  local retune = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_pitch_tune.lua").to
   edit("Transpose regions", function()          -- not with REAPER's command: that one transposes locked regions too
     local any = false; for _, it in ipairs(with_group(free_items())) do local tk = r.GetActiveTake(it); if tk then retune(tk, r.GetMediaItemTakeInfo_Value(tk, "D_PITCH") + n); r.UpdateItemInProject(it); any = true end end
     return any
@@ -826,6 +826,11 @@ local function only_with(list, fn)
   local all, o, group = items(), marquee(), on(1156)
   select_only(list); if group then main(1156) end; local ok, res = xpcall(function() at_playhead(fn) end, debug.traceback)
   if group then main(1156) end; select_only(all); keep_marquee(o); if not ok then error(res, 0) end
+end
+-- Control-Shift-R: plays the regions backwards. What Flex Pitch has corrected is turned around as well, REAPER leaves the envelopes as they are
+function L.reverse()
+  local tune = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_pitch_tune.lua")
+  edit("Reverse regions", function() local list = with_group(free_items()); return only_with(list, function() main(41051); for _, it in ipairs(list) do tune.mirror(it) end end) end)
 end
 -- Command-[ and ]: start or end of the marquee, else of the selected regions, to the playhead
 function L.edge_to_playhead(which)
