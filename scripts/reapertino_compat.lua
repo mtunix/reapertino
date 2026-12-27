@@ -74,6 +74,7 @@ function r.GetSetEnvelopeInfo_String(e, k, v, set)
   local word = WORD[k]; if not word then return info(e, k, v, set) end
   local ok, s = r.GetEnvelopeStateChunk(e, "", false); local is = ok and s:match("\n" .. word .. " (%d)"); if not is then return false, "" end
   if set and is ~= v then return r.SetEnvelopeStateChunk(e, (s:gsub("(\n" .. word .. " )%d", "%1" .. v, 1)), false), v end
+  if k == "VISIBLE" and not set and s:match("^<TEMPOENVEX") then is = r.GetToggleCommandState(41046) == 1 and "1" or "0" end          -- the text of the tempo track says 1 also when it was never shown
   return true, is
 end
 if not r.GetSetTempoTimeSigMarkerFlag then
