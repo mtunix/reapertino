@@ -619,6 +619,34 @@ def test_menubar():
     with world({'reaper.ini':ini(b''),'reaper-menu.ini':b'[Floating toolbar 9]\nitem_0=1 a\n'}) as d:
         run(d,'install');edit(d,'reaper-menu.ini',lambda b:b.replace(b'item_0=1 a',b'item_0=1 a\nitem_1=_RSREAPERTINO_CUT Cut\nicon_1=reapertino_mine.png'));open(d+'/Data/toolbar_icons/reapertino_mine.png','w').close();c,o=run(d,'uninstall');T('our command in a toolbar of yours: it stays and is named',b'RSREAPERTINO_CUT' in rd(d,'reaper-menu.ini') and 'your toolbar "Floating toolbar 9" stays and has 1 entries' in o,o)
     return rep.end()
+def test_older():
+    """an older REAPER gets only the commands it knows; after its update the rest comes"""
+    rep=Report('installer older');T=rep.check;REV='reaper-install-rev.txt';files_=('reaper-menu.ini','reaper-kb.ini','KeyMaps/ReaPertinoClassic.ReaperKeyMap');ini={'reaper.ini':b'[reaper]\nfoo=1\n'}
+    look=lambda d:{f:rd(d,f) for f in files_};key=lambda d,k:re.search(rf'(?m)^KEY {k} (\S+) 0\b',rd(d,'reaper-kb.ini').decode())[1];ALT_C,G='17 67','1 71'
+    new=[c for c,x in I.NEW.items() if x[0]>(7,42)]
+    def rev(d,v): open(os.path.join(d,REV),'wb').write(v)
+    with world(ini) as d: run(d,'install');full=look(d);T('the present REAPER: its own commands',(key(d,ALT_C),key(d,G))==('40709','42323'))
+    for n,v in(('empty',b''),('odd',b'\xffx\n'),('present',b'7.86\n'),('newer',b'7.90\n'),('a new main version',b'8.0\n'),('one of the developers',b'7.86+dev1113/linux64\n')):
+        with world({**ini,REV:v}) as d: c,o=run(d,'install');T(f'version {n}: everything comes, nothing is said',c==0 and look(d)==full and 'recommended' not in o,o)
+    for v,alt_c,g in((b'7.80',None,'42323'),(b'7.77',None,'42323'),(b'7.61',None,'43489'),(b'7.42\r\n',None,'43489'),(b'7.18',None,'0'),(b'7.02\nx',None,'0')):
+        for w in(ini,{**BASE,'reaper-menu.ini':b'[Main toolbar]\nitem_0=1 a\n'}):
+            n=f'{v[:4].decode()}{", own keys and toolbars" if w is not ini else ""}'
+            with world({**w,REV:v}) as d:
+                a=tree(d);c,o=run(d,'install','--dry-run');T(n+': the dry run changes nothing',c==0 and tree(d)==a,o);c,o=run(d,'install');old=look(d);T(n+': it installs, and speaks of the update only before 7.78',c==0 and ('Help > Check for new versions' in o)==(v[:4]<b'7.78'),o)
+                T(n+': Colors and Global Tracks',(key(d,ALT_C),key(d,G))==('_RSREAPERTINO_COLOR',g),(key(d,ALT_C),key(d,G)));T(n+': the key map for the action list is the same one',set(re.findall(rb'(?m)^KEY .*',old[files_[2]]))<={x.rstrip(b'\r') for x in re.findall(rb'(?m)^KEY .*',old[files_[1]])})
+                T(n+': no menu names a newer command',old!=full and not re.search(rb'(?m)^item_\d+=(43356|43818|43819|43820) ',old[files_[0]]) and b' Set items to custom color...' in old[files_[0]]);c,o=run(d,'status');T(n+': status','All parts are in place' in o and ('recommended' in o)==(v[:4]<b'7.78'),o)
+                b=tree(d);c,o=run(d,'install');T(n+': again changes nothing',tree(d)==b and 'up to date' in o,o)
+                rev(d,b'7.86\n');c,o=run(d,'install');now=look(d);T(n+': REAPER is updated: everything comes, no word about changes of yours',c==0 and (w is not ini or now==full) and I.Menus.split(now[files_[0]])[-3:]==I.Menus.split(full[files_[0]])[-3:] and key(d,ALT_C)=='40709' and 'changed' not in o and 'recommended' not in o,o)
+                rev(d,v);run(d,'install','--variant','dark13');run(d,'install','--variant','classic');T(n+': and back to the older one',look(d)==old)
+                c,o=run(d,'uninstall');T(n+': every byte back',c==0 and tree(d)==a,o)
+                run(d,'install');shutil.rmtree(d+'/'+I.BACKUPS);c,o=run(d,'uninstall','--without-backup');m=rd(d,'reaper-menu.ini') if os.path.exists(d+'/reaper-menu.ini') else b'';k=rd(d,'reaper-kb.ini') if os.path.exists(d+'/reaper-kb.ini') else b''
+                T(n+': --without-backup finds all of it',c==0 and b'RSREAPERTINO' not in m+k and b'context]' not in m and not re.search(rb'(?m)^\[Main (edit|item)\]',m) and 'stays' not in o,(o,m[:300]))
+    # a menu that the user changed under the old REAPER stays after the update, the others are complete again
+    with world({**ini,REV:b'7.42'}) as d:
+        a=tree(d);run(d,'install');edit(d,'reaper-menu.ini',lambda b:b.replace(b'New Tracks...',b'My Tracks...',1));rev(d,b'7.86');c,o=run(d,'install');s,f=({n:l for n,l in I.Menus.split(x)} for x in(rd(d,'reaper-menu.ini'),full['reaper-menu.ini']));mine=[n for n in f if n and s.get(n)!=f[n]]
+        T('your changed menu stays, all others are the new ones',mine==['Track control panel context'] and any('My Tracks' in x for x in s[mine[0]]) and len(s)==len(f) and 'was changed by you and stays' in o,(mine,o))
+        rev(d,b'7.42');c,o=run(d,'uninstall');T('... and it is the only thing left at the end',[n for n,_ in I.Menus.split(rd(d,'reaper-menu.ini')) if n]==mine,o)
+    return rep.end()
 # a toolbar of the version before the last one, as it was installed: "uninstall --without-backup" has to know it
 VIEW4="""[Floating toolbar 4]
 item_0=40036 Catch Playhead
@@ -734,7 +762,7 @@ def test_lab():
         bad=[(k,val(k),x) for k,x,h,_ in I.PREFS if h=='set' and k[0]!='[' and val(k) not in(str(x),'?')];T('preferences are read by REAPER',not bad,bad);T('bits',int(val('custommenu'))&9==0 and int(val('midivu'))&3==3 and int(val('transflags'))&3==3 and int(val('rulerlayout'))&32==32 and int(val('midieditor'))&1152==0)
         T('transport is shown',r.lua('return reaper.GetToggleCommandState(40259)')=='1')
         T('the keys work',r.lua('local c=reaper.NamedCommandLookup("_RSREAPERTINO_STOP") return c>0 and reaper.CountActionShortcuts(0,c)>0 and "1" or "0"')=='1')
-        bad=[x for x in I.mouse() if r.lua(f'return reaper.GetMouseModifier("{x[0]}",{x[1][3:]})')!=x[2]];T('the mouse',not bad,bad)
+        bad=[x for x in I.mouse() if r.lua(f'return reaper.GetMouseModifier("{x[0]}",{x[1][3:]})')!=x[2]];old=(reaper_version() or (99,0))<(7,65);T('the mouse'+(', all but the click on a marker, which REAPER has since 7.65' if old else ''),[x[0] for x in bad]==['MM_CTX_REGION_MARKER_CLK']*old,bad)
         c,o=run(d,'install');T('refused while REAPER runs',c==2 and 'REAPER is running' in o,o);c,o=run(d,'uninstall');T('uninstall too',c==2,o)
         r.scene(mixer=False)
         r.lua('reaper.AddRemoveReaScript(true,0,reaper.GetResourcePath().."/Scripts/my.lua",true)')   # makes REAPER rewrite reaper-kb.ini in its own style
@@ -754,4 +782,4 @@ def test_lab():
         T('REAPER starts again with its old look','ReaPertino' not in r.lua('return reaper.GetLastColorThemeFile()') and r.lua('return reaper.NamedCommandLookup("_RSREAPERTINO_STOP")')=='0')
     return rep.end()
 if __name__=='__main__':
-    a=sys.argv[1:] or ['files','systems','trouble','upgrade','named','menubar','again','lab','startup'];sys.exit(max({'files':test_files,'systems':test_systems,'trouble':test_trouble,'upgrade':test_upgrade,'named':test_named,'menubar':test_menubar,'again':test_again,'lab':test_lab,'startup':test_startup}[x]() for x in a))
+    a=sys.argv[1:] or ['files','systems','trouble','upgrade','named','menubar','older','again','lab','startup'];sys.exit(max({'files':test_files,'systems':test_systems,'trouble':test_trouble,'upgrade':test_upgrade,'named':test_named,'menubar':test_menubar,'older':test_older,'again':test_again,'lab':test_lab,'startup':test_startup}[x]() for x in a))

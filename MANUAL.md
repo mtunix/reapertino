@@ -37,6 +37,21 @@ The first installation is Classic. For the Logic 13 look and keys add `--variant
 **Undo:** close REAPER, then `python3 install.py uninstall`. REAPER looks and works as it did before the first installation (not like an older version of ReaPertino), and changes you made since then stay. A toolbar or menu of this project that you added something to stays too, and uninstall names it, because those buttons no longer work.
 Keep the folder `~/.config/REAPER/ReaPertino-Backups` until you have uninstalled.
 
+### Older versions of REAPER
+
+REAPER 7.78 or newer is recommended; ReaPertino was made and tested with 7.86. It also works with 7.61 or newer, tested with 7.61, 7.73 and 7.77. Versions from 7.18 on work too (tested with 7.18 and 7.42), with a few limits of REAPER itself. Older ones are not supported. The installer looks up which REAPER ran last with your settings and leaves out of the menus and keys what that version does not know. What is different:
+
+- before 7.83: no MIDI/OSC Learn in the submenu REAPER of a track. Before 7.81: `Alt+C` opens the older colour window
+- before 7.80 and 7.75: no Repair Pops/Clicks, no spectral repair, and no options for empty slots in the lists of plug-ins and sends
+- before 7.66: Alt-click on a marker deletes it instead of moving the playhead there. REAPER has no setting for it yet. Undo brings the marker back
+- before 7.62: `G` shows and hides markers and regions instead of the lanes in the ruler. Before 7.36 `G`, `'`, `Ctrl+Shift+K` and `Ctrl+Shift+A` do nothing
+- before 7.61: step patterns behind a time signature in the middle of a bar can land beside the beat. 7.42 does that, 7.61 does not
+- before 7.50: Undo also brings back which regions were selected before. A command that finds nothing to change can leave an empty step in the undo history, and Redo is gone then
+- before 7.46: no submenu Curve in the menu of an automation line. In the menu of a point it is there
+- before 7.43: no Delete Redundant Automation Points. Before 7.67 REAPER deletes all points of a line that is flat from end to end, Undo brings them back
+
+After updating REAPER, start and close it once, then install ReaPertino again. That brings the complete menus. A menu that you changed yourself stays as it is.
+
 **From the time before the name:** until 26 December 2026 the project was called "Logic look and keys for REAPER". Install ReaPertino as usual: it replaces that version and takes over your settings, favourites and own shortcuts. The old folder `LogicPro-Backups` stays.
 
 ## What it changes
@@ -47,12 +62,12 @@ Keep the folder `~/.config/REAPER/ReaPertino-Backups` until you have uninstalled
 - Existing projects keep their own track height, ruler height and ruler units. Colours and the look of the regions change in all projects at once.
 - **Dockers:** docker 1 moves to the left for the inspector, docker 2 to the right for the library. Windows you keep in them move along, and the installer names them. The Media Explorer and the list of markers and regions open at the right too, unless you have put them somewhere else.
 - All meters go up to +18 dB (`vumaxvol`). In the mixer the part above 0 dB holds the peak field.
-- A docker with a single window has no tab strip.
+- A docker with a single window has no tab strip, from REAPER 7.68 on. Older versions keep a narrow strip with the name of the window at the edge of the inspector, the library and the mixer.
 - The piano roll opens at the bottom, shows only the selected region, and gives new notes the length of the last one. It opens without the velocity lane and with the grid at 1/16. If you had chosen another grid, that one stays.
 - In the piano roll a dragged note snaps with its start, not with its end too (`[midiedit] snapflags`).
 - Selecting something is no undo step, playing goes on behind the last region, and the playhead stays where it is when you paste.
 - New projects: the mixer has one row, with Stereo Out at the right.
-- The Edit and Item menus in the menu bar are REAPER's own, saved from version 7.86, so that Cut, Copy and Split show their keys. After a REAPER update they stay as they were in 7.86.
+- The Edit and Item menus in the menu bar are REAPER's own, saved from version 7.86, so that Cut, Copy and Split show their keys. After a REAPER update they stay as they were in 7.86. An [older REAPER](#older-versions-of-reaper) gets them without the commands it does not have.
 
 ## Control bar
 
@@ -64,6 +79,7 @@ Keep the folder `~/.config/REAPER/ReaPertino-Backups` until you have uninstalled
 - **Tuner:** puts ReaTune on the input of the selected audio track and record enables it. Click again and the track is as before.
 - **Snap:** the blue button switches it, the field beside it sets the value. A value of REAPER that is not in the menu shows as "Own Value".
 - The numbers of the display use the font Noto Mono (`fonts-noto-mono`), on macOS Menlo and on Windows Lucida Console.
+- All other texts use the font Inter, which REAPER brings along from 7.70 on. Older versions on Linux take a font of the system and write the names of the tracks a little smaller. To have Inter there too, copy the two `Inter` files from the folder `fonts` of this project to `~/.local/share/fonts` and start REAPER again.
 
 ## Inspector
 
@@ -329,7 +345,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 | `trackicons/` | draws the track icons. `python3 trackicons/build.py`, then build the theme |
 | `setup/` | `window.py` is the setup window (`python3 setup/window.py`, needs Tk), `reapertino_setup.lua` opens it from REAPER. `python3 ci/setup_app.py v1.0.1` makes a program of it for the system it runs on, `ci/reapack.py` writes the list for ReaPack |
 | `ci/`, `.github/` | the tests at GitHub, after each push: all of `tests/` on Linux, a short one on macOS and Windows. They fetch REAPER and SWS from their makers |
-| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 268 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
+| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 270 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
 | `docs/development/` | background, and the plan for the tests |
 | `site/` | the [website](https://mtunix.github.io/reapertino/); `lab/pictures.py` takes its pictures in a real REAPER, `site/make.py` makes them ready |
 

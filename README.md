@@ -51,7 +51,7 @@ There are two versions: **Dark 13** with the colours and keys of Logic 13 (all p
 
 ## Install
 
-You need [REAPER](https://www.reaper.fm/download.php) 7, started at least once. There are two ways, both end in the same window. Your old settings are saved first.
+You need [REAPER](https://www.reaper.fm/download.php) 7, started at least once. Best is version 7.78 or newer. Everything important also works with 7.61 or newer, and most things with older versions of REAPER 7: [what is different there](MANUAL.md#older-versions-of-reaper). There are two ways, both end in the same window. Your old settings are saved first.
 
 ![The setup window: choose a look, press Install](docs/setup.png)
 

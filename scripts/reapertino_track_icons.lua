@@ -13,6 +13,7 @@
 -- right after the user has picked it, it is turned into our text, with an undo step. That is the only time when the helper changes a project; a project that
 -- comes with such a picture is left as it is. Other pictures stay with REAPER.
 local r = reaper
+dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
 local N = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_track_names.lua")
 local M = {names = N}
 local TRACKS, PER, BITS, FIRST, FROZEN = 264, 3, 8, 64, 128            -- as in theme/parts/symbols.py: three tracks of eight bits in one parameter; FIRST: this bit marks the first track in a stack, FROZEN: lights the freeze button

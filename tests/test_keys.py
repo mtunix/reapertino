@@ -6,6 +6,7 @@
 Every action is replaced by a probe script, so nothing is changed and no dialog opens. First the untouched key map is loaded once and
 compared with REAPER's own list of shortcuts: each key must belong to exactly the command of the map."""
 from common import *
+sys.path.insert(0,ROOT);import install as I
 T0=time.time()
 PROBE=b'''local _,f,s,c,m,res,v,ctx=reaper.get_action_context()
 local g=io.open(os.getenv("RP_OUT").."/hits.txt","a"); g:write(s," ",tostring(ctx),"\\n"); g:close()'''
@@ -27,11 +28,12 @@ def shortcuts(rep,variant,km):
     with lab(files=files(variant),sws=True) as r:
         t=r.lua('''local o={} for _,s in ipairs{0,32060,32061} do local i=0 while true do local id,n=reaper.kbd_enumerateActions(s,i) if not id or id==0 then break end
           for k=0,reaper.CountActionShortcuts(s,id)-1 do local _,d=reaper.GetActionShortcutDesc(s,id,k); local nm=reaper.ReverseNamedCommandLookup(id); o[#o+1]=s.."\\t"..(nm and "_"..nm or id).."\\t"..d end i=i+1 end end return table.concat(o,"\\n")''',timeout=40)
-    real={}
+    real={};v=reaper_version() or (99,0)
     for l in t.split('\n'):
         s,c,d=l.split('\t');real.setdefault((int(s),d),[]).append(c)
     for s in km:
         for ch,(cmd,_) in km[s].items():
+            if s==B.MAIN and cmd.isdigit(): cmd=I.older(cmd,v) or '0'          # an older REAPER gets another command or none, see NEW in install.py
             have=real.get((s,B.code(ch)[2]),[]);want=[] if cmd=='0' else [cmd]
             rep.check(f'{s} {ch}',have==want,f'REAPER has {have}, map wants {want}')
 def press(rep,variant,km,which):

@@ -3,6 +3,7 @@
 -- too, see Preferences > Undo); moving the playhead or the locators, zooming and opening windows make none. The small script files call L.begin
 -- first, see there.
 local r = reaper
+dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
 reapertino_started = r.time_precise()          -- global: a panel needs to know when its key was pressed, and its files can take long to load
 local L = {}
 local EXT = "ReaPertino"
@@ -31,14 +32,15 @@ local function edit(name, fn)          -- one undo step, also when fn fails
   if not ok then error(res, 0) end
 end
 local function view(fn)                 -- windows, zoom, track heights: no undo step
+  if reapertino_compat.view then return reapertino_compat.view(fn) end
   r.Undo_BeginBlock2(0); r.PreventUIRefresh(1)
   local ok, res = xpcall(fn, debug.traceback)
   r.PreventUIRefresh(-1); r.Undo_EndBlock2(0, "", 8)        -- no name and flag 8: REAPER adds no "ReaScript: Run" either
   if not ok then error(res, 0) end
 end
-local function quiet() r.Undo_BeginBlock2(0); r.Undo_EndBlock2(0, "", 0) end          -- no step "ReaScript: Run" for a command that changes nothing in the project
-local function tell(s)               -- a hint instead of a change. The empty block: else REAPER adds a step "ReaScript: Run"
-  r.Undo_BeginBlock2(0); r.Undo_EndBlock2(0, "", 0); local x, y = r.GetMousePosition(); r.TrackCtl_SetToolTip(s, x + 12, y + 12, true); r.SetExtState("ReaPertinoLive", "Tip", tostring(r.time_precise()), false) end      -- the helper takes it away again
+local function quiet() if reapertino_compat.view then return reapertino_compat.view(function() end) end r.Undo_BeginBlock2(0); r.Undo_EndBlock2(0, "", 0) end          -- no step "ReaScript: Run" for a command that changes nothing in the project
+local function tell(s)               -- a hint instead of a change
+  quiet(); local x, y = r.GetMousePosition(); r.TrackCtl_SetToolTip(s, x + 12, y + 12, true); r.SetExtState("ReaPertinoLive", "Tip", tostring(r.time_precise()), false) end      -- the helper takes it away again
 local function arrange_focus() r.SetCursorContext(1, nil) end     -- cut, copy and delete follow the last click; this points them at the regions
 local function items()                  -- the selected regions; by track, because GetSelectedMediaItem gets slow with thousands
   local o, n = {}, r.CountSelectedMediaItems(0); if n == 0 then return o end
@@ -1364,6 +1366,8 @@ function L.name(what)
     return any
   end)
 end
+-- key Colors in REAPER before 7.81, which has no command for both: install.py puts it there. The window is REAPER's own
+function L.color() main((r.GetCursorContext2(true) == 0 or r.CountSelectedMediaItems(0) == 0) and 40357 or 40704) end
 function L.color_tracks()
   edit("Color tracks by region color", function()
     if r.CountSelectedMediaItems(0) == 0 then return false end

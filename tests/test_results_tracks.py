@@ -59,7 +59,8 @@ local function bpm(t,v,a,b) r.SetTempoTimeSigMarker(0,-1,t,-1,-1,v,a or 0,b or 0
 local function odd() bpm(0,120,4,4) bpm(8,100,3,4) r.SNM_SetIntConfigVar("projmeasoffs",-3) r.UpdateTimeline() setloc(8,15.2) end
 local function cur_to(t) r.SetEditCurPos2(0,t,false,false) end
 -- the mouse was at this time on this track when the right-click menu opened
-local function at_mouse(t,tr) local x=0 while x<1919 and r.GetSet_ArrangeView2(0,false,x,x+1,0,0)<t do x=x+1 end r.SetExtState("ReaPertinoLive","Mouse",x.." "..(tr and math.floor(tv(tr,"I_TCPSCREENY")+20) or 160),false) end
+local function screen_y(i) local y=tv(i,"I_TCPSCREENY") if y>0 then return y end local _,_,top=r.BR_Win32_GetWindowRect(r.BR_Win32_FindWindowEx(r.BR_Win32_HwndToString(r.GetMainHwnd()),"0","REAPERTrackListWindow","",true,false)) return top+tv(i,"I_TCPY") end          -- unknown before 7.54
+local function at_mouse(t,tr) local x=0 while x<1919 and r.GetSet_ArrangeView2(0,false,x,x+1,0,0)<t do x=x+1 end r.SetExtState("ReaPertinoLive","Mouse",x.." "..(tr and math.floor(screen_y(tr)+20) or 160),false) end
 '''
 CASES={}
 CASES['cut']=[
@@ -103,7 +104,7 @@ CASES['move']=[
 ('Transpose an octave down','one','','TRANSPOSE_OCTAVE_DOWN','eq(pitch(3,2),-12)','Transpose regions','3'),
 ('Transpose leaves locked regions','locked','','TRANSPOSE_UP','eq(pitch(3,1).." "..pitch(3,2).." "..pitch(12,1),"0.0 1.0 0.0")','Transpose regions','3'),
 ('Transpose: only locked regions','locked','sel(I(3,1),I(12,1))','TRANSPOSE_UP','','',''),
-('Transpose: only the take that is heard','takes','r.SetActiveTake(r.GetTake(I(12,1),1))','TRANSPOSE_UP','for i=0,2 do eq(r.GetMediaItemTakeInfo_Value(r.GetTake(I(12,1),i),"D_PITCH"),i==1 and 1 or 0) end','Transpose regions','12'),
+('Transpose: only the take that is heard','takes','r.SetActiveTake(r.GetTake(I(12,1),1)) r.MarkTrackItemsDirty(T(12),I(12,1)) r.Undo_OnStateChange("take")','TRANSPOSE_UP','for i=0,2 do eq(r.GetMediaItemTakeInfo_Value(r.GetTake(I(12,1),i),"D_PITCH"),i==1 and 1 or 0) end','Transpose regions','12'),
 ('Transpose: a grouped region goes along','grouped','','TRANSPOSE_UP','eq(pitch(3,1).." "..pitch(5,1),"1.0 1.0")','Transpose regions','3 5'),
 ('Transpose with a marquee, not by key: the selected region, the marquee stays','marquee','@ rz({3,7,10})','TRANSPOSE_UP','eq(pitch(9,1),1) eq(rs(),"3:7+10")','Transpose regions','9'),
 ('Transpose with nothing selected','nothing','','TRANSPOSE_UP','','',''),
@@ -384,6 +385,7 @@ CASES['views']=[
 def load(rep,part,words,verbose):
     with project_lab(only={c[1] for c in CASES[part]}) as p:
         for c in CASES[part]:
+            if VERSION<7021 and c[0].startswith('Previous plug-in setting'): continue          # REAPER's own there: it does not know which setting of ReaEQ is on, the next one is always the second
             if all(w in c[0] for w in words): case(rep,p,c,verbose)
         w=[x for x in p.r.windows().split('), (') if 'MIDI take' in x or 'rror' in x or 'control' in x];p.lua('if r.MIDIEditor_GetActive() then r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),2) end')
         rep.check('no error window',not [x for x in w if 'MIDI take' not in x],w)

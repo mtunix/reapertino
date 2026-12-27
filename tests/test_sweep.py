@@ -87,7 +87,7 @@ KEYS_OF=PARTS+('more','toggles','ext','editor','focus','at')
 SAME=[q for q in KEYS_OF if q not in('at','focus')]+['cycle']          # the play position goes on by itself
 # windows that belong to a command. Escape closes them, so the command is cancelled
 MENU=('icons_choose','lcd_key','tool_menu')
-WINDOWS={'marker_goto':'Go to marker','rename_regions':'Rename','marker_rename':'Edit Marker','marker_rename_here':'Edit Marker','marker_list':'Region/Marker Manager','project_bay':'Project Bay','tuner':'Tuner',
+WINDOWS={'color':'olor','marker_goto':'Go to marker','rename_regions':'Rename','marker_rename':'Edit Marker','marker_rename_here':'Edit Marker','marker_list':'Region/Marker Manager','project_bay':'Project Bay','tuner':'Tuner',
  'freeze_on':'Rendering to file|Building Peaks','freeze_off':'Building Peaks','new_tracks':'New Tracks',
  'join':'Consolidating','flatten_merge':'Consolidating','export_tracks':'Render to File','export_all_tracks':'Render to File','piano_roll':'MIDI take|Edit MIDI','piano_roll_open':'MIDI take|Edit MIDI','score':'MIDI take|Edit MIDI','score_open':'MIDI take|Edit MIDI','event_list_open':'MIDI take|Edit MIDI',
  **{f'screenset_{i}':'Save Windows Screenset' for i in range(1,10)}}
@@ -414,6 +414,7 @@ RIGHT=[
  (' '.join(n for n in SELECT.split() if not re.search('following|color|equal|similar|subposition',n))+' nudge_left nudge_right nudge_longer nudge_shorter','marquee','marquee','','the arrow keys and the commands for the selection move the marquee, or a new selection replaces it (KEYS.md)'),
  ('delete cut split_locators','marquee','marquee','','the marquee is used up'),
  ('paste_replace','others','nothing','','without a selected track the paste goes to the track touched last'),
+ *([('hide_tracks','marquee','marquee','','before 7.73 REAPER takes the marquee off a track that is hidden')] if VERSION<7073 else []),
  ('trim_end_prev','undo','','^Redo .*FADEIN','a region shorter than its fades: REAPER shortens them when it reads the region again, it sounds the same'),
  ('remove_overlaps','undo','looped','^Redo .*FADEOUT 1 0 -1','"no automatic fade" (-1) comes back as one of length 0, it sounds the same'),
  ('autopunch replace','options','','Record: |New recording','this is what it is for'),

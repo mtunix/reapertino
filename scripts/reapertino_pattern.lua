@@ -13,6 +13,7 @@
 -- Chance and the random orders are not random at all: each roll is a number made of the pattern's seed, the row, the step and the pass. So a pattern always gives
 -- the same notes, also after undo or opening the project again, but each repetition gives others. E.roll() takes another seed.
 local r = reaper
+dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
 local E = {}
 local KEY = "P_EXT:reapertino_pattern"
 local floor, max, min = math.floor, math.max, math.min

@@ -72,7 +72,9 @@ def tempo_map(R):
     """Lua that gives the project a random tempo map"""
     o='for i=r.CountTempoTimeSigMarkers(0)-1,0,-1 do r.DeleteTempoTimeSigMarker(0,i) end ';q=0
     for i in range(R.choice([0,0,1,2,4])):
-        o+=f'r.SetTempoTimeSigMarker(0,-1,{q},-1,-1,{R.choice([60,87.5,120,133.33,174,240])},{R.choice(["0,0","4,4","3,4","7,8"])},{R.choice(["true","false"])}) ';q+=R.choice([1.5,3,4.25,8])
+        sign,step=R.choice(["0,0","4,4","3,4","7,8"]),R.choice([1.5,3,4.25,8])
+        if VERSION<7061 and i: sign="0,0"          # REAPER's own up to somewhere between 7.42 and 7.61: ticks behind a signature in the middle of a bar count that bar as a whole one
+        o+=f'r.SetTempoTimeSigMarker(0,-1,{q},-1,-1,{R.choice([60,87.5,120,133.33,174,240])},{sign},{R.choice(["true","false"])}) ';q+=step
     return o
 def regions(T):
     n=int(os.environ.get('COUNT','260'));R=random.Random(int(os.environ.get('SEED','11')));bad=[];seen={k:0 for k in('written','split','longer','shorter','cut','moved','stretched')};notes=0
@@ -203,7 +205,7 @@ def life(T):
         T.check('a stretched region is noticed; written again its notes are on the grid',t[0]=='stretch' and t[1]=='ok' and [n[0] for n in g.notes if n[3]==36][:3]==[0,768,1536],t[:2]+g.notes[:4])
         # tempo changes afterwards: MIDI follows the beats
         t=L('clear() '+make(0,16)+'r.SetTempoTimeSigMarker(0,-1,r.TimeMap2_QNToTime(0,3),-1,-1,87,3,4,false) return E.check(K(1),E.read(K(1)))');T.check('a tempo change under the region: still its pattern',t=='ok',t)
-        L('r.DeleteTempoTimeSigMarker(0,0)')
+        L('r.DeleteTempoTimeSigMarker(0,0)'+(' r.DeleteTempoTimeSigMarker(0,1)' if VERSION<7061 else ''))          # the shortened bar goes too, see tempo_map
         # the region parameters of the inspector work on top of the pattern
         Q=f'local Q=dofile([[{ROOT}/scripts/reapertino_region_quantize.lua]]) '
         t=L('clear() '+Q+make()+'local tk=r.GetActiveTake(it) local v={} for k,x in pairs(Q.get(tk)) do v[k]=x end v.velocity=20 Q.set(tk,v) local s=E.check(tk,E.read(tk)) local P=E.read(tk) E.put(P.rows[1],2,"on",true) E.put(P.rows[1],2,"vel",60) E.write(tk,P) return s.." "..E.check(tk,E.read(tk)).." "..Q.get(tk).velocity.." "..dump(it)').split(' ',3);g=Region(t[3])
@@ -234,6 +236,7 @@ def convert(T):
         t=L('clear() local it=r.CreateNewMIDIItemInProj(T(1),0,r.TimeMap2_QNToTime(0,4),false) local tk=r.GetActiveTake(it) for i,x in ipairs{{3,50,60},{251,470,62},{490,700,64},{965,1190,60}} do r.MIDI_InsertNote(tk,false,false,x[1],x[2],0,x[3],90) end r.MIDI_Sort(tk) local a=dump(it) local n,_,s=E.events(tk) local P,t=E.fit(n,s.t,960) return t.exact.." "..t.moved.." "..t.lost.." "..t.extra.." "..("%.0f"):format(t.far).." "..P.len.." "..P.rate.." "..tostring(a==dump(it))').split()
         T.check('played notes: none lost, moved by a few ticks at most, and looking changes nothing',t[2:4]==['0','0'] and int(t[4])<=3 and t[5:]==['16','240','true'],t)
 X0,Y0=235,687                                    # the panel in the docker at 1920x1080, with the inspector of the track open
+PREVIEW=1475+STRIP                               # its place counts from the right edge, which hangs over the screen in an older REAPER (common.py)
 class Panel:
     """the panel in a really installed copy, with mouse and keys"""
     def __init__(s,T,r):
@@ -312,8 +315,8 @@ def sound(T):
         p=Panel(T,r);k=p.k;p.region(fill(r1='1x,5x,9x,13x',r2='5x,13x'));k.press('cmd+3');T.until('open',lambda:p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))')=='1',timeout=15);time.sleep(1.2)
         p.L('r.InsertTrackAtIndex(1,true) for i=1,2 do r.TrackFX_AddByName(T(i),"ReaSynth",false,-1) end r.Undo_OnStateChangeEx2(0,"base",-1,-1)');peak=lambda i=1:float(p.L(f'return r.Track_GetPeakInfo(T({i}),0)'));B=lambda x,y=22:k.click(X0+x,Y0+y);time.sleep(.4)
         u0=p.undo();T.check('silent at first',peak()<1e-6,peak());k.move(X0+31,Y0+73+19);time.sleep(.2);k.button(1,1);time.sleep(.05);k.button(1,0);T.until('a click on a row plays its note on this track',lambda:peak()>.001,timeout=3);T.check('and only on this track',peak(2)<1e-6);T.until('the note ends by itself',lambda:peak()<1e-6,peak,4);T.check('hearing is no change',p.undo()==u0,p.undo())
-        B(1475);T.until('the preview plays the pattern while the project stands still',lambda:peak()>.001 and p.L('return r.GetPlayState()')=='0',timeout=3);p.click(1,3);T.until('a change while it plays',lambda:3 in p.on(1),p.text);T.check('goes on',peak()>1e-6 or wait(lambda:peak()>.001,3));B(1475);T.until('and stops at once, nothing hangs',lambda:peak()<1e-6,peak,3)
-        B(1475);wait(lambda:peak()>.001,3);k.press('cmd+3');T.until('closing the panel ends it too',lambda:peak()<1e-6 and p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))')!='1',peak,5);T.check('no files are left behind',not [f for f in os.listdir(r.dir+'/Data/ReaPertino') if f.startswith('steps')]);k.press('cmd+3');time.sleep(1.5)
+        B(PREVIEW);T.until('the preview plays the pattern while the project stands still',lambda:peak()>.001 and p.L('return r.GetPlayState()')=='0',timeout=3);p.click(1,3);T.until('a change while it plays',lambda:3 in p.on(1),p.text);T.check('goes on',peak()>1e-6 or wait(lambda:peak()>.001,3));B(PREVIEW);T.until('and stops at once, nothing hangs',lambda:peak()<1e-6,peak,3)
+        B(PREVIEW);wait(lambda:peak()>.001,3);k.press('cmd+3');T.until('closing the panel ends it too',lambda:peak()<1e-6 and p.L('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))')!='1',peak,5);T.check('no files are left behind',not [f for f in os.listdir(r.dir+'/Data/ReaPertino') if f.startswith('steps')]);k.press('cmd+3');time.sleep(1.5)
         # the keyboard: learn, step input, live
         midi=lambda n,v=90,hold=.12:(p.L(f'r.StuffMIDIMessage(0,0x90,{n},{v})'),time.sleep(hold),p.L(f'r.StuffMIDIMessage(0,0x80,{n},0)'),time.sleep(.15))
         p.region(fill());B(290);time.sleep(.3);[midi(n,v) for n,v in((38,50),(42,70),(38,90))];T.until('step input: note after note into the next step',lambda:p.on(2)==[1,3] and p.on(4)==[2] and p.rows()[1][1][3]=='xv90',p.text);B(290);time.sleep(.2)
@@ -345,7 +348,7 @@ def edges(T):
         p=Panel(T,r);k=p.k;ON='return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))'
         errors=lambda:errors_of(r)
         p.region(fill(r1='1x,5x'));k.press('cmd+3');T.until('open',lambda:p.L(ON)=='1',timeout=15);time.sleep(1.2)
-        r.lua(f'reaper.Main_SaveProjectEx(0,"{r.dir}/a.rpp",8)');time.sleep(.5);T.check('a saved project stays clean while the panel shows it',p.L('return r.IsProjectDirty(0)')=='0')
+        r.lua(f'reaper.Main_SaveProjectEx(0,"{r.dir}/a.rpp",8)'+(f' reaper.Main_openProject("noprompt:{r.dir}/a.rpp")' if VERSION<7034 else ''));time.sleep(.5 if VERSION>=7034 else 2);T.check('a saved project stays clean while the panel shows it',p.L('return r.IsProjectDirty(0)')=='0')
         t=p.text();r.lua(f'reaper.Main_openProject([[noprompt:{r.dir}/a.rpp]])');time.sleep(1);T.check('saved and opened again: the same pattern',p.text()==t and p.state()=='ok' and p.L('return r.IsProjectDirty(0)')=='0',p.text()+p.state());p.click(1,3);T.until('... and the panel edits it',lambda:p.on(1)==[1,3,5] and p.undo()=='ReaPertino: Add steps',p.text);p.region(fill(r1='1x,5x'))
         # a stroke that is given up, a panel that is closed in the middle
         t=p.text();u=p.undo();a,b=p.cell(3,2),p.cell(3,9);k.move(*a);time.sleep(.2);k.button(1,1);k.move(*b);time.sleep(.2);k.press('escape',seen=False);time.sleep(.2);k.button(1,0);time.sleep(.4);T.check('Escape gives a stroke up',p.text()==t and p.undo()==u,p.text())

@@ -9,6 +9,7 @@
 -- a text is typed.
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+dofile(HERE .. "reapertino_compat.lua")
 local U = {look = dofile(HERE .. "panels/look.lua"), k = 1, w = 0, h = 0}
 U.c = U.look.colour
 local C = U.c

@@ -12,6 +12,7 @@
 -- by bar and beat: with a time in seconds REAPER counts with the old tempo, and what follows ends up somewhere else.
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+dofile(HERE .. "reapertino_compat.lua")
 local E = {}
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local function round(v) return floor(v + .5) end

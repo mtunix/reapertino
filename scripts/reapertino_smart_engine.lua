@@ -11,6 +11,7 @@
 -- original once, by the order of the plug-ins.
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+dofile(HERE .. "reapertino_compat.lua")
 local P = dofile(HERE .. "reapertino_plugins.lua")
 local SETS = dofile(HERE .. "reapertino_smart_sets.lua")
 local LATE = dofile(HERE .. "reapertino_smart_late.lua")
@@ -133,11 +134,7 @@ local function round(num)                        -- "6000.0009766" -> "6000", "0
   if tonumber(s) == 0 then s = "0" elseif num:sub(1, 1) == "+" then s = "+" .. s end return s
 end
 function E.tidy(s) return (s:gsub("[%c]", " "):gsub("^%s+", ""):gsub("%s+$", ""):gsub("[+-]?%d+%.%d+", round)) end
--- REAPER before 7.74 forgets here that the middle of a control may not be the middle of its values: ReaEQ said 6 dB instead of 0
-local major, minor = r.GetAppVersion():match("^(%d+)%.(%d+)"); local FORGETS = (tonumber(major) or 7) * 1000 + (tonumber(minor) or 99) < 7074
 local function written(t, fx, p, v)              -- what the plug-in writes for this value, as it is
-  if FORGETS then local _, lo, hi, mid = r.TrackFX_GetParamEx(t, fx, p)
-    if hi > lo and mid > lo and mid < hi then v = ((v <= .5 and lo + (mid - lo) * 2 * v or mid + (hi - mid) * (2 * v - 1)) - lo) / (hi - lo) end end
   local ok, s = r.TrackFX_FormatParamValueNormalized(t, fx, p, v, ""); return ok and s ~= "" and s or nil
 end
 function E.text(t, fx, p, v)                     -- of the value it has now when v is left out

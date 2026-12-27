@@ -5,6 +5,7 @@
 -- It also starts reapertino_track_icons.lua, which finds the symbols for the tracks, and opens the panels that were open when REAPER was closed.
 -- Runs in the background: start it once per REAPER session. Starting it again replaces the running copy.
 local r = reaper
+pcall(dofile, debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
 local SECTION, KEY = "ReaPertinoLive", "ControlBarState"
 -- started by hand from the action list while it runs: REAPER ends the old copy without asking. Not when __startup.lua runs this file,
 -- because the setting would then hold for the user's whole start script.
