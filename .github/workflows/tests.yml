@@ -27,7 +27,7 @@ jobs:
         with: {name: dist, path: dist, retention-days: 7}
 
   linux:
-    name: Linux ${{ matrix.shard }}/16
+    name: ${{ matrix.old && format('Linux, REAPER {0}', matrix.old) || format('Linux {0}/16', matrix.shard) }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -35,6 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        include: [{old: "7.73"}, {old: "7.61"}, {old: "7.42"}, {old: "7.18"}]          # people do not update at once: what differs there, see scripts/reapertino_compat.lua
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -42,17 +43,17 @@ jobs:
       - uses: actions/download-artifact@v8
         with: {name: dist, path: dist}
       - uses: actions/cache@v6
-        with: {path: ci/files/cache, key: "reaper-linux-${{ hashFiles('ci/get_reaper.py') }}"}
+        with: {path: ci/files/cache, key: "reaper-linux${{ matrix.old }}-${{ hashFiles('ci/get_reaper.py') }}"}
       - name: Programs for the tests
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends xvfb imagemagick x11-utils i3-wm fonts-noto-mono fonts-liberation libgtk-3-0t64 libasound2t64 libxtst6 libxi6 libcurl4t64 python3-tk
           command -v magick || sudo ln -s "$(command -v convert)" /usr/local/bin/magick
           pip install pillow==12.1.1
-          python ci/get_reaper.py ci/files
+          python ci/get_reaper.py ci/files ${{ matrix.old }}
           mkdir -p ~/.config/REAPER/UserPlugins && cp ci/files/reaper_sws* ci/files/reaper_reapack* ~/.config/REAPER/UserPlugins/
       - name: Tests
-        run: python -u ci/report.py python -u tests/run_all.py -j 2 --shard ${{ matrix.shard }}/16
+        run: python -u ci/report.py python -u tests/run_all.py -j 2 ${{ matrix.old && '--old' || format('--shard {0}/16', matrix.shard) }}
         env:
           REAPER_DIR: ${{ github.workspace }}/ci/files/reaper
           REAPERTINO_SLOWER: "40"          # rented machines answer less evenly, tests/test_sweep.py
