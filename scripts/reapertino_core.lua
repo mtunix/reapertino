@@ -1365,6 +1365,8 @@ function L.name(what)
     return any
   end)
 end
+-- key Colors in REAPER before 7.81, which has no command for both: install.py puts it there. The window is REAPER's own
+function L.color() main((r.GetCursorContext2(true) == 0 or r.CountSelectedMediaItems(0) == 0) and 40357 or 40704) end
 function L.color_tracks()
   edit("Color tracks by region color", function()
     if r.CountSelectedMediaItems(0) == 0 then return false end

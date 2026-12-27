@@ -46,6 +46,7 @@ track_zoom_focus	track_zoom("focus")	Toggle zoom of the focused track
 track_zoom_toggle	track_zoom("selected")	Toggle individual track zoom
 track_zoom_reset	track_zoom("reset")	Reset individual track zoom
 track_zoom_reset_all	track_zoom("reset_all")	Individual track zoom reset for all tracks
+color	color()	Color of the tracks or regions (REAPER before 7.81)
 color_tracks	color_tracks()	Color tracks by region color
 name_tracks	name("tracks")	Name tracks by region name
 icons_by_name	icons("switch")	Track icons by name (on/off)

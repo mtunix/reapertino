@@ -17,9 +17,10 @@ KEYLESS_CLICK={'Marker List...','Create Marker','Rename Marker...','Delete Marke
  'Bars','Bars and Beats','Minutes and Seconds','SMPTE Time','Samples','Set Value...','Create Point','Linear','Hold','S-Curve','Fast Start','Fast End','Bezier','Delete Point','Copy Selected Points','Cut Selected Points','Delete Selected Points','Select All Points','Select Points Inside Locators','Bypass Automation','Own Lane','Hide Lane','Humanize...'}
 OUT=os.environ.get('REAPERTINO_MENU_OUT')
 def built(rel): return OUT+rel[4:] if OUT and rel.startswith('dist/') else ROOT+'/'+rel        # a private build of menus/build.py
-def sections(rel):
+def sections(rel,v=(99,0)):
+    """v: as install.py writes them for this version of REAPER"""
     o={}
-    for n,l in I.Menus.split(open(built(rel),'rb').read()):
+    for n,l in I.Menus.split(I.older_menus(open(built(rel),'rb').read(),v)):
         if n: d=dict(x.rstrip('\n').split('=',1) for x in l if '=' in x);o[n]=[[*d[f'item_{i}'].split(' ',1),''][:2]+[d.get(f'icon_{i}')] for i in range(sum(k.startswith('item_') for k in d))]
     return o
 BAR=['Main edit','Main item'];NATIVE='menus/reaper-7.86-menus.ini'       # the two menus of the menu bar, and REAPER's own content of them
@@ -93,6 +94,17 @@ def test_files():
     T('without our keys every script in a menu is there itself, has a command of REAPER instead, or is left out',all(x[0][14:].lower() in FREE or x[2]!=x[0] for n,b in M2.MENUS.items() for x in M2.entries(b[1],b[0],M2.actions(),M2.scripts(),both=True) if x and x[0][0]=='_'))
     e=[t for a,t,_ in menu['Floating toolbar 2'] if a!='-1'];T('the Edit menu starts as in Logic',e[:10]==['Undo','Redo','Undo History...','Cut','Copy','Paste','Delete','Select All','Deselect All','Invert Selection'],e)
     b=[a for a,t,_ in menu['Floating toolbar 1'] if t.startswith('Split')];T('the button Split does the same as its key',b==[km[v][B.MAIN]['cmd+t'][0] for v in ('classic',)] and '40012' in [a for a,*_ in plain['Floating toolbar 1']],b)
+    # older versions of REAPER: install.py leaves out what they do not know
+    raw=[open(built(x),'rb').read() for x in I.MENUS.values()];maps=[open(f'{ROOT}/dist/KeyMaps/{n}.ReaperKeyMap','rb').read() for n in I.VARIANTS.values()];T('for the present REAPER nothing changes',all(I.older_menus(b,(99,0))==b for b in raw) and all(I.older_keys(b,(99,0))==b for b in maps))
+    where=lambda n:'e' if n=='Envelope context' else 'm' if 'MIDI' in n else '';used={x for b in raw for n,l in I.Menus.split(b) if n for y in l for c in re.findall(r'^item_\d+=(4\d{4}) ',y) for x in(where(n)+c,*[c]*('MIDI' not in n))}|{c.decode() for b in maps for c in re.findall(rb'(?m)^KEY \d+ \d+ (4\d{4}) 0\b',b)}|{o for _,o in I.NEW.values()}
+    T('the table NEW of install.py has only commands that we use',set(I.NEW)<=used,set(I.NEW)-used);T('... with an older one that exists, or a script of ours',all(not o or (B.MAIN,o) in acts or o[1:] in own['classic'] for _,o in I.NEW.values()))
+    for v in sorted({(7,x[0][1]-1) for x in I.NEW.values()}):
+        gone={c for c,x in I.NEW.items() if x[0]>v}
+        for f in I.MENUS.values():
+            for n,l in sections(f,v).items():
+                c=[x[0] for x in l];bad=[x for x in l if where(n)+x[0] in gone or where(n)!='m' and x[0] in gone];T(f'REAPER 7.{v[1]}: {f}: {n}: nothing that it does not know, no empty submenu, no two lines in a row',not bad and c.count('-2')==c.count('-3') and not any(a in('-1','-2') and b in('-1','-3') for a,b in zip(c,c[1:])) and c[:1]!=['-1'] and c[-1:]!=['-1'],bad)
+        for b in maps:
+            k=I.older_keys(b,v);T(f'REAPER 7.{v[1]}: as many keys as before, none runs something that is not there',k.count(b'\nKEY ')==b.count(b'\nKEY ') and not {x.decode() for x in re.findall(rb'(?m)^KEY \d+ \d+ (\d+) 0\b',k)}&gone)
     # icons: the same names and sizes for both looks, nothing missing, nothing too much
     from PIL import Image
     used={x[2] for l in menu.values() for x in l if x[2]};T('both files use the same icons',used=={x[2] for l in plain.values() for x in l if x[2]})
@@ -105,26 +117,40 @@ def test_files():
     return rep.end()
 def export(r,row):
     """what REAPER has in its menu bar, through "Customize menus/toolbars > Import/Export > Export current menu". row: place in the list of menus"""
-    name=f'm{row}'.replace('-','e');f=f'{r.dir}/MenuSets/{name}.ReaperMenu';r.lua('reaper.defer(function() reaper.Main_OnCommand(1528,0) end)');wait(lambda:'Customize menus' in r.windows());time.sleep(.5)
+    name=f'm{row}'.replace('-','e');f=f'{r.dir}/MenuSets/{name}.ReaperMenu';os.path.exists(f) and os.remove(f);r.lua('reaper.defer(function() reaper.Main_OnCommand(1528,0) end)');wait(lambda:'Customize menus' in r.windows());time.sleep(.5)
     r.xkey('click:150,22','sleep:0.8',*(['Home',*['Down']*row] if row>=0 else ['End',*['Up']*(-row-1)]),'Return','sleep:0.8','click:690,22','sleep:0.8','click:800,95');wait(lambda:'Save single menu' in r.windows());time.sleep(.5)
     r.xkey('click:300,324','sleep:0.3','ctrl+a',*name,'sleep:0.3','click:516,383');wait(lambda:os.path.exists(f));time.sleep(.5);r.xkey('click:618,537');wait(lambda:'Customize menus' not in r.windows())
     return open(f).read() if os.path.exists(f) else ''
 def export_named(r,row,name):
     """the menu of this name: on other computers the list has a few entries more or less"""
-    for i in(0,5,1,-1,2,-2,3,-3,4,-4,-5):          # without the Media Explorer's five at the end
+    for i in(0,5,1,-1,2,-2,3,-3,4,-4,-5)*2:          # without the Media Explorer's five at the end. Twice: on a busy machine a click comes too early
         if (row<0)!=(row+i<0): continue
         t=export(r,row+i)
         if t.lstrip().startswith(f'[{name}]'): return t
     return ''
+def older_ones(T,r,v,names):
+    """an older REAPER, whose own menus are other ones: ours keep of the present menus exactly what it knows, in its menus or in its list of actions"""
+    acts={tuple(x.split()) for x in r.lua('local o={} for _,s in ipairs{0,32060} do local i=0 while true do local id=reaper.kbd_enumerateActions(s,i) if not id or id==0 then break end o[#o+1]=s.." "..id i=i+1 end end return table.concat(o,"\\n")').split('\n')}
+    for rel,l in names.items():
+        now,fit=sections(rel),sections(rel,v);theirs={n:{x.split('=',1)[1].split(' ')[0] for x in export_named(r,i,n).split('\n') if x.startswith('item_')} for n,i in l.items()};every=set().union(*theirs.values())
+        for n in l:
+            s=str(sec_of(n));a,b={x[0] for x in now[n]},{x[0] for x in fit[n]};knows=lambda c:c in theirs[n] or (s,c) in acts;T(f'"{n}" was read from this REAPER',len(theirs[n])>8)
+            T(f'"{n}": this REAPER knows every entry',all(map(knows,b)),[x[:2] for x in fit[n] if not knows(x[0])]);T(f'"{n}": what is left out it does not know',not any(map(knows,a-b-{'-1','-2','-3','42323'})),{x for x in a-b if knows(x)})          # 42323 had another meaning before 7.36
+            T(f'"{n}": what only the older menu had stays in the list of actions',all((s,c) in acts for c in theirs[n]-b if c.isdigit()),{c for c in theirs[n]-b if (s,c) not in acts})
 def test_lab():
-    rep=Report('menus lab');T=rep.check;menu=sections(I.MENUS[True])
-    with lab(2) as r:
+    v=reaper_version() or (99,0);rep=Report('menus lab');T=rep.check;menu=sections(I.MENUS[True],v);present=v>=max(x[0] for x in I.NEW.values())
+    if not present:
+        for more,names in(({},{NATIVE:{'Main edit':1,'Main item':4}}),({'sws':True},{NATIVE_CLICK:CLICK})):
+            with lab(2,**more) as r: r.close_about();T('the version is known',r.lua('return reaper.GetAppVersion()').startswith('%d.%02d'%v),v);older_ones(T,r,v,names)
+    else:
+      with lab(2) as r:
         r.close_about();g=''.join(export(r,i).rstrip('\n')+'\n\n' for i in(1,4));T('the Edit and Item menus are still those of this REAPER',[x for x in g.split('\n') if x]==[x for x in open(ROOT+'/'+NATIVE).read().split('\n') if x],g[:600])
-    with lab(2,sws=True) as r:
+      with lab(2,sws=True) as r:
         r.close_about();own=open(ROOT+'/'+NATIVE_CLICK).read().split('\n\n\n')
         for (n,i),x in zip(CLICK.items(),own): q=export_named(r,i,n).strip('\n');T(f'the right-click menu "{n}" is still that of this REAPER',q==x.strip('\n'),[l for l in difflib.unified_diff(x.strip('\n').split('\n'),q.split('\n'),lineterm='',n=0)][:12])
+    version=v
     for off,(v,name) in enumerate(I.VARIANTS.items()):
-        with lab(off,files={**files(v),'reaper-menu.ini':built(I.MENUS[True]),'Data/toolbar_icons':built(I.ICONS[v])},sws=True,ini={'custommenu':13,'undomaxmem':256}) as r:
+        with lab(off,files={**files(v),'reaper-menu.ini':I.older_menus(open(built(I.MENUS[True]),'rb').read(),version),'Data/toolbar_icons':built(I.ICONS[v])},sws=True,ini={'custommenu':13,'undomaxmem':256}) as r:
             r.scene(mixer=False);code='local o={} local function f(s,n,c) local id=n:sub(1,1)=="_" and reaper.NamedCommandLookup(n) or tonumber(n) o[#o+1]=(id>0 and reaper.CountActionShortcuts(s,id) or -1) end '
             l=[(n,a,t) for n in MAIN_MENUS+MIDI_MENUS+BAR for a,t,_ in menu[n] if a!='-1' and (n not in BAR or a[0]=='_')]
             got=[int(x) for x in r.lua(code+' '.join(f'f({sec_of(n)},"{a}")' for n,a,_ in l)+' return table.concat(o," ")').split()]
@@ -132,9 +158,11 @@ def test_lab():
             # a menu entry does what the key does: open the menu, press the number
             keys=Keys(r.d);state=lambda:r.lua('return reaper.CountSelectedMediaItems(0).." "..reaper.CountMediaItems(0)')
             def choose(menu_action,*press): r.lua(f'reaper.defer(function() reaper.Main_OnCommand({menu_action},0) end)');T(f'{v}: the menu opens',wait(lambda:"'menu'" in r.windows()),r.windows());[keys.press(k) for k in press];wait(lambda:"'menu'" not in r.windows());time.sleep(.3)
-            keys.move(900,300);r.keys();n=int(state().split()[1]);choose(43402,'8');T(f'{v}: Select All',state()==f'{n} {n}',state());choose(43402,'9');T(f'{v}: Deselect All',state()==f'0 {n}',state())
-            choose(43402,'8');choose(43402,'7');T(f'{v}: Delete takes the regions, not the tracks',state()=='0 0' and r.lua('return reaper.CountTracks(0)')=='12',state())
-            choose(43402,'down','enter');T(f'{v}: Undo',state().endswith(f' {n}'),state())
+            keys.move(900,300);r.keys();n=int(state().split()[1])
+            if version>=(7,26):                # before that REAPER cannot show a toolbar as a menu, there only our own menu below is tried
+                choose(43402,'8');T(f'{v}: Select All',state()==f'{n} {n}',state());choose(43402,'9');T(f'{v}: Deselect All',state()==f'0 {n}',state())
+                choose(43402,'8');choose(43402,'7');T(f'{v}: Delete takes the regions, not the tracks',state()=='0 0' and r.lua('return reaper.CountTracks(0)')=='12',state())
+                choose(43402,'down','enter');T(f'{v}: Undo',state().endswith(f' {n}'),state())
             # the same menu as our button shows it, chosen with the arrow keys from the end
             e=[t for a,t,_ in menu['Floating toolbar 2'] if a!='-1'];mine='reaper.NamedCommandLookup("_RSREAPERTINO_MENU_EDIT")';up=lambda x:['up']*(len(e)-e.index(x))+['enter']
             choose(mine,*up('Select All'));T(f'{v}: our menu: Select All',state()==f'{n} {n}',state());u=r.lua('return reaper.Undo_CanUndo2(0)')

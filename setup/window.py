@@ -126,6 +126,7 @@ class Window:
         b=ttk.Button(r,text='Change...',command=s.folder,padding=(s.px(8),s.px(3)));b.pack(side='right')
         if problem: s.label(p,problem,'Red.TLabel',pady=(s.px(12),0))
         elif m: s.label(p,f'{NAMES.get(m["variant"],(m["variant"],))[0]} is installed, since {m["time"][:16]}.','Soft.TLabel',pady=(s.px(12),0))
+        if not problem and (t:=I.advice(s.resource)): s.label(p,t,'Soft.TLabel',pady=(s.px(12),0))
         l=ttk.Frame(p);l.pack(fill='x',pady=(s.px(20),0));lost='"Remove without the backup"' in problem
         go=s.button(l,'Install again or change' if m else 'Install',s.install,'Go.TButton');s.button(l,'Close',s.close)
         if m: s.button(l,'Remove ReaPertino',s.remove,side='left',padx=0)

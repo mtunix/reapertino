@@ -367,7 +367,9 @@ def logic(rep):
         # clicks and drags
         new();c=X(10);k.click(c,top-6);T('click on the cycle strip: cycle off, the playhead stays','r.GetSetRepeat(-1).." "..cur()','0 4.0');k.click(c,top-6);T('... and on again','r.GetSetRepeat(-1).." "..cur()','1 4.0')
         k.click(c,top-23);T('click in the ruler: the playhead goes there','r.GetSetRepeat(-1).." "..cur()','1 10.0');k.click(X(3),top-6);T('... also beside the cycle','r.GetSetRepeat(-1).." "..cur()','1 3.0')
-        k.click(X(8)+2,top-44,('alt',));T('Alt-click on a marker: the playhead goes there, the marker stays','cur().." "..select(2,r.CountProjectMarkers(0))','8.0 1')
+        k.click(X(8)+2,top-44,('alt',))
+        if (reaper_version() or (99,0))>=(7,66): T('Alt-click on a marker: the playhead goes there, the marker stays','cur().." "..select(2,r.CountProjectMarkers(0))','8.0 1')
+        else: T('Alt-click on a marker: REAPER before 7.66 takes it away, whatever the mouse settings say','select(2,r.CountProjectMarkers(0)).." "..undo()','0 Remove marker');p('cmd+z');T('... and Undo brings it back','select(2,r.CountProjectMarkers(0))','1')
         new();twice(X(15),Y(3),'shift');T('Shift-double-click: all regions of the track','seltxt()','3:6.0 3:14.0 3:22.0')
         twice(X(13),Y(3),'shift');T('Shift-double-click on empty space plays from there','r.GetPlayState()==1 and r.GetPlayPosition()>12.9','true');p('space')
         new();k.click(X(15),Y(3),('cmd','alt'));T('Ctrl+Alt-click: marquee over the region','rs()','3:14+20');T('... and no stretch marker','r.GetTakeNumStretchMarkers(r.GetActiveTake(I(3,2)))',"0")
