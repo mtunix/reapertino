@@ -247,7 +247,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 - Dark 13: the header of a selected track is brighter than the header of a stack. In Logic 13 both have the same grey and are hard to tell apart.
 - The menus of the row above the tracks and of the piano roll open at the pointer, not below their button.
 - No Live Loops, Flex or Session Players. Smart Controls have one look for all plug-ins, no scaling graphs and no arpeggiator. Input FX are not shown.
-- Notes and waveforms use the full height of a region. Behind the name a field in the colour of the region hides them.
+- Notes and waveforms use the full height of a region, so high notes and loud sounds can run through its name.
 - A region that starts left of the view shows its name with `<<` in front. No stereo or loop sign follows a name.
 - The lanes for markers and regions are above the bar numbers, Logic's are below. All lines in the ruler have the colour of the bar numbers.
 - Mute and solo buttons: Ctrl-click on M switches all mutes off and Alt-click mutes all other tracks, Ctrl-click on S switches all solos off. In Logic, Alt-click is for this track alone and Ctrl-click for all tracks. REAPER has these built in.

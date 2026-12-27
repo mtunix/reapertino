@@ -23,7 +23,7 @@ def look(T,name,r,theme=None):
         for i,(colour,sel) in enumerate(ROWS):
             if theme and colour: continue      # there the settings of REAPER decide what takes the colour of the track
             y=top+int(float(r.lua(f'return reaper.GetMediaTrackInfo_Value(reaper.GetTrack(0,{i}),"I_TCPY")')));what=f'{name}, {"selected" if sel else "not selected"}, track {"with" if colour else "without"} a colour'
-            col=[im.getpixel((X(1.1),yy)) for yy in range(y+17,y+86)];body=max(set(col[:12]),key=col[:12].count);tone=im.getpixel((X(1.1),y+53))
+            col=[im.getpixel((X(1.1),yy)) for yy in range(y+17,y+86)];tone=im.getpixel((X(1.1),y+53));rest=[c for c in col if max(abs(a-b) for a,b in zip(c,tone))>12];body=max(set(rest),key=rest.count) if rest else tone;body=body if rest.count(body)>=10 else tone      # the colour of most rows around the waveform: more than the title band and the edges have
             T.check(what+': the waveform stands out',contrast(body,tone)>=2,(body,tone,round(contrast(body,tone),2)))
             if theme: continue      # REAPER's own setting has the name above the region
             most=lambda a,b:(lambda q:max(set(q),key=q.count))([im.getpixel((x,y+2)) for x in range(a,b)]);name,band=most(X(0)+9,X(0)+60),most(X(1),X(1.5))      # the most frequent colour: grid lines cross the region
