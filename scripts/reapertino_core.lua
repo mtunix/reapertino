@@ -3,6 +3,7 @@
 -- too, see Preferences > Undo); moving the playhead or the locators, zooming and opening windows make none. The small script files call L.begin
 -- first, see there.
 local r = reaper
+dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
 reapertino_started = r.time_precise()          -- global: a panel needs to know when its key was pressed, and its files can take long to load
 local L = {}
 local EXT = "ReaPertino"

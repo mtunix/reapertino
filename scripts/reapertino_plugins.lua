@@ -1,6 +1,7 @@
 -- What the panels know about plug-ins: the list of what REAPER has found, sorted into Logic's categories by name, menus to choose from, and channel strip
 -- settings (REAPER calls them FX chains: files in the folder FXChains).
 local r = reaper
+dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
 local P = {}
 
 -- "VST3i: Surge XT (Surge Synth Team) (22 out)" -> "Surge XT", "Surge Synth Team", "VST3", true

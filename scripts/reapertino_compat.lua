@@ -1,0 +1,111 @@
+-- Makes an older REAPER answer like a new one, so that all other files can be written for the present REAPER alone. Loaded first by every module
+-- that needs it. It changes the functions of this script only: each script has its own table "reaper". In REAPER 7.78 and newer it does nothing.
+-- What is wrong in which version was tried out with the real ones (tests/test_old.py); the changes are in https://www.reaper.fm/whatsnew.txt
+local r = reaper
+if reapertino_compat then return reapertino_compat end          -- global: once per script is enough
+local major, minor = r.GetAppVersion():match("^(%d+)%.(%d+)")
+local V = (tonumber(major) or 7) * 1000 + (tonumber(minor) or 999)          -- 7.02 is 7002
+local C = {version = V}
+reapertino_compat = C
+if V >= 7078 then return C end
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+
+-- before 7.78 notes changed by a script made no undo step, and Undo took back what the user had done before that
+local function changed(take)
+  local it = r.GetMediaItemTake_Item(take); r.MarkTrackItemsDirty(r.GetMediaItem_Track(it), it)
+end
+for _, name in ipairs {"MIDI_SetNote", "MIDI_InsertNote", "MIDI_DeleteNote", "MIDI_SetAllEvts", "MIDI_SetCC", "MIDI_InsertCC", "MIDI_DeleteCC", "MIDI_SetCCShape", "MIDI_SetTextSysexEvt", "MIDI_InsertTextSysexEvt", "MIDI_DeleteTextSysexEvt", "MIDI_SetEvt", "MIDI_InsertEvt", "MIDI_DeleteEvt"} do
+  local real = r[name]
+  r[name] = function(take, ...) local ok = real(take, ...); if ok then changed(take) end return ok end
+end
+if V >= 7074 then return C end
+
+-- before 7.74 it forgot here that the middle of a control may not be the middle of its values: ReaEQ said 6 dB instead of 0
+for _, w in ipairs {"TrackFX", "TakeFX"} do
+  local real, range = r[w .. "_FormatParamValueNormalized"], r[w .. "_GetParamEx"]
+  r[w .. "_FormatParamValueNormalized"] = function(t, fx, p, v, s)
+    local _, lo, hi, mid = range(t, fx, p)
+    if hi > lo and mid > lo and mid < hi then v = ((v <= .5 and lo + (mid - lo) * 2 * v or mid + (hi - mid) * (2 * v - 1)) - lo) / (hi - lo) end
+    return real(t, fx, p, v, s or "")
+  end
+end
+if V >= 7062 then return C end
+
+-- before 7.62 the output was never muted when asked, and there were no functions for one region or marker
+local value = r.GetMediaTrackInfo_Value
+function r.GetMediaTrackInfo_Value(t, k)
+  if k == "B_MUTE" and t == r.GetMasterTrack(0) then return r.GetMasterMuteSoloFlags() & 1 end
+  return value(t, k)
+end
+if not r.GetRegionOrMarker then dofile(HERE .. "reapertino_compat_markers.lua") end
+if V >= 7046 then return C end
+
+-- before 7.46 the flag "count the points of the whole loop" of an automation item meant the opposite
+local by_time = r.GetEnvelopePointByTimeEx
+function r.GetEnvelopePointByTimeEx(e, box, t) return by_time(e, box >= 0 and box ~ 0x10000000 or box, t) end
+if V >= 7043 then return C end
+
+-- before 7.43 it did not say how often a track is frozen. The text of a track with big plug-ins is long, so it is read only when its first region or the number of its regions or plug-ins is another
+local frozen, value2 = {}, r.GetMediaTrackInfo_Value
+function r.GetMediaTrackInfo_Value(t, k)
+  if k ~= "I_FREEZECOUNT" then return value2(t, k) end
+  local it = r.GetTrackMediaItem(t, 0); local id = r.GetTrackGUID(t)
+  local key = r.CountTrackMediaItems(t) .. "/" .. r.TrackFX_GetCount(t) .. "/" .. (it and select(2, r.GetSetMediaItemInfo_String(it, "GUID", "", false)) or "")
+  local f = frozen[id]
+  if not f or f.key ~= key then
+    local _, s = r.GetTrackStateChunk(t, "", true); local n = 0; for _ in s:gmatch("\n<FREEZE") do n = n + 1 end
+    f = {key = key, n = n + .0}; frozen[id] = f
+  end
+  return f.n
+end
+if V >= 7021 then return C end
+
+-- before 7.21 it said "one after the last" instead of -1 for a preset that is not in the list
+for _, w in ipairs {"TrackFX", "TakeFX"} do
+  local real = r[w .. "_GetPresetIndex"]
+  r[w .. "_GetPresetIndex"] = function(t, fx) local i, n = real(t, fx); return i >= n and -1 or i, n end
+end
+if V >= 7019 then return C end
+
+-- before 7.19 there was no other way to a line's settings than its text, and none to the flags of a tempo change
+local WORD = {VISIBLE = "VIS", ACTIVE = "ACT", ARM = "ARM"}
+local info = r.GetSetEnvelopeInfo_String
+function r.GetSetEnvelopeInfo_String(e, k, v, set)
+  local word = WORD[k]; if not word then return info(e, k, v, set) end
+  local ok, s = r.GetEnvelopeStateChunk(e, "", false); local is = ok and s:match("\n" .. word .. " (%d)"); if not is then return false, "" end
+  if set and is ~= v then return r.SetEnvelopeStateChunk(e, (s:gsub("(\n" .. word .. " )%d", "%1" .. v, 1)), false), v end
+  return true, is
+end
+if not r.GetSetTempoTimeSigMarkerFlag then
+  -- one change is "PT time tempo shape signature selected flags", what is 0 at the end is missing
+  local text, at                                 -- of the whole tempo line, for the moment in which all changes are asked one after the other
+  for _, name in ipairs {"SetTempoTimeSigMarker", "DeleteTempoTimeSigMarker", "AddTempoTimeSigMarker"} do local real = r[name]; if real then r[name] = function(...) text = nil; return real(...) end end end
+  function r.GetSetTempoTimeSigMarkerFlag(_, i, flag, set)
+    local e = r.GetTrackEnvelopeByName(r.GetMasterTrack(0), "Tempo map"); if not e then return 0 end
+    if set or i == 0 or not text or r.GetProjectStateChangeCount(0) ~= at then local ok, s = r.GetEnvelopeStateChunk(e, "", false); text, at = {}, r.GetProjectStateChangeCount(0)
+      if ok then for l in s:gmatch("[^\n]+") do text[#text + 1] = l end end end
+    local n = -1
+    for at_line, l in ipairs(text) do if l:match("^PT ") then n = n + 1
+      if n == i then
+        local w = {}; for x in l:gmatch("%S+") do w[#w + 1] = x end
+        if not set then return math.tointeger(tonumber(w[7])) or 0 end
+        for k = 5, 7 do w[k] = w[k] or "0" end w[7] = ("%d"):format(flag)
+        local o = table.move(text, 1, #text, 1, {}); o[at_line] = table.concat(w, " "); text = nil
+        r.SetEnvelopeStateChunk(e, table.concat(o, "\n") .. "\n", false); return flag
+      end end end
+    return 0
+  end
+end
+if V >= 7010 then return C end
+
+-- before 7.10 it knew only the settings of REAPER, not those of the project
+local config = r.get_config_var_string
+function r.get_config_var_string(k)
+  local ok, s = config(k); if ok or not r.APIExists("SNM_GetIntConfigVar") then return ok, s end
+  local i = r.SNM_GetIntConfigVar(k, -987654); if i ~= -987654 then return true, tostring(i) end
+  local d = r.SNM_GetDoubleConfigVar(k, -987654); if d ~= -987654 then return true, ("%.14f"):format(d) end
+  return false, ""
+end
+-- before 7.03 a script could not say what happens when it is started again while it runs: REAPER asks
+if not r.set_action_options then r.set_action_options = function() end end
+return C

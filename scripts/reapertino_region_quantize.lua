@@ -18,6 +18,7 @@
 --   gate      percent of the length
 --   range     ticks. Above 0: notes that are as near to the grid as this stay where they are; below 0: only these move
 local r = reaper
+dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
 local Q = {}
 local KEY = "P_EXT:reapertino_quantize"
 Q.GRIDS = {{"Off", 0}, {"1/1 Note", 4}, {"1/2 Note", 2}, {"1/4 Note", 1}, {"1/8 Note", .5}, {"1/16 Note", .25}, {"1/32 Note", .125}, {"1/64 Note", .0625},

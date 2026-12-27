@@ -2,6 +2,7 @@
 -- in it. So the hidden notes are taken out while the region is looped and wait in the region (P_EXT:reapertino_loop_notes); when the loop is switched off they come back.
 -- Used by L.toggle_loop in reapertino_core.lua and by the inspector.
 local r = reaper
+dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
 local N = {}
 local KEY = "P_EXT:reapertino_loop_notes"
 local MOST = 3000000                            -- bytes of MIDI; larger ones are looped as REAPER does it
