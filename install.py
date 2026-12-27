@@ -358,7 +358,7 @@ NEW={c:((7,int(v)),old) for v,*l in map(str.split,'''83 43356 43357 43358 43359 
 19 43205
 17 40229 43157 43158 43161 43165 43166 43167 43168 43170 43171 43173 43181 43182 43183 43184
 '''.strip().split('\n')) for c,_,old in(x.partition('=') for x in l)}
-ADVISED,WORKS=(7,78),(7,19)          # from the first on REAPER needs no help of scripts/reapertino_compat.lua, below the second some things are missing
+ADVISED,WORKS=(7,78),(7,61)          # from the first on REAPER needs no help of scripts/reapertino_compat.lua, below the second some things are missing
 def version(root):
     """of the REAPER that ran last with this folder, None: not known, then it counts as the present one"""
     m=re.match(rb'\s*(\d+)\.(\d+)',read_file(os.path.join(root,'reaper-install-rev.txt')) or b'');return (int(m[1]),int(m[2])) if m else None

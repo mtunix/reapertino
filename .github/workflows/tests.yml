@@ -35,7 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-        include: [{old: "7.73"}, {old: "7.61"}, {old: "7.42"}, {old: "7.18"}]          # people do not update at once: what differs there, see scripts/reapertino_compat.lua
+        include: [{shard: 0, old: "7.73"}, {shard: 0, old: "7.61"}, {shard: 0, old: "7.42"}, {shard: 0, old: "7.18"}]          # a shard of their own, else GitHub writes "old" into the 16 above. People do not update at once: what differs there, see scripts/reapertino_compat.lua
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -56,6 +56,7 @@ jobs:
         run: python -u ci/report.py python -u tests/run_all.py -j 2 ${{ matrix.old && '--old' || format('--shard {0}/16', matrix.shard) }}
         env:
           REAPER_DIR: ${{ github.workspace }}/ci/files/reaper
+          REAPERTINO_TEST_FONTS: ${{ github.workspace }}/fonts          # REAPER brings the font of the panels only since 7.70
           REAPERTINO_SLOWER: "40"          # rented machines answer less evenly, tests/test_sweep.py
 
   smoke:

@@ -39,14 +39,16 @@ Keep the folder `~/.config/REAPER/ReaPertino-Backups` until you have uninstalled
 
 ### Older versions of REAPER
 
-REAPER 7.78 or newer is recommended; ReaPertino was made and tested with 7.86. It also works with 7.19 or newer, and with 7.02 to 7.18 as far as possible. The installer looks up which REAPER ran last with your settings and leaves out of the menus and keys what that version does not know. Nothing important is missing:
+REAPER 7.78 or newer is recommended; ReaPertino was made and tested with 7.86. It also works with 7.61 or newer, tested with 7.61, 7.73 and 7.77. Versions from 7.18 on work too (tested with 7.18 and 7.42), with a few limits of REAPER itself. Older ones are not supported. The installer looks up which REAPER ran last with your settings and leaves out of the menus and keys what that version does not know. What is different:
 
-- before 7.83: MIDI/OSC Learn in the submenu REAPER of a track. Before 7.81: `Alt+C` opens the older colour window
-- before 7.80 and 7.75: Repair Pops/Clicks, spectral repair, and the options for empty slots in the lists of plug-ins and sends
+- before 7.83: no MIDI/OSC Learn in the submenu REAPER of a track. Before 7.81: `Alt+C` opens the older colour window
+- before 7.80 and 7.75: no Repair Pops/Clicks, no spectral repair, and no options for empty slots in the lists of plug-ins and sends
 - before 7.66: Alt-click on a marker deletes it instead of moving the playhead there. REAPER has no setting for it yet. Undo brings the marker back
 - before 7.62: `G` shows and hides markers and regions instead of the lanes in the ruler. Before 7.36 `G`, `'`, `Ctrl+Shift+K` and `Ctrl+Shift+A` do nothing
-- before 7.46: the submenu Curve in the menu of an automation line. In the menu of a point it is there
-- before 7.43: Delete Redundant Automation Points. Before 7.67 REAPER deletes all points of a line that is flat from end to end, Undo brings them back
+- before 7.61: step patterns behind a time signature in the middle of a bar can land beside the beat. 7.42 does that, 7.61 does not
+- before 7.50: Undo also brings back which regions were selected before. A command that finds nothing to change can leave an empty step in the undo history, and Redo is gone then
+- before 7.46: no submenu Curve in the menu of an automation line. In the menu of a point it is there
+- before 7.43: no Delete Redundant Automation Points. Before 7.67 REAPER deletes all points of a line that is flat from end to end, Undo brings them back
 
 After updating REAPER, start and close it once, then install ReaPertino again. That brings the complete menus. A menu that you changed yourself stays as it is.
 
@@ -306,7 +308,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 | `trackicons/` | draws the track icons. `python3 trackicons/build.py`, then build the theme |
 | `setup/` | `window.py` is the setup window (`python3 setup/window.py`, needs Tk), `reapertino_setup.lua` opens it from REAPER. `python3 ci/setup_app.py v1.0.1` makes a program of it for the system it runs on, `ci/reapack.py` writes the list for ReaPack |
 | `ci/`, `.github/` | the tests at GitHub, after each push: all of `tests/` on Linux, a short one on macOS and Windows. They fetch REAPER and SWS from their makers |
-| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 220 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
+| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 221 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
 | `docs/development/` | background, and the plan for the tests |
 | `site/` | the [website](https://mtunix.github.io/reapertino/); `lab/pictures.py` takes its pictures in a real REAPER, `site/make.py` makes them ready |
 
