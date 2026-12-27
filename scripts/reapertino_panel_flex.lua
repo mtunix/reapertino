@@ -12,6 +12,10 @@ local U = dofile(HERE .. "reapertino_ui.lua")
 local F = dofile(HERE .. "reapertino_flex_engine.lua")
 local ear = dofile(HERE .. "reapertino_flex_ear.lua")
 local C, M, px = U.c, U.mouse, U.px
+-- Flex Pitch keeps its curves in the time of the region: when the timing changes they go along, in the same undo step
+local notes = dofile(HERE .. "reapertino_pitch_region.lua")(dofile(HERE .. "reapertino_pitch_engine.lua"), F)
+for _, name in ipairs {"write", "clear"} do local fn = F[name]; F[name] = function(doc, ...) local l = {}; for i, m in ipairs(doc.members) do l[i] = m.it end
+  local before = notes.before(l); local ok, why = fn(doc, ...); if ok then notes.follow(before) end return ok, why end end
 local floor, ceil, max, min, abs = math.floor, math.ceil, math.max, math.min, math.abs
 local EXT = "ReaPertino"
 U.em = true
@@ -196,7 +200,7 @@ local function load(no, s)                     -- the shown set, or the sentence
   lanes, ready = b.lanes, b.ready; local id = {}
   for i, m in ipairs(doc.members) do local z = lanes[i]; id[i] = z.id
     local c = {r.ColorFromNative(r.GetDisplayedMediaItemColor2(m.it, m.tk) & 0xFFFFFF)}; if c[1] + c[2] + c[3] == 0 then c = {150, 150, 150} end z.colour, z.ink = c, U.track_ink(c) end
-  local now = table.concat(id, " "); if now ~= known then known, sel, last, fit, calm, percent = now, {}, nil, true, nil, 0 end
+  local now = table.concat(id, " "); if now ~= known then known, sel, last, fit, calm, percent = now, {}, nil, not D.keep_view, nil, 0; D.keep_view = nil end
   if not doc.foreign then calm = nil end        -- the next time somebody else changes the markers it is said again
   if soon and soon.of ~= D.sounds() then D.drop("The region got another sound") end
   heard, blocked = nil, b.shut; if ready then refresh() else plan = nil; rest = max(1, rest) end
@@ -646,7 +650,7 @@ function D.bar()
   x = D.group(x, y, h, {{id = "m_edit", text = "Edit", menu = true, w = px(54), press = edit_menu}, {id = "m_fn", text = "Functions", menu = true, w = px(86), press = functions_menu}, {id = "m_view", text = "View", menu = true, w = px(56), press = view_menu}}) + px(8)
   if W >= 520 then x = D.group(x, y, h, {{id = "side", pic = "sq_settings", w = px(27), on = see.side and C.sq_blue, tip = "Settings", fn = function() switch("side") end}}) + px(16) end          -- in a narrower window there is no room for them
   local function label(t, need) if W < need then return end local w = U.width(t, 11); U.text(t, x, y, w + px(2), h, 11, C.sq_dim); x = x + w + px(6) end
-  label("Flex:", 560); x = D.group(x, y, h, {{id = "power", pic = "power", w = px(27), on = (on_all("on") or soon and soon.id == "power") and C.sq_blue, off = not doc, tip = on_all("on") and "Flex off: hear the region as it was" or "Flex on", fn = A.power}}) + px(12)
+  x = D.modes(x, y, h, W) + px(8); x = D.group(x, y, h, {{id = "power", pic = "power", w = px(27), on = (on_all("on") or soon and soon.id == "power") and C.sq_blue, off = not doc, tip = on_all("on") and "Flex off: hear the region as it was" or "Flex on", fn = A.power}}) + px(12)
   local q, qw = on_all("quantize") or soon and soon.id == "quantize", px(W < 760 and 29 or 70); if x + qw <= U.w - px(4) then x = D.group(x, y, h, {{id = "quantize", pic = W < 760 and "fx_quantize" or nil, text = "Quantize", w = qw, on = q and C.sq_blue, off = not doc, tip = "Move all hits to the grid (Q)", fn = A.quantize}}) + px(16) end
   if W >= 480 then
     label("Snap:", 700); x = D.group(x, y, h, {{id = "snap", pic = "power", w = px(27), on = see.snap and C.sq_blue, tip = "A line you drag jumps to the grid. Hold Ctrl for the opposite", fn = function() switch("snap") end}}) + px(2)
@@ -906,4 +910,20 @@ local function step()
   if see.catch and playing() and not fit and not S and not work and G.w then local p = r.GetPlayPosition2(); local w = G.w / pps; if p >= doc.pos and p < doc.stop and (p < v0 or p > v0 + w * .97) then v0 = p - w * .04; U.dirty = true end end
   D.follow()
 end
-U.run {name = "flex", title = "Flex", command = "FLEX", w = 900, h = 300, dock = 0, draw = draw, signature = D.signature, key = key, step = step}
+-- Time and Pitch are two views of one window. The other one is loaded when it is opened for the first time: reapertino_panel_pitch.lua. What both share is in this table
+local mode, pitch = setting("mode") == "pitch" and "pitch" or "time", nil
+local function view() if mode == "pitch" and not pitch then pitch = dofile(HERE .. "reapertino_panel_pitch.lua")(U, D.shared) end return mode == "pitch" and pitch or nil end
+function D.show(m)
+  if m == mode then return end local a, b, whole = v0, pps, fit
+  if mode == "time" then if U.edit or work then home(function() if U.edit then U.finish(true) end if work then commit() end end) end D.leave("The notes were opened") else a, b, whole = pitch.view(); pitch.leave() end
+  mode = m; setting("mode", m); D.painted = nil; if view() then pitch.view(a, b, whole) else v0, pps = a, b; D.keep_view = not whole end U.dirty = true
+end
+function D.modes(x, y, h, wide)                -- the switch in the bar
+  local w = px(wide < 600 and 40 or 46); local function part(m, text, tip) return {id = "mode_" .. m, text = text, w = w, on = mode == m and C.sq_blue, tip = tip, fn = function() D.show(m) end} end
+  return D.group(x, y, h, {part("time", "Time", "Flex Time: move the hits"), part("pitch", "Pitch", "Flex Pitch: move the notes")})
+end
+D.shared = {here = HERE, flex = F, see = see, setting = setting, switch = switch, share = share, group = D.group, slider = D.slider, pop = D.pop, modes = D.modes, calm = D.CALM, pointer = pointer, home = home}
+r.atexit(function() if mode == "pitch" and pitch then pcall(pitch.leave) end end)
+U.run {name = "flex", title = "Flex", command = "FLEX", w = 900, h = 300, dock = 0,
+  draw = function() local p = view(); if p then p.draw() else draw() end end, signature = function() local p = view(); return mode .. (p or D).signature() end,
+  key = function(c) local p = view(); if p then return p.key(c) end return key(c) end, step = function() local p = view(); if p then p.step() else step() end end}

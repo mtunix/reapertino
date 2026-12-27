@@ -14,11 +14,12 @@ def grip(d): _grip(d,(172,172,174),(12,12,12))
 def grip_hand(d): _grip(d,(255,176,32),(12,12,12))
 def grip_on(d): _grip(d,(255,255,255),(0,122,214))
 def wave(d): [d.rect(4*i,15-h,4*i+2,15+h,W,1) for i,h in enumerate((2,5,11,7,14,9,4,8,3,1.6))]
+def notes(d): [d.rrect(x,y,x+w,y+5,1.6,W,1) if hasattr(d,'rrect') else d.rect(x,y,x+w,y+5,W,1) for x,y,w in ((0,19,10),(11,11,8),(20,4,13),(34,13,6))]
 def pulled(d): ln(d,[(3,3.5),(5.4,3.5)],(160,214,198),1.2);ln(d,[(9.6,3.5),(12,3.5)],(160,214,198),1.2);head(d,1,3.5,180,(160,214,198),2.6);head(d,14,3.5,0,(160,214,198),2.6)
 def squeezed(d): ln(d,[(0,3.5),(3.4,3.5)],(96,168,250),1.2);ln(d,[(11.6,3.5),(15,3.5)],(96,168,250),1.2);head(d,5.8,3.5,0,(96,168,250),2.6);head(d,9.2,3.5,180,(96,168,250),2.6)
 def before(d): ln(d,[(5,1),(1.5,5),(5,9)],W,1.4)
 def after(d): ln(d,[(1,1),(4.5,5),(1,9)],W,1.4)
-PICTURES=dict(before=(6,10,before),next=(6,10,after),pulled=(15,7,pulled),squeezed=(15,7,squeezed),fit=(17,11,fit),catch=(16,13,catch),quantize=(17,13,quantize),small=(9,9,small),large=(10,9,large),grip=(9,10,grip),grip_hand=(9,10,grip_hand),grip_on=(9,10,grip_on),wave=(38,30,wave))
+PICTURES=dict(notes=(40,28,notes),before=(6,10,before),next=(6,10,after),pulled=(15,7,pulled),squeezed=(15,7,squeezed),fit=(17,11,fit),catch=(16,13,catch),quantize=(17,13,quantize),small=(9,9,small),large=(10,9,large),grip=(9,10,grip),grip_hand=(9,10,grip_hand),grip_on=(9,10,grip_on),wave=(38,30,wave))
 def colours(dark,L,p):
     """good, off, bad: how far a hit is off. slow, quick: a part that is pulled or squeezed, not the colours of the numbers, and different for colour-blind eyes too. hand: moved by hand"""
     return dict(back=(20,20,20) if dark else (34,34,34),lane=(30,30,31) if dark else (48,48,48),ruler=(38,38,38) if dark else (62,62,62),rail=(25,25,26) if dark else (42,42,42),foot=(25,25,26) if dark else (42,42,42),edge=(8,8,8) if dark else (22,22,22),

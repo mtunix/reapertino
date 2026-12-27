@@ -30,6 +30,7 @@ PANELS={'classic':'dist/panels','dark13':'dist/panels-dark13'}                  
 OPTIONS={'keys':'keys','mouse':'mouse actions','startup':'start script'}          # parts that can be left out with --no-...
 PICTURES='track_icons/ReaPertino'                          # under dist/ here, under Data/ there: for REAPER's own icon window
 SCRIPTS='Scripts/ReaPertino';STARTUP='Scripts/__startup.lua';HELPER='reapertino_control_bar_state.lua';BACKUPS='ReaPertino-Backups'
+EFFECTS='Effects/ReaPertino'                               # the voice of Flex Pitch: projects that use it look for it at this place
 # Until 2026-12-26 this project had no name of its own. Its files, scripts and settings from that time are found, replaced and taken over
 class Before:
     VARIANTS=('LogicClassic','LogicDark13');PICTURES='track_icons/Logic';SCRIPTS='Scripts/Logic Pro';HELPER='logic_control_bar_state.lua';BACKUPS='LogicPro-Backups';TMP='.logic-tmp';DATA=('Data/LogicLibrary','Data/LogicSmartControls')
@@ -476,6 +477,8 @@ def wanted(a,resource):
     mouse()                                                # stops when the project folder is not complete
     for f in sorted(os.listdir(HERE+'/scripts')):
         if f.endswith('.lua'): copy('scripts/'+f,f'{SCRIPTS}/{f}')
+    for f in sorted(os.listdir(HERE+'/effects')):
+        if f.endswith('.jsfx'): copy('effects/'+f,f'{EFFECTS}/{f}')
     for f in('look.lua','sheet-100.png','sheet-150.png','sheet-200.png'): copy(f'{PANELS[a.variant]}/{f}',f'{SCRIPTS}/panels/{f}')
     helper=copy('menus/'+HELPER,f'{SCRIPTS}/{HELPER}')
     if helper is not None and a.startup: out.append((STARTUP,'startup',None))
@@ -976,10 +979,10 @@ def strip(a):
         for f in there(d):
             if f=='look.lua' or re.fullmatch(r'sheet-\d+\.png',f): gone(f'{d}/{f}')
             else: notes.append(f'{d}/{f} is not from this project and stays')
-    for d in(*('Data/toolbar_icons'+x for x in('','/150','/200')),SCRIPTS,Before.SCRIPTS):          # the scripts last: as long as they are there, an interrupted run can be repeated
+    for d in(*('Data/toolbar_icons'+x for x in('','/150','/200')),EFFECTS,SCRIPTS,Before.SCRIPTS):          # the scripts last: as long as they are there, an interrupted run can be repeated
         for f in there(d):
-            if f.startswith(FILE) and f.endswith(('.lua','.png')): gone(f'{d}/{f}')
-            elif d in(SCRIPTS,Before.SCRIPTS) and f!='panels': notes.append(f'{d}/{f} is not from this project and stays')
+            if f.startswith(FILE) and f.endswith(('.lua','.png','.jsfx')): gone(f'{d}/{f}')
+            elif d in(EFFECTS,SCRIPTS,Before.SCRIPTS) and f!='panels': notes.append(f'{d}/{f} is not from this project and stays')
     for n,l in Menus.split(fo.read(MENU)):
         if x:=dead(fo,l): notes[:]=[y for y in notes if not y.startswith(f'{MENU}: {Menus.word(n)} ')]+[f'{MENU}: your {Menus.word(n)} stays and {DEAD(x)}']
     possible(fo);print(f'{"Would take" if a.dry_run else "Taking"} out without the old backup: {", ".join(found)}');show(fo)
@@ -987,7 +990,7 @@ def strip(a):
     report('Please note:',notes)
     if a.dry_run: return dry(a)
     ch=fo.changes();rec=[{'path':r,'kind':'file','before':sha(files[r]),'after':sha(b),'disk':sha(files[r]),'record':None} for r,b in ch.items()]
-    m=new_backup(fo,{r:files[r] for r in ch},variant='none',files=rec,folders=[*(x+y for x in(SCRIPTS,Before.SCRIPTS) for y in('','/panels')),'Data/toolbar_icons/150','Data/toolbar_icons/200','Data/'+PICTURES,'Data/'+Before.PICTURES])
+    m=new_backup(fo,{r:files[r] for r in ch},variant='none',files=rec,folders=[*(x+y for x in(SCRIPTS,Before.SCRIPTS) for y in('','/panels')),EFFECTS,'Data/toolbar_icons/150','Data/toolbar_icons/200','Data/'+PICTURES,'Data/'+Before.PICTURES])
     swap_in(fo,a,m,'removed',True);clean(root,m);retire(root,m,'removed');a.touched=False
     code=verify(fo,a);print(f'Done. The files as they were just now are in {m["dir"]}');return code
 def status(a):

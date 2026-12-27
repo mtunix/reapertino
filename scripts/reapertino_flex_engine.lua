@@ -122,6 +122,7 @@ local function slope_of(map, p1, p2)             -- a part of a bent piece is a 
 end
 function F.src(m, t0) return source_at(m.base, m.off, (t0 - m.pos) * m.rate) end
 function F.base(m, s) return m.pos + place_of(m.base, m.off, s) / m.rate end
+F.source_at, F.place_of = source_at, place_of          -- for Flex Pitch: with the markers as they are now
 
 -- the text in the take --------------------------------------------------------------------------------------------------
 -- 1|settings|hand|base|written|edges|the rest|beats|pins|first|hits. Places in seconds times speed, from the beginning of the region
@@ -208,6 +209,7 @@ local function markers(tk, size)
   end
   return o, bad, broken
 end
+F.markers = markers
 local function same_map(a, b)
   if #a ~= #b then return false end
   for i, q in ipairs(a) do local w = b[i]; if abs(q[1] - w[1]) > NEAR or abs(q[2] - w[2]) > NEAR or abs((q[3] or 0) - (w[3] or 0)) > 1e-5 then return false end end
