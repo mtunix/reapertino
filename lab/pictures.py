@@ -34,9 +34,9 @@ def takes(d):
     for n,s,k in(('guitar1',31,(41,48,51,53,56)),('guitar2',32,(41,48,53,56,60))): voice(f'{d}/{n}.wav',8,s,12,m(*k),rough=.3,gap=.08)
 class Studio:
     """REAPER with the song, 1920x1080 points at double resolution. theme: dark13, classic or None for REAPER as it comes"""
-    def __init__(s,theme='dark13',song=None,dock=398,offset=0,prepare=None):
-        ini={'dockheight':dock*2,'diskcheck':0,'undomaxmem':100,'mixwnd_vis':1,'mixwnd_dock':1};k=dict(size=(3840,2160),scale=2.0)
-        s.r=r=installed(offset,variant=theme,ini=ini,**k) if theme else lab(offset,ini={**ini,'dockheight':640},**k)
+    def __init__(s,theme='dark13',song=None,dock=398,offset=0,prepare=None,size=(3840,2160),more=()):
+        ini={'dockheight':dock*2,'diskcheck':0,'undomaxmem':100,'mixwnd_vis':1,'mixwnd_dock':1};k=dict(size=size,scale=2.0)
+        s.r=r=installed(offset,variant=theme,more=more,ini=ini,**k) if theme else lab(offset,ini={**ini,'dockheight':640},**k)
         h=r.dir+'/home';os.makedirs(h+'/.vst3')
         for p in SYNTHS:
             q=os.path.expanduser(f'~/.vst3/{p}.vst3')
@@ -134,7 +134,17 @@ def flex(out,name):
         s.shot(f'{out}/{name}-played.png',FULL);s.k.click(2*596,2*(1080-398+20));time.sleep(1.5);s.shot(f'{out}/{name}.png',FULL)
 def newtracks(out,name):
     with Studio('dark13',dock=300) as s: s.view();s.panel('NEW_TRACKS');time.sleep(2);s.shot(f'{out}/{name}.png',FULL)
+def preview(out,name):
+    """what the setup window shows (setup/NAME-*.png), in four sizes: preview-dark13-look. all: everything, panels: own menus and toolbar, look: no scripts"""
+    _,look,part=name.split('-');W,H=1260,800
+    with Studio(look,dock=236,size=(2*W,2*(H+TOP//2)),more={'all':[],'panels':['--no-keys','--no-mouse','--no-menus','--no-prefs'],'look':['--no-panels','--no-prefs']}[part]) as s:
+        s.view(1,29);select(s,'Synth Lead',1)
+        if part!='look': s.panel('INSPECTOR')
+        time.sleep(1);s.k.move(2*W-3,2*(H+TOP//2)-3);s.cursor(9);time.sleep(.6);p=f'{out}/{look}-{part}.png';s.r.shot(p,f'{2*W}x{2*H}+0+{TOP}')
+        from PIL import Image
+        im=Image.open(p).convert('RGB')
+        for n,w in(('@75',435),('',580),('@150',870),('@200',1160)): im.resize((w,round(w*H/W)),Image.LANCZOS).quantize(256,kmeans=3,dither=Image.Dither.NONE).save(f'{out}/{look}-{part}{n}.png',optimize=True)
 def main():
     out=os.path.abspath(sys.argv[1]);os.makedirs(out,exist_ok=True)
-    for n in sys.argv[2:] or 'hero classic stock steps smart piano library loops lists newtracks flex'.split(): globals()[n](out,n)
+    for n in sys.argv[2:] or 'hero classic stock steps smart piano library loops lists newtracks flex'.split(): globals()[n.split('-')[0]](out,n)
 if __name__=='__main__': main()

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A waveform can be seen on every region: selected or not, on tracks with and without a colour, installed as a whole or only the theme file in a REAPER with its own settings.
 A selected region has no box behind its name.   python3 tests/test_region_colors.py [classic|dark13] [file for a picture]"""
-import math,struct,wave
+import math,struct,tempfile,wave
 from common import *
+sys.path.insert(0,ROOT);import install as I
 from PIL import Image
 VAR=(sys.argv+['dark13'])[1];COL=(30,110,200)
 ROWS=[(c,s) for c in(False,True) for s in(True,False)]      # (track has a colour, region is selected)
@@ -21,7 +22,6 @@ def look(T,name,r,theme=None):
         r.lua(SCENE,timeout=30);time.sleep(2);_,x0,top=edges(r);f=r.dir+'/regions.png';r.shot(f);im=Image.open(f).convert('RGB');z=float(r.lua('return reaper.GetHZoomLevel()'));X=lambda t:int(x0+t*z)
         if len(sys.argv)>2: im.save(f'{sys.argv[2]}-{name}.png')
         for i,(colour,sel) in enumerate(ROWS):
-            if theme and colour: continue      # there the settings of REAPER decide what takes the colour of the track
             y=top+int(float(r.lua(f'return reaper.GetMediaTrackInfo_Value(reaper.GetTrack(0,{i}),"I_TCPY")')));what=f'{name}, {"selected" if sel else "not selected"}, track {"with" if colour else "without"} a colour'
             col=[im.getpixel((X(1.1),yy)) for yy in range(y+17,y+86)];tone=im.getpixel((X(1.1),y+53));rest=[c for c in col if max(abs(a-b) for a,b in zip(c,tone))>12];body=max(set(rest),key=rest.count) if rest else tone;body=body if rest.count(body)>=10 else tone      # the colour of most rows around the waveform: more than the title band and the edges have
             T.check(what+': the waveform stands out',contrast(body,tone)>=2,(body,tone,round(contrast(body,tone),2)))
@@ -32,6 +32,7 @@ def look(T,name,r,theme=None):
 def main():
     T=Report('region colours '+VAR)
     look(T,'installed',installed(0,variant=VAR))
-    look(T,'theme only',lab(1),f'{ROOT}/dist/ColorThemes/ReaPertino{"Dark13" if VAR=="dark13" else "Classic"}.ReaperThemeZip')
+    with tempfile.TemporaryDirectory(prefix='reapertinocolours-') as d:          # the theme for people without our scripts and settings, as ReaPack and "Only the look" install it
+        n='ReaPertino'+('Dark13' if VAR=='dark13' else 'Classic')+'.ReaperThemeZip';open(f'{d}/{n}','wb').write(I.source('dist/ColorThemes/'+n,look=True));look(T,'theme only',lab(1),f'{d}/{n}')
     return T.end()
 if __name__=='__main__': sys.exit(main())

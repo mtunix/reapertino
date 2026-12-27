@@ -52,6 +52,10 @@ STATES=[b[3] for g in(VIEWS,[PENCIL],EDITORS,MODE,CLICK,RIGHT,T_VIEW,T_AUTO,T_CA
 VALUES={SHORT:len(UNITS)-1,DIGITS:6,KEY:23,BASE:1,GRID:len(GRIDS)-1,DRAG:len(DRAGS)-1}      # parameter: largest value
 
 def build(c):
+    """c.bare: for REAPER without our scripts. Only the buttons that REAPER can do itself, and nothing that shows a value or a state from a script"""
+    layout(c,*([b for b in g if not (c.bare and str(b[1]).startswith('_'))] for g in(VIEWS,EDITORS,MODE,CLICK,RIGHT,T_VIEW,T_AUTO,T_CATCH,T_TOOLS,T_SNAP,T_WAVE,T_FIT,MENUS)))
+def layout(c,VIEWS,EDITORS,MODE,CLICK,RIGHT,T_VIEW,T_AUTO,T_CATCH,T_TOOLS,T_SNAP,T_WAVE,T_FIT,MENUS):
+    bare=c.bare;chev=4 if bare else CHEV;status=(290,*STATUS[1:]) if bare else STATUS
     p=c.p;dark=c.variant=='dark13';bar,grp,ink=p['bar'],p['bar_group'],p['bar_icon'];W=(255,255,255)
     CW,GH,R=(35,32,16) if dark else (29,26,6);GY=LCD_Y+(LCD_H-GH)//2          # one button, height of a group, its corners
     PW,PH,PR=(28,25,12.5) if dark else (CW,GH-2,5)                            # plate of a button that is on: a pill inside the group in Logic 13
@@ -152,6 +156,7 @@ def build(c):
             e2=custom(n+'_on','',b[1],b[2]+' (on)',img+'_on');add(e2,f'?{s}{{0}} {e} [0]');add(e,f'?{s}{{0}} [0] {e}')
         def group(tag,g,at,show):
             """at(dx,width): WALTER position expression; show: condition prefix, '' = always"""
+            if not g: return
             w=gw(g);add(custom('g_'+tag,'',0,'','cb_group'),f"{show} {at(0,w)} [0]" if show else at(0,w))
             for i,b in enumerate(g):
                 pos=at(i*CW,CW);e=custom(b[0],'',b[1],b[2],'cb_'+b[0]);add(e,f'{show} {pos} [0]' if show else pos)
@@ -163,11 +168,11 @@ def build(c):
         a=lambda x0:(lambda dx,w:f'[{k(x0+dx)} {k(GY)} {k(w)} {k(GH)}]')
         rel=lambda x0:(lambda dx,w:f'+ [lx{{0}}] [{k(x0+dx)} {k(GY)} {k(w)} {k(GH)}]')
         rgt=lambda x0:(lambda dx,w:f'+ [w] [{k(x0+dx)} {k(GY)} {k(w)} {k(GH)}]')
-        rest=TEMPO+SIG+CHEV;gv,ge=gw(VIEWS),gw(editors)
+        rest=TEMPO+SIG+chev;gv,ge=gw(VIEWS),gw(editors)
         dw=DIGIT(k);BARS=f'{SHORT}{{0}}>=1 {SHORT}{{0}}<=2'          # dw: width of a digit
         add('ex',f'{BARS} {DIGITS}{{0}}>3 [{dw}] [0] [0] [0]');add('ex',f'{BARS} {DIGITS}{{0}}>4 [{2*dw}] [ex{{0}}] [ex{{0}}] [ex{{0}}]');add('ex',f'{BARS} {DIGITS}{{0}}>5 [{3*dw}] [ex{{0}}] [ex{{0}}] [ex{{0}}]')          # more than three digits
         add('eb',f'{BARS} ?{BEAT2}{{0}} [{dw}] [0] [0] [0]')
-        add('sw',''.join(f'{SHORT}{{0}}=={i} [{k(x)}] ' for i,x in enumerate(STATUS) if i)+f'[{k(STATUS[0])}]');add('sw','+ [sw{0}] + [ex{0}] [eb{0}]');add('lw',f'+ [sw{{0}}] [{k(rest)}]')
+        add('sw',''.join(f'{SHORT}{{0}}=={i} [{k(x)}] ' for i,x in enumerate(status) if i)+f'[{k(status[0])}]');add('sw','+ [sw{0}] + [ex{0}] [eb{0}]');add('lw',f'+ [sw{{0}}] [{k(rest)}]')
         # window widths at which things fit: all groups, the long transport group, the outer groups
         gc,gm=gw(CLICK),gw(MODE);left=X0+gv+G1+ge+14+n8+LG;right=LG+gm+G2+gc+14+gw(RIGHT)+X0
         full_l,slim_l,full_r=X0+gv+14+n8+LG,X0+gv+14+n6+LG,LG+gc+14+gw(RIGHT)+X0
@@ -187,7 +192,7 @@ def build(c):
             else: front.append(e)
             add(e,f'?fullbar{{0}} {pos} {alt}')
             if e=='trans.play': e2=custom('play','',1007,'Play','cb_play');add(e2,f'?{PAUSED}{{0}} {e} [0]');add(e,f'?{PAUSED}{{0}} [0] {e}')
-            if b[0].startswith('trans.') and b[0][6:] in OVER: q=b[0][6:];add(custom('do_'+q,'',*OVER[q],'cb_over'),f'?fullbar{{0}} {pos} {alt}')
+            if not bare and b[0].startswith('trans.') and b[0][6:] in OVER: q=b[0][6:];add(custom('do_'+q,'',*OVER[q],'cb_over'),f'?fullbar{{0}} {pos} {alt}')
         # ---- LCD
         add(custom('lcd','',0,'','cb_lcd'),f'[lx{{0}} {k(LCD_Y)} lw{{0}} {k(LCD_H)}]')
         def at(x,y,w,h,sw=True): return f"+ [lx{{0}}{' 0 sw{0}' if not sw else ''}] {'+ [sw{0}] ' if sw else ''}[{k(x)} {k(LCD_Y)+k(y)} {k(w)} {k(h)}]"
@@ -209,12 +214,13 @@ def build(c):
             label('l_'+t.lower(),t,f'{f"{SHORT}{{0}}==2" if t=="DIV" else BARS} + + [lx{{0}}] {more} [{int(x-k(20))} {k(LCD_Y)+k(cy)} {k(40)} {k(11)}] [0]'+(' [0]' if t!='DIV' else ''),1,dim)
         for n,x in(('sep1',0),('sep2',TEMPO),('sep3',TEMPO+SIG)): e=custom(n);add(e,at(x,7,1,28));flat(e,p['lcd_line'])
         field('trans.bpm.edit',at(3,2.5,TEMPO-5,15),4);label('l_tempo','TEMPO',at(3,cy,TEMPO-5,11),1,dim)
-        for i,t in enumerate(BASES): label(f'base{i}',t,f'{BASE}{{0}}=={i} {at(4,19,TEMPO-7,12)} [0]',1,p['lcd_text'])
-        add(custom('lcdtempo','','_RSREAPERTINO_MENU_TEMPO','Tempo: tap, time base of the project','cb_lcdfield'),at(4,17,TEMPO-7,24))
-        field('trans.curtimesig',at(TEMPO+3,6-(k.f==1),SIG-5,15),4)      # at 100% REAPER draws the time signature 1 px lower than the tempo
-        for i,t in enumerate(KEYS): label(f'key{i}',t,f'{KEY}{{0}}=={i} {at(TEMPO+4,22,SIG-7,15)} [0]',4,p['lcd_text'])
-        add(custom('lcdkey','','_RSREAPERTINO_LCD_KEY','Key of the project','cb_lcdfield'),at(TEMPO+4,20,SIG-7,18))
-        add(custom('lcdmenu','','_RSREAPERTINO_MENU_LCD','What the display shows, big clock, project settings','cb_chevron'),at(TEMPO+SIG,0,CHEV,LCD_H))
+        for i,t in enumerate(BASES if not bare else ()): label(f'base{i}',t,f'{BASE}{{0}}=={i} {at(4,19,TEMPO-7,12)} [0]',1,p['lcd_text'])
+        if not bare: add(custom('lcdtempo','','_RSREAPERTINO_MENU_TEMPO','Tempo: tap, time base of the project','cb_lcdfield'),at(4,17,TEMPO-7,24))
+        field('trans.curtimesig',at(TEMPO+3,(2.5 if bare else 6)-(k.f==1),SIG-5,15),4)      # at 100% REAPER draws the time signature 1 px lower than the tempo
+        for i,t in enumerate(KEYS if not bare else ()): label(f'key{i}',t,f'{KEY}{{0}}=={i} {at(TEMPO+4,22,SIG-7,15)} [0]',4,p['lcd_text'])
+        if not bare: add(custom('lcdkey','','_RSREAPERTINO_LCD_KEY','Key of the project','cb_lcdfield'),at(TEMPO+4,20,SIG-7,18))
+        if not bare: add(custom('lcdmenu','','_RSREAPERTINO_MENU_LCD','What the display shows, big clock, project settings','cb_chevron'),at(TEMPO+SIG,0,CHEV,LCD_H))
+        if bare: label('l_sig','TIME',at(TEMPO+3,cy,SIG-5,11),1,dim)
         # right of the LCD
         rl=lambda x0:(lambda dx,w:f'+ [lx{{0}}] + [lw{{0}}] [{k(x0+dx)} {k(GY)} {k(w)} {k(GH)}]')
         group('mode',MODE,rl(LG),ALL)
@@ -222,13 +228,14 @@ def build(c):
         group('right',RIGHT,rgt(-X0-gw(RIGHT)),OUTER)
         # ---- the row above the tracks
         TY=H+3;lw=9;RX=10;cond=lambda n:f'w>={k(n)}'
-        ML=sum(m[2] for m in MENUS);LE=lw+ML+8+2*TW(T_VIEW)+8+2*TW(T_AUTO)+8+TW(T_CATCH)                      # end of the left part
-        ZW=66;WZ=2*ZW+8;WR=[29+3+26+3+114,10+30+92,8+TW(T_WAVE)+8+2*TW(T_FIT)]                              # widths from the right: snap, drag, zoom to fit
+        ML=sum(m[2] for m in MENUS);LE=lw+(ML+8 if ML else 0)+2*TW(T_VIEW)+8+len(T_AUTO)*TW(T_AUTO)+8+TW(T_CATCH)                      # end of the left part
+        ZW=66;WZ=2*ZW+8;WR=[29+3+26+(0 if bare else 3+114),0 if bare else 10+30+92,len(T_WAVE)*(8+TW(T_WAVE))+8+2*TW(T_FIT)]                              # widths from the right: snap, drag, zoom to fit
         WT=len(T_TOOLS)*TW(T_TOOLS);R0=RX+WZ+sum(WR);ALLR=LE+10+WT+10+R0;MID=2*(R0+WT//2+10);NOZOOM=ALLR-WZ;NOTOOLS=NOZOOM-WT-10;SNAP=LE+10+WR[0]+RX
         L_=lambda x,w:f'[{k(x)} {k(TY)} {k(w)} {k(TH)}]'
         add('zx',f'{cond(ALLR)} [{k(-RX-WZ)}] {cond(NOTOOLS)} [{k(-RX)}] [{k(-RX+WR[1]+WR[2])}]')              # where the part before the zoom buttons ends, seen from the right edge
         R_=lambda x,w:f'+ + [w] [zx{{0}}] [{k(x)} {k(TY)} {k(w)} {k(TH)}]'
         def part(tag,g,at,show=''):
+            if not g: return
             w=TW(g);say=lambda pos:f'{show} {pos} [0]' if show else pos
             add(custom('tg_'+tag,'',0,'','cb_t_group'),say(at(0,w*len(g))))
             for i,b in enumerate(g):
@@ -239,7 +246,8 @@ def build(c):
         DIV=(80,80,80) if dark else (70,70,70)
         def text(n,t,pos,x=10,rgb=(224,224,224),f=3):
             e=custom(n,t);add(e,pos);add(e+'.color',col(rgb));add(e+'.font',f'[{f+F}]');add(e+'.margin',f'[{k(x)} 0 0 0 0]');return e
-        x=lw;add(custom('tg_menu','',0,'','cb_t_group'),L_(x,ML))
+        x=lw if ML else lw-8
+        if ML: add(custom('tg_menu','',0,'','cb_t_group'),L_(x,ML))
         for i,(t,cmd,w) in enumerate(MENUS):
             text('mt_'+t.lower(),t,L_(x,w));add(custom('m_'+t.lower(),'',cmd,t+' menu','cb_m_'+t.lower()),L_(x,w))
             if i: e=custom(f'td_menu{i}');flat(e,DIV);add(e,f'[{k(x)} {k(TY+10)} {k(1)} {k(9)}]')
@@ -248,14 +256,16 @@ def build(c):
         mid=lambda dx,w:f'+ [tx{{0}}] [{k(dx)} {k(TY)} {k(w)} {k(TH)}]'
         add('tx',f'{cond(MID)} - * [w] [0.5] [{k(WT/2)}] + [{k(LE)-k(WT/2)}] * [0.5] - + [w] [zx{{0}}] [{k(LE+sum(WR))}]');part('tools',T_TOOLS,mid,cond(NOZOOM))
         y=-sum(WR);text('l_snap','Snap:',R_(y,30),0,(168,168,168));part('snap',T_SNAP,lambda dx,w,y=y+32:R_(y+dx,w));y+=32+26+3
-        add(custom('tg_grid','',0,'','cb_t_group'),R_(y,114))
-        for i,t in enumerate(GRIDS): text(f'grid{i}',t,f'{GRID}{{0}}=={i} {R_(y,114)} [0]')
-        add(custom('m_snap','','_RSREAPERTINO_MENU_SNAP','Snap value','cb_m_snap'),R_(y,114))
-        y=-sum(WR)+WR[0]+10;more=cond(NOTOOLS);text('l_drag','Drag:',f'{more} {R_(y,30)} [0]',0,(168,168,168));y+=30
-        add(custom('tg_drag','',0,'','cb_t_group'),f'{more} {R_(y,92)} [0]')
-        for i,t in enumerate(DRAGS): text(f'drag{i}',t,f'{DRAG}{{0}}=={i} {more} {R_(y,92)} [0] [0]')
-        add(custom('m_drag','','_RSREAPERTINO_MENU_DRAG','What happens when regions overlap','cb_m_drag'),f'{more} {R_(y,92)} [0]')
-        y+=92+8;part('wave',T_WAVE,lambda dx,w,y=y:R_(y+dx,w),more);y+=TW(T_WAVE)+8;part('fit',T_FIT,lambda dx,w,y=y:R_(y+dx,w),more)
+        if not bare: add(custom('tg_grid','',0,'','cb_t_group'),R_(y,114))
+        for i,t in enumerate(GRIDS if not bare else ()): text(f'grid{i}',t,f'{GRID}{{0}}=={i} {R_(y,114)} [0]')
+        if not bare: add(custom('m_snap','','_RSREAPERTINO_MENU_SNAP','Snap value','cb_m_snap'),R_(y,114))
+        y=-sum(WR)+WR[0]+10;more=cond(NOTOOLS)
+        if not bare: text('l_drag','Drag:',f'{more} {R_(y,30)} [0]',0,(168,168,168))
+        y+=30
+        if not bare: add(custom('tg_drag','',0,'','cb_t_group'),f'{more} {R_(y,92)} [0]')
+        for i,t in enumerate(DRAGS if not bare else ()): text(f'drag{i}',t,f'{DRAG}{{0}}=={i} {more} {R_(y,92)} [0] [0]')
+        if not bare: add(custom('m_drag','','_RSREAPERTINO_MENU_DRAG','What happens when regions overlap','cb_m_drag'),f'{more} {R_(y,92)} [0]')
+        y=-sum(WR)+WR[0]+WR[1]+8;part('wave',T_WAVE,lambda dx,w,y=y:R_(y+dx,w),more);y+=len(T_WAVE)*(TW(T_WAVE)+8);part('fit',T_FIT,lambda dx,w,y=y:R_(y+dx,w),more)
         zoom=cond(ALLR);Z_=lambda x,w:f'{zoom} + [w] [{k(-RX-2*ZW+x)} {k(TY)} {k(w)} {k(TH)}] [0]';add(custom('tg_zoom','',0,'','cb_t_well'),Z_(0,2*ZW))
         for i,(n,out,into,what) in enumerate(T_ZOOM):
             add(custom(n,'',0,'','cb_'+n),Z_(i*ZW+3,16));add(custom(n+'_out','',out,f'Zoom out ({what})','cb_z_minus'),Z_(i*ZW+19,22));add(custom(n+'_in','',into,f'Zoom in ({what})','cb_z_plus'),Z_(i*ZW+42,22))
@@ -264,7 +274,7 @@ def build(c):
             if e not in front: add(e,'[0]')
         o.append('front '+' '.join(front));return '\n'.join(o)
     c.rt(walter)
-def TW(g): return {id(T_CATCH):30,id(T_WAVE):29,id(T_SNAP):26}.get(id(g),27)         # width of the buttons of a group in the row above the tracks
+def TW(g): return {'catch':30,'wave':29,'power':26}.get(g[0][0] if g else '',27)         # width of the buttons of a group in the row above the tracks
 FS=26.8                      # size of the digits of the position, as REAPER chooses it for an element of 340 x 34
 NOTO=os.path.join(FONTS,'NotoMono-Regular.ttf')
 def DIGIT(k): return {1:16,1.5:24,2:32}[k.f]                                          # width of a digit of the position as REAPER draws it

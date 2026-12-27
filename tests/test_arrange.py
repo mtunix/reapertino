@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Tracks area looks like Logic's: regions in exactly the track colour with a small dark gap, a light title band on selected regions, muted regions dark in their colour, grid lines also over the regions, a ruler of Logic's height with a cycle strip that is yellow only while the cycle is on.
+"""The Tracks area looks like Logic's: regions in exactly the track colour with a small dark gap, no notes behind a name, a light title band on selected regions, muted regions dark in their colour, grid lines also over the regions, a ruler of Logic's height with a cycle strip that is yellow only while the cycle is on.
   python3 tests/test_arrange.py [classic|dark13] [file for a picture]"""
 from common import *
 from PIL import Image
@@ -33,9 +33,11 @@ def main():
         def ink(row,h0,h1,ok): return [(x,yy) for yy in range(y[row]+h0,y[row]+h1) for x in range(X(0)+2,X(0)+60) if ok(G(x,yy))]
         white=ink(0,0,13,lambda c:min(c)>240)
         T.check('the name is white and starts 4 to 6 pixels from the left',white and 4<=min(x for x,_ in white)-X(0)-1<=6,white and min(x for x,_ in white)-X(0)-1)
+        gaps=[G(x,yy) for yy in range(y[0]+1,y[0]+3) for x in range(X(0)+8,X(0)+60)]
+        T.check('no notes behind the name',all(near(c,COL[0]) for c in gaps),[c for c in gaps if not near(c,COL[0])][:4])
         notes=ink(0,16,40,lambda c:min(c)>170);T.check('notes are drawn in a pale tint',len(notes)>50 and all(G(*q)[2]>=G(*q)[0] for q in notes),len(notes))
-        band=G(X(3),y[1]+2);want=tuple(round(c+(255-c)*.75) for c in COL[1]);T.check('selected: a light title band',near(band,want,6),(band,want))
-        T.check('... that ends after 14 pixels',near(G(X(3),y[1]+12),want,6) and not near(G(X(3),y[1]+14),want,20),[G(X(3),y[1]+d) for d in(12,13,14)])
+        band=G(X(3)+9,y[1]+2);want=tuple(round(c+(s-c)*.75) for c,s in zip(COL[1],(176,180,184)));T.check('selected: a light title band',near(band,want,6),(band,want))
+        rows=[G(X(3)+9,y[1]+d) for d in range(9,20)];T.check('... that ends after 14 pixels',any(near(c,want,6) for c in rows[2:5]) and not any(near(c,want,20) for c in rows[5:]),rows)      # notes are drawn over the band, so not every row has its colour
         T.check('... with a dark name',bool(ink(1,1,13,lambda c:max(c)<70)))
         q=[G(x,yy) for yy in range(y[2]+2,y[2]+38) for x in range(X(1),X(3))];lane=G(X(9)+7,y[3]+25);want=tuple(round(a*.45+b*.55) for a,b in zip(COL[2],lane));T.check('muted: the region is dark in its own colour',sum(near(c,want,6) for c in q)>len(q)*.3,(sum(near(c,want,6) for c in q)/len(q),q[0],want));T.check('muted: the lane stays as it is',near(G(X(9)+7,y[2]+25),lane,2),(G(X(9)+7,y[2]+25),lane))
         # grid: bar lines over a region and next to it
