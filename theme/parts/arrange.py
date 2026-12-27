@@ -4,6 +4,7 @@ from PIL import Image
 from kit import Pen,mix,lighten,darken,native,PINK
 from parts.tcp import fx_blue
 CYCLE=(155,128,0)               # Logic 13's cycle strip
+SELECTED=(176,180,184)         # light grey of a selected region: all of it on a track without a colour, three quarters of its title band on the others. Not white: the waveform is white too
 FONTS=(9,10,11,12,14)          # px of WALTER font 1-5; 6-10 and 11-15 are the 150% and 200% copies
 
 def dm(alpha,mode=0):          # REAPER draw mode: opacity 0..1, blend mode (0 normal, 1 add, 3 multiply, 4 overlay, 5 hue/saturation/value)
@@ -64,7 +65,7 @@ misc_dpi_translate 174 200''')
     # regions (media items)
     grey=(110,116,122)
     for k in('col_mi_bg','col_mi_bg2'):C(k,grey)
-    for k in('col_tr1_itembgsel','col_tr2_itembgsel'):C(k,grey)      # a selected region on a track without a colour; white would hide its white waveform. REAPER's field behind the name has this colour too and would be a dark box on the light band of item_bg_sel.png, so install.py switches it off (peaksedges)
+    for k in('col_tr1_itembgsel','col_tr2_itembgsel'):C(k,SELECTED)      # a selected region without a colour, and the field behind the title of every selected region: there with a quarter track colour (selitem_tintalpha in install.py), exactly like the band of item_bg_sel.png
     R('itembg_drawmode',dm(1))
     C('col_mi_label',W);C('col_mi_label_sel',(30,32,36));C('col_mi_label_float',(215,215,215));C('col_mi_label_float_sel',W)
     for k in('col_tr1_peaks','col_tr2_peaks','col_tr1_ps2','col_tr2_ps2'):C(k,W)      # waveforms and notes: REAPER mixes in a quarter of the track colour, that is Logic's pale tint
@@ -161,11 +162,12 @@ def images(c,note):
     p=c.p;bg=p['arrange'];edge=(0,0,0,220)
     def item(sel):
         # one flat colour with a dark line at the left (1 pixel) and at the bottom (2), like the gaps between Logic's regions. A selected region has a light title band and a light outline.
+        # The top row is plain, because REAPER's field behind the title starts there
         def f(d,u):
             box=(1,0,24,38)
             d.rect(0,0,24,40,bg);d.rect(0,-4,24,40,edge,r=3,corners=(False,False,False,True))
             d.rect(*box,(0,0,0,0),r=2)
-            if sel: d.rect(*box,(255,255,255,191),r=2);d.rect(2,1,23,37,(0,0,0,0),r=1);d.rect(1,0,24,14,(255,255,255,191),r=2,corners=(True,True,False,False))
+            if sel: d.rect(*box,(255,255,255,191),r=2);d.rect(2,1,23,37,(0,0,0,0),r=1);d.rect(1,0,24,14,SELECTED+(191,),r=2,corners=(True,True,False,False))
         return f
     c.img('item_bg.png',24,40,item(0),(3,3,3,4));c.img('item_bg_sel.png',24,40,item(1),(3,15,3,4))
     # on muted regions REAPER ignores the transparency of the edge parts, so give the clear pixels a middle grey instead of black
