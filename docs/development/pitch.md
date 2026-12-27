@@ -63,13 +63,21 @@ Mean over -5, -2, +0.3, +2 and +5 semitones. Synthetic voices are compared with 
 |---|---|---|---|---|
 | synthetic: pitch, median / 95 % in cents | 0.9 / 4.0 | 2.3 / 6.4 | 2.5 / 8.8 | 1.8 / 20.8 |
 | synthetic: formants, dB off | 0.8 | 2.0 | 2.7 | 4.0 |
-| synthetic: spectral distance, dB | 1.7 | 2.1 | 2.8 | 3.4 |
-| real: pitch, median / 95 % in cents | 1.9 / 9.5 | 3.6 / 12.9 | 5.8 / 19.9 | 4.4 / 27.8 |
+| synthetic: spectral distance, dB | 1.6 | 2.1 | 2.8 | 3.4 |
+| real: pitch, median / 95 % in cents | 1.9 / 8.8 | 3.6 / 12.9 | 5.8 / 19.9 | 4.4 / 27.8 |
 | real: colour, dB changed | 0.6 | 1.0 | 1.8 | 3.3 |
 | real: clarity, dB changed | -1.3 | -0.6 | -1.1 | -1.4 |
 | notes after a changed one | identical | identical, up to 26 samples off | changed | changed |
 
-The formants of the synthetic voices are poles, which is what our effect expects, so they favour it a little. It is weaker in clarity when a real voice goes down far.
+The formants of the synthetic voices are poles, which is what our effect expects, so they favour it a little.
+
+Where REAPER is better:
+
+- Clarity when a real voice goes down: ours loses 1.9 dB at -2 and 4.0 dB at -5, Soloist mono 0.5 and 3.4. Blending neighbouring periods gained half a dB and cost more in formants, so it is not in.
+- Pitch of speech, measured with 12 recordings instead of 4: Pro is up to 1 cent closer from -1 on, Soloist mono 1.7 cents at -3 and -7.
+- Load: 13 % of a core for a mono voice at 48 kHz while it shifts (Pro 11, Rubber Band 10, Soloist 6), 2 % while there is nothing to do.
+
+Limits of the effect: one voice, 50 Hz and above. An untouched note that is joined to a changed one can change in its first 40 ms or so. 60 ms of latency, made up for by REAPER.
 
 - A take with a pitch envelope, even at 0, is silent up to the next block of 512 samples. A step is heard 3 to 12 ms late, depending on where in the block it falls. Soloist mono keeps formants, Soloist speech does not.
 - Take effects get the sound after stretch markers, fades and the volumes of region and take. `pdc_delay` is made up for completely, also when playback starts within the region. Envelopes arrive once per block, `slider_next_chg` makes them exact to the sample.
