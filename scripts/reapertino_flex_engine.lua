@@ -1409,6 +1409,19 @@ function F.add(doc, plan, t1)                    -- a new point there. false whe
   doc.hand[#doc.hand + 1] = {t = t0 - doc.pos, to = t1 - doc.pos, own = true}
   return true
 end
+-- Places where the singer goes to another note, project times in the base. They become points like hits: Quantize moves them. Not where there is a hit already, or where one was
+-- taken away. Gives how many there are now
+local NOTE = .07                                 -- a hit so near is the beginning of this note: the ear for hits knows it better
+function F.mark(doc, plan, times)
+  local n = 0
+  for _, t in ipairs(times) do
+    local free = t > doc.pos + NOTE and t < doc.stop - NOTE
+    for _, p in ipairs(plan.points) do if abs(p.t0 - t) < NOTE then free = false break end end
+    for _, e in ipairs(doc.hand) do if abs(doc.pos + e.t - t) < NOTE then free = false break end end
+    if free then doc.hand[#doc.hand + 1] = {t = t - doc.pos, own = true}; n = n + 1 end
+  end
+  return n
+end
 function F.remove(doc, plan, i)                  -- takes a point away: a hit is not looked at any more, a place added by hand is gone
   local p = plan.points[i]; if not p then return false end
   if p.own then return drop(doc, p.e) end

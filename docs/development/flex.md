@@ -61,6 +61,8 @@ REAPER stretch markers, so a project opens without this project too.
 
 `s` is where the attack begins, not where it is loudest: a marker there keeps the attack whole. Where a quiet hit is followed by one at least 12 dB louder within 18 ms (hat before a snare), the loud one gives the place. Samples that are no numbers or huge count as silence.
 
+A line that goes from note to note without a break gets louder nowhere, so this ear hears one hit. On demand (Functions > Set Hits Where Notes Begin) the panel asks `reapertino_pitch_ear.lua` and gives the beginnings of the notes to `F.mark`: points of their own without a place, so they are quantized like hits. Never by itself: the timing of a finished project must not change.
+
 Known limits: bowed and sung starts are 3 to 16 ms uncertain, tremolo gives false hits, and some basses with much finger noise do not get tighter.
 
 ## The engine

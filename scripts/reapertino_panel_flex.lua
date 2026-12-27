@@ -300,7 +300,7 @@ local function type_in(id, text, fn) U.type(id, text, function(s) home(function(
 -- Another project is in front, or another file was opened in the same tab. Two versions of a song have regions with the same GUID, and REAPER even gives them the same
 -- addresses: so nothing is taken along, above all no command that waits
 function D.leave(reason)
-  D.drop(reason); if U.edit then U.finish(false) end work, S, M.held = nil, nil, nil
+  D.drop(reason); D.tune = nil; if U.edit then U.finish(false) end work, S, M.held = nil, nil, nil
   sets, all, shown, picked, rest, doc, seen, known = nil, {}, 1, "", 0, nil, nil, nil
 end
 function D.signature()
@@ -351,6 +351,29 @@ function A.reset_all() once("Reset all hits", function(d) d.hand = {} end) end
 function D.again()                             -- writes what is shown once more, and all others that need it
   local k = known .. picked; fresh(); if not doc or k ~= known .. picked or later("again", "the update", D.again) or not plan then return end
   each("Update flex", function(d, p, b) if p then return F.write(d, p) end if untouched(d) or d.foreign or d.mixed then return false end return F.write(d, F.plan(d, hits_of(d, b.lanes))) end)
+end
+-- Who sings from note to note without a break makes no hits there. The ear of Flex Pitch knows where the notes begin: these places become points, as if they were set by hand.
+-- Only on demand, nobody's finished timing changes by itself
+function D.voice() D.ears = D.ears or dofile(HERE .. "reapertino_pitch_ear.lua"); return D.ears end          -- one for both views, what was heard is heard only once
+function A.notes()
+  if D.tune then D.tune = nil; U.dirty = true return end fresh(); if later("notes", "the hits of the notes", A.notes) or off() then return end
+  local q = {of = D.sounds(), all = all, jobs = {}, at = 1, percent = 0}
+  for _, b in ipairs(all) do if b.doc and not b.no and not F.blocked(b.doc) then for _, m in ipairs(b.doc.members) do
+    local job = m.loop and D.voice().job(m.src) or D.voice().job(m.src, max(0, F.src(m, m.pos) - 1), F.src(m, m.pos + m.len) + 1); q.jobs[#q.jobs + 1] = job; q[m.tk] = job end end end
+  if #q.jobs == 0 then local no = F.blocked(doc); if no then say(no, true, 6) end return end D.tune = q; U.dirty = true
+end
+function D.tuning()                            -- goes on listening, and sets the points when all is heard
+  local q = D.tune; if not q then return end if q.of ~= D.sounds() then D.tune = nil; U.dirty = true return end
+  local till = r.time_precise() + share(); while q.jobs[q.at] and r.time_precise() < till do if q.jobs[q.at].done or q.jobs[q.at]:step(till - r.time_precise()) then q.at = q.at + 1 end end
+  local now = floor(100 * (q.at - 1 + (q.jobs[q.at] and q.jobs[q.at].progress or 0)) / #q.jobs); if now ~= q.percent then q.percent = now; U.dirty = true end
+  if q.jobs[q.at] or M.down or work or S then return end D.tune = nil; fresh(); if not doc or not everything() or q.of ~= D.sounds() then return end
+  local n, sung = 0, false
+  each("Hits from notes", function(d, p, b)
+    local best; for _, m in ipairs(d.members) do local job = q[m.tk]
+      if job and not job.fault and #job.notes > 0 then local l = {}; for i, x in ipairs(job.notes) do l[i] = {s = x.s0, v = 1} end l = F.hits(d, m, l); if not best or #l > #best then best = l end end end          -- the microphone that heard the voice best
+    if not best or #best == 0 then return false end sung = true; local l = {}; for i, h in ipairs(best) do l[i] = h.t end
+    p = p or F.plan(d, hits_of(d, b.lanes)); local add = F.mark(d, p, l); if add == 0 then return false end n = n + add; d.set.on = true; return F.write(d, F.plan(d, hits_of(d, b.lanes))) end)
+  say(n > 0 and (n == 1 and "1 note had no hit. It has one now." or n .. " notes had no hit. They have one now.") or sung and "Every note has a hit already." or "No single voice was heard here.", false, 6)
 end
 function A.clear()
   if later("clear", "Remove Flex", A.clear) or off() then return end
@@ -639,6 +662,7 @@ end
 local function functions_menu(x, y)
   flush(); local o, n = wait(), 0; for _, b in ipairs(all) do n = n + #b.set end local m = {{"Flex", A.power, on = not o and on_all("on"), off = o}, {"Quantize", sub = not o and quantize_menu() or {{"Off", off = true}}}, {"Sound", sub = not o and sound_menu() or {{"Default", off = true}}}, {"-"}}
   m[5] = {"Flex Separately", function() A.apart() end, off = o or #all[shown].set < 2}; m[6] = {"Flex Together", A.together, off = o or #D.mates() == 0 and not D.doubt()}; m[7] = {"-"}
+  m[8] = {D.tune and "Stop Listening for Notes" or "Set Hits Where Notes Begin", A.notes, off = o}; m[9] = {"-"}
   m[#m + 1] = {words(n, "Remove Flex from Region", "Remove Flex from Regions"), A.clear, off = o}; U.menu(m, x, y)
 end
 local function view_menu(x, y)
@@ -866,10 +890,10 @@ function D.main()
   D.card_at = nil
   if hover and P[hover] then local p = P[hover]; line(p, sel[p.key] and "fx_grip_on" or p.how == "hand" and "fx_grip_hand" or "fx_grip", 1); D.card(hover) end
   pointer((hover or S and S.kind == "move") and 32644 or 0)
-  if not ready or soon then
+  if not ready or soon or D.tune then local percent = D.tune and D.tune.percent or percent
     if not ready then for i = 1, G.count do local m, y = doc.members[i], oy + G.lanes + (i - 1) * G.one; local a, b = max(0, X(max(doc.pos, m.pos))), min(w, X(min(doc.stop, m.pos + m.len))); local z = lanes[i].job
       local x = a + (b - a) * (z.done and 1 or z.progress); if b > x then U.rect(ox + floor(x), y, ceil(b - x), G.one, C.fx_back, .55) end if x > a and not z.done then U.rect(ox + floor(x), y, thin, G.one, C.accent, .9) end end end
-    local bw = soon and px(270) or px(190); local x, y = ox + (w - bw) // 2, oy + G.lanes + G.lh // 2 - px(17); U.box(x, y, bw, px(34), px(6), {24, 24, 26}, .92); U.text("Listening … " .. percent .. " %" .. (soon and ", then " .. soon.name or ""), x, y + px(2), bw, px(20), 12, C.sq_text, "c"); U.box(x + px(14), y + px(24), bw - px(28), px(3), px(1), C.sq_btn2); U.box(x + px(14), y + px(24), (bw - px(28)) * percent // 100, px(3), px(1), C.sq_blue)
+    local bw = (soon or D.tune) and px(270) or px(190); local x, y = ox + (w - bw) // 2, oy + G.lanes + G.lh // 2 - px(17); U.box(x, y, bw, px(34), px(6), {24, 24, 26}, .92); U.text("Listening … " .. percent .. " %" .. (soon and ", then " .. soon.name or D.tune and " to the notes" or ""), x, y + px(2), bw, px(20), 12, C.sq_text, "c"); U.box(x + px(14), y + px(24), bw - px(28), px(3), px(1), C.sq_btn2); U.box(x + px(14), y + px(24), (bw - px(28)) * percent // 100, px(3), px(1), C.sq_blue)
   elseif #P == 0 then local t = doc.set.sense < 100 and "No hits found. Move Hits to the right, or double-click to set a point." or "No hits found. Double-click to set a point."; local tw = min(w - px(20), U.width(t, 11) + px(24)); U.box(ox + (w - tw) // 2, oy + G.lanes + px(8), tw, px(22), px(5), {24, 24, 26}, .9); U.text(t, ox + (w - tw) // 2 + px(8), oy + G.lanes + px(8), tw - px(16), px(22), 11, C.sq_text, "c") end
   if G.note then local y = px(36); U.rect(ox, y, w, px(26), mix(C.sq_amber, BLACK, .62)); U.icon("i_info", ox + px(8), y, px(16), px(26), .9); local bw = G.answer and U.width(G.answer, 11) + px(22) or 0; U.text(G.note, ox + px(30), y, w - px(48) - bw, px(26), 11, C.sq_text)
     if G.answer then D.group(U.w - px(9) - bw, y + px(3), px(20), {{id = "answer", text = G.answer, w = bw, fn = G.fn}}, mix(C.sq_amber, BLACK, .25)) end end
@@ -886,7 +910,7 @@ end
 -- keys, everything else goes to REAPER -------------------------------------------------------------------------------------------------------------------------------------
 local function key(c)
   local K = U.KEY; local cap = floor(gfx.mouse_cap); local shift, alt = cap & 8 ~= 0, cap & 16 ~= 0
-  if c == K.escape then if work or S then cancel() return true end if next(sel) then sel = {}; U.dirty = true return true end return false end
+  if c == K.escape then if D.tune then D.tune = nil; U.dirty = true return true end if work or S then cancel() return true end if next(sel) then sel = {}; U.dirty = true return true end return false end
   if work and not work.nudge then return true end          -- in the middle of a drag
   fresh(alt and (c == K.left or c == K.right)); local quant = (c == 113 or c == 81) and cap & 52 == 0; if quant and doc then A.quantize() return true end
   if off() then return false end
@@ -901,7 +925,7 @@ end
 local function step()
   if proj ~= r.EnumProjects(-1, "") then return end          -- another project is in front: signature() finishes here first
   D.drawing = nil; if M.pressed or M.right then fresh() end          -- what is pressed now belongs to what is selected now
-  listen(share()); D.part()
+  listen(share()); D.part(); D.tuning()
   if r.GetExtState("ReaPertinoLive", "FlexPower") ~= "" then r.DeleteExtState("ReaPertinoLive", "FlexPower", false); A.power() end          -- the key for Flex on and off
   if soon and ready and rest == 0 and not D.far then local q = soon; soon = nil; q.fn() end
   if work and work.nudge and r.time_precise() - work.at > .45 then commit() end
@@ -927,7 +951,7 @@ function D.modes(x, y, h, wide)                -- the switch in the bar
   local w = px(wide < 600 and 40 or 46); local function part(m, text, tip) return {id = "mode_" .. m, text = text, w = w, on = mode == m and C.sq_blue, tip = tip, fn = function() D.show(m) end} end
   return D.group(x, y, h, {part("time", "Time", "Flex Time: move the hits"), part("pitch", "Pitch", "Flex Pitch: move the notes")})
 end
-D.shared = {here = HERE, flex = F, see = see, setting = setting, switch = switch, share = share, group = D.group, slider = D.slider, pop = D.pop, modes = D.modes, calm = D.CALM, pointer = pointer, home = home}
+D.shared = {here = HERE, flex = F, see = see, setting = setting, switch = switch, share = share, group = D.group, slider = D.slider, pop = D.pop, modes = D.modes, voice = D.voice, calm = D.CALM, pointer = pointer, home = home}
 r.atexit(function() if mode == "pitch" and pitch then pcall(pitch.leave) end end)
 U.run {name = "flex", title = "Flex", command = "FLEX", w = 900, h = 300, dock = 0,
   draw = function() local p = view(); if p then p.draw() else draw() end end, signature = function() local p = view(); if p then guard(p) end return mode .. (p or D).signature() end,

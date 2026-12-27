@@ -17,6 +17,7 @@ at which the hits are heard after REAPER has stretched the region.
   python3 tests/test_flex_panel.py tabs                two versions of a song in two tabs or one after the other in one, while a command waits for the ear
   python3 tests/test_flex_panel.py cost                a long recording: listening, at rest, playing, dragging
   python3 tests/test_flex_panel.py look [classic] [1.5]     what is seen agrees with what is heard, sizes from wide to narrow
+  python3 tests/test_flex_panel.py notes               a voice that sings from note to note without a break gets a point where each note begins
   python3 tests/test_flex_panel.py playing             the playhead, Catch, a change while it plays"""
 import math,re,struct,wave
 from common import *
@@ -551,6 +552,22 @@ def tabs(T):
             p.hold(True);use(new(8+n));time.sleep(.3);p.quantize();time.sleep(.2);p.L(f'r.Main_openProject([[noprompt:{file}]])',timeout=60);T.check(f'{["another file is","the same file is"][n]} opened in the same tab: the command is dropped too',f'Not done: Quantize. {says} while Flex was listening.' in p.words(),list(p.words()));p.hold(False);time.sleep(6);T.check('and nothing is written',not p.marks() and p.setting('grid') is None,p.undo())
         # saved for the first time meanwhile: that is still the same project
         p.L('r.Main_OnCommand(40859,0)');time.sleep(.4);f=new(10);p.hold(True);p.L(f'add([[{f}]],2,680,"New") done()');time.sleep(.4);p.quantize();time.sleep(.2);p.L(f'r.Main_SaveProjectEx(0,[[{r.dir}/fresh.rpp]],0)');p.hold(False);T.until('a new project is saved while it listens: Quantize is done',lambda:p.undo()=='Quantize audio' and len(p.marks())>1000,lambda:(p.undo(),list(p.words())),40);p.clean()
+def notes(T):
+    """somebody sings from note to note without a break: nothing gets louder there, and still each note becomes a point"""
+    from test_pitch_region import voice
+    B=[.3,.78,1.24,1.79,2.23,2.77,3.26,3.7];N=[(a,b,p) for a,b,p in zip(B,B[1:],[57,59,61,62,64,62,59])]          # the notes begin here, up to 40 ms beside the eighths
+    with lab_(True) as r:
+        p=Panel(T,r);k=p.k;p.region();f=voice(r.dir+'/sung.wav',N,LEN+.05);add=lambda pos:f'add([[{f}]],{pos},{LEN})'
+        def fn(e): p.L(f'r.SetExtState("ReaPertinoTest","menu","",false) r.SetExtState("ReaPertinoTest","pick","{e}",false)');k.move(X0+95,Y0+18);time.sleep(.25);k.button(1,1);k.seen();k.button(1,0);k.seen();time.sleep(.3);return p.L('return r.GetExtState("ReaPertinoTest","menu")')
+        near_=lambda m,b:[x for _,x in m if abs(x-b)<.045];SET='Set Hits Where Notes Begin'
+        p.L(f'clear() {add(POS)} done()');time.sleep(.6);p.open();time.sleep(1);p.quantize();T.until('quantized: without the notes most of them are missed',lambda:p.setting('quantize')=='yes' and sum(bool(near_(p.marks(),b)) for b in B[1:-1])<=2,p.marks)
+        m=fn(SET);T.until('the command is one undo step',lambda:p.undo()=='Hits from notes',lambda:(p.undo(),m),timeout=30);T.until('every note has a point where it begins',lambda:all(near_(p.marks(),b) for b in B[1:-1]),p.marks)
+        q=[next(a for a,x in p.marks() if abs(x-b)<.045) for b in B[1:-1]];T.check('and they are quantized, but for those that are close enough already',all(abs(a-round(a/.125)*.125)<=LEAVE/1000+.0005 for a in q) and sum(abs(a-round(a/.125)*.125)<.0005 for a in q)>=4,q);p.one('notes','Hits from notes','Quantize audio')
+        fn(SET);T.until('once more: nothing to add, no undo step',lambda:any('Every note has a hit' in w for w in p.words()),lambda:list(p.words())[-12:]);T.check('still the same step',p.undo()=='Hits from notes',p.undo())
+        p.L('r.Undo_DoUndo2(0) r.Undo_DoUndo2(0)');T.until('undo takes all of it back',lambda:not p.marks(),p.marks)
+        p.region();time.sleep(.5);fn(SET);T.until('clicks are no notes, and it says so',lambda:any('No single voice' in w for w in p.words()),lambda:list(p.words())[-12:]);T.check('nothing was written',not p.marks() and p.undo()=='base',p.undo())
+        p.L(f'clear() {add(POS)} {add(POS+8)} done() r.SelectAllMediaItems(0,true) r.UpdateArrange()');time.sleep(1);fn(SET);T.until('two regions, one step, both have the points',lambda:p.undo()=='Hits from notes' and all((p.L(f'return select(2,r.GetSetMediaItemTakeInfo_String(K({i}),"P_EXT:reapertino_flex","",false))')).count('own')>=5 or p.setting('quantize',i) for i in(1,2)),lambda:[p.undo()]+[p.L(f'return select(2,r.GetSetMediaItemTakeInfo_String(K({i}),"P_EXT:reapertino_flex","",false))')[:300] for i in(1,2)],timeout=30)
+        p.clean()
 def playing(T):
     with lab_() as r:
         p=Panel(T,r);k=p.k;p.region();p.open();pos=lambda:float(p.L('return r.GetPlayPosition()'))
@@ -572,5 +589,5 @@ def playing(T):
         # a change while it plays
         p.L('r.SetEditCurPos(2,false,false) r.OnPlayButton()');time.sleep(.4);p.quantize();T.until('Quantize while it plays',lambda:len(p.marks())>10);T.check('it goes on playing',p.L('return r.GetPlayState()')=='1');p.power();T.until('A/B while it plays',lambda:not p.marks());T.check('it still plays',p.L('return r.GetPlayState()')=='1');p.L('r.OnStopButton()');p.clean()
 def main():
-    T=Report('flex panel '+PART);dict(hands=hands,settings=settings,keys=keys,menus=menus,regions=regions,others=others,cost=cost,look=look,playing=playing,clicks=clicks_,long=long,several=several,along=along,fits=fits,tabs=tabs,feel=feel,players=players)[PART](T);return T.end()
+    T=Report('flex panel '+PART);dict(hands=hands,settings=settings,keys=keys,menus=menus,regions=regions,others=others,cost=cost,look=look,playing=playing,clicks=clicks_,long=long,several=several,along=along,fits=fits,tabs=tabs,feel=feel,players=players,notes=notes)[PART](T);return T.end()
 if __name__=='__main__': sys.exit(main())

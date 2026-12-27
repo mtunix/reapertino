@@ -210,6 +210,7 @@ What you see and can change:
 - **Leave alone** does not touch hits that are closer to the grid than this. **Strength** decides how far the others move. You see the result while you drag a slider, the region changes when you let go. Each change is one Undo step.
 - **Keep the feel** is for a drummer who always plays some beats a little late or early, often 2 and 4. When Flex notices that, the panel offers `2 and 4 are 13 ms late: keep it`. Then Quantize brings these hits to their usual place, not to the line, and only takes away what is loose.
 - **Hits**: to the right the panel also counts quiet hits, to the left only the clear ones.
+- **Singing without a break** has no hits between the notes. Functions > Set Hits Where Notes Begin listens for the notes and gives each one a hit, so Quantize can move them.
 - **By hand:** drag a line. It jumps to the grid while Snap is on, `Ctrl` does the opposite, `Shift` is for small steps. Double-click between the lines to set a point of your own, double-click a line to take back what you did with it. Drag a frame over several lines to move them together. Right-click for more. Quantize never moves what you placed by hand.
 - **Colors:** blue parts are played faster than recorded, pale green ones slower, small arrows show the same. A dashed line shows where a hit was.
 - **Several regions:** Quantize and the settings change all selected regions in one Undo step. The panel shows the hits of one, the arrows beside `1 of 20 selected` go to the others.

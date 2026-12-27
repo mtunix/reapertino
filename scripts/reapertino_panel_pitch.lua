@@ -8,7 +8,7 @@ local r = reaper
 return function(U, T)                          -- T: what both views share, see the end of reapertino_panel_flex.lua
 local HERE = T.here
 local E = dofile(HERE .. "reapertino_pitch_engine.lua")
-local ear = dofile(HERE .. "reapertino_pitch_ear.lua")
+local ear = T.voice()
 local R = dofile(HERE .. "reapertino_pitch_region.lua")(E, T.flex)
 local C, M, px = U.c, U.mouse, U.px
 local floor, ceil, max, min, abs = math.floor, math.ceil, math.max, math.min, math.abs
