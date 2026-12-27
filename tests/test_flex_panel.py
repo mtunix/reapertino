@@ -94,8 +94,8 @@ class Panel:
     def hold(s,on):
         """it stops listening until hold(False). For all that is tested "while it listens": a fast machine has heard minutes before the test has pressed a button"""
         s.L(f'r.SetExtState("ReaPertinoTest","hold","{"yes" if on else ""}",false)')
-    def quantize(s): s.k.click(X0+360,Y0+18)
-    def power(s): s.k.click(X0+299,Y0+18)
+    def quantize(s): s.k.click(X0+430,Y0+18)
+    def power(s): s.k.click(X0+369,Y0+18)
 def lab_(menu=False):
     r=installed(variant=VAR,ini={'dockheight':398})
     f=r.dir+'/'+SCR_DIR+'/reapertino_panel_flex.lua';t=open(f).read();line='local function share()';assert t.count(line)==1;at=t.index('\n',t.index(line))          # for Panel.hold()
@@ -215,7 +215,7 @@ def menus(T):
         Fn('Remove Flex from Region');T.until('Remove Flex: no markers, no memory, the sound as before',lambda:not p.marks() and p.setting('grid') is None and int(float(p.L('return r.GetMediaItemTakeInfo_Value(K(1),"I_STRETCHFLAGS")')))&7==0,p.undo);T.check('one step',p.undo()=='Remove flex',p.undo())
         pick(X0+165,p.row('quantize'),'1/4 Note');T.until('the field Quantize at the left',lambda:p.setting('grid')=='1/4',p.undo);pick(X0+165,p.row('sound'),'Rhythmic: '+SOUNDS['Rhythmic']);T.until('the field Sound',lambda:int(float(p.L('return r.GetMediaItemTakeInfo_Value(K(1),"I_STRETCHFLAGS")')))&7==4)
         # the grid for dragging is another one: hit 0 near 1/16 lines only
-        p.region();pick(X0+540,Y0+18,'1/4 Note');k.drag(X(0),p.y(),p.x(POS+.25)+1,p.y());T.until('Snap 1/4 Note: the line at an eighth does not pull',lambda:p.at(HITS[0]) and p.at(HITS[0])!=.25,p.marks);pick(X0+540,Y0+18,'As Quantize');k.drag(X(2),p.y(),X(2)-2,p.y());time.sleep(.3);k.drag(X(2),p.y(),X(2)-6,p.y());T.until('As Quantize: it does',lambda:p.at(HITS[2])==.75,p.marks)
+        p.region();pick(X0+610,Y0+18,'1/4 Note');k.drag(X(0),p.y(),p.x(POS+.25)+1,p.y());T.until('Snap 1/4 Note: the line at an eighth does not pull',lambda:p.at(HITS[0]) and p.at(HITS[0])!=.25,p.marks);pick(X0+610,Y0+18,'As Quantize');k.drag(X(2),p.y(),X(2)-2,p.y());time.sleep(.3);k.drag(X(2),p.y(),X(2)-6,p.y());T.until('As Quantize: it does',lambda:p.at(HITS[2])==.75,p.marks)
         u=p.undo();a=picture(r,(X0,Y0+40,X0+240,Y0+350));View('Settings');time.sleep(.4);T.check('View > Settings hides the left side',unlike(a,picture(r,(X0,Y0+40,X0+240,Y0+350)))>2000);View('Settings')
         for e in('How Far Hits Are Off','Where Hits Were','Catch Playhead','Zoom to Fit'): a=picture(r,(X0+250,Y0,1920,Y0+375));m=View(e);k.move(5,5);time.sleep(.4);b=picture(r,(X0+250,Y0,1920,Y0+375));T.check(f'View > {e}',e in m and (unlike(a,b)>25 or e=='Zoom to Fit'),unlike(a,b));View(e) if e!='Zoom to Fit' else None
         T.check('the view is no undo step',p.undo()==u,p.undo());p.clean()
@@ -298,8 +298,8 @@ def look(T):
         def shot(name): k.move(5,5);time.sleep(.5);i=picture(r);OUT and i.save(f'{OUT}/{tag}-{name}.png');return i
         shot('played')
         if SCALE==1:                             # on the screen, not only as a text for the toolkit: it has to come although nothing is drawn while the mouse rests
-            box=(X0+360,Y0+18,X0+760,Y0+70);pic=lambda:picture(r,box).convert('L').tobytes();new=lambda:sum(abs(a-b)>40 for a,b in zip(pic(),was))
-            k.move(X0+299,Y0+18);time.sleep(.35);was=pic();time.sleep(1.6);n=new();T.check('the mouse rests on a button: the tip appears',n>400,n);time.sleep(1.5);n=new();T.check('and it stays',n>400,n);k.move(5,5);time.sleep(.8);n=new();T.check('the mouse goes away: the tip too',n<100,n)
+            box=(X0+430,Y0+18,X0+760,Y0+70);pic=lambda:picture(r,box).convert('L').tobytes();new=lambda:sum(abs(a-b)>40 for a,b in zip(pic(),was))
+            k.move(X0+369,Y0+18);time.sleep(.35);was=pic();time.sleep(1.6);n=new();T.check('the mouse rests on a button: the tip appears',n>400,n);time.sleep(1.5);n=new();T.check('and it stays',n>400,n);k.move(5,5);time.sleep(.8);n=new();T.check('the mouse goes away: the tip too',n<100,n)
         if SCALE==1:                             # the wave is drawn where the sound is: a click fades for 7 pixels behind its line
             def tall(t): i=picture(r,(0,Y0+72,1920,Y0+361)).convert('L');x=int(p.x(POS+t))+3;return sum(i.getpixel((x,145+d))>120 for d in range(-14,15))
             k.move(5,5);p.quantize();T.until('quantized',lambda:len(p.marks())>10);k.move(5,5);time.sleep(.5);h=p.heard();far=[i for i,o in enumerate(OFF) if abs(o)>=20];there=[tall(h[i]) for i in far];gone=[tall(HITS[i]) for i in far if OFF[i]>0]
@@ -374,7 +374,7 @@ def lined(hits,pos,step=.125,leave=LEAVE):
 def green(i): return sum(g>90 and g>a+40 and g>b+25 for a,g,b in i.getdata())
 def several(T):
     with lab_(True) as r:
-        p=Panel(T,r);k=p.k;f=p.region();h2=[.31,.72,1.02,1.53,2.03,2.27,2.72,3.21,3.52];g=clicks(r.dir+'/b.wav',h2,4.05);p.open();NEXT,BEFORE=X0+790,X0+626;Y=Y0+18
+        p=Panel(T,r);k=p.k;f=p.region();h2=[.31,.72,1.02,1.53,2.03,2.27,2.72,3.21,3.52];g=clicks(r.dir+'/b.wav',h2,4.05);p.open();NEXT,BEFORE=X0+860,X0+696;Y=Y0+18
         flag=lambda i:int(float(p.L(f'return r.GetMediaItemTakeInfo_Value(K({i}),"I_STRETCHFLAGS")')))&7
         def row(n,more='',each_=4):
             """n regions one behind the other on one track, two files in turns. The third lies 50 ms beside its bar"""
@@ -506,7 +506,7 @@ def players(T):
     """drums with two microphones and a bass player beside them"""
     with lab_(True) as r:
         p=Panel(T,r);k=p.k;R=__import__('random').Random(6);drums=[.25*(i+1)+R.gauss(0,.012) for i in range(62)];bass=[.25*(i+1)+R.gauss(0,.012) for i in range(62)];fs=[clicks(r.dir+'/kick.wav',drums,16.05),clicks(r.dir+'/over.wav',[t+.002 for t in drums],16.05,amp=.4),clicks(r.dir+'/bass.wav',bass,16.05)]
-        p.region();p.open();n=['Kick','Overhead','Bass'];three=lambda:(p.L('clear() '+' '.join(f'add([[{f}]],2,16,"{m}")' for f,m in zip(fs,n))+' done()'),time.sleep(2));p.L('r.SetExtState("ReaPertinoTest","parts","split",false)');three();w=p.words();T.check('drums and bass are selected: two that are flexed for themselves','Player 1 of 2' in w and '2 regions as one' in w and not any('selected' in x for x in w),list(w));tip=p.tip(X0+690,Y0+18);T.check('the tip has the names of the regions of this player',re.match(r'Player 1 of 2:\nKick\nOverhead\n',tip) and 'Bass' not in tip,tip)
+        p.region();p.open();n=['Kick','Overhead','Bass'];three=lambda:(p.L('clear() '+' '.join(f'add([[{f}]],2,16,"{m}")' for f,m in zip(fs,n))+' done()'),time.sleep(2));p.L('r.SetExtState("ReaPertinoTest","parts","split",false)');three();w=p.words();T.check('drums and bass are selected: two that are flexed for themselves','Player 1 of 2' in w and '2 regions as one' in w and not any('selected' in x for x in w),list(w));tip=p.tip(X0+760,Y0+18);T.check('the tip has the names of the regions of this player',re.match(r'Player 1 of 2:\nKick\nOverhead\n',tip) and 'Bass' not in tip,tip)
         same=lambda i,j:len(p.marks(i))==len(p.marks(j)) and all(abs(a-c)<2e-4 for (a,_),(c,_) in zip(p.marks(i),p.marks(j)));off=lambda i,l:max(abs(q-round(q/.125)*.125) for q in p.places(l,i))*1000
         p.quantize();T.until('Quantize: all three',lambda:all(len(p.marks(i))>20 for i in(1,2,3)),lambda:[len(p.marks(i)) for i in(1,2,3)]);T.check('one step',p.undo()=='Quantize audio',p.undo());T.check('the two microphones have the same time, the bass its own',same(1,2) and not same(1,3));T.check('each player is on the grid by his own hits',off(1,drums)<=LEAVE+1 and off(3,bass)<=LEAVE+1,(off(1,drums),off(3,bass)))
         def pick(entry): p.L(f'r.SetExtState("ReaPertinoTest","menu","",false) r.SetExtState("ReaPertinoTest","pick","{entry}",false)');k.move(X0+95,Y0+18);time.sleep(.25);k.button(1,1);k.seen();k.button(1,0);k.seen();time.sleep(1.2);return p.L('return r.GetExtState("ReaPertinoTest","menu")')

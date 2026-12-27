@@ -220,6 +220,34 @@ What you see and can change:
 - **After you move a region** or change the tempo, the panel offers `Update`. It does not move anything by itself.
 - **Functions > Remove Flex** takes everything back. The results are REAPER's own stretch markers, so the project also opens without ReaPertino. When you change the markers in the tracks, the panel says so and goes on from there.
 
+### Flex Pitch
+
+Flex Pitch shows the notes of a singer, or of an instrument that plays one note at a time, and moves them. Open Flex and click **Pitch** at the top. Opening it changes nothing.
+
+1. Select the region. Each note is a bar beside the piano. The white line is the pitch as it was sung, with its vibrato and glides. The number below a note says how many cents (hundredths of a semitone) it is off: `+20` is sharp, `-20` is flat.
+2. Choose a **Scale**. When the notes have a clear key, the panel offers it: `Sounds like A minor: use it`.
+3. Click **Correct** (`Q`), or drag the slider to the left for less. Vibrato, glides and breath stay as they were sung. Compare with **the power button** (`Super+F`).
+4. Change single notes by hand. Where a note was sung stays visible as a shadow.
+
+| To | Do this |
+|---|---|
+| move a note | drag it up or down, or select it and press Up or Down. With Shift, 10 cents; with Alt, 1 cent |
+| fine-tune it | drag the point above its middle. Hold Shift for smaller steps |
+| bend its beginning or end | drag the point above its left or right end |
+| change its vibrato | drag the point below its middle. All the way down there is none left |
+| change its loudness, or make the voice bigger or smaller (formants) | drag the point below its left or right end |
+| select several | Shift-click, or drag a frame around them. Click beside the notes to deselect |
+| put a note back as it was sung | double-click it, or press Delete |
+| cut a note in two, or join two | right-click it |
+
+- **Steady** takes out how a long note wanders up or down. It leaves the vibrato alone.
+- Notes you moved by hand stay where you put them, whatever the Correct slider does.
+- **Several regions** selected: the settings change all of them, as one undo step.
+- **Time and Pitch** work on the same region, in any order.
+- **Functions > Create MIDI Track from Notes** writes the notes as a MIDI region on a new track, for example to double a voice with a synth.
+- Flex Pitch cannot separate chords. The panel says so.
+- **Functions > Remove Flex Pitch** takes everything back. The sound is made by the effect `ReaPertino Voice` on the region. On a computer without ReaPertino that effect is missing and you hear the notes as they were sung, so render the region first: Item > Apply track/take FX to items.
+
 Not as in Logic: pitch cannot be changed here, and there is no slicing. The lines are in the panel, not on the tracks.
 
 ## New Tracks
@@ -302,7 +330,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 
 - Dark 13: the header of a selected track is brighter than the header of a stack. In Logic 13 both have the same grey and are hard to tell apart.
 - The menus of the row above the tracks and of the piano roll open at the pointer, not below their button.
-- No Live Loops, Flex Pitch or Session Players. Smart Controls have one look for all plug-ins, no scaling graphs and no arpeggiator. Input FX are not shown.
+- No Live Loops or Session Players. Flex Pitch works with single notes, not with chords. Smart Controls have one look for all plug-ins, no scaling graphs and no arpeggiator. Input FX are not shown.
 - Notes and waveforms use the full height of a region. Behind the name a field in the colour of the region hides them.
 - A region that starts left of the view shows its name with `<<` in front. No stereo or loop sign follows a name.
 - The lanes for markers and regions are above the bar numbers, Logic's are below. All lines in the ruler have the colour of the bar numbers.

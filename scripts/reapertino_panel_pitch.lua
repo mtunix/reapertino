@@ -296,7 +296,9 @@ function D.card(b)                             -- the exact numbers of a note, b
   if abs(g - n.p) > .005 then l[1] = {"Sung", E.name(n.p, true)} end l[#l + 1] = {abs(g - n.p) > .005 and "Now" or "Pitch", E.name(g, true), heat((g - E.nearest(set, g)) * 100)}
   for _, q in ipairs {{"t0", "Beginning"}, {"t1", "End"}, {"vib", "Vibrato"}, {"gain", "Loudness"}, {"form", "Formants"}} do if n[q[1]] or S and S.kind == q[1] then l[#l + 1] = {q[2], SHOW[q[1]](n[q[1]])} end end
   local lw, w = px(56), 0; for _, q in ipairs(l) do w = max(w, U.width(q[2], 11)) end w = w + lw + px(24); local h = #l * px(16) + px(8)
-  local x = G.x + b[3] + b[5] + px(12); if x + w > U.w - px(4) then x = G.x + b[3] - px(12) - w end x = max(G.x + px(2), x); local y = max(G.y + G.lanes + px(2), min(G.bottom - h - px(4), G.y + b[4] + b[6] // 2 - h // 2))
+  local x, y = G.x + b[3] + b[5] + px(12), G.y + b[4] + b[6] // 2 - h // 2          -- beside the note, or below or above it where there is no room beside it
+  if x + w > U.w - px(4) then x = G.x + b[3] - px(12) - w; if x < G.x + px(2) then x = max(G.x + px(2), min(U.w - w - px(4), M.x - w // 2)); y = G.y + b[4] + b[6] + px(18); if y + h > G.bottom - px(4) then y = G.y + b[4] - px(18) - h end end end
+  y = max(G.y + G.lanes + px(2), min(G.bottom - h - px(4), y))
   U.box(x - 1, y - 1, w + 2, h + 2, px(6), {96, 96, 98}); U.box(x, y, w, h, px(5), {24, 24, 26})
   for i, q in ipairs(l) do local ty = y + px(4) + (i - 1) * px(16); U.text(q[1], x + px(10), ty, lw, px(16), 11, C.sq_dim); U.text(q[2], x + lw + px(14), ty, w - lw - px(18), px(16), 11, q[3] or WHITE) end
   D.card_at = {x - 1, y - 1, w + 2, h + 2}
@@ -356,11 +358,11 @@ function D.main()
   if cur.ready then
     if S and S.i then for _, q in ipairs(G.boxes) do if q[2] == S.i and q[7] == S.o then hover = q end end elseif hover then local h; for _, q in ipairs(G.boxes) do if q[1] == hover[1] and q[7] == hover[7] then h = q end end hover = h end
     U.clip_draw = nil
-    for _, q in ipairs(G.boxes) do if sel[q[1]] then local xa, xz = max(0, q[3]), min(w, q[3] + q[5]); if q[4] >= G.lanes - 1 and q[4] + q[6] <= G.lanes + G.lh + 1 and xz > xa then outline(ox + xa, oy + q[4], xz - xa, q[6], C.accent, 1) end end end
+    for _, q in ipairs(G.boxes) do if sel[q[1]] then local xa, xz = max(0, q[3]), min(w, q[3] + q[5]); if q[4] >= G.lanes - 1 and q[4] + q[6] <= G.lanes + G.lh + 1 and xz > xa then outline(ox + xa, oy + q[4], xz - xa, q[6], WHITE, 1) end end end
     if S and S.kind == "band" and S.x2 then local xa, xb, ya, yb = max(0, min(S.x, S.x2)), min(w, max(S.x, S.x2)), max(G.lanes, min(S.y, S.y2)), min(G.foot, max(S.y, S.y2)); U.rect(ox + xa, oy + ya, xb - xa, yb - ya, C.accent, .16); outline(ox + xa, oy + ya, xb - xa, yb - ya, C.accent, .7) end
     D.hands = nil
     if hover and hover[4] >= G.lanes - px(2) and hover[4] + hover[6] <= G.lanes + G.lh + px(2) then
-      if not sel[hover[1]] then outline(ox + hover[3], oy + hover[4], hover[5], hover[6], WHITE, .75) end
+      if not sel[hover[1]] then local xa, xz = max(0, hover[3]), min(w, hover[3] + hover[5]); outline(ox + xa, oy + hover[4], xz - xa, hover[6], WHITE, .55) end
       if not S or S.i then D.hands = handles(hover); D.hands.box, D.hands.serial = hover, serial
         for _, q in ipairs(D.hands) do local on = S and S.kind == q[1] or handle and handle[1] == q[1]; if not (S and S.kind ~= "move" and not on) then local s = px(on and 9 or 7); if q[2] >= 0 and q[2] < w then U.box(ox + round(q[2]) - s // 2 - 1, oy + round(q[3]) - s // 2 - 1, s + 2, s + 2, (s + 2) // 2, BLACK, .7); U.box(ox + round(q[2]) - s // 2, oy + round(q[3]) - s // 2, s, s, s // 2, on and C.accent or WHITE) end end end end
       D.card(hover); if handle and not S then U.tip("h_" .. handle[1], handle[4] .. ": drag up or down. Double-click: as sung") end

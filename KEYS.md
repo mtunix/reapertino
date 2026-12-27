@@ -358,8 +358,8 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Y | Show/Hide Smart Controls *(Dark 13)* |  |
 | B | Show/Hide Smart Controls *(Classic)* |  |
 | Ctrl+3 | Open Step Sequencer |  |
-| F | Show/Hide Flex Pitch/Time *(Dark 13)* | ≈ timing only, in a panel at the bottom |
-| Ctrl+F | Show/Hide Flex Pitch/Time *(Classic)* | ≈ timing only, in a panel at the bottom |
+| F | Show/Hide Flex Pitch/Time *(Dark 13)* | ≈ in a panel at the bottom, not in the tracks |
+| Ctrl+F | Show/Hide Flex Pitch/Time *(Classic)* | ≈ in a panel at the bottom, not in the tracks |
 | Alt+Shift+T | Open Tempo List |  |
 | Ctrl+F | Search in Browser *(Dark 13)* | ≈ opens the library and types into its search field |
 | O | Show/Hide Project Files *(Dark 13)* | ≈ project bay |

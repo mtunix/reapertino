@@ -25,7 +25,7 @@ It is more than a colour theme, and it can be undone: one click brings your old 
 | Loop Browser | | plays your loops in the tempo of the project, drag them into the tracks |
 | Smart Controls | `Y` | the most important knobs of a track, without opening the plug-in |
 | Step Sequencer | `Ctrl+3` | patterns for drums, bass and melodies |
-| Flex | `F` | shows how early or late each hit is, and moves drums, guitars and keys into time |
+| Flex | `F` | shows how early or late each hit is, and moves drums, guitars and keys into time. Its Pitch side shows the notes of a voice and tunes them |
 | List Editors | `D` | notes, markers and tempo as exact numbers |
 | New Tracks | `Ctrl+Alt+N` | several tracks at once, with instrument and input |
 
@@ -148,7 +148,7 @@ This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.
 ## Good to know
 
 - **It changes more than colours:** keys, mouse actions, menus, toolbars and some settings. The [manual](MANUAL.md#what-it-changes) lists all of it.
-- **Not everything from Logic exists here.** There are no Live Loops, Flex Pitch or Session Players. [All differences](MANUAL.md#not-like-logic)
+- **Not everything from Logic exists here.** There are no Live Loops or Session Players. [All differences](MANUAL.md#not-like-logic)
 - **Window managers such as i3** use the Super key themselves. Press Super+Alt instead.
 
 ## Read more
