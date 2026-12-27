@@ -47,7 +47,7 @@ Keep the folder `~/.config/REAPER/ReaPertino-Backups` until you have uninstalled
 - Existing projects keep their own track height, ruler height and ruler units. Colours and the look of the regions change in all projects at once.
 - **Dockers:** docker 1 moves to the left for the inspector, docker 2 to the right for the library. Windows you keep in them move along, and the installer names them. The Media Explorer and the list of markers and regions open at the right too, unless you have put them somewhere else.
 - All meters go up to +18 dB (`vumaxvol`). In the mixer the part above 0 dB holds the peak field.
-- A docker with a single window has no tab strip.
+- A docker with a single window has no tab strip, from REAPER 7.68 on. Older versions keep a narrow strip with the name of the window at the edge of the inspector, the library and the mixer.
 - The piano roll opens at the bottom, shows only the selected region, and gives new notes the length of the last one. It opens without the velocity lane and with the grid at 1/16. If you had chosen another grid, that one stays.
 - In the piano roll a dragged note snaps with its start, not with its end too (`[midiedit] snapflags`).
 - Selecting something is no undo step, playing goes on behind the last region, and the playhead stays where it is when you paste.
@@ -64,6 +64,7 @@ Keep the folder `~/.config/REAPER/ReaPertino-Backups` until you have uninstalled
 - **Tuner:** puts ReaTune on the input of the selected audio track and record enables it. Click again and the track is as before.
 - **Snap:** the blue button switches it, the field beside it sets the value. A value of REAPER that is not in the menu shows as "Own Value".
 - The numbers of the display use the font Noto Mono (`fonts-noto-mono`), on macOS Menlo and on Windows Lucida Console.
+- All other texts use the font Inter, which REAPER brings along from 7.70 on. Older versions on Linux take a font of the system and write the names of the tracks a little smaller. To have Inter there too, copy the two `Inter` files from the folder `fonts` of this project to `~/.local/share/fonts` and start REAPER again.
 
 ## Inspector
 
