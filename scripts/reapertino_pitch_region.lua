@@ -35,9 +35,21 @@ function R.who(d)                              -- which sound this is. The addre
   local s = d.src; while s do local up = r.GetMediaSourceParent(s); if not up then break end s = up end
   return table.concat({tostring(d.tk), tostring(d.src), select(2, r.GetSetMediaItemTakeInfo_String(d.tk, "GUID", "", false)), s and r.GetMediaSourceFileName(s, "") or "", d.size}, " ")
 end
+-- Which part of the file it plays, and in which direction: {length of the file, where the part begins, how long it is, backwards}. Notes are remembered in seconds of that part
+local function part(src)
+  local ok, from, len, back = r.PCM_Source_GetSectionInfo(src); local s = src; while true do local up = r.GetMediaSourceParent(s); if not up then break end s = up end
+  local size, whole = r.GetMediaSourceLength(s) or 0, r.GetMediaSourceLength(src) or 0; if not ok then return {size, 0, whole, false} end return {size, from, len > 0 and len or whole, back or false}
+end
+local function part_text(q) return ("%.6f:%.6f:%.6f:%d"):format(q[1], q[2], q[3], q[4] and 1 or 0) end
+-- the notes of another part of the same file, put where they are in this one. nil: another file. A longer one of the same recording cannot be told from a stranger
+local function carry(notes, was, now)
+  if abs(was[1] - now[1]) > .02 then return nil end if part_text(was) == part_text(now) then return notes end
+  local function at(s) s = was[4] and was[2] + was[3] - s or was[2] + s; return now[4] and now[2] + now[3] - s or s - now[2] end
+  for _, n in ipairs(notes) do n.a, n.b = at(n.a), at(n.b); if n.a > n.b then n.a, n.b, n.t0, n.t1 = n.b, n.a, n.t1, n.t0 end end table.sort(notes, function(x, y) return x.a < y.a end) return notes
+end
 local function look(it, deep)                  -- a text with all of a region that matters here
   local tk = r.GetActiveTake(it); if not tk or r.TakeIsMIDI(tk) then return "-" end local h = 0
-  if deep then
+  if deep then local src = r.GetMediaItemTake_Source(tk); if src then for c in (tostring(src) .. part_text(part(src)) .. r.GetMediaSourceFileName(src, "")):gmatch(".") do h = (h * 31 + c:byte()) % 1e9 end end
     for i = 0, r.GetTakeNumStretchMarkers(tk) - 1 do local _, p, x = r.GetTakeStretchMarker(tk, i); h = (h * 31 + p * 7 + x * 13 + r.GetTakeStretchMarkerSlope(tk, i)) % 1e9 end
     local fx = find(tk); if fx then local e = lane(tk, fx, 1); local n = e and r.CountEnvelopePoints(e) or -1; h = (h * 31 + n) % 1e9; for i = 0, n - 1, max(1, n // 200) do local _, t, v = r.GetEnvelopePoint(e, i); h = (h * 31 + t * 7 + v * 13) % 1e9 end end end
   return ("%s %s %.9g %.9g %.9g %.9g %.9g %g %g %g %g %d %d %.6f %s"):format(tostring(it), tostring(tk), item(it, "D_POSITION"), item(it, "D_LENGTH"), take(tk, "D_PLAYRATE"), take(tk, "D_STARTOFFS"), take(tk, "D_PITCH"), take(tk, "B_PPITCH"), item(it, "C_LOCK"),
@@ -74,8 +86,10 @@ function R.read(it)
   -- the region is transposed: its notes are shown as they are heard
   d.tune = take(tk, "D_PITCH") + (take(tk, "B_PPITCH") == 0 and 12 * math.log(d.rate, 2) or 0)
   local _, s = r.GetSetMediaItemTakeInfo_String(tk, KEY, "", false); d.text = s ~= "" and s or nil
-  local tune, text = s:match("^tune=([^|]*)|(.*)$"); local q, newer = E.parse(text or ""); if newer then return nil, "Flex Pitch was used here with a newer version of ReaPertino." end
-  d.set = q and q.set or E.defaults(); d.notes = q and q.notes; local by = d.tune - (tonumber(tune) or d.tune); if d.notes and abs(by) > 1e-6 then for _, n in ipairs(d.notes) do n.p = n.p + by; n.to = n.to and n.to + by end end
+  local tune, text = s:match("^tune=([^|]*)|(.*)$"); local was, rest = (text or ""):match("^part=([^|]*)|(.*)$"); if was then text = rest end d.part = part(src); local q, newer = E.parse(text or ""); if newer then return nil, "Flex Pitch was used here with a newer version of ReaPertino." end
+  d.set = q and q.set or E.defaults(); d.notes = q and q.notes
+  if d.notes and was then local a, b, c, back = was:match("^([^:]+):([^:]+):([^:]+):(%d)$"); a, b, c = tonumber(a), tonumber(b), tonumber(c); if a and b and c then d.notes = carry(d.notes, {a, b, c, back == "1"}, d.part); d.strange = not d.notes end end
+  local by = d.tune - (tonumber(tune) or d.tune); if d.notes and abs(by) > 1e-6 then for _, n in ipairs(d.notes) do n.p = n.p + by; n.to = n.to and n.to + by end end
   return d
 end
 function R.name(d) local n = r.GetTakeName(d.tk); if n == "" then n = select(2, r.GetTrackName(r.GetMediaItemTrack(d.it))) end return (n:gsub("%.%w%w%w%w?$", "")) end
@@ -100,8 +114,12 @@ local function points(d, curve, track, k)
     v[i] = x; if x ~= rest then first = first or i; final = i end end
   if not first then return {} end first, final = max(1, first - 1), min(track.n, final + 1); if name == "pitch" then for i = first + 1, final do if v[i] == 0 and v[i - 1] ~= 0 then v[i] = 0 end end end
   local o, a, b = {}, d.from - ROOM, d.to + ROOM
-  for _, shift in ipairs(d.rounds) do for _, q in ipairs(E.points(v, first, final, tol)) do
-    local s = track.t0 + (q[1] - 1) * track.dt + shift; if s >= a and s <= b then local p = F.place_of(d.now, d.start, s); local l = o[#o]; if not l or p > l[1] + 1e-7 then o[#o + 1] = {p, q[2]} end end end end
+  local function add(s, x) local p = F.place_of(d.now, d.start, s); local l = o[#o]; if not l or p > l[1] + 1e-7 then o[#o + 1] = {p, x} end end
+  for _, shift in ipairs(d.rounds) do local s0, v0; for _, q in ipairs(E.points(v, first, final, tol)) do
+    local s = track.t0 + (q[1] - 1) * track.dt + shift
+    -- a long note may begin and end far beside the region: where the line crosses the limit it gets a point
+    if s0 and s0 < a and s > a then add(a, v0 + (q[2] - v0) * (a - s0) / (s - s0)) end if s0 and s0 < b and s > b then add(b, v0 + (q[2] - v0) * (b - s0) / (s - s0)) end
+    if s >= a and s <= b then add(s, q[2]) end s0, v0 = s, q[2] end end
   return o
 end
 local function busy(set, notes)                -- the notes with something to do
@@ -126,18 +144,20 @@ end
 function R.write(d, curve, track)              -- the caller makes the undo step: U.change(name, function() return (R.write(...)) end, 4)
   local why = R.blocked(d); if why then return false, why end
   curve.busy = busy(d.set, d.notes); local ok, no = sound(d, curve, track); if not ok then return false, no end
-  d.text = ("tune=%.6f|"):format(d.tune) .. E.text(d.set, d.notes); r.GetSetMediaItemTakeInfo_String(d.tk, KEY, d.text, true); d.changed = false
+  d.text = ("tune=%.6f|part=%s|"):format(d.tune, part_text(d.part)) .. E.text(d.set, d.notes); r.GetSetMediaItemTakeInfo_String(d.tk, KEY, d.text, true); d.changed, d.strange = false, nil
   r.MarkTrackItemsDirty(r.GetMediaItemTrack(d.it), d.it); r.UpdateItemInProject(d.it) return true
 end
 -- Does the region sound like this? Asked in the middle of each note, not in the glides: a later version may draw those a little better, that is no change by somebody else
-function R.same(d, curve)
+function R.same(d, curve, track)
+  if d.strange then return false end          -- another file
   local todo = busy(d.set, d.notes); local any = false; for _, b in pairs(todo) do any = any or b end local fx = find(d.tk); if not fx or not any then return not fx == not any end
   if not r.TakeFX_GetEnabled(d.tk, fx) then return true end          -- switched off by somebody: not ours to say
-  local size = d.len * d.rate
-  for _, k in ipairs {1, 3, 4} do local e = lane(d.tk, fx, k); local v = curve[LANES[k][1]]
+  local size = d.len * d.rate; track = track or d.track
+  for k = 1, 4 do local e = lane(d.tk, fx, k); local v = k == 2 and track.p or curve[LANES[k][1]]          -- 2: the region was transposed
     for _, o in ipairs(d.rounds) do for i, n in ipairs(d.notes) do local s = (n.a + n.b) / 2; local p = F.place_of(d.now, d.start, s + o)
-      if p >= 0 and p <= size then local want = todo[i] and v[floor((s - curve.t0) / curve.dt + .5) + 1] or LANES[k][2]; local is = LANES[k][2]; if e then _, is = r.Envelope_Evaluate(e, p, 0, 0) end
-        if abs(is - want) > (k == 1 and .06 or .2) then return false end end end end end
+      if p < 0 or p > size then local a, b = max(0, F.place_of(d.now, d.start, n.a + o)), min(size, F.place_of(d.now, d.start, n.b + o)); if b - a > .2 then p = (a + b) / 2; s = F.source_at(d.now, d.start, p) - o end end          -- only a piece of it is seen
+      if p >= 0 and p <= size then local at = v[floor((s - curve.t0) / curve.dt + .5) + 1]; local want = todo[i] and at or LANES[k][2]; local is = LANES[k][2]; if e then _, is = r.Envelope_Evaluate(e, p, 0, 0) end
+        if not (k == 2 and todo[i] and not at) and abs(is - want) > (k == 1 and .06 or k == 2 and .5 or .2) then return false end end end end end
   return true
 end
 function R.clear(d)                            -- as it was before Flex Pitch

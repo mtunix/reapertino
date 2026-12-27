@@ -239,7 +239,8 @@ Flex Pitch shows the notes of a singer, or of an instrument that plays one note 
 | change its vibrato | drag the point below its middle. All the way down there is none left |
 | change its loudness, or make the voice bigger or smaller (formants) | drag the point below its left or right end |
 | select several | Shift-click, or drag a frame around them. Click beside the notes to deselect |
-| put a note back as it was sung | double-click it, or press Delete |
+| take back what you did to a note | double-click it, or press Delete |
+| keep a note exactly as it was sung, also with Correct | right-click it > Leave as Sung |
 | cut a note in two, or join two | right-click it |
 
 - **Steady** takes out how a long note wanders up or down. It leaves the vibrato alone.

@@ -10,6 +10,7 @@ local P = dofile(HERE .. "reapertino_plugins.lua")
 local Q = dofile(HERE .. "reapertino_region_quantize.lua")
 local L = dofile(HERE .. "reapertino_core.lua")
 local I = dofile(HERE .. "reapertino_track_icons.lua")
+local retune = dofile(HERE .. "reapertino_pitch_tune.lua")
 U.em = true
 local C, M, px = U.c, U.mouse, U.px
 local floor, max, min = math.floor, math.max, math.min
@@ -366,7 +367,7 @@ local function region_groups(list, kind)        -- kind: midi, audio, empty or m
   if kind == "empty" then return {{id = "general", name = "General", rows = {rows.color}, open = true}, {id = "details", name = "Details", rows = {rows.mute, rows.position, rows.length, rows.lock}}} end
   rows.transpose = {function() number("region_transpose", "Transpose", F {name = "Transpose regions", get = semis, text = signed, parse = amount, step = .15, round = 1, low = -96, high = 96, normal = 0, unit = "st",
     menu = {{36, "+36"}, {24, "+24"}, {12, "+12"}, "-", {0, "0"}, "-", {-12, "-12"}, {-24, "-24"}, {-36, "-36"}},
-    set = function(it, v) local t = take(it); if not t then return false end local old = r.GetMediaItemTakeInfo_Value(t, "D_PITCH"); r.SetMediaItemTakeInfo_Value(t, "D_PITCH", floor(v + .5) + old - floor(old + .5)) end},
+    set = function(it, v) local t = take(it); if not t then return false end local old = r.GetMediaItemTakeInfo_Value(t, "D_PITCH"); retune(t, floor(v + .5) + old - floor(old + .5)) end},
     "Semitones, the arrows go by octaves. The notes or the recording themselves stay as they are") end}
   if kind == "midi" then
     local function kept(id, label, key, name, f, tip, faint)          -- a setting that the region remembers, see reapertino_region_quantize.lua
@@ -402,7 +403,7 @@ local function region_groups(list, kind)        -- kind: midi, audio, empty or m
       set = function(it, v) local t = take(it); if not t then return false end local old = r.GetMediaItemTakeInfo_Value(t, "D_VOL"); r.SetMediaItemTakeInfo_Value(t, "D_VOL", old < 0 and -gain(v) or gain(v)) end}, "Volume of the region") end}
     local cents = {}; for v = 50, -50, -10 do cents[#cents + 1] = {v, v > 0 and "+" .. v or tostring(v)} end
     rows.fine = {function() number("region_fine", "Fine Tune", F {name = "Fine tune regions", get = function(it) local v = tval("D_PITCH")(it); return v and (v - floor(v + .5)) * 100 end, text = signed, parse = amount, step = .5, round = 1, low = -50, high = 50, normal = 0, unit = "ct", menu = cents,
-      set = function(it, v) local t = take(it); if not t then return false end r.SetMediaItemTakeInfo_Value(t, "D_PITCH", semis(it) + min(49.9, max(-49.9, v)) / 100) end}, "Hundredths of a semitone") end}
+      set = function(it, v) local t = take(it); if not t then return false end retune(t, semis(it) + min(49.9, max(-49.9, v)) / 100) end}, "Hundredths of a semitone") end}
     rows.reverse = {function()
       local back = same(list, function(it) local s = r.GetMediaItemTake_Source(take(it)); local _, _, _, rev = r.PCM_Source_GetSectionInfo(s); return rev == true end)
       check("region_reverse", "Reverse", back, function() U.change("Reverse regions", function() r.Main_OnCommand(41051, 0) end) end, "Play the region backwards") end}

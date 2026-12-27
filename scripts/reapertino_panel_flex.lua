@@ -912,6 +912,11 @@ local function step()
 end
 -- Time and Pitch are two views of one window. The other one is loaded when it is opened for the first time: reapertino_panel_pitch.lua. What both share is in this table
 local mode, pitch = setting("mode") == "pitch" and "pitch" or "time", nil
+-- Another project came to the front, or another file into this tab: Pitch takes nothing along either, see D.signature
+local function guard(p)
+  local front, file = r.EnumProjects(-1, ""); local before = D.file; D.file = file
+  if proj and proj ~= front then p.leave() elseif proj and file ~= before and before ~= "" then p.leave(true) end proj = front
+end
 local function view() if mode == "pitch" and not pitch then pitch = dofile(HERE .. "reapertino_panel_pitch.lua")(U, D.shared) end return mode == "pitch" and pitch or nil end
 function D.show(m)
   if m == mode then return end local a, b, whole = v0, pps, fit
@@ -925,5 +930,5 @@ end
 D.shared = {here = HERE, flex = F, see = see, setting = setting, switch = switch, share = share, group = D.group, slider = D.slider, pop = D.pop, modes = D.modes, calm = D.CALM, pointer = pointer, home = home}
 r.atexit(function() if mode == "pitch" and pitch then pcall(pitch.leave) end end)
 U.run {name = "flex", title = "Flex", command = "FLEX", w = 900, h = 300, dock = 0,
-  draw = function() local p = view(); if p then p.draw() else draw() end end, signature = function() local p = view(); return mode .. (p or D).signature() end,
-  key = function(c) local p = view(); if p then return p.key(c) end return key(c) end, step = function() local p = view(); if p then p.step() else step() end end}
+  draw = function() local p = view(); if p then p.draw() else draw() end end, signature = function() local p = view(); if p then guard(p) end return mode .. (p or D).signature() end,
+  key = function(c) local p = view(); if p then return p.key(c) end return key(c) end, step = function() local p = view(); if p then if proj == r.EnumProjects(-1, "") then p.step() end else step() end end}

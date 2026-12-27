@@ -4,6 +4,7 @@
   python3 tests/test_pitch_panel.py keys       arrows, Q, Delete, Select All, undo, what goes on to REAPER
   python3 tests/test_pitch_panel.py settings   Correct, Steady, scale, the sliders of a note, typed values, Alt-click, Flex Pitch off
   python3 tests/test_pitch_panel.py regions    several regions, none, MIDI, locked, chords, the switch to Time and back, removing
+  python3 tests/test_pitch_panel.py tabs       another project in front, while a note is dragged or the ear is busy
   python3 tests/test_pitch_panel.py look [classic|dark13] [scale]   the colours, a corrected region, windows from wide to tiny. REAPERTINO_PICTURES=folder keeps the pictures"""
 import math,os,re,struct,sys,time,wave
 from common import *
@@ -27,9 +28,9 @@ class Panel:
         t=s.info()[2]
         if not t: return []
         o=[]
-        for x in t.split('|')[3].split(','): q=x.split(':');o.append({k:(int(q[i])/1e4 if len(q)>i and q[i] else None) for i,k in enumerate(('p','to','t0','t1','vib','gain','form'),2)})
+        for x in t.split('|')[-1].split(','): q=x.split(':');o.append({k:(int(q[i])/1e4 if len(q)>i and q[i] else None) for i,k in enumerate(('p','to','t0','t1','vib','gain','form'),2)})
         return o
-    def set(s): return dict(x.split('=') for x in s.info()[2].split('|')[2].split(';')) if s.info()[2] else {}
+    def set(s): return dict(x.split('=') for x in s.info()[2].split('|')[-2].split(';')) if s.info()[2] else {}
     def x(s,t): return int(X0+SIDE+KEYS+EDGE+t*(1920-X0-SIDE-KEYS-2*EDGE)/s.len)
     def rows(s):                                 # the voice goes from 57.3 to 64.35: the view shows 57 to 65 and two more at each side, at most 22 pixels for each
         lh=378-36-22-17;h=min(22,max(9,lh/(65-57+4)));return Y0+36+22,h,(65+57)/2+lh/h/2
@@ -71,9 +72,27 @@ def regions(T,r):
     p=Panel(T,r);k=p.k;p.region(n=2);p.open();time.sleep(1);k.press('q') if k.move(*p.at(1)) else k.click(X0+663-235,Y0+18)
     both='local r=reaper local o={} for i=0,1 do o[#o+1]=select(2,r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(r.GetMediaItem(0,i)),"P_EXT:reapertino_pitch","",false)):match("correct=(%d+)") or "-" end return table.concat(o," ")'
     T.until('two regions, one command',lambda:r.lua(both)=='100 100',lambda:r.lua(both));T.check('one step',p.undo()=='ReaPertino: Correct pitch',p.undo())
+    power=both.replace('correct=(%d+)','[|;]on=(%a+)');k.click(X0+369,Y0+18);T.until('off, both',lambda:r.lua(power)=='no no',lambda:r.lua(power));k.press('q',.15);T.until('a new setting switches both on again',lambda:r.lua(power)=='yes yes',lambda:r.lua(power));[(k.press('cmd+z',.2),time.sleep(.7)) for _ in range(2)]
+    T.until('undone: as it was',lambda:r.lua(both)=='100 100' and r.lua(power)=='yes yes',lambda:(r.lua(both),r.lua(power)))
     k.click(514,Y0+18);time.sleep(1.5);k.click(560,Y0+18);time.sleep(1);T.check('Time and back changes nothing',p.undo()=='ReaPertino: Correct pitch',p.undo())
     p.region('r.SetMediaItemInfo_Value(it,"C_LOCK",1)');k.click(X0+663-235,Y0+18);k.seen();T.check('locked: nothing happens',p.info()==('base',0,''),p.info())
     p.region('r.SetMediaItemInfo_Value(it,"D_POSITION",300)');r.lua('reaper.SelectAllMediaItems(0,false)');time.sleep(.8);k.click(X0+663-235,Y0+18);T.check('no region: nothing to click',p.undo()=='base',p.undo())
+def tabs(T,r):
+    """another project comes to the front, in the middle of work too"""
+    p=Panel(T,r);k=p.k;cmd=lambda c:(r.lua(f'reaper.Main_OnCommand({c},0)'),time.sleep(.8));tab=lambda i:(r.lua(f'local r=reaper r.SelectProjectInstance(r.EnumProjects({i},""))'),time.sleep(1.2))
+    r.lua('reaper.SetExtState("ReaPertino","flex_mode","time",true)');p.region();r.lua('local c=reaper.NamedCommandLookup("_RSREAPERTINO_FLEX") if reaper.GetToggleCommandState(c)~=1 then reaper.Main_OnCommand(c,0) end');time.sleep(2)
+    k.click(X0+325,Y0+18);time.sleep(2);T.check('Pitch, by the switch',r.lua('return reaper.GetExtState("ReaPertino","flex_mode")')=='pitch')
+    cmd(40859);p.region();time.sleep(2.5);a,h,_=p.rows();x,y=p.at(1);k.drag(x,y,x,y-round(2*h));T.until('a second project: a dragged note is written there',lambda:p.notes() and p.notes()[1]['to']==62,p.notes)
+    tab(0);T.check('the first one is as it was',p.info()[2]=='',p.info())
+    x,y=p.at(1);k.click(x,y);k.press('up',.15);tab(1);T.check('a key just before the change: not in the second one',p.notes()[1]['to']==62,p.notes());tab(0);T.until('but in the first',lambda:p.notes() and p.notes()[1]['to']==61,p.notes)
+    # away while it listens to a long file, and back
+    q=f'{r.dir}/round.wav'
+    if not os.path.exists(q):
+        with wave.open(r.dir+'/voice.wav') as w: f,d=w.getparams(),w.readframes(w.getnframes())
+        with wave.open(q,'wb') as w: w.setparams(f);[w.writeframes(d) for _ in range(60)]
+    r.lua(f'local r=reaper local it=r.GetMediaItem(0,0) r.SetMediaItemTake_Source(r.GetActiveTake(it),r.PCM_Source_CreateFromFile([[{q}]])) r.SetMediaItemInfo_Value(it,"D_LENGTH",250) r.UpdateArrange()');time.sleep(.9);tab(1);tab(0)
+    k.click(1500,1000);k.press('q',.15);T.until('it listens on and corrects all',lambda:len(p.notes())>300 and p.set().get('correct')=='100',lambda:(len(p.notes()),p.set()),60)
+    f=r.lua('return reaper.GetExtState("ReaPertinoLive","panel_flex_fault")');T.check('no error in the panel',not f,f[:400])
 def look(T,r):
     p=Panel(T,r);k=p.k;tag=f'{VAR}-{round(SCALE*100)}';S=lambda v:round(v*SCALE)
     toggle=lambda:r.lua('reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_FLEX"),0)');shown=lambda:r.lua('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_FLEX"))')=='1'
@@ -88,5 +107,5 @@ if __name__=='__main__':
     if PART=='look':
         with installed(variant=VAR,ini={'dockheight':round(398*SCALE)},scale=SCALE if SCALE!=1 else None) as r: look(T,r)
         sys.exit(T.end())
-    with installed(ini={'dockheight':398}) as r: {'hands':hands,'keys':keys,'settings':settings,'regions':regions}[PART](T,r)
+    with installed(ini={'dockheight':398}) as r: {'hands':hands,'keys':keys,'settings':settings,'regions':regions,'tabs':tabs}[PART](T,r)
     sys.exit(T.end())

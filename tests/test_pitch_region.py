@@ -2,6 +2,7 @@
 """Flex Pitch in the project (scripts/reapertino_pitch_region.lua): the notes of a self-made voice are changed, then the region is cut, moved, stretched. At the place of each note the
 effect must still get the right shift.
   python3 tests/test_pitch_region.py write     what is written, undone, removed; locked, frozen, MIDI, several rounds of a loop, transposed, faster
+  python3 tests/test_pitch_region.py turned    reversed, transposed, glued, another file
   python3 tests/test_pitch_region.py sound     rendered and heard again: every note at its new pitch and time, untouched ones as they were
   python3 tests/test_pitch_region.py later     cut, trimmed and split afterwards, saved and opened again; Flex Time before and after it; notes as MIDI"""
 import math,struct,sys,wave
@@ -95,7 +96,24 @@ def sound(T,r):
     new(r,'r.SetTakeStretchMarker(k,-1,0,0) r.SetTakeStretchMarker(k,-1,1.86,1.86) r.SetTakeStretchMarker(k,-1,2.08,2.0) r.SetTakeStretchMarker(k,-1,3.25,3.25)');b,_=render(r,'local d=load(1) d.set.correct=100 write(d)')
     T.check('moved in time and corrected',len(b)==6 and all(abs(x[2]-p)<.1 for x,p in zip(b,[57,60,61,64,62,58])) and abs(b[3][0]-2.08)<.03 and abs(b[5][0]-3.4)<.03,b)
     new(r,'r.SetMediaItemInfo_Value(it,"B_LOOPSRC",1) r.SetMediaItemInfo_Value(it,"D_LENGTH",8.4)');b,_=render(r,'local d=load(1) d.set.correct=100 write(d)',8.4);T.check('looped: corrected in each round',len(b)==12 and all(abs(x[2]-p)<.06 for x,p in zip(b,[57,60,61,64,62,58]*2)),b)
+def turned(T,r):
+    """the region gets another sound under its notes: reversed, transposed, glued, another file, a piece of a long note"""
+    g=lambda c:r.lua(LUA+c,60);only='r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(I(1),true) ';pitches=lambda n:[round(q[2],1) for q in n];same='tostring(R.same(d,E.curve(d.track,d.notes,d.set)))'
+    fits=lambda n,want,by=.12:len(n)==len(want) and all(abs(a[2]-b)<=by for a,b in zip(n,want))
+    hand='local d=load(1) d.set.correct=100 d.notes[4].to=66 d.notes[4].t0=.3 write(d) '
+    new(r);v=g(hand+only+f'r.Main_OnCommand(41051,0) local d=load(1) local n=d.notes[3] return {same}.." "..#d.notes.." "..tostring(n.to).." "..tostring(n.t0).." "..tostring(n.t1)');T.check('reversed: noticed, and what the hand did is mirrored',v=='false 6 66.0 nil 0.3',v)
+    n,_=render(r,'local d=load(1) d.notes[3].t1=nil write(d)');T.check('and Update brings it right',fits(n,[58,62,66,61,60,57]),n)
+    v=g(only+f'r.Main_OnCommand(41051,0) local d=load(1) return {same}.." "..#d.notes.." "..tostring(d.notes[4].to)');T.check('turned back',v=='false 6 66.0',v)
+    new(r);v=g('local d=load(1) d.set.correct=100 write(d) step("Transpose",function() dofile(S.."reapertino_pitch_tune.lua")(K(1),7) end) local d=load(1) return '+same);T.check('transposed with our commands: goes along',v=='true',v)
+    n,_=render(r,'');T.check('and sounds a fifth higher, in tune',fits(n,[64,67,68,71,69,65]),n)
+    v=g('r.SetMediaItemTakeInfo_Value(K(1),"D_PITCH",0) local d=load(1) return '+same);T.check('transposed by somebody else: noticed',v=='false',v)
+    new(r);n,_=render(r,hand+'d.notes[4].t0=nil write(d) '+only+'r.Main_OnCommand(41588,0)');T.check('glued: it sounds the same',fits(n,[57,60,61,66,62,58]),n)
+    v=g('local d=load(1) return r.TakeFX_GetCount(K(1)).." "..tostring(d.text)');T.check('and starts anew, nothing is corrected twice',v=='0 nil',v)
+    q=r.dir+'/long.wav'
+    if not os.path.exists(q): voice(q,[(.3,11.5,57.3)],12,16000)
+    new(r);v=g(f'local d=load(1) d.set.correct=100 d.notes[4].to=66 write(d) r.SetMediaItemTake_Source(K(1),r.PCM_Source_CreateFromFile([[{q}]])) local d=load(1) return {same}.." "..#d.notes.." "..tostring(d.notes[1].to).." "..d.set.correct');T.check('another file: its own notes, the settings stay',v=='false 1 nil 100',v)
+    v=g(f'r.SetMediaItemTakeInfo_Value(K(1),"D_STARTOFFS",5) r.SetMediaItemInfo_Value(I(1),"D_LENGTH",1) local d=load(1) write(d) d=load(1) local e=r.TakeFX_GetEnvelope(K(1),0,0,false) local _,x=r.Envelope_Evaluate(e,.5,0,0) return {same}.." "..string.format("%.1f",x)');T.check('a piece out of the middle of a long note',v=='true -0.3',v)
 if __name__=='__main__':
     T=Report('pitch region '+PART)
-    with installed() as r: {'write':write,'later':later,'sound':sound}[PART](T,r)
+    with installed() as r: {'write':write,'later':later,'sound':sound,'turned':turned}[PART](T,r)
     sys.exit(T.end())

@@ -814,8 +814,9 @@ function L.transpose(n)
   local env = by_key() and r.GetCursorContext2(true) == 2 and r.GetSelectedEnvelope(0)
   if env then for i = 0, r.CountEnvelopePoints(env) - 1 do local _, _, _, _, _, sel = r.GetEnvelopePoint(env, i)
     if sel then edit("Nudge automation", function() for _ = 1, math.abs(n) == 12 and 10 or 1 do main(n > 0 and 41180 or 41181) end end) return end end end
+  local retune = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_pitch_tune.lua")
   edit("Transpose regions", function()          -- not with REAPER's command: that one transposes locked regions too
-    local any = false; for _, it in ipairs(with_group(free_items())) do local tk = r.GetActiveTake(it); if tk then r.SetMediaItemTakeInfo_Value(tk, "D_PITCH", r.GetMediaItemTakeInfo_Value(tk, "D_PITCH") + n); r.UpdateItemInProject(it); any = true end end
+    local any = false; for _, it in ipairs(with_group(free_items())) do local tk = r.GetActiveTake(it); if tk then retune(tk, r.GetMediaItemTakeInfo_Value(tk, "D_PITCH") + n); r.UpdateItemInProject(it); any = true end end
     return any
   end)
 end

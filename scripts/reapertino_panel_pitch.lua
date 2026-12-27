@@ -49,18 +49,18 @@ local function heard(b)                        -- the ear is done with it: the n
   b.notes = b.doc.notes and E.merge(b.doc.notes, l) or l; b.ready = true; b.tune, b.key = E.listen(b.notes)
   if b.job.poly and not b.doc.notes then b.no = "Several notes sound at once here. Flex Pitch is for one voice or one instrument that plays single notes."
   elseif #b.notes == 0 then b.no = "No notes found here. Flex Pitch is for singing and for instruments that play single notes." end
-  if not b.doc.notes then local root, scale = R.key(); if root then b.doc.set.root, b.doc.set.scale = root, scale end end
-  if not b.no then b.doc.changed = b.doc.notes ~= nil and not R.same({it = b.doc.it, tk = b.doc.tk, set = b.doc.set, notes = b.notes, now = b.doc.now, start = b.doc.start, from = b.doc.from, to = b.doc.to, rounds = b.doc.rounds, len = b.doc.len, rate = b.doc.rate}, curve(b)) end
+  if not b.doc.text then local root, scale = R.key(); if root then b.doc.set.root, b.doc.set.scale = root, scale end end
+  if not b.no then b.doc.changed = b.doc.text ~= nil and not R.same({strange = b.doc.strange, it = b.doc.it, tk = b.doc.tk, set = b.doc.set, notes = b.notes, now = b.doc.now, start = b.doc.start, from = b.doc.from, to = b.doc.to, rounds = b.doc.rounds, len = b.doc.len, rate = b.doc.rate}, curve(b), b.track) end
 end
 local function take_in(b)
   b.due, b.no, b.ready, b.curve = nil, nil, false, nil; b.doc, b.no = R.read(b.it); if not b.doc then return end
   local id = R.who(b.doc); if b.id ~= id then b.id, b.job = id, nil end b.name, b.colour = R.name(b.doc), R.colour(b.doc); b.ink = U.track_ink(b.colour)
-  local d = b.doc; local j = jobs[id]
+  local d = b.doc; local j = jobs[id]; if j and j.job.fault then j = nil end          -- it may work now
   if not j or not (j.a <= d.from and j.b >= d.to) then
     local a, z = d.from - 2, d.to + 2; if d.loop or a <= 0 and z >= d.size then a, z = 0, d.size end          -- a little more than the region, for trimming
     j = {a = d.loop and -math.huge or a, b = d.loop and math.huge or z, job = d.loop and ear.job(d.src) or ear.job(d.src, max(0, a), min(d.size, z))}; if a <= 0 then j.a = -math.huge end if z >= d.size then j.b = math.huge end jobs[id] = j
   end
-  b.job = j.job; if b.job.done then heard(b) end
+  b.job = j.job; if b.job.done and not b.job.fault then heard(b) end
 end
 local function show(i)
   shown = i; local b = all[i]; sel, last, work, S = {}, nil, nil, nil
@@ -76,6 +76,7 @@ local function gather()                        -- something was selected or chan
   local now = table.concat(ids); local at = 1; if now == picked then for i, b in ipairs(all) do if b.guid == lead then at = i end end else soon = nil end
   why = no or why; local keep, keep_last = sel, last; local same = now == picked; picked = now
   if #all > 1 and not same then for i, b in ipairs(all) do take_in(b); if b.doc and not b.no then at = i break end end end
+  local keep_jobs = {}; for _, b in ipairs(all) do if b.id then keep_jobs[b.id] = jobs[b.id] end end jobs = keep_jobs          -- the ear itself remembers what it has heard
   show(at)
   if same and cur and cur.ready then           -- the selected notes stay selected, found again by their place
     for n in pairs(keep) do local i = E.at(cur.notes, (n.a + n.b) / 2); if i then sel[cur.notes[i]] = true; if n == keep_last then last = cur.notes[i] end end end end
@@ -85,7 +86,7 @@ local function listen(time)
   local function hear(b)
     if b.due then take_in(b) end if b.no or b.ready then return 1 end
     while not b.job.done and not b.job.fault and r.time_precise() < till do b.job:step(max(.001, till - r.time_precise())) end
-    if b.job.fault then b.no = b.job.fault:gsub("%.?$", ".", 1) elseif b.job.done then heard(b) else return b.job.progress or 0 end
+    if b.job.fault then b.no, jobs[b.id] = b.job.fault:gsub("%.?$", ".", 1), nil elseif b.job.done then heard(b) else return b.job.progress or 0 end
     if b == all[shown] then show(shown) end return 1
   end
   if all[shown] then sum = hear(all[shown]); if sum < 1 then left = 1 end end
@@ -108,7 +109,7 @@ local function commit()                        -- as one undo step
     for i, b in ipairs(all) do if i == shown or w.wide then
       if i ~= shown and b.due then take_in(b) end
       local ok, no = false, b.no
-      if not no and b.doc and b.ready then if i ~= shown then w.fn(b.doc.set, b.notes, b) end ok, no = store(b) end
+      if not no and b.doc and b.ready then if i ~= shown then w.fn(b.doc.set, b.notes, b); b.doc.set.on = cur.doc.set.on end ok, no = store(b) end
       if ok then done = true elseif no then left[#left + 1] = {b.name or "?", no} end end end
     return done end, 4)
   if #left > 0 then if #all == 1 then restore(w); say(left[1][2], true, 6) else say(('Left out: "%s". %s'):format(left[1][1], left[1][2]) .. (#left > 1 and " And " .. #left - 1 .. " more." or ""), true, 10) end end
@@ -366,7 +367,7 @@ function D.main()
       if not sel[hover[1]] then local xa, xz = max(0, hover[3]), min(w, hover[3] + hover[5]); outline(ox + xa, oy + hover[4], xz - xa, hover[6], WHITE, .55) end
       if not S or S.i then D.hands = handles(hover); D.hands.box, D.hands.serial = hover, serial
         for _, q in ipairs(D.hands) do local on = S and S.kind == q[1] or handle and handle[1] == q[1]; if not (S and S.kind ~= "move" and not on) then local s = px(on and 9 or 7); if q[2] >= 0 and q[2] < w then U.box(ox + round(q[2]) - s // 2 - 1, oy + round(q[3]) - s // 2 - 1, s + 2, s + 2, (s + 2) // 2, BLACK, .7); U.box(ox + round(q[2]) - s // 2, oy + round(q[3]) - s // 2, s, s, s // 2, on and C.accent or WHITE) end end end end
-      D.card(hover); if handle and not S then U.tip("h_" .. handle[1], handle[4] .. ": drag up or down. Double-click: as sung") end
+      D.card(hover); if handle and not S then U.tip("h_" .. handle[1], handle[4] .. ": drag up or down. Double-click: take it back") end
     end
   else local bw = soon and px(270) or px(190); local x, y = ox + (w - bw) // 2, oy + G.lanes + G.lh // 2 - px(17); U.box(x, y, bw, px(34), px(6), {24, 24, 26}, .92); U.text("Listening … " .. percent .. " %" .. (soon and ", then " .. soon.name or ""), x, y + px(2), bw, px(20), 12, C.sq_text, "c")
     U.box(x + px(14), y + px(24), bw - px(28), px(3), px(1), C.sq_btn2); U.box(x + px(14), y + px(24), floor((bw - px(28)) * percent / 100), px(3), px(1), C.accent) end
@@ -389,7 +390,7 @@ local function edit_menu(x, y)
     {"Set to Perfect Pitch", A.perfect, off = none}, {"Leave as Sung", A.as_sung, off = none}, {"Take Vibrato Out", A.flat, off = none}, {"-"}, {"Join Notes", A.join, off = none}, {"-"}, {"Reset Selected Notes", A.reset, off = none}, {"Reset All Notes", A.reset_all, off = o}}, x, y)
 end
 local function functions_menu(x, y)
-  flush(); local o = not (cur and cur.ready); U.menu({{"Flex Pitch", A.power, on = not o and cur.doc.set.on, off = o}, {"Correct Pitch", A.correct, on = not o and cur.doc.set.correct > 0, off = o}, {"-"}, {"Create MIDI Track from Notes", A.midi, off = o}, {"-"}, {words(#all, "Remove Flex Pitch from Region", "Remove Flex Pitch from Regions"), A.clear, off = not cur or not cur.doc.text}}, x, y)
+  flush(); local o, none = not (cur and cur.ready), true; for _, b in ipairs(all) do if b.doc and b.doc.text then none = false end end U.menu({{"Flex Pitch", A.power, on = not o and cur.doc.set.on, off = o}, {"Correct Pitch", A.correct, on = not o and cur.doc.set.correct > 0, off = o}, {"-"}, {"Create MIDI Track from Notes", A.midi, off = o}, {"-"}, {words(#all, "Remove Flex Pitch from Region", "Remove Flex Pitch from Regions"), A.clear, off = none}}, x, y)
 end
 local function view_menu(x, y)
   local function tick(text, name) return {text, function() T.switch(name) end, on = see[name]} end
@@ -489,7 +490,7 @@ end
 -- what the panel calls ----------------------------------------------------------------------------------------------------------------------------------
 function V.draw()
   G.bottom = U.note_hit(U.h); layout(); D.main(); if G.cw > 0 then D.side() end D.bar()
-  if work and not work.nudge and (M.released or not M.held and not M.down) then T.home(function() commit() end) end
+  if work and not work.nudge and (M.released or not M.held and not M.down) then T.home(function() commit() end); work = nil end
   if M.released or not M.down then S = nil end U.keep = cur and (U.keep or M.pressed or M.right) or nil; U.note_draw(); U.over = over
 end
 function V.key(c)
@@ -513,7 +514,9 @@ function V.step()
   local on; if playing() and cur.ready then local p = r.GetPlayPosition2(); if p >= d.pos and p < d.pos + d.len then local s = d.fold(d.place(p)); local i = E.at(cur.notes, s); on = i and round(d.set.on and E.goal(d.set, cur.notes[i]) or cur.notes[i].p) end end
   if on ~= D.sounding then D.sounding = on; U.dirty = true end follow()
 end
-function V.leave() if U.edit then U.finish(false) end if work then if work.nudge or work.changed then T.home(commit) else work = nil end end S, M.held, soon = nil, nil, nil; all, cur, picked, seen, sel, shown = {}, nil, "", "", {}, 1; D.painted, D.hands = nil, nil end
+function V.leave(drop)                         -- drop: these regions are gone, there is nothing to finish
+  if U.edit then U.finish(false) end if work then if not drop and (work.nudge or work.changed) then T.home(commit) end work = nil end S, M.held, soon = nil, nil, nil; jobs = {}; all, cur, picked, seen, sel, shown = {}, nil, "", "", {}, 1; D.painted, D.hands = nil, nil
+end
 function V.view(a, b, c) if a then v0, pps, fit = a, b, c end return v0, pps, fit end
 return V
 end
