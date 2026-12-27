@@ -11,7 +11,7 @@ local GLIDE = .070                               -- so far into each note such a
 local SOFT = .05                               -- seconds a correction takes at least to change between two notes that touch
 local SWING = .20                                -- the window that tells drift from vibrato, about one swing of a slow vibrato
 local TINY = 1e-4                                -- a hundredth of a cent: nothing
-E.RANGE = {correct = {0, 100}, steady = {0, 100}, gain = {-24, 12}, form = {-12, 12}, vib = {0, 3}, tilt = {-3, 3}}
+E.RANGE = {tune = {-50, 50}, correct = {0, 100}, steady = {0, 100}, gain = {-24, 12}, form = {-12, 12}, vib = {0, 3}, tilt = {-3, 3}}
 
 -- scales ----------------------------------------------------------------------------------------------------------------
 E.SCALES = {{"chromatic", "All Notes", {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}}, {"major", "Major", {0, 2, 4, 5, 7, 9, 11}}, {"minor", "Minor", {0, 2, 3, 5, 7, 8, 10}},
@@ -37,16 +37,19 @@ function E.step(set, p, by)                      -- the next note of the scale a
 end
 
 -- settings: on (false: it sounds as recorded, everything stays known), correct (how far all notes that nobody placed by hand go to their note), steady (how much of
--- the drift is taken out of them), root 0..11 and scale
-function E.defaults() return {on = true, correct = 0, steady = 0, root = 0, scale = "chromatic"} end
+-- the drift is taken out of them), root 0..11 and scale, tune (in cents: the whole line was sung that much beside the pitch. A C 44 cents sharp of a singer who is always 39 flat was
+-- meant as a C#. The notes still go to the pitch of the project, this only tells which note was meant)
+function E.defaults() return {on = true, correct = 0, steady = 0, tune = 0, root = 0, scale = "chromatic"} end
 
 -- notes -----------------------------------------------------------------------------------------------------------------
 -- {a, b, p = the centre as sung, to = where the hand put it, t0, t1 = how much the beginning and the end are bent, vib = factor of the vibrato, gain = dB, form = semitones of the
 -- formants, own = its edges were made by hand}. What nobody changed is nil
 local EDITS = {"to", "t0", "t1", "vib", "gain", "form"}
 function E.touched(n) for _, k in ipairs(EDITS) do if n[k] then return true end end return false end
-function E.goal(set, n) if n.to then return n.to end if set.correct <= 0 then return n.p end return n.p + (E.nearest(set, n.p) - n.p) * set.correct / 100 end          -- where its centre is going
-function E.target(set, n) return E.nearest(set, n.to or n.p) end          -- the perfect note for it
+function E.goal(set, n) if n.to then return n.to end if set.correct <= 0 then return n.p end return n.p + (E.nearest(set, n.p - (set.tune or 0) / 100) - n.p) * set.correct / 100 end          -- where its centre is going
+function E.meant(set, n) return E.nearest(set, n.p - (set.tune or 0) / 100) end          -- the note that was sung
+function E.target(set, n) return n.to and E.nearest(set, n.to) or E.meant(set, n) end          -- the perfect note for it
+function E.beside(set, n, now) if now and set.on and n.to then return n.to - E.nearest(set, n.to) end return (now and set.on and E.goal(set, n) or n.p) - E.meant(set, n) end          -- how far it is from that, in semitones; now: after the correction
 local function clean(n) for _, k in ipairs(EDITS) do local v = n[k]; if v and (k == "vib" and abs(v - 1) < 1e-6 or k ~= "vib" and k ~= "to" and abs(v) < 1e-6) then n[k] = nil end end return n end
 local function held(k, v) local q = E.RANGE[k]; return max(q[1], min(q[2], v)) end
 function E.copy(notes) local o = {}; for i, n in ipairs(notes) do local c = {}; for k, v in pairs(n) do if k ~= "body" then c[k] = v end end o[i] = c end return o end
@@ -192,13 +195,13 @@ function E.listen(notes)
   best.out, best.sure = out / max(w, 1e-9), max(0, min(1, best.fit)) * (1 - min(1, 4 * out / max(w, 1e-9))); return tune, best
 end
 function E.off(set, notes, now)                  -- how far the notes are from their notes on average, in cents; now: after the correction
-  local s, w = 0, 0; for _, n in ipairs(notes) do local p = now and set.on and E.goal(set, n) or n.p; local d = min(1, n.b - n.a); s, w = s + d * abs(p - E.nearest(set, p)), w + d end
+  local s, w = 0, 0; for _, n in ipairs(notes) do local d = min(1, n.b - n.a); s, w = s + d * abs(E.beside(set, n, now)), w + d end
   return w > 0 and 100 * s / w or 0
 end
 
 -- the text in the take ---------------------------------------------------------------------------------------------------------------------------------------
 -- 1|on=yes;correct=50;...|a:b:p:to:t0:t1:vib:gain:form:own,...   times in 10 millionths of a second since the end of the one before, pitches in 10 thousandths
-local ORDER = {"on", "correct", "steady", "root", "scale"}
+local ORDER = {"on", "correct", "steady", "tune", "root", "scale"}
 local function int(v) return ("%d"):format(floor(v + .5)) end
 function E.text(set, notes)
   local s, o, last = {}, {}, 0; for i, k in ipairs(ORDER) do local v = set[k]; s[i] = k .. "=" .. (v == true and "yes" or v == false and "no" or type(v) == "number" and ("%.10g"):format(v) or v) end
@@ -214,7 +217,7 @@ function E.parse(text)                           -- settings and notes; nil when
   local set, notes, last = E.defaults(), {}, 0
   for k, x in s:gmatch("([%w_]+)=([^;]*)") do local d = set[k]
     if type(d) == "boolean" then set[k] = x == "yes" elseif type(d) == "number" then set[k] = tonumber(x) or d elseif d then set[k] = x end end
-  set.correct, set.steady, set.root = held("correct", set.correct), held("steady", set.steady), floor(set.root) % 12; if not STEPS[set.scale] then set.scale = "chromatic" end
+  set.correct, set.steady, set.root = held("correct", set.correct), held("steady", set.steady), floor(set.root) % 12; set.tune = held("tune", set.tune); if not STEPS[set.scale] then set.scale = "chromatic" end
   for one in l:gmatch("[^,]+") do
     local q = {}; for x in (one .. ":"):gmatch("([^:]*):") do q[#q + 1] = tonumber(x) or false end
     if not (q[1] and q[2] and q[3]) then return nil end

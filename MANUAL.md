@@ -243,6 +243,7 @@ Flex Pitch shows the notes of a singer, or of an instrument that plays one note 
 | keep a note exactly as it was sung, also with Correct | right-click it > Leave as Sung |
 | cut a note in two, or join two | right-click it |
 
+- **All 39 cents flat: allow for it** appears when a whole line lies beside the pitch. Click it, and each note goes to the one that was meant, not to the one that happens to be nearest.
 - **Steady** takes out how a long note wanders up or down. It leaves the vibrato alone.
 - Notes you moved by hand stay where you put them, whatever the Correct slider does.
 - **Several regions** selected: the settings change all of them, as one undo step.

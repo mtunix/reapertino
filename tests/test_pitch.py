@@ -62,6 +62,7 @@ def line(T,r):
     v=g('local v={} for i=1,2000 do v[i]=math.sin(i/40) end local o=E.points(v,1,2000,.01) local w=0 for k=2,#o do local a,b=o[k-1],o[k] for i=a[1],b[1] do w=math.max(w,math.abs(v[i]-(a[2]+(b[2]-a[2])*(i-a[1])/(b[1]-a[1])))) end end return f(#o,w)');q=nums(v);T.check('few points, one hundredth beside it at most',q[0]<260 and q[1]<=.01,v)
     v=g('local l,x={},0 for k=1,600 do l[k]={x,x+.35,60+k%7,.1,-.1,.3} x=x+.4 end local t,n=voice({},x),notes(l) for i=1,t.n do t.p[i]=60+math.sin(i) end local c=os.clock() E.curve(t,n,set{correct=50}) local a=os.clock()-c c=os.clock() for i=1,5 do E.curve(t,n,set{correct=50+i}) end return f(a,(os.clock()-c)/5)');q=nums(v);T.check('600 notes, 4 minutes: %.0f ms, then %.0f ms each time'%(q[0]*1000,q[1]*1000),q[0]<.6 and q[1]<.25,v)
     v=g('local n=notes{{0,1,60.3},{1,2,61.8}} return f(E.off(set(),n),E.off(set{correct=50},n,true),E.off(set{correct=100},n,true))');T.check('how far off on average',near(nums(v),[25,12.5,0]),v)
+    v=g('local n=notes{{0,1,61.14},{1,2,60.44},{2,3,57.72}} n[3].to=59 local a,b=set{correct=100},set{correct=100,tune=-39} return f(E.goal(a,n[1]),E.goal(a,n[2]),E.goal(b,n[1]),E.goal(b,n[2]),E.goal(b,n[3]),E.beside(b,n[2])*100,E.beside(b,n[2],true),E.parse(E.text(b,n)).set.tune)');T.check('a singer who is always 39 cents flat: the notes that were meant',near(nums(v),[61,60,62,61,59,-56,0,-39]),v)
 if __name__=='__main__':
     T=Report('pitch '+PART)
     with lab() as r: {'notes':notes,'curve':curve,'line':line}[PART](T,r)

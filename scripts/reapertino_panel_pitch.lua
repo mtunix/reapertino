@@ -150,7 +150,7 @@ function A.reset() once("Reset %s", function(s, n) E.reset(n) end) end
 function A.reset_all() fresh(); if begin("Reset all notes") then preview(function(s, l) for _, n in ipairs(l) do E.reset(n) end end); commit() end end
 function A.flat() once("Take vibrato out of %s", function(s, n) E.change(n, "vib", 0) end) end
 function A.select_all() sel = {}; if cur then for _, n in ipairs(cur.notes) do sel[n] = true end last = cur.notes[1] end U.dirty = true end
-function A.select_off() sel = {}; if cur then for _, n in ipairs(cur.notes) do local g = E.goal(cur.doc.set, n); if abs(g - E.nearest(cur.doc.set, g)) > .2 then sel[n] = true end end end U.dirty = true end
+function A.select_off() sel = {}; if cur then for _, n in ipairs(cur.notes) do if abs(E.beside(cur.doc.set, n, true)) > .2 then sel[n] = true end end end U.dirty = true end
 function A.same()                              -- every note on the pitch of the last one: A2, A2, A2 ...
   if not last then return end local p = round(last.p) sel = {}; for _, n in ipairs(cur.notes) do if round(n.p) == p then sel[n] = true end end U.dirty = true
 end
@@ -162,7 +162,7 @@ end
 function A.nudge(by, fine)                     -- up and down: a step of the scale; fine: cents
   if #chosen() == 0 then return end if not (work and work.nudge) then if not begin(words(#chosen(), "Move note", "Move notes")) then return end work.nudge, work.by = true, 0 end
   work.by = work.by + by; local n = work.by; work.name = words(#chosen(), "Move note", "Move notes"); work.fine = fine
-  preview(function(s, notes) for i in pairs(work.pick) do local q = notes[i]; local p = E.goal(s, q); if fine then p = p + n / 100 else p = E.nearest(s, p); for _ = 1, abs(n) do p = E.step(s, p, n > 0 and 1 or -1) end end E.put(q, p) end end); work.at = r.time_precise()
+  preview(function(s, notes) for i in pairs(work.pick) do local q = notes[i]; local p = E.goal(s, q); if fine then p = p + n / 100 else p = E.target(s, q); for _ = 1, abs(n) do p = E.step(s, p, n > 0 and 1 or -1) end end E.put(q, p) end end); work.at = r.time_precise()
 end
 function A.split(t)
   local s = cur.doc.fold(cur.doc.place(t)); local i = E.at(cur.notes, s); if not i or not begin("Split note") then return end local m = measure(cur)
@@ -181,7 +181,9 @@ function A.midi()
   if not cur or not cur.ready then return end local no; U.change("Create MIDI track from notes", function() local ok; ok, no = R.midi(cur.doc, cur.notes, cur.track); return ok end, -1); if no then say(no, true, 6) end
 end
 function A.next(by) flush(); if #all > 1 then local n = shown; for _ = 1, #all do n = (n + by - 1) % #all + 1; if all[n].due then take_in(all[n]) end if not all[n].no then break end end show(n) end end
-function A.fit_key() local k = cur and cur.key; if k then every("key", "Scale " .. E.NAMES[k.root] .. " " .. k.scale, function(s) s.root, s.scale = k.root, k.scale end) end end
+function A.fit_key() local k = cur and cur.key; if k then every("key", "Scale " .. E.NAMES[k.root] .. " " .. k.scale, function(s, _, b) s.root, s.scale = k.root, k.scale; s.tune = A.tuning(b) end) end end
+function A.tuning(b) local t = b and b.tune; return t and abs(t) >= 12 and round(max(-50, min(50, t))) or 0 end          -- how far the whole line is beside the pitch, when that is clear
+function A.fit_tune() if cur then local on = cur.doc.set.tune == 0; every("tune", "Tuning of the singer", function(s, _, b) s.tune = on and A.tuning(b) or 0 end) end end
 
 -- the view ----------------------------------------------------------------------------------------------------------------------
 local FIT = 14
@@ -260,12 +262,12 @@ function D.paint()
         for k = 0, #c do local t = max(1, bh * c[k]); if base + k < xz then U.rect(base + k, y + (bh - t) / 2, 1, t, ink, .62) end end
         if hand and xz - xa > px(6) then U.rect(xa + px(2), y + bh - max(1, px(1.5)), xz - xa - px(4), max(1, px(1.5)), C.fx_hand, .95) end
         G.boxes[#G.boxes + 1] = {q, i, xa, y, xz - xa, bh, o}
-        if q ~= nil and xz - xa >= px(30) and bh >= px(12) then local s = E.name(round(g)); local tw = U.width(s, 10); if xz - xa >= tw + px(12) then names[#names + 1] = {s, xa + px(5), y, tw + px(2)}; names[q] = names[q] or {}; names[q][o] = names[#names] end end
+        if q ~= nil and xz - xa >= px(30) and bh >= px(12) then local s = E.name(round(set.on and (q.to or set.correct > 0 and E.meant(set, q)) or q.p - set.tune / 100)); local tw = U.width(s, 10); if xz - xa >= tw + px(12) then names[#names + 1] = {s, xa + px(5), y, tw + px(2)}; names[q] = names[q] or {}; names[q][o] = names[#names] end end
       end end)
     visible(function(q, i, x, z, o) local s = names[q] and names[q][o]; stroke(path(q, o, true), WHITE, .85, max(1, round(px(1.4))), s and s[2] - px(2), s and s[2] + s[4]) end)
     for _, s in ipairs(names) do U.text(s[1], s[2], s[3], s[4], bh, 10, WHITE, nil, .95) end
     -- how far beside its note, in cents. The worst first, where there is no room one is left out
-    if see.numbers then local l = {}; for _, b in ipairs(G.boxes) do local g = set.on and E.goal(set, b[1]) or b[1].p; l[#l + 1] = {b, round((g - E.nearest(set, g)) * 100)} end
+    if see.numbers then local l = {}; for _, b in ipairs(G.boxes) do l[#l + 1] = {b, round(E.beside(set, b[1], true) * 100)} end
       table.sort(l, function(a, b) if abs(a[2]) ~= abs(b[2]) then return abs(a[2]) > abs(b[2]) end return a[1][3] < b[1][3] end); local used, cell = {}, px(6)
       for _, q in ipairs(l) do local b, v = q[1], q[2]; local s = v == 0 and "0" or ("%+d"):format(v); local tw = U.width(s, 10); local x = b[3] + (b[5] - tw) // 2; local a, z = (x - px(3)) // cell, (x + tw + px(3)) // cell; local free = x >= 0 and x + tw <= w
         for k = a, z do free = free and not used[k] end if free then for k = a, z do used[k] = true end U.text(s, x, G.foot, tw + px(2), G.fh, 10, heat(v), nil, v == 0 and .6 or 1) end end end
@@ -295,7 +297,7 @@ end
 local SHOW = {gain = function(v) return ("%+.1f dB"):format(v or 0) end, vib = function(v) return ("%d %%"):format(round((v or 1) * 100)) end, form = function(v) return ("%+.1f st"):format(v or 0) end, t0 = function(v) return ("%+d ct"):format(round((v or 0) * 100)) end}; SHOW.t1 = SHOW.t0
 function D.card(b)                             -- the exact numbers of a note, beside it
   local n, set = b[1], cur.doc.set; local g = set.on and E.goal(set, n) or n.p; local l = {}
-  if abs(g - n.p) > .005 then l[1] = {"Sung", E.name(n.p, true)} end l[#l + 1] = {abs(g - n.p) > .005 and "Now" or "Pitch", E.name(g, true), heat((g - E.nearest(set, g)) * 100)}
+  if abs(g - n.p) > .005 then l[1] = {"Sung", E.name(n.p, true)} end l[#l + 1] = {abs(g - n.p) > .005 and "Now" or "Pitch", E.name(g, true), heat(E.beside(set, n, true) * 100)}
   for _, q in ipairs {{"t0", "Beginning"}, {"t1", "End"}, {"vib", "Vibrato"}, {"gain", "Loudness"}, {"form", "Formants"}} do if n[q[1]] or S and S.kind == q[1] then l[#l + 1] = {q[2], SHOW[q[1]](n[q[1]])} end end
   local lw, w = px(56), 0; for _, q in ipairs(l) do w = max(w, U.width(q[2], 11)) end w = w + lw + px(24); local h = #l * px(16) + px(8)
   local x, y = G.x + b[3] + b[5] + px(12), G.y + b[4] + b[6] // 2 - h // 2          -- beside the note, or below or above it where there is no room beside it
@@ -316,8 +318,8 @@ local function drag()
   S.at = S.at + (S.y - M.y) * (M.shift and .1 or 1); S.y = M.y; local free = see.snap == (M.ctrl or false); local k, up = S.kind, S.at
   preview(function(s, notes)
     if k == "move" then local d = up / row; local lead = notes[S.i]; local from = E.goal(s, lead); local whole = not free and not M.shift; local steps = 0          -- a flat C two higher is a D, and so for all that are selected
-      if whole then steps = E.nearest(s, from + d) - E.nearest(s, from); if abs(up) < 3 then d = 0 end end
-      for i in pairs(work.pick) do local q = notes[i]; local p = E.goal(s, q) + d; if whole then p = E.nearest(s, E.nearest(s, E.goal(s, q)) + steps) end if abs(d) > 1e-9 then E.put(q, p) end end
+      if whole then steps = E.nearest(s, from + d) - E.target(s, lead); if abs(up) < 3 then d = 0 end end
+      for i in pairs(work.pick) do local q = notes[i]; local p = E.goal(s, q) + d; if whole then p = E.nearest(s, E.target(s, q) + steps) end if abs(d) > 1e-9 then E.put(q, p) end end
     elseif k == "fine" then for i in pairs(work.pick) do local q = notes[i]; if abs(up) >= 1 then E.put(q, E.goal(s, q) + up / px(120)) end end
     else for i in pairs(work.pick) do local q = notes[i]; E.change(q, k, (q[k] or k == "vib" and 1 or 0) + up / px(40) * SPAN[k]) end end end)
 end
@@ -381,6 +383,7 @@ local function scale_menu(x, y)
   local s = cur.doc.set; local roots, m = {}, {}; for k = 0, 11 do roots[k + 1] = {E.NAMES[k], function() every("scale", "Scale", function(q) q.root = k; if q.scale == "chromatic" then q.scale = "major" end end) end, on = s.root == k and s.scale ~= "chromatic"} end
   local root, scale = R.key(); if root then m[1] = {"Key of the Project: " .. E.NAMES[root] .. " " .. scale, function() every("scale", "Scale", function(q) q.root, q.scale = root, scale end) end, on = s.root == root and s.scale == scale}; m[2] = {"-"} end
   if cur.key and cur.key.sure > .4 then table.insert(m, root and 2 or 1, {"Key of These Notes: " .. E.NAMES[cur.key.root] .. " " .. cur.key.scale, A.fit_key, on = s.root == cur.key.root and s.scale == cur.key.scale}); if not root then m[2] = {"-"} end end
+  local t = s.tune ~= 0 and s.tune or A.tuning(cur); if t ~= 0 then m[#m + 1] = {"Allow for " .. abs(t) .. " Cents " .. (t > 0 and "Sharp" or "Flat"), A.fit_tune, on = s.tune ~= 0}; m[#m + 1] = {"-"} end
   m[#m + 1] = {"Root", sub = roots}; m[#m + 1] = {"-"}; for i, q in ipairs(E.SCALES) do m[#m + 1] = {q[2], function() every("scale", "Scale", function(z) z.scale = q[1] end) end, on = s.scale == q[1]}; if i == 1 then m[#m + 1] = {"-"} end end U.menu(m, x, y)
 end
 local function scale_name(s) if s.scale == "chromatic" then return "All Notes" end for _, q in ipairs(E.SCALES) do if q[1] == s.scale then return E.NAMES[s.root] .. " " .. q[2] end end end
@@ -433,7 +436,7 @@ function D.picture(x, y, w, h)                 -- how the notes lie around their
   U.box(x, y, w, h, px(5), C.fx_pic); if not cur.ready then U.text("Listening … " .. percent .. " %", x, y, w, h, 11, C.sq_dim, "c") return end
   local set, foot, head = cur.doc.set, px(15), px(17); local n, ox = w - px(16), x + px(8); local mid, base, room = n / 2, y + h - foot, h - foot - head - px(3)
   local function hill(now) local o, high, g = {}, 0, n / 100 * 4; for i = 0, n do o[i] = 0 end
-    for _, q in ipairs(cur.notes) do local p = now and set.on and E.goal(set, q) or q.p; local c = (p - E.nearest(set, p)) * 100; local at = mid + max(-50, min(50, c)) * (mid - 2) / 50; local d = min(1, q.b - q.a) + .05; for i = max(0, floor(at - 3 * g)), min(n, ceil(at + 3 * g)) do o[i] = o[i] + d * math.exp(-(i - at) ^ 2 / (2 * g * g)) end end
+    for _, q in ipairs(cur.notes) do local c = E.beside(set, q, now) * 100; local at = mid + max(-50, min(50, c)) * (mid - 2) / 50; local d = min(1, q.b - q.a) + .05; for i = max(0, floor(at - 3 * g)), min(n, ceil(at + 3 * g)) do o[i] = o[i] + d * math.exp(-(i - at) ^ 2 / (2 * g * g)) end end
     for i = 0, n do high = max(high, o[i]) end return o, high end
   local was, a = hill(false); local now, b = hill(true); local high = max(a, b, 1e-9); local moved = set.on and E.off(set, cur.notes, true) ~= E.off(set, cur.notes)
   local function t(v) return room * (v / high) ^ .6 end
@@ -445,7 +448,7 @@ end
 function D.hint(x, y, w, h)
   if not cur.ready then return end local s, k = cur.doc.set, cur.key
   if k and k.sure > .5 and s.scale == "chromatic" then T.group(x, y, h, {{id = "hint", text = "Sounds like " .. E.NAMES[k.root] .. " " .. k.scale .. ": use it", w = w, fn = A.fit_key, tip = "Click, and notes are only moved to those of this scale", off = waiting()}})
-  elseif cur.tune and abs(cur.tune) >= 12 then local t = "All about " .. round(abs(cur.tune)) .. " cents " .. (cur.tune > 0 and "sharp" or "flat"); U.text(t, x, y, w, h, 11, C.sq_dim, "c"); U.hit("hint", x, y, w, h, "Correct brings them to the pitch of the project") end
+  elseif A.tuning(cur) ~= 0 and s.tune == 0 then T.group(x, y, h, {{id = "hint", text = "All " .. abs(A.tuning(cur)) .. " cents " .. (cur.tune > 0 and "sharp" or "flat") .. ": allow for it", w = w, fn = A.fit_tune, tip = "Click, and each note goes to the one that was meant, not to the one that happens to be nearest", off = waiting()}}) end
 end
 function D.side()
   local x, y, w = px(12), px(36), G.cw - px(24); U.rect(0, y, G.cw, U.h - y, C.sq_side); U.rect(G.cw - 1, y, 1, U.h - y, C.sq_side_edge); if not cur then return end y = y + px(8)
