@@ -269,6 +269,7 @@ def flow(rep):
         T('no mouse text under the track list','select(2,r.get_config_var_string("help"))','65536')
         L('while r.CountTrackMediaItems(T(5))>1 do local x=I(5,1) if P(x)==10 then x=I(5,2) end r.DeleteTrackMediaItem(T(5),x) end r.UpdateArrange()');k.click(500,364);k.click(1200,376);p('delete');p('delete');T('Delete twice: only the region goes','r.CountTracks(0).." "..r.CountTrackMediaItems(T(5))','12 0')
         def menu(x,y,n):
+            n+=VERSION<7061          # Paste at the top is not grey there while nothing is copied, so one more line to pass
             k.move(x,y);time.sleep(.3);k.button(3,1);time.sleep(.05);k.button(3,0);wait(lambda:"'menu'" in r.windows(),4,.1);time.sleep(.5);[p('down') for _ in range(n)];p('enter');time.sleep(.5)
         L('r.SetEditCurPos(2,false,false)');menu(1230,332,3);T('Create Empty MIDI Region: at the click','its(4).." sel "..seltxt().." cur "..cur()','10+2 sel 4:10.0 cur 2.0')
         mk='(function() local o={} for i=0,r.CountProjectMarkers(0)-1 do local _,g,p,_,n=r.EnumProjectMarkers2(0,i) if not g then o[#o+1]=n.."@"..p end end return table.concat(o," ") end)()'

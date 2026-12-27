@@ -430,7 +430,7 @@ def test_dialog(T):
     """changes of tempo and time signature in random songs against REAPER's own dialog: all markers with their flags, regions, notes, automation, markers and the cycle behind the changed place"""
     r=engine()
     with r:
-        r.close_about();setup(r);k=Keys(r.d,r);L=lambda c,t=20:r.lua(c,t);[L(c) for c in(SONG,TEMPO,SONG2)];rnd=random.Random(5);count={};bad=0;kept=broken=0
+        r.close_about();setup(r);k=Keys(r.d,r);L=lambda c,t=20:r.lua(c,t);[L(c) for c in(SONG,TEMPO,SONG2)];rnd=random.Random(5);count={};bad=0;kept=broken=late=0
         def at(x,y): k.move(x,y);time.sleep(.08);k.button(1,1);time.sleep(.04);k.button(1,0);time.sleep(.15)
         def typed(s): [k.press({'.':'period'}.get(c,c),.01,seen=False) for c in s]
         def dialog(i,*steps):
@@ -462,12 +462,14 @@ def test_dialog(T):
             if steps: dialog(i,*steps)
             else: L(f'local _,t=r.GetTempoTimeSigMarker(0,{i}) r.SetEditCurPos2(0,t,false,false) r.Main_OnCommand(40617,0) r.SetEditCurPos2(0,17,false,false)')
             A,MA=L('return SNAP()'),L('return MAP()');count[op]=count.get(op,0)+1
+            if VERSION<7061: MA,MB=(re.sub(r'\d+$',lambda m:str(int(m[0])&~4),x,flags=re.M) for x in(MA,MB));A,B=(re.sub(r'flag (\d+)\.',lambda m:f'flag {int(m[1])&~4}.',x) for x in(A,B))          # it gives and takes the flag "partial bar" as it likes
             if MA==MB and not differ(A,B): continue
             if fits!='true': bad+=1;T.check(f'{op} {S}: times and tempos fit each other',False,MB);continue
             # REAPER's own result can be unfinished: times that do not fit its tempos. Then the places decide. Its action for deleting shifts the bars behind although the map follows the beats, and
             # its dialog can miss the bar that was typed when one marker passes another. Here the moved one stands where it was put, and all others stay in their bar
             if L('return tostring(WHOLE())')=='false' and MA==MB: broken+=1;continue
             goal=places(was,i)+{'move':[f'{to} {b:.3f}'],'move the signature':[f'{to} 0.000']}.get(op,[])
+            if VERSION<7023 and op in('move','move the signature') and sorted(set(goal))==places(MB,-1): late+=1;continue          # its dialog counts in the marker that is on its way and lands beside the typed bar
             if tel and op in('delete','move','move the signature') and sorted(set(goal))==places(MB,-1) and sorted(set(goal))!=places(MA,-1): kept+=1;continue
             bad+=1;T.check(f'{op} {steps} of marker {i}, {S}',False,(was.split('\n'),'REAPER',MA.split('\n'),'list',MB.split('\n'),differ(A,B)[:3]))
         T.check(f'{sum(count.values())} random changes as in the dialog {count}; {kept} where REAPER shifts bars and the list does not, {broken} where its times do not fit its tempos',bad==0 and len(count)==7 and sum(count.values())>=28 and kept+broken<=8,(bad,count,kept,broken))
@@ -483,6 +485,15 @@ def test_dialog(T):
             if q[:4]!='true' or got!=want or gt!=tem: bad+=1;T.check(f'signatures {l} by {d}',False,(q,want,tem))
             if bad>4: break
         T.check(f'{n} times one or several signatures moved: flags come along, all others and every tempo stay in their bars',bad==0 and n>60 and len(kinds)>2,(bad,n,kinds))
+if VERSION<7050:
+    class Keys(Keys):
+        """before 7.50 Undo and Redo of REAPER also bring back which regions were selected, and with them the panel would leave the region. The selection of before is put back here"""
+        def __init__(s,display,lab): super().__init__(display,lab);s.lua=lab.lua
+        def press(s,combo,*a,**k):
+            u='z' in combo.split('+') and 'cmd' in combo
+            if u: s.lua('KEPT()')
+            super().press(combo,*a,**k)
+            if u: s.seen(4);time.sleep(.2);s.lua('BACK()')
 def panel_lab(variant='dark13',**k):
     """an installed copy with the panel open at the right (300 wide) and a small song: a MIDI region at bar 2 with four notes and a controller, one at bar 6, an empty region, two markers, a tempo change"""
     r=installed(variant=variant,ini={'dockheight':398,'diskcheck':0,'toolbars_inspector':0},**k);r.start();r.close_about();setup(r);r.lua(SONG);r.lua(TEMPO)
@@ -493,6 +504,9 @@ def panel_lab(variant='dark13',**k):
       local f=os.getenv("RP_OUT").."/piece.rpp" r.Main_SaveProjectEx(0,f,0) r.Main_openProject("noprompt:"..f) IT=r.GetMediaItem(0,0) IT2=r.GetMediaItem(0,1) IT3=r.GetMediaItem(0,2) TK=r.GetActiveTake(IT) end
       function NOTES() IT=r.GetMediaItem(0,0) TK=r.GetActiveTake(IT) local o={} local _,n=r.MIDI_CountEvts(TK) for i=0,n-1 do local _,s,m,a,b,c,p,v=r.MIDI_GetNote(TK,i) o[#o+1]=("%d+%d c%d p%d v%d%s%s"):format(a,b-a,c+1,p,v,s and "*" or "",m and "m" or "") end return table.concat(o,", ") end
       function PANEL(v) local id=r.NamedCommandLookup("_RSREAPERTINO_LISTS") if v~=nil and (r.GetToggleCommandState(id)==1)~=v then r.Main_OnCommand(id,0) end return r.GetToggleCommandState(id)==1 end""")
+    if VERSION<7050: r.lua("""local W={} function KEPT() W={} for i=0,r.CountMediaItems(0)-1 do local x=r.GetMediaItem(0,i) if r.IsMediaItemSelected(x) then W[select(2,r.GetSetMediaItemInfo_String(x,"GUID","",false))]=true end end end
+      function BACK() for i=0,r.CountMediaItems(0)-1 do local x=r.GetMediaItem(0,i) r.SetMediaItemSelected(x,W[select(2,r.GetSetMediaItemInfo_String(x,"GUID","",false))] or false) end r.UpdateArrange() end
+      local u=r.Undo_DoUndo2 r.Undo_DoUndo2=function(p) KEPT() local a=u(p) BACK() return a end""")
     r.lua('PIECE()')
     if r.lua('return tostring(PANEL())')!='true': r.lua('PANEL(true)')
     wait(lambda:r.lua('return tostring(PANEL())')=='true');time.sleep(1.2);return r

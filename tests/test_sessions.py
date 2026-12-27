@@ -410,6 +410,7 @@ KNOWN=[
 ('undo','','"(Record|Create) \\w+ envelope.*next: Create','O7'),('empty step','','is Record \\w+ envelope','O7'),('empty step','','is Split at razor edit edges','O1'),
 ('empty step','','is (Razor edit|Select razor edit area|Clear razor edits)\\|nil','O1'),
 ('empty step','','is (Toggle show tempo envelope|(Show/hide|Change) region/marker display|Show/hide project markers/regions|Toggle master track visible|Show/hide all track envelopes)\\|nil$','O9'),          # REAPER's own commands on keys, the second name of the marker lanes is that of older ones
+*([('empty step','','is ReaPertino: Time stretch regions to locators','O9')] if VERSION<7050 else []),          # there the end of an undo block also saw that something else was selected before
 ('empty step','','is Close FX','O4'),('empty step','Explode takes','','O5'),
 ('undo','','next: Change active take','O6'),('empty step','Insert tempo/time signature','','O11'),('empty step','click','is Delete razor edit area','O13'),('empty step','click (head|strip)','is Adjust track (pan|volume)','O12'),          # a click with modifiers on a fader or a pan that stands there already
 ]

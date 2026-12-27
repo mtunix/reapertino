@@ -72,7 +72,9 @@ def tempo_map(R):
     """Lua that gives the project a random tempo map"""
     o='for i=r.CountTempoTimeSigMarkers(0)-1,0,-1 do r.DeleteTempoTimeSigMarker(0,i) end ';q=0
     for i in range(R.choice([0,0,1,2,4])):
-        o+=f'r.SetTempoTimeSigMarker(0,-1,{q},-1,-1,{R.choice([60,87.5,120,133.33,174,240])},{R.choice(["0,0","4,4","3,4","7,8"])},{R.choice(["true","false"])}) ';q+=R.choice([1.5,3,4.25,8])
+        sign,step=R.choice(["0,0","4,4","3,4","7,8"]),R.choice([1.5,3,4.25,8])
+        if VERSION<7061 and i: sign="0,0"          # REAPER's own up to somewhere between 7.42 and 7.61: ticks behind a signature in the middle of a bar count that bar as a whole one
+        o+=f'r.SetTempoTimeSigMarker(0,-1,{q},-1,-1,{R.choice([60,87.5,120,133.33,174,240])},{sign},{R.choice(["true","false"])}) ';q+=step
     return o
 def regions(T):
     n=int(os.environ.get('COUNT','260'));R=random.Random(int(os.environ.get('SEED','11')));bad=[];seen={k:0 for k in('written','split','longer','shorter','cut','moved','stretched')};notes=0
@@ -346,7 +348,7 @@ def edges(T):
         p=Panel(T,r);k=p.k;ON='return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"))'
         errors=lambda:errors_of(r)
         p.region(fill(r1='1x,5x'));k.press('cmd+3');T.until('open',lambda:p.L(ON)=='1',timeout=15);time.sleep(1.2)
-        r.lua(f'reaper.Main_SaveProjectEx(0,"{r.dir}/a.rpp",8)');time.sleep(.5);T.check('a saved project stays clean while the panel shows it',p.L('return r.IsProjectDirty(0)')=='0')
+        r.lua(f'reaper.Main_SaveProjectEx(0,"{r.dir}/a.rpp",8)'+(f' reaper.Main_openProject("noprompt:{r.dir}/a.rpp")' if VERSION<7034 else ''));time.sleep(.5 if VERSION>=7034 else 2);T.check('a saved project stays clean while the panel shows it',p.L('return r.IsProjectDirty(0)')=='0')
         t=p.text();r.lua(f'reaper.Main_openProject([[noprompt:{r.dir}/a.rpp]])');time.sleep(1);T.check('saved and opened again: the same pattern',p.text()==t and p.state()=='ok' and p.L('return r.IsProjectDirty(0)')=='0',p.text()+p.state());p.click(1,3);T.until('... and the panel edits it',lambda:p.on(1)==[1,3,5] and p.undo()=='ReaPertino: Add steps',p.text);p.region(fill(r1='1x,5x'))
         # a stroke that is given up, a panel that is closed in the middle
         t=p.text();u=p.undo();a,b=p.cell(3,2),p.cell(3,9);k.move(*a);time.sleep(.2);k.button(1,1);k.move(*b);time.sleep(.2);k.press('escape',seen=False);time.sleep(.2);k.button(1,0);time.sleep(.4);T.check('Escape gives a stroke up',p.text()==t and p.undo()==u,p.text())

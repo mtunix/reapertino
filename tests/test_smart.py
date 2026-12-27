@@ -143,6 +143,7 @@ local t0=r.time_precise() local L=lay() local d=r.time_precise()-t0 local b for 
 # places in the window at 1920x1080 with a dock of 398 pixels, scene() on the track: columns of the knobs, lines of the two rows, and what is in the bar above
 SQUARE,SAW,ATTACK,DECAY,THRESH,RATIO,KNEE,RMS,TIME=386,472,587,673,917,1003,1119,1206,1450;ONE,TWO=864,964;BAR=702
 INSPECTOR,TRACK,MASTER,ARROWS,COMPARE,CONTROLS,EQ,WINDOW,CHAIN=257,316,390,436,489,1038,1114,1864,1898
+WINDOW+=STRIP;CHAIN+=STRIP          # the panel is as wide as the window
 def scene(r,more=''):
     r.lua(LUA+f'E=dofile("{ENGINE}") r.InsertTrackAtIndex(0,true) r.InsertTrackAtIndex(1,true) local t=T(1) r.GetSetMediaTrackInfo_String(t,"P_NAME","Lead",true) for _,n in ipairs{{"ReaSynth","ReaComp","ReaDelay"}} do r.TrackFX_AddByName(t,n,false,-1) end r.SetOnlyTrackSelected(t) '+more+' r.Undo_OnStateChangeEx2(0,"scene",-1,-1)',timeout=60);time.sleep(.8)
 def twice(k,x,y):

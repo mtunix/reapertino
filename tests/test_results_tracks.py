@@ -103,7 +103,7 @@ CASES['move']=[
 ('Transpose an octave down','one','','TRANSPOSE_OCTAVE_DOWN','eq(pitch(3,2),-12)','Transpose regions','3'),
 ('Transpose leaves locked regions','locked','','TRANSPOSE_UP','eq(pitch(3,1).." "..pitch(3,2).." "..pitch(12,1),"0.0 1.0 0.0")','Transpose regions','3'),
 ('Transpose: only locked regions','locked','sel(I(3,1),I(12,1))','TRANSPOSE_UP','','',''),
-('Transpose: only the take that is heard','takes','r.SetActiveTake(r.GetTake(I(12,1),1))','TRANSPOSE_UP','for i=0,2 do eq(r.GetMediaItemTakeInfo_Value(r.GetTake(I(12,1),i),"D_PITCH"),i==1 and 1 or 0) end','Transpose regions','12'),
+('Transpose: only the take that is heard','takes','r.SetActiveTake(r.GetTake(I(12,1),1)) r.MarkTrackItemsDirty(T(12),I(12,1)) r.Undo_OnStateChange("take")','TRANSPOSE_UP','for i=0,2 do eq(r.GetMediaItemTakeInfo_Value(r.GetTake(I(12,1),i),"D_PITCH"),i==1 and 1 or 0) end','Transpose regions','12'),
 ('Transpose: a grouped region goes along','grouped','','TRANSPOSE_UP','eq(pitch(3,1).." "..pitch(5,1),"1.0 1.0")','Transpose regions','3 5'),
 ('Transpose with a marquee, not by key: the selected region, the marquee stays','marquee','@ rz({3,7,10})','TRANSPOSE_UP','eq(pitch(9,1),1) eq(rs(),"3:7+10")','Transpose regions','9'),
 ('Transpose with nothing selected','nothing','','TRANSPOSE_UP','','',''),
@@ -384,6 +384,7 @@ CASES['views']=[
 def load(rep,part,words,verbose):
     with project_lab(only={c[1] for c in CASES[part]}) as p:
         for c in CASES[part]:
+            if VERSION<7021 and c[0].startswith('Previous plug-in setting'): continue          # REAPER's own there: it does not know which setting of ReaEQ is on, the next one is always the second
             if all(w in c[0] for w in words): case(rep,p,c,verbose)
         w=[x for x in p.r.windows().split('), (') if 'MIDI take' in x or 'rror' in x or 'control' in x];p.lua('if r.MIDIEditor_GetActive() then r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),2) end')
         rep.check('no error window',not [x for x in w if 'MIDI take' not in x],w)

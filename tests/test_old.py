@@ -12,7 +12,7 @@ NOTES=(('a note','MIDI_SetNote(TK,0,nil,nil,240,720,nil,64,nil)'),('a new note',
  ('the selection','MIDI_SelectAll(TK,true) or true'),('a text','MIDI_SetTextSysexEvt(TK,0,nil,nil,nil,1,"b")'),('a new text','MIDI_InsertTextSysexEvt(TK,false,false,480,1,"c")'),('a text goes','MIDI_DeleteTextSysexEvt(TK,0)'))
 def main():
     T=Report('old');ck=T.check
-    with lab(sws=True,ini={'undomaxmem':100}) as r:
+    with lab(sws=True,ini={'undomaxmem':100,'undomask':0}) as r:
         r.close_about();r.lua(KIT);r.lua(f'dofile("{ROOT}/scripts/reapertino_compat.lua")')
         L=lambda c,**k:r.lua(c,**k);eq=lambda what,got,want:ck(what,got==want,f'{got!r}, not {want!r}');v=L('return r.GetAppVersion()');print('  REAPER',v)
         ck('the version',int(L('return reapertino_compat.version'))==VERSION,v)
@@ -51,6 +51,12 @@ def main():
         eq('flags of tempo changes',L('''r.SNM_SetIntConfigVar("itemtimelock",1) r.SNM_SetIntConfigVar("tempoenvtimelock",1) P=function(i,m,b,t,n,d,l) return r.SetTempoTimeSigMarker(0,i,-1,m,b,t,n,d,l or false) end F=function(i,v) return ("%.0f"):format(r.GetSetTempoTimeSigMarkerFlag(0,i,v or 0,v~=nil)) end
           P(-1,0,0,120,4,4) P(-1,4,0,140,0,0) P(-1,6,0,100,3,4) P(-1,8,0,90,0,0) local a=F(0)..F(1)..F(2)..F(3)..F(4) F(2,3) return a.." "..F(0)..F(1)..F(2)..F(3).." "..r.CountTempoTimeSigMarkers(0)'''),'10100 1030 4')
         eq('a tempo and a signature on their way to another bar',L('''local o={} local function W(i) local _,t,m,b,v,n=r.GetTempoTimeSigMarker(0,i) o[#o+1]=("%.4f %d.%.3f %g %d"):format(t,m,b+1e-9,v,n) end P(1,5,2,140,0,0) W(1) P(2,7,0,100,3,4) W(2) return table.concat(o,"|")'''),'11.0000 5.2.000 140 -1|13.5714 7.0.000 100 3')
+        eq('three signatures past each other: none is lost, no tempo moves',L(f"""P(0,0,0,108,4,4) for i=r.CountTempoTimeSigMarkers(0)-1,1,-1 do r.DeleteTempoTimeSigMarker(0,i) end P(-1,3,0,108,6,4) P(-1,5,0,145,6,8) P(-1,6,0,72,3,8) P(-1,10,1.5,79,0,0)
+          local E=dofile("{ROOT}/scripts/reapertino_list_data.lua") local o={{}} for _,x in ipairs(E.signatures()) do if x.m>0 then o[#o+1]=x end end local a=tostring(E.move_signatures(o,3))
+          for _,x in ipairs(E.signatures()) do a=a.." "..("%d:%d/%d"):format(x.m,x.n,x.d) end for _,x in ipairs(E.tempos()) do a=a.." "..("%.0f"):format(x.bpm) end return a"""),'true 0:4/4 6:6/4 8:6/8 9:3/8 108 108 145 72 79')
+        # a command that only selects
+        L(f'SONG() r.CreateNewMIDIItemInProj(T(1),4,6) r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(IT,true) r.Undo_OnStateChangeEx2(0,"before",-1,-1) r.SetMediaTrackInfo_Value(T(2),"D_VOL",.5) r.Undo_OnStateChangeEx2(0,"later",-1,-1) UNDO() r.SetMediaItemSelected(r.GetTrackMediaItem(T(1),0),true) r.Main_OnCommand(r.AddRemoveReaScript(true,0,"{ROOT}/scripts/reapertino_select_next.lua",true),0)');time.sleep(.3)
+        eq('selecting the next region is no undo step, Redo stays',L('return tostring(r.IsMediaItemSelected(r.GetTrackMediaItem(T(1),1))).." "..tostring(r.Undo_CanUndo2(0)).." "..tostring(r.Undo_CanRedo2(0))'),'true before later')
         # tracks
         eq('a new track below the last one of a stack belongs to it',L('''SONG() r.InsertTrackAtIndex(2,false) r.SetMediaTrackInfo_Value(T(1),"I_FOLDERDEPTH",1) r.SetMediaTrackInfo_Value(T(2),"I_FOLDERDEPTH",-1) r.SetOnlyTrackSelected(T(2)) r.Main_OnCommand(40914,0) r.Main_OnCommand(40001,0) local o={} for i=1,r.CountTracks(0) do o[i]=("%.0f"):format(r.GetMediaTrackInfo_Value(T(i),"I_FOLDERDEPTH")) end return table.concat(o," ")..tostring(r.IsTrackSelected(T(3)))'''),'1 0 -1 0true')
         eq('... below a closed stack it stays outside',L('''SONG() r.InsertTrackAtIndex(2,false) r.SetMediaTrackInfo_Value(T(1),"I_FOLDERDEPTH",1) r.SetMediaTrackInfo_Value(T(2),"I_FOLDERDEPTH",-1) r.SetMediaTrackInfo_Value(T(1),"I_FOLDERCOMPACT",2) r.SetOnlyTrackSelected(T(1)) r.Main_OnCommand(40914,0) r.Main_OnCommand(40001,0) local o={} for i=1,r.CountTracks(0) do o[i]=("%.0f"):format(r.GetMediaTrackInfo_Value(T(i),"I_FOLDERDEPTH")) end return table.concat(o," ")'''),'1 -1 0 0')

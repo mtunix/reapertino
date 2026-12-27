@@ -62,6 +62,20 @@ end
 if not r.GetRegionOrMarker then dofile(HERE .. "reapertino_compat_markers.lua") end
 if V >= 7050 then return C end
 
+-- before 7.50 the end of every undo block, also of one without a name, made an empty step when other regions were selected than before, and Redo was gone.
+-- So what is no undo step goes without a block. A script that is still there for a moment gets no step "ReaScript: Run"
+function C.view(fn)
+  r.PreventUIRefresh(1); local ok, res = xpcall(fn, debug.traceback); r.PreventUIRefresh(-1); r.defer(function() end)
+  if not ok then error(res, 0) end
+end
+-- ... and REAPER's own "select what lies between the locators" made one too
+local command3 = r.Main_OnCommand
+function r.Main_OnCommand(id, flag)
+  if id ~= 40717 then return command3(id, flag) end
+  local a, b = r.GetSet_LoopTimeRange2(0, false, false, 0, 0, false); if b <= a then return end
+  for i = 0, r.CountMediaItems(0) - 1 do local it = r.GetMediaItem(0, i); local p = r.GetMediaItemInfo_Value(it, "D_POSITION"); r.SetMediaItemSelected(it, p < b and p + r.GetMediaItemInfo_Value(it, "D_LENGTH") > a) end
+end
+
 -- before 7.50 it made no undo step when a line was shown, hidden, switched on or off with this function, before 7.19 the function did not know these settings at all. Written into the text of the line it does
 local WORD = {VISIBLE = "VIS", ACTIVE = "ACT", ARM = "ARM"}
 local info = r.GetSetEnvelopeInfo_String
@@ -93,12 +107,28 @@ function r.GetMediaTrackInfo_Value(t, k)
 end
 if V >= 7023 then return C end
 
--- before 7.23 a tempo change on its way to another bar still counted in the way, with its own tempo and signature: it arrived beside the bar. So it becomes like the one in front of it first
+-- before 7.23 a tempo change on its way to another bar still counted in the way, with its own tempo and signature: it arrived beside the bar, and a signature could swallow the next one.
+-- So a signature is put there anew, together with all changes behind it, for these would slip to other bars meanwhile. A tempo becomes like the one in front of it first
 local put = r.SetTempoTimeSigMarker
+local function anew(p, i, m, b, bpm, n, d, line)
+  local late, from = {{m = m, b = b, bpm = bpm, n = n, d = d, line = line, f = r.GetSetTempoTimeSigMarkerFlag(p, i, 0, false) & ~6}}, math.min(m, (select(3, r.GetTempoTimeSigMarker(p, i))))
+  for k = 1, r.CountTempoTimeSigMarkers(p) - 1 do local _, _, mk, bk, tempo, nk, dk, ramp = r.GetTempoTimeSigMarker(p, k)
+    if nk > 0 then local _, a, e, n1, d1 = r.TimeMap_GetMeasureInfo(p, mk - 1); if math.abs(e - a - n1 * 4 / d1) > 1e-6 then r.DeleteTempoTimeSigMarker(p, i); return put(p, -1, -1, m, b, bpm, n, d, line) end end          -- a shortened bar has no number to come back to
+    if k ~= i and mk >= from and (mk ~= m or math.abs(bk - b) > 1e-7) then late[#late + 1] = {m = mk, b = bk < 1e-6 and 0 or bk, bpm = tempo, n = math.max(nk, 0), d = math.max(dk, 0), line = ramp, f = r.GetSetTempoTimeSigMarkerFlag(p, k, 0, false) & ~4} end
+  end
+  for k = r.CountTempoTimeSigMarkers(p) - 1, 1, -1 do if k == i or select(3, r.GetTempoTimeSigMarker(p, k)) >= from then r.DeleteTempoTimeSigMarker(p, k) end end
+  table.sort(late, function(x, y) if x.m ~= y.m then return x.m < y.m end return x.b < y.b end)
+  local ok = true; for _, x in ipairs(late) do ok = put(p, -1, -1, x.m, x.b, x.bpm, x.n, x.d, x.line) and ok end
+  local first = r.CountTempoTimeSigMarkers(p) - #late; for k, x in ipairs(late) do if x.f > 1 then r.GetSetTempoTimeSigMarkerFlag(p, first + k - 1, x.f, true) end end
+  return ok
+end
 function r.SetTempoTimeSigMarker(p, i, t, m, b, bpm, n, d, line)
   if i > 0 and t < 0 then
     local _, _, m0, b0, own = r.GetTempoTimeSigMarker(p, i); local _, _, _, _, before, _, _, ramp = r.GetTempoTimeSigMarker(p, i - 1)
-    if m ~= m0 or math.abs(b - b0) > 1e-7 then put(p, i, -1, m0, b0 < 1e-6 and 0 or b0, ramp and own or before, 0, 0, false) end
+    if m ~= m0 or math.abs(b - b0) > 1e-7 then
+      if n > 0 then return anew(p, i, m, b, bpm, n, d, line) end
+      put(p, i, -1, m0, b0 < 1e-6 and 0 or b0, ramp and own or before, 0, 0, false)
+    end
   end
   return put(p, i, t, m, b, bpm, n, d, line)
 end
@@ -116,6 +146,10 @@ if not r.GetSetTempoTimeSigMarkerFlag then
   end
   for _, name in ipairs {"SetTempoTimeSigMarker", "DeleteTempoTimeSigMarker", "AddTempoTimeSigMarker"} do local real = r[name]; r[name] = function(...) lines = nil; return real(...) end end
   function r.GetSetTempoTimeSigMarkerFlag(_, i, flag, set)
+    if set and flag & 2 ~= 0 and i > 0 then          -- without a tempo of its own it has the one in front of it, REAPER noticed that only at the next change
+      local _, _, m, b, bpm, n, d, line = r.GetTempoTimeSigMarker(0, i); local _, _, _, _, before, _, _, ramp = r.GetTempoTimeSigMarker(0, i - 1)
+      if not ramp and bpm ~= before then put(0, i, -1, m, b < 1e-6 and 0 or b, before, n, d, line); lines = nil end
+    end
     local e; if set or i == 0 or not lines or r.GetProjectStateChangeCount(0) ~= at then e = read() end
     local k = points[i + 1]; if not k then return 0 end
     local w = {}; for x in lines[k]:gmatch("%S+") do w[#w + 1] = x end
