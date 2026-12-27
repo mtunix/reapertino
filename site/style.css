@@ -114,6 +114,7 @@ details p{padding:0 44px 26px 0;color:var(--dim)}
 .last{position:relative;text-align:center;padding:clamp(90px,12vw,170px) max(4vw,16px) clamp(110px,14vw,200px);isolation:isolate}.last .glow{inset:30% 12% 22%;opacity:.38}
 footer{border-top:1px solid var(--line);padding:36px max(4vw,16px) 56px;font-size:13px;color:#8e8e95}footer p{max-width:1240px;margin:0 auto 16px}.foot{display:flex;flex-wrap:wrap;gap:8px 26px;font-size:15px}.foot a{color:#d0d0d5;padding:4px 0}
 
+.sheets{max-width:44em;margin:clamp(36px,4.5vw,56px) auto 0;text-align:center;scroll-margin-top:90px}.sheets h3{justify-content:center}.sheets p{text-wrap:balance;margin:8px auto 0;color:var(--dim)}.sheets p:has(.pill){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:18px}.sheets b{min-width:5em;color:var(--ink);text-align:right}
 .get{display:flex;flex-wrap:wrap;gap:10px}.steps .get .pill{color:#000}
 .reapack{margin-top:20px;background:var(--card);border-radius:clamp(18px,2.2vw,30px);padding:clamp(24px,2.6vw,34px);text-align:left}.reapack p{margin-top:14px;color:var(--dim)}.reapack b,.steps .fine b{color:var(--ink);font-weight:600}
 @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:minmax(0,1fr)}.steps li:nth-child(2){grid-column:auto}}

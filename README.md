@@ -31,6 +31,15 @@ It is more than a colour theme, and it can be undone: one click brings your old 
 
 These are the keys of the Dark 13 version. `Ctrl` is Logic's Command key, `Alt` is Option, `Super` is Control.
 
+### Cheat sheets
+
+The everyday keys on two pages, all the others on six more. Take the one for your look and your computer:
+
+| | Mac | Windows | Linux |
+|---|---|---|---|
+| **Dark 13** (keys of Logic 13) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Dark13-Mac.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Dark13-Windows.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Dark13-Linux.pdf) |
+| **Classic** (keys of Logic 11 and 12) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Mac.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Windows.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Linux.pdf) |
+
 ## Pictures
 
 | Step Sequencer | Smart Controls |
@@ -139,7 +148,7 @@ This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.
 ## Read more
 
 - [Manual](MANUAL.md): every panel in detail
-- [Keys](KEYS.md): the list to print
+- [Keys](KEYS.md): the full list, also as [cheat sheets](#cheat-sheets)
 - [For changes](MANUAL.md#for-changes): how the project is built and tested
 - [Sources and names](NOTICE.md)
 
