@@ -32,6 +32,10 @@ def test_pages():
             pump(lambda:os.path.exists(t+'/ready'),5);C('it tells that it is there',os.path.exists(t+'/ready'))
             C('no settings of REAPER: it says so, and Install is off','Start REAPER once' in said() and off('Install'),said())
             open(res+'/reaper.ini','wb').write(ini);w.resource=res;w.main();C('a folder with settings: Install is on, nothing to remove',not off('Install') and 'Remove' not in said(),said());pump(s=.3);picture(d,'pages-main')
+            for v,old in((b'7.42\n',True),(b'7.77',True),(b'7.78',False),(b'7.86',False),(b'?',False)):
+                open(res+'/reaper-install-rev.txt','wb').write(v);w.main();C(f'REAPER {v.decode().strip()}: '+('one sentence recommends the update, Install stays on' if old else 'not a word about it'),('Help > Check for new versions' in said())==('Your REAPER '+v.decode().strip() in said())==old and not off('Install'),said())
+                if v[:4]==b'7.42': pump(s=.3);picture(d,'pages-old')
+            os.remove(res+'/reaper-install-rev.txt');w.main()
             C('Dark 13 with keys and mouse is chosen',(w.variant.get(),w.keys.get(),w.mouse.get())==('dark13',True,True))
             # REAPER is open: it waits, Cancel goes back, closing REAPER goes on
             W.I.users=lambda *a:[7];b=[q for q in all_() if 'text' in q.keys() and q.cget('text')=='Install'][0];b.focus_force();w.w.update();b.event_generate('<Return>');C('it asks to close REAPER',pump(lambda:'Please close REAPER' in said(),5),said());picture(d,'pages-wait');press('Cancel');C('Cancel goes back',done() and not w.found and 'Install' in said(),said());C('nothing was touched',os.listdir(res)==['reaper.ini'])

@@ -87,7 +87,7 @@ KEYS_OF=PARTS+('more','toggles','ext','editor','focus','at')
 SAME=[q for q in KEYS_OF if q not in('at','focus')]+['cycle']          # the play position goes on by itself
 # windows that belong to a command. Escape closes them, so the command is cancelled
 MENU=('icons_choose','lcd_key','tool_menu')
-WINDOWS={'marker_goto':'Go to marker','rename_regions':'Rename','marker_rename':'Edit Marker','marker_rename_here':'Edit Marker','marker_list':'Region/Marker Manager','project_bay':'Project Bay','tuner':'Tuner',
+WINDOWS={'color':'olor','marker_goto':'Go to marker','rename_regions':'Rename','marker_rename':'Edit Marker','marker_rename_here':'Edit Marker','marker_list':'Region/Marker Manager','project_bay':'Project Bay','tuner':'Tuner',
  'freeze_on':'Rendering to file|Building Peaks','freeze_off':'Building Peaks','new_tracks':'New Tracks',
  'join':'Consolidating','flatten_merge':'Consolidating','export_tracks':'Render to File','export_all_tracks':'Render to File','piano_roll':'MIDI take|Edit MIDI','piano_roll_open':'MIDI take|Edit MIDI','score':'MIDI take|Edit MIDI','score_open':'MIDI take|Edit MIDI','event_list_open':'MIDI take|Edit MIDI',
  **{f'screenset_{i}':'Save Windows Screenset' for i in range(1,10)}}

@@ -19,7 +19,7 @@ How it works: the new content of every file is worked out first, then the old fi
 that REAPER or you changed since the installation keeps its changes, only the entries of this project leave it. After an interruption
 (power cut, full disk) simply run install or uninstall again. Installing again, or the other variant, replaces the installation.
 """
-import argparse,contextlib,datetime,errno,hashlib,io,json,os,re,shutil,subprocess,sys,tempfile,time,traceback,zipfile
+import argparse,contextlib,datetime,errno,functools,hashlib,io,json,os,re,shutil,subprocess,sys,tempfile,time,traceback,zipfile
 try: import fcntl
 except ImportError: fcntl=None                        # Windows
 HERE=os.path.dirname(os.path.abspath(__file__))
@@ -332,6 +332,83 @@ ad79b302abe3ce06 40729072d497c718 3f6bf9f5ab421ebf c4c0cbfdd3cef677 66f9e9dcd710
 a139e525b5c47e35 1a57d3d7be0d4326 888b6881761fc6b4 e9372e7e20d4ce90 a6aa720ec37154ea 84e29a02ef1178ad'''.split()
 KINDS={'keys':Keys,'menus':Menus,'settings':Settings,'startup':Startup}
 
+# ---- older versions of REAPER ----
+# The menus and keys are made for the present REAPER. The commands in them that came after 7.02: the version that brought them, with "=" what did the same before.
+# "m": of the piano roll, "e": only in the menu of an automation line, where the shapes were grey before. From https://www.reaper.fm/whatsnew.txt; tests/check_menus.py lab compares it with the commands and the menus of the REAPER it runs on.
+NEW={c:((7,int(v)),old) for v,*l in map(str.split,'''83 43356 43357 43358 43359 43360 43361 43362
+81 40709=_RSREAPERTINO_COLOR 43818=40704 43819=41331 43820=40357
+80 43795
+75 40147 42803 43778
+73 43734
+72 42291 43725
+70 41668
+67 43720 43723
+63 43716
+62 42323=43489 43542 43696
+56 43204=40365 43705
+54 43699
+48 43651 43654 43655 43656
+46 40000 e40191 e40192 e40423 e40426 e40427 e40682
+43 43588
+40 43466
+37 43093
+36 43485 43487 43489
+26 m43433 m43434 m43435 m43436 m43437
+23 43345 43346 43347 43348
+19 43205
+17 40229 43157 43158 43161 43165 43166 43167 43168 43170 43171 43173 43181 43182 43183 43184
+'''.strip().split('\n')) for c,_,old in(x.partition('=') for x in l)}
+ADVISED,WORKS=(7,78),(7,19)          # from the first on REAPER needs no help of scripts/reapertino_compat.lua, below the second some things are missing
+def version(root):
+    """of the REAPER that ran last with this folder, None: not known, then it counts as the present one"""
+    m=re.match(rb'\s*(\d+)\.(\d+)',read_file(os.path.join(root,'reaper-install-rev.txt')) or b'');return (int(m[1]),int(m[2])) if m else None
+def advice(root):
+    v=version(root)
+    if v is None or v>=ADVISED: return ''
+    return f'Your REAPER {v[0]}.{v[1]:02} is fine for '+('everything important' if v>=WORKS else 'most things')+', but an update is recommended (in REAPER: Help > Check for new versions), and after it install ReaPertino once more for the complete menus.'
+def older(c,v,where=''):
+    """what a REAPER of the version v has for this command of ours, '' when it has nothing"""
+    while (k:=where+c if where=='m' or where+c in NEW else c) in NEW and v<NEW[k][0]: c=NEW[k][1]
+    return c
+def older_keys(b,v): return re.sub(rb'(?m)^(KEY \d+ \d+ )(\d+)(?= 0\b)',lambda m:m[1]+(older(m[2].decode(),v) or '0').encode(),b)          # 0: else REAPER's own meaning of the key would come back
+@functools.lru_cache(99)
+def older_menus(b,v):
+    """our menus without the entries that this version does not know, and without lines and submenus that have nothing left to hold"""
+    def fit(l,where):
+        o=[];there={x[0].split(' ',1)[0] for x,_ in l}
+        for (x,icon),sub in l:
+            c,_,t=x.partition(' ')
+            if c=='-1':
+                if not o or o[-1][0][0]=='-1': continue
+            elif c=='-2':
+                sub=fit(sub,where)
+                if not sub: continue
+            else:
+                n=older(c,v,where)
+                if not n or n!=c and n in there: continue
+                x=n+x[len(c):]
+            o.append(((x,icon),sub))
+        while o and o[-1][0][0]=='-1': o.pop()
+        return o
+    out=[]
+    for name,l in Menus.split(b):
+        d=dict(x.rstrip('\r\n').split('=',1) for x in l if '=' in x);n=sum(k.startswith('item_') for k in d);top=[];st=[top]
+        for i in range(n):
+            x=(d[f'item_{i}'],d.get(f'icon_{i}'))
+            if x[0]=='-3': st.pop();continue
+            st[-1].append((x,[]))
+            if x[0][:3]=='-2 ': st.append(st[-1][-1][1])
+        flat=[]
+        def lay(l):
+            for x,sub in l:
+                flat.append(x)
+                if x[0][:3]=='-2 ': lay(sub);flat.append(('-3',None))
+        lay(fit(top,'e' if name=='Envelope context' else 'm' if name and 'MIDI' in name else ''))
+        if len(flat)==n: out+=[re.sub(r'^(item_(\d+)=).*',lambda m:m[1]+flat[int(m[2])][0],x) for x in l];continue
+        rest=[x for x in l if not re.match(r'(item|icon)_\d+=',x)];e=eol(l)          # [name], title, empty lines
+        out+=rest[:1]+[f'icon_{i}={x[1]}{e}' for i,x in enumerate(flat) if x[1] is not None]+[f'item_{i}={x[0]}{e}' for i,x in enumerate(flat)]+rest[1:]
+    return join(out)
+
 # ---- what gets installed ----
 def options(m):
     """variant and options of the installation m, or those of a first one. The records of earlier versions do not name the options, but their files tell them"""
@@ -373,9 +450,10 @@ def fitted(rel,b):
     return o.getvalue()
 def wanted(a,resource):
     """[(target, kind, data)] and messages about parts that do not exist"""
-    n=VARIANTS[a.variant];out=[];miss=[]
+    n=VARIANTS[a.variant];out=[];miss=[];v=version(resource) or (99,0)
     def copy(src,dst):
         b=source(src)
+        if b is not None and src.endswith('.ReaperKeyMap'): b=older_keys(b,v)
         if b is None: miss.append(f'{src} does not exist, skipped')
         else: out.append((dst,'file',b))
         return b
@@ -395,7 +473,7 @@ def wanted(a,resource):
         if not found: miss.append(f'{src} does not exist, skipped')
     keymap=f'KeyMaps/{n}.ReaperKeyMap';menu=MENUS[a.keys and source('dist/'+keymap) is not None];b=source(menu)
     if b is None: miss.append(f'{menu} does not exist, toolbars skipped');prefs=[p for p in prefs if p[1]!='custommenu']
-    else: out.append(('reaper-menu.ini','menus',b))
+    else: out.append(('reaper-menu.ini','menus',older_menus(b,v)))
     mouse()                                                # stops when the project folder is not complete
     for f in sorted(os.listdir(HERE+'/scripts')):
         if f.endswith('.lua'): copy('scripts/'+f,f'{SCRIPTS}/{f}')
@@ -758,9 +836,10 @@ def install(a):
     ch=fo.changes()
     if not ch and same and len(olds)==1 and old['state']=='installed':
         if not a.dry_run: clean(root,old);move_data(root)
-        print(f'Everything is up to date already: {a.variant} variant in {root}. {parts(a)}');return 0
+        print(f'Everything is up to date already: {a.variant} variant in {root}. {parts(a)}'+(' '+t if (t:=advice(root)) else ''));return 0
     possible(fo)
     print(f'{"Would install" if a.dry_run else "Installing"} the {a.variant} variant in {root}'+(f' (replaces the {old["variant"]} installation of {old["time"]})' if old else '')+'. '+parts(a))
+    if t:=advice(root): print(t)
     show(fo);report('Skipped:',miss);report('Please note:',say.values());ignored(bad)
     if a.dry_run: return dry(a)
     folders=sorted({d for f in files for d in parents(f['path']) if not os.path.isdir(os.path.join(root,d))}|{d for m in olds for d in m.get('folders',[])})
@@ -867,7 +946,7 @@ def strip(a):
         return Keys.take(cur,{'mine':max(maps,key=lambda m:len(have&set(m.items())),default={}),'gone':[]})
     if any('reaper-kb.ini' in x for x in found): merge('reaper-kb.ini',keys)
     # toolbars: ours are those that look like one of ours, from this version or an earlier one; take names the others
-    ship=[(n,l) for f in MENUS.values() for n,l in Menus.split(source(f)) if n];known={*OLD_MENUS,*(Menus.mark(l) for _,l in ship)}
+    ship=[(n,l) for f in MENUS.values() for n,l in Menus.split(source(f)) if n];known={*OLD_MENUS,*(Menus.mark(l) for f in MENUS.values() for v in {(99,0),*((7,x[0][1]-1) for x in NEW.values())} for n,l in Menus.split(older_menus(source(f),v)) if n)}
     merge('reaper-menu.ini',lambda c:Menus.take(c,{'mine':[[n,''.join(l)] for n,l in ship+[x for x in Menus.split(c) if x[0] and Menus.mark(x[1]) in known]],'gone':[]}))
     def settings(cur):
         i=Ini(cur);n=[];zoom=scale(i)
@@ -916,6 +995,7 @@ def status(a):
     root=a.resource;print('Resource folder:',root)
     u=users(root);print('REAPER is running with it.' if u else 'REAPER is not running with it.')
     if not os.path.isfile(os.path.join(root,'reaper.ini')): print('There is no reaper.ini: this is not a resource folder of REAPER.')
+    if t:=advice(root): print(t)
     try: olds,bad=installation(root) if os.path.isdir(root) else ([],[])
     except Stop as e: print(e);return 0
     ignored(bad);m=olds[0] if olds else None

@@ -1,5 +1,5 @@
 """Shared helpers of the tests: a niced Lab, a fast key and mouse sender, the project paths."""
-import ctypes as C,os,shutil,signal,sys,time
+import ctypes as C,os,re,shutil,signal,sys,time
 signal.signal(signal.SIGTERM,lambda *a:sys.exit(143))      # so that a stopped test still closes its REAPER
 sys.dont_write_bytecode=True
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,9 +57,16 @@ class Keys:
         s.button(1,0);time.sleep(.15);s.seen()
         for m in mods: s.raw(MOD[m],0)
         time.sleep(.25)
+def reaper_version():
+    """of the REAPER in REAPER_DIR, None when it does not say"""
+    import lab
+    try: m=re.match(r'v(\d+)\.(\d+)',open(os.path.dirname(lab.REAPER)+'/whatsnew.txt',errors='replace').readline())
+    except OSError: m=None
+    return m and (int(m[1]),int(m[2]))
 def files(variant,kb=None):
-    """resource files of an installed key map"""
-    f={'reaper-kb.ini':(kb if kb is not None else B.keymap_text(variant)).encode()}
+    """resource files of an installed key map, as install.py writes them for this REAPER"""
+    sys.path.insert(0,ROOT);import install as I
+    f={'reaper-kb.ini':I.older_keys((kb if kb is not None else B.keymap_text(variant)).encode(),reaper_version() or (99,0))}
     for n in os.listdir(ROOT+'/scripts'):
         if n.endswith('.lua'): f[SCR_DIR+'/'+n]=ROOT+'/scripts/'+n
     f[SCR_DIR+'/panels']=ROOT+'/dist/panels'+('-dark13' if variant=='dark13' else '')
@@ -89,8 +96,10 @@ def lab(offset=0,**k): return TestLab(DISPLAY+offset,**k)
 def installed(offset=0,variant='dark13',more=(),ini=None,**k):
     """a lab with a real installation of this project, not started yet"""
     import subprocess
-    r=lab(offset,sws=True,ini={'mixwnd_vis':1,'mixwnd_dock':1,'dockheight':285,'undomaxmem':100,**(ini or {})},**k)
+    r=lab(offset,sws=True,ini={'mixwnd_vis':1,'mixwnd_dock':1,'dockheight':285,'undomaxmem':100,**(ini or {})},**k);v=reaper_version()
+    if v: r.put('reaper-install-rev.txt',b'%d.%02d\n'%v)          # as if this REAPER had run here once ...
     p=subprocess.run([sys.executable,'-B',ROOT+'/install.py','install','--variant',variant,'--resource',r.dir,*more],capture_output=True,text=True)
+    if v: os.remove(r.dir+'/reaper-install-rev.txt')               # ... but it has not: without this file it brings its own plug-ins at the first start
     if p.returncode: raise RuntimeError(p.stdout+p.stderr)
     return r
 def edges(r):

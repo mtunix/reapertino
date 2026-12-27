@@ -79,9 +79,10 @@ CASES={
  'Cut':(less('nn'),),'Copy':(num('nn',1),at(16),'me(40011)'),'Paste':(more('nn'),at(14.1)+'me(40006) me(40010) me(40214) '),'Delete':(num('nn',-1),),'Select All':(val('nsel',12),),'Select>Highest Notes':(ch('notes'),),'Select>Lowest Notes':(ch('notes'),),'Select>Notes with Same Pitch':(ch('notes'),),'Select>Muted Notes':(val('nsel',0),),
  'Select>Notes Inside Locators':(ch('notes'),),'Select>All Following':(more('nsel',2),),'Select>Deselect All':(val('nsel',0),),'Select>Invert Selection':(val('nsel',11),),'Split Notes at Playhead':(num('nn',1),at(14.15)+'me(40006) '),'Join Notes':(num('nn',-1),'r.MIDI_InsertNote(r.GetActiveTake(r.GetSelectedMediaItem(0,0)),true,false,600,800,0,51,90,false) me(40006) '),'Mute On/Off':(ch('notes'),),'Repeat Notes':(num('nn',1),),
  'Quantize to Grid':(ch('notes'),),'Undo Quantization':(ch('notes'),'me(40469) '),'Force Legato':(ch('notes'),'me(40006) '),'Humanize...':(win('umanize'),),**{f'Transpose>{n}':(ch('notes'),) for n in('+1 Semitone','-1 Semitone','+12 Semitones','-12 Semitones')},'Velocity>+10':(ch('notes'),),'Velocity>-10':(ch('notes'),),'Event Settings...':(win('ropert'),)}}}
+def menu_file(): return I.older_menus(open(OUT+'/reaper-menu.ini','rb').read(),reaper_version() or (99,0))
 def sections():
     o={}
-    for n,l in I.Menus.split(open(OUT+'/reaper-menu.ini','rb').read()):
+    for n,l in I.Menus.split(menu_file()):
         if n in CASES: o[n]=[x.rstrip('\n').split('=',1)[1] for x in l if x.startswith('item_')]
     return o
 def tree(items):
@@ -122,9 +123,9 @@ class Mouse:
             s.k.move(x+40,y);time.sleep(.15);s.k.button(1,1);time.sleep(.05);s.k.button(1,0);time.sleep(.15);t=t[j][1]
         return wait(lambda:not set(old)&set(s.menus()),3)
 def main(v,only='',entry=''):
-    rep=Report(f'right-click menus {v}');n=I.VARIANTS[v];menu=sections();theme=f'{OUT}/{n}.ReaperThemeZip' if os.path.exists(f'{OUT}/{n}.ReaperThemeZip') else f'{ROOT}/dist/ColorThemes/{n}.ReaperThemeZip'
+    old_one=(reaper_version() or (99,0))<max(x[0] for x in I.NEW.values());rep=Report(f'right-click menus {v}');n=I.VARIANTS[v];menu=sections();theme=f'{OUT}/{n}.ReaperThemeZip' if os.path.exists(f'{OUT}/{n}.ReaperThemeZip') else f'{ROOT}/dist/ColorThemes/{n}.ReaperThemeZip'
     ini={a:b for a,b,how,_ in I.PREFS if a[0]!='[' and '-' not in how};ini.update(custommenu=12,undomaxmem=256)
-    fs={**files(v),'reaper-menu.ini':OUT+'/reaper-menu.ini','Data/toolbar_icons':ROOT+'/'+I.ICONS[v],f'ColorThemes/{n}.ReaperThemeZip':theme,'Data/track_icons':ROOT+'/dist/track_icons','libSwell-user.colortheme':f'{OUT}/libSwell-{v}.colortheme' if os.path.exists(f'{OUT}/libSwell-{v}.colortheme') else f'{ROOT}/dist/libSwell-{v}.colortheme','reaper-mouse.ini':'\n'.join(f'[{c}]\n{a}={b}' for c,a,b,_ in I.mouse()).encode()}
+    fs={**files(v),'reaper-menu.ini':menu_file(),'Data/toolbar_icons':ROOT+'/'+I.ICONS[v],f'ColorThemes/{n}.ReaperThemeZip':theme,'Data/track_icons':ROOT+'/dist/track_icons','libSwell-user.colortheme':f'{OUT}/libSwell-{v}.colortheme' if os.path.exists(f'{OUT}/libSwell-{v}.colortheme') else f'{ROOT}/dist/libSwell-{v}.colortheme','reaper-mouse.ini':'\n'.join(f'[{c}]\n{a}={b}' for c,a,b,_ in I.mouse()).encode()}
     with lab(0,files=fs,sws=True,ini=ini) as r:
         r.lua(f'reaper.OpenColorThemeFile("{r.dir}/ColorThemes/{n}.ReaperThemeZip") reaper.ThemeLayout_RefreshAll()');r.scene();m=Mouse(r)
         base='local r=reaper r.Main_SaveProjectEx(0,os.getenv("RP_OUT").."/%s.rpp",0) '
@@ -136,7 +137,7 @@ def main(v,only='',entry=''):
         lanes=int(r.lua('return reaper.GetToggleCommandState(42323)'))
         def spot(w):
             """screen position of the thing to click"""
-            geo=r.lua('local r=reaper local function y(i) local t=r.GetTrack(0,i) return math.floor(r.GetMediaTrackInfo_Value(t,"I_TCPSCREENY")) end local _,l,t,R,b=0,0,0,0,0 return y(2).." "..y(3).." "..y(11)..""').split();y=[int(q) for q in geo]
+            geo=r.lua('local r=reaper local top=60 while top<900 and not select(2,r.GetThingFromPoint(1300,top)):match("^arrange") do top=top+1 end local function y(i) local t=r.GetTrack(0,i) local v=function(k) return math.floor(r.GetMediaTrackInfo_Value(t,k)) end local s=v"I_TCPSCREENY" return s~=0 and s or top+v"I_TCPY" end local _,l,t,R,b=0,0,0,0,0 return y(2).." "..y(3).." "..y(11)..""').split();y=[int(q) for q in geo]          # an older REAPER does not know I_TCPSCREENY
             if w in('point','line'):
                 vol=[int(q) for q in r.lua('return table.concat({reaper.ColorFromNative(reaper.GetThemeColor("col_env1",0))}," ")').split()]
                 p=r.dir+'/s.png';r.shot(p);PICS and r.shot(PICS+'/spot.png');from PIL import Image
@@ -152,11 +153,11 @@ def main(v,only='',entry=''):
             return {'region':(1300,y[0]+30),'audio region':(800,y[2]+40),'track':(200,y[0]+9),'stack':(200,y[1]+9),'mixer strip':(188,1070),'empty arrange area':(1500,830),'ruler':(1250,155),'below the tracks':(300,800),'beside the strips':(1400,1000)}[w]
         for name,where in CASES.items():
             if only not in name: continue
-            t=tree(menu[name]);done={e for c in where.values() for e in c};rep.check(f'{name}: every entry has a test',set(paths(t))==done,set(paths(t))^done)
+            t=tree(menu[name]);done={e for c in where.values() for e in c};there=set(paths(t));rep.check(f'{name}: every entry has a test',there==done or old_one and there<done,there^done)          # what an older REAPER does not know is left out, tests/check_menus.py lab looks at that
             for w,cases in where.items():
                 notespot=None
                 for e,(good,*x) in cases.items():
-                    if not re.search(entry,e): continue
+                    if not re.search(entry,e) or e not in there: continue
                     before,after=(x+['',''])[:2];env='nvelope' in name
                     home('points' if env else 'plain')
                     if w=='audio region': r.lua('local r=reaper r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(r.GetTrackMediaItem(r.GetTrack(0,11),0),true)')
