@@ -117,13 +117,13 @@ def test_files():
     return rep.end()
 def export(r,row):
     """what REAPER has in its menu bar, through "Customize menus/toolbars > Import/Export > Export current menu". row: place in the list of menus"""
-    name=f'm{row}'.replace('-','e');f=f'{r.dir}/MenuSets/{name}.ReaperMenu';r.lua('reaper.defer(function() reaper.Main_OnCommand(1528,0) end)');wait(lambda:'Customize menus' in r.windows());time.sleep(.5)
+    name=f'm{row}'.replace('-','e');f=f'{r.dir}/MenuSets/{name}.ReaperMenu';os.path.exists(f) and os.remove(f);r.lua('reaper.defer(function() reaper.Main_OnCommand(1528,0) end)');wait(lambda:'Customize menus' in r.windows());time.sleep(.5)
     r.xkey('click:150,22','sleep:0.8',*(['Home',*['Down']*row] if row>=0 else ['End',*['Up']*(-row-1)]),'Return','sleep:0.8','click:690,22','sleep:0.8','click:800,95');wait(lambda:'Save single menu' in r.windows());time.sleep(.5)
     r.xkey('click:300,324','sleep:0.3','ctrl+a',*name,'sleep:0.3','click:516,383');wait(lambda:os.path.exists(f));time.sleep(.5);r.xkey('click:618,537');wait(lambda:'Customize menus' not in r.windows())
     return open(f).read() if os.path.exists(f) else ''
 def export_named(r,row,name):
     """the menu of this name: on other computers the list has a few entries more or less"""
-    for i in(0,5,1,-1,2,-2,3,-3,4,-4,-5):          # without the Media Explorer's five at the end
+    for i in(0,5,1,-1,2,-2,3,-3,4,-4,-5)*2:          # without the Media Explorer's five at the end. Twice: on a busy machine a click comes too early
         if (row<0)!=(row+i<0): continue
         t=export(r,row+i)
         if t.lstrip().startswith(f'[{name}]'): return t

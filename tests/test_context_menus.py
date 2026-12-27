@@ -6,6 +6,7 @@ import re,subprocess
 sys.path.insert(0,ROOT);import install as I
 OUT=os.environ.get('REAPERTINO_MENU_OUT',ROOT+'/dist');PICS=os.environ.get('REAPERTINO_MENU_PICTURES')
 ROW,LINE,EDGE=19,8,4                                   # heights in a menu at 100 %
+REAPER=reaper_version() or (99,0);REDUNDANT=-1 if REAPER>=(7,67) else -2          # of a flat line REAPER kept no point at all before 7.67
 STATE=r'''local r=reaper local o={} local function p(k,v) o[#o+1]=k.."="..tostring(v) end local floor=math.floor
 local function I(it) local t=r.GetActiveTake(it) if not t then return "empty" end local n=t and r.TakeIsMIDI(t) and select(2,r.MIDI_CountEvts(t)) or 0 local v=function(k) return r.GetMediaItemInfo_Value(it,k) end
  return string.format("%s|%.3f|%.3f|%d|%d|%d|%d|%d|%.2f|%.2f|%s|%d",r.GetTakeName(t),v"D_POSITION",v"D_LENGTH",v"B_MUTE",v"B_LOOPSRC",v"I_CUSTOMCOLOR",r.CountTakes(it),n,r.GetMediaItemTakeInfo_Value(t,"D_PITCH"),r.GetMediaItemTakeInfo_Value(t,"D_PLAYRATE"),v"I_CURTAKE",v"C_LOCK") end
@@ -17,7 +18,7 @@ local v,n=0,{} for i=0,r.CountTracks(0)-1 do local q=r.GetTrack(0,i) if r.IsTrac
 local m={} for i=0,select(1,r.CountProjectMarkers(0))-1 do local _,rg,x,y,s=r.EnumProjectMarkers(i) m[#m+1]=(rg and "R" or "M")..string.format("%.2f-%.2f",x,y)..s end p("markers",table.concat(m,";"))
 local x,y=r.GetSet_LoopTimeRange(false,true,0,0,false) p("loc",string.format("%.3f %.3f",x,y)) p("cycle",r.GetSetRepeat(-1)) x,y=r.GetSet_ArrangeView2(0,false,0,0) p("view",string.format("%.2f %.2f",x,y)) p("len",r.GetProjectLength(0))
 local e=r.GetTrackEnvelopeByName(r.GetTrack(0,11) or r.GetTrack(0,r.CountTracks(0)-1),"Volume") if e then local c=r.CountEnvelopePoints(e) local q={} local s=0 for i=0,c-1 do local _,tm,vl,sh,_,se=r.GetEnvelopePoint(e,i) if se then s=s+1 end q[#q+1]=string.format("%.2f/%.2f/%d",tm,r.ScaleFromEnvelopeMode(r.GetEnvelopeScalingMode(e),vl),sh) end p("points",c) p("psel",s) p("curve",table.concat(q," ")) local _,ch=r.GetEnvelopeStateChunk(e,"",false) p("vis",ch:match("\nVIS (%d %d)")) p("act",ch:match("\nACT (%d)")) else p("points",-1) end
-for _,k in ipairs{41209,40389,40549,40557,40903,40078,40083,40075,42323,43485,43487,41046,41916,40367,43204,40370,40369,42398} do p(k,r.GetToggleCommandState(k)) end
+for _,k in ipairs{41209,40389,40549,40557,40903,40078,40083,40075,42323,43485,43487,41046,41916,40367,43204,40365,40370,40369,42398} do p(k,r.GetToggleCommandState(k)) end
 local ed=r.MIDIEditor_GetActive() for _,k in ipairs{40042,40954,40056} do p("ed"..k,ed and r.GetToggleCommandStateEx(32060,k)==1 or ed and r.GetToggleCommandStateEx(32061,k)==1 or false) end
 p("undo",r.Undo_CanUndo2(0) or "") return table.concat(o,"\n")'''
 # what must be true afterwards. b, a: state before and after, w: titles of the windows that came
@@ -26,6 +27,7 @@ def win(t): return lambda b,a,w:any(t in x for x in w)
 def field(k): return lambda b,a,w:b['item'].split('|')[k]!=a['item'].split('|')[k]
 def field_is(k,v): return lambda b,a,w:a['item'].split('|')[k]==v
 def num(k,d): return lambda b,a,w:int(a[k])-int(b[k])==d
+def shown(k): return ch(k) if REAPER>=(7,62) else lambda b,a,w:a['undo']=='Show/hide project markers/regions'!=b['undo']          # before 7.62 these commands have no check mark
 def val(k,v): return lambda b,a,w:a[k]==str(v)
 def more(k,n=0): return lambda b,a,w:float(a[k])>float(b[k])+n
 def less(k): return lambda b,a,w:float(a[k])<float(b[k])
@@ -67,13 +69,13 @@ CASES={
  'Paste':(num('items',1),do(40057)),'Select All':(lambda b,a,w:a['sel']==a['items'],),'Deselect All':(val('sel',0),),'Create MIDI Region':(num('items',1),),'Import Audio File...':(win('Import'),),
  'Cycle On/Off':(ch('cycle'),),'Set Locators by Selection and Enable Cycle':(val('loc','14.000 20.000'),),'Zoom to Locators':(ch('view'),),'Section Between Locators>Cut Section':(less('len'),),'Section Between Locators>Insert Silence':(more('len',0),),'Section Between Locators>Repeat Section':(more('len',0),),'Section Between Locators>Split Regions at Locators':(more('items',0),do(40182))},
  'ruler':{'Set Locators by Marker':(ch('loc'),at(17)),'Create Marker':(ch('markers'),),'Create Marker for Selection':(ch('markers'),),'Rename Marker...':(win('arker'),at(8)),'Delete Marker':(ch('markers'),at(8)),'Marker List...':(win('List Editors'),),'Tempo or Signature Change...':(win('empo'),),
- 'Global Tracks>Show All':(ch('42323'),),'Global Tracks>Marker Track':(ch('43485'),),'Global Tracks>Arrangement Track':(ch('43487'),),'Global Tracks>Tempo Track':(ch('41046'),),
- 'Ruler Shows>Bars':(val('41916',1),do(40365)),'Ruler Shows>Bars and Beats':(val('40367',1),),'Ruler Shows>Minutes and Seconds':(val('43204',1),),'Ruler Shows>SMPTE Time':(val('40370',1),),'Ruler Shows>Samples':(val('40369',1),)}},
+ 'Global Tracks>Show All':(shown('42323'),),'Global Tracks>Marker Track':(shown('43485'),),'Global Tracks>Arrangement Track':(shown('43487'),),'Global Tracks>Tempo Track':(ch('41046'),),
+ 'Ruler Shows>Bars':(val('41916',1),do(40365)),'Ruler Shows>Bars and Beats':(val('40367',1),),'Ruler Shows>Minutes and Seconds':(val('43204' if REAPER>=(7,56) else '40365',1),),'Ruler Shows>SMPTE Time':(val('40370',1),),'Ruler Shows>Samples':(val('40369',1),)}},
 'Empty TCP context':{'below the tracks':{'New Tracks...':T['New Tracks...'],'New Audio Track':T['New Audio Track'],'New Software Instrument Track':T['New Software Instrument Track'],'Paste':(num('tracks',1),tr(2)+do(40210)),'Unhide All Tracks':T['Unhide All Tracks'],'Toggle Hide View':(num('visible',1),tr(8)+'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_HIDE_TRACKS"),0) '),'Show Output Track':(ch('40075'),)}},
 'Mixer context':{'beside the strips':{'New Tracks...':T['New Tracks...'],'New Audio Track':T['New Audio Track'],'New Software Instrument Track':T['New Software Instrument Track'],'Show Output Track':(ch('41209'),),'Stereo Out at the Right':(ch('40389'),),'Show Plug-ins':(ch('40549'),),'Show Sends':(ch('40557'),),'Show Track Icons':(ch('40903'),),
  'Toggle Hide View':(num('visible',1),tr(8)+'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_HIDE_TRACKS"),0) '),'Unhide All Tracks':T['Unhide All Tracks'],'Dock Mixer':(ch('40083'),),'Show Mixer':(ch('40078'),)}},
 'Envelope point context':{'point':(E:={'Copy Selected Points':(more('points'),do(40332),at(14)+do(42398)),'Cut Selected Points':(val('points',1),do(40332)),'Delete Selected Points':(val('points',1),do(40332)),'Select All Points':(lambda b,a,w:a['psel']==a['points']!='0',do(40331)),'Select Points Inside Locators':(lambda b,a,w:a['psel']=='1',do(40331)+loc(8,10)),
- 'Delete Redundant Points':(num('points',-1),),'Bypass Automation':(ch('act'),),'Own Lane':(ch('vis'),),'Hide Lane':(ch('vis'),)})|{'Set Value...':(win('nvelope'),),'Delete Point':(num('points',-1),),**{'Curve>'+n:(lambda b,a,w,i=i:f'9.00/1.00/{i}' in a['curve'],do(40331)) for i,n in enumerate(('Linear','Hold','S-Curve','Fast Start','Fast End','Bezier')) if i}|{'Curve>Linear':(lambda b,a,w:a['undo']=='' or 'shape' in a['undo'],do(40331))}}},
+ 'Delete Redundant Points':(num('points',REDUNDANT),),'Bypass Automation':(ch('act'),),'Own Lane':(ch('vis'),),'Hide Lane':(ch('vis'),)})|{'Set Value...':(win('nvelope'),),'Delete Point':(num('points',-1),),**{'Curve>'+n:(lambda b,a,w,i=i:f'9.00/1.00/{i}' in a['curve'],do(40331)) for i,n in enumerate(('Linear','Hold','S-Curve','Fast Start','Fast End','Bezier')) if i}|{'Curve>Linear':(lambda b,a,w:a['undo']=='' or 'shape' in a['undo'],do(40331))}}},
 'Envelope context':{'line':E|{'Create Point':(num('points',1),)}|{'Curve>'+n:(lambda b,a,w,i=i:f'/{i} ' in a['curve']+' ',do(40331)) for i,n in enumerate(('Linear','Hold','S-Curve','Fast Start','Fast End','Bezier'))}},
 'MIDI piano roll context':{'note':{
  'Cut':(less('nn'),),'Copy':(num('nn',1),at(16),'me(40011)'),'Paste':(more('nn'),at(14.1)+'me(40006) me(40010) me(40214) '),'Delete':(num('nn',-1),),'Select All':(val('nsel',12),),'Select>Highest Notes':(ch('notes'),),'Select>Lowest Notes':(ch('notes'),),'Select>Notes with Same Pitch':(ch('notes'),),'Select>Muted Notes':(val('nsel',0),),
@@ -104,11 +106,11 @@ def wins(r):
 class Mouse:
     def __init__(s,r): s.r=r;s.k=Keys(r.d);r.patience=20          # here no answer is normal: a modal window
     def menus(s):
-        """{window: (x, y)} of the open menus"""
+        """{window: (x, y, width, height)} of the open menus"""
         o={}
         for i,n in wins(s.r):
             if n=='menu':
-                t=subprocess.run(['xwininfo','-id',str(i)],env=s.r.env,capture_output=True,text=True).stdout;q=[re.search(q+r':\s+(-?\d+)',t) for q in('left X','left Y','Width')]
+                t=subprocess.run(['xwininfo','-id',str(i)],env=s.r.env,capture_output=True,text=True).stdout;q=[re.search(q+r':\s+(-?\d+)',t) for q in('left X','left Y','Width','Height')]
                 if all(q): o[i]=[int(x[1]) for x in q]               # else it was closed in this moment
         return o
     def right(s,x,y):
@@ -119,7 +121,8 @@ class Mouse:
         for n in path.split('>'):
             m={i:g for i,g in(wait(lambda:{i:g for i,g in s.menus().items() if i not in old},3) or {}).items()}
             if len(m)!=1: return False
-            (i,(x,y,w)),=m.items();old[i]=1;j=next(j for j,e in enumerate(t) if e and e[0]==n);y+=EDGE+sum(LINE if e is None else ROW for e in t[:j])+ROW//2
+            (i,(x,y,w,h)),=m.items();old[i]=1;j=next(j for j,e in enumerate(t) if e and e[0]==n);row,odd=divmod(h-2*EDGE-LINE*t.count(None),len(t)-t.count(None));row=ROW if odd or not 17<row<24 else row          # an older REAPER may take another font
+            y+=EDGE+sum(LINE if e is None else row for e in t[:j])+row//2
             s.k.move(x+40,y);time.sleep(.15);s.k.button(1,1);time.sleep(.05);s.k.button(1,0);time.sleep(.15);t=t[j][1]
         return wait(lambda:not set(old)&set(s.menus()),3)
 def main(v,only='',entry=''):
@@ -138,6 +141,7 @@ def main(v,only='',entry=''):
         def spot(w):
             """screen position of the thing to click"""
             geo=r.lua('local r=reaper local top=60 while top<900 and not select(2,r.GetThingFromPoint(1300,top)):match("^arrange") do top=top+1 end local function y(i) local t=r.GetTrack(0,i) local v=function(k) return math.floor(r.GetMediaTrackInfo_Value(t,k)) end local s=v"I_TCPSCREENY" return s~=0 and s or top+v"I_TCPY" end local _,l,t,R,b=0,0,0,0,0 return y(2).." "..y(3).." "..y(11)..""').split();y=[int(q) for q in geo]          # an older REAPER does not know I_TCPSCREENY
+            strip=w=='mixer strip' and int(r.lua('for y=1079,900,-1 do if select(2,reaper.GetThingFromPoint(188,y)):match("^mcp") then return y-5 end end return 1070'))          # the name at the lower end: below it an older REAPER has the tab of the dock
             if w in('point','line'):
                 vol=[int(q) for q in r.lua('return table.concat({reaper.ColorFromNative(reaper.GetThemeColor("col_env1",0))}," ")').split()]
                 p=r.dir+'/s.png';r.shot(p);PICS and r.shot(PICS+'/spot.png');from PIL import Image
@@ -150,7 +154,7 @@ def main(v,only='',entry=''):
                         q=im.getpixel((i,j));run=run+1 if max(q)-min(q)>90 else 0
                         if run==25: return i-8,j
                 PICS and r.shot(f'{PICS}/nonote.png');raise RuntimeError('no note in the picture of the piano roll')
-            return {'region':(1300,y[0]+30),'audio region':(800,y[2]+40),'track':(200,y[0]+9),'stack':(200,y[1]+9),'mixer strip':(188,1070),'empty arrange area':(1500,830),'ruler':(1250,155),'below the tracks':(300,800),'beside the strips':(1400,1000)}[w]
+            return {'region':(1300,y[0]+30),'audio region':(800,y[2]+40),'track':(200,y[0]+9),'stack':(200,y[1]+9),'mixer strip':(188,strip),'empty arrange area':(1500,830),'ruler':(1250,155),'below the tracks':(300,800),'beside the strips':(1400,1000)}[w]
         for name,where in CASES.items():
             if only not in name: continue
             t=tree(menu[name]);done={e for c in where.values() for e in c};there=set(paths(t));rep.check(f'{name}: every entry has a test',there==done or old_one and there<done,there^done)          # what an older REAPER does not know is left out, tests/check_menus.py lab looks at that

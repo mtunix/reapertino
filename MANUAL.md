@@ -46,7 +46,7 @@ Recommended is REAPER 7.78 or newer, made and tested it was with 7.86. It works 
 - before 7.66: Alt-click on a marker deletes it instead of moving the playhead there. REAPER has no setting for it yet. Undo brings the marker back
 - before 7.62: `G` shows and hides markers and regions instead of the lanes in the ruler. Before 7.36 `G`, `'`, `Ctrl+Shift+K` and `Ctrl+Shift+A` do nothing
 - before 7.46: the submenu Curve in the menu of an automation line. In the menu of a point it is there
-- before 7.43: Delete Redundant Automation Points
+- before 7.43: Delete Redundant Automation Points. Before 7.67 REAPER deletes all points of a line that is flat from end to end, Undo brings them back
 
 After you updated REAPER, start and close it once, then install ReaPertino again. That brings the complete menus. A menu that you changed yourself stays as it is.
 
