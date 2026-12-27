@@ -1,7 +1,7 @@
 # ReaPertino
 
 **A REAPER theme in the style of Logic Pro**  
-[See it in motion on the website](https://mtunix.github.io/reapertino/)
+[See it in motion on the website](https://mtunix.github.io/reapertino/) · [Join the Discord](https://discord.gg/jvrbS7kXPc)
 
 [![Tests](https://github.com/mtunix/reapertino/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mtunix/reapertino/actions/workflows/tests.yml)
 
@@ -143,7 +143,7 @@ This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.
 - [For changes](MANUAL.md#for-changes): how the project is built and tested
 - [Sources and names](NOTICE.md)
 
-Something does not work? [Open an issue](https://github.com/mtunix/reapertino/issues) and say which system and which version of REAPER you use.
+Something does not work? [Open an issue](https://github.com/mtunix/reapertino/issues) and say which system and which version of REAPER you use. For questions and everything else there is the [Discord](https://discord.gg/jvrbS7kXPc).
 
 ## Licence
 
