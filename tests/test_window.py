@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The setup window and the way through ReaPack:  test_window.py pages | index | reaper | look dark13 | look classic
+"""The setup window and the way through ReaPack:  test_window.py pages | screens | index | reaper | look dark13 | look classic
 look: the package with the look alone, in a REAPER without our scripts and settings.
 reaper: a real ReaPack (from ~/.config/REAPER/UserPlugins) fetches the packages from a small server here, then the script closes REAPER, the window installs and starts REAPER again.
 With REAPERTINO_SETUP=FILE the packed program (ci/setup_app.py) is used there, otherwise setup/window.py."""
@@ -180,4 +180,29 @@ def test_look(variant):
                 C(f'{scale}: notes begin where the region begins',len(set(first))==1,sorted(set(first)))
                 if SHOTS: shutil.copy(f,f'{SHOTS}/look-{variant}-{scale}.png')
     return T.end()
-if __name__=='__main__': sys.exit(test_look(sys.argv[2]) if sys.argv[1]=='look' else {'pages':test_pages,'index':test_index,'reaper':test_reaper}[sys.argv[1]]())
+SCREENS=((1024,768,96),(1366,768,96),(1366,768,120),(1280,720,120),(1920,1080,96),(1920,1080,144),(1920,1080,168),(1920,1080,192),(2880,1800,192),(3840,2160,240))
+def test_screens():
+    """all of the window is on the screen and above a taskbar, also on a small one or with everything enlarged"""
+    T=Report('setup window screens');code="""import sys,os;sys.path[:0]=[sys.argv[1]+'/setup',sys.argv[1]];import window as W
+os.mkdir(sys.argv[2]+'/R');open(sys.argv[2]+'/R/reaper.ini','w').write('[REAPER]\\n');w=W.Window(sys.argv[2]+'/R');q=w.w;b=[]
+def all_(p):
+    for c in p.winfo_children(): yield c;yield from all_(c)
+for look in W.NAMES:
+    for x in W.SETS:
+        w.variant.set(look);w.set.set(x[0]);w.start();q.update();l=list(all_(w.page));b.append((q.winfo_rootx(),q.winfo_rooty(),max(c.winfo_rootx()+c.winfo_width() for c in l),max(c.winfo_rooty()+c.winfo_height() for c in l),q.winfo_reqwidth(),q.winfo_reqheight(),w.canvas.winfo_width(),w.canvas.winfo_reqwidth()))
+print(b)"""
+    def one(n):
+        W_,H,dpi=SCREENS[n];d=DISPLAY+n;x=subprocess.Popen(['Xvfb',f':{d}','-screen','0',f'{W_}x{H}x24','-dpi',str(dpi),'-nolisten','tcp'],stderr=subprocess.DEVNULL)
+        try:
+            wait(lambda:os.path.exists(f'/tmp/.X11-unix/X{d}'))
+            with tempfile.TemporaryDirectory(prefix='reapertinowindow-') as t: r=subprocess.run([sys.executable,'-B','-c',code,ROOT,t],env=dict(os.environ,DISPLAY=f':{d}'),capture_output=True,text=True,timeout=60)
+            return eval(r.stdout) if not r.returncode else r.stderr[-600:]
+        finally: x.terminate();x.wait()
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(3) as e: got=list(e.map(one,range(len(SCREENS))))
+    for (w,h,dpi),l in zip(SCREENS,got):
+        n=f'{w}x{h} at {round(dpi/.96)}%';bar=round(80*dpi/96)
+        if not T.check(n+': the window opens',isinstance(l,list) and len(l)==6,l): continue
+        T.check(n+': nothing is outside of the screen',all(x>=0 and y>=0 and r<=w and b<=h for x,y,r,b,*_ in l),l);T.check(n+': room for the title bar and the taskbar',all(q[4]<=w and q[5]<=h-bar for q in l),l);T.check(n+': the preview is not cut off',all(q[6]==q[7] for q in l),l)
+    return T.end()
+if __name__=='__main__': sys.exit(test_look(sys.argv[2]) if sys.argv[1]=='look' else {'pages':test_pages,'screens':test_screens,'index':test_index,'reaper':test_reaper}[sys.argv[1]]())
