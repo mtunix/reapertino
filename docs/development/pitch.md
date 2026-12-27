@@ -7,7 +7,7 @@ drag a bar to another note, pull it to perfect pitch, straighten a drift, take a
 
 - Simple as in Logic: open, see the notes, one slider (Pitch Correction), a scale, and handles on the note under the mouse. No settings that need explaining.
 - Nothing is written before the user changes something. One change = one undo step. Everything can be taken back exactly (Remove).
-- The project opens without ReaPertino and sounds the same, or as near as it can be.
+- The sound is made by our own effect on the take. Without ReaPertino that effect is missing and the notes are heard as they were sung. Nothing is lost, and Bounce Regions in Place makes it final. The manual says so.
 - What cannot work is said in one short sentence (several notes at once, no pitch found), not done badly.
 - A note keeps its natural life: transitions, vibrato and consonants stay as sung unless the user changes them. Unvoiced sound is never shifted.
 - Works together with Flex Time on the same region, in any order.
@@ -17,9 +17,11 @@ drag a bar to another note, pull it to perfect pitch, straighten a drift, take a
 | File | What |
 |---|---|
 | `scripts/reapertino_pitch_ear.lua` | listens: pitch curve, voicing, loudness, notes. Knows nothing about regions |
-| `scripts/reapertino_pitch_engine.lua` | notes and edits -> curves; reads and writes the region; memory in the take. Knows nothing about the window |
-| `effects/reapertino_voice.jsfx` | our own pitch shifter for single voices, if it proves better than what REAPER has |
-| `scripts/reapertino_panel_flex.lua` | the window (Time and Pitch) |
+| `scripts/reapertino_pitch_engine.lua` | notes and edits -> curves, the text a take remembers. Knows nothing about REAPER |
+| `scripts/reapertino_pitch_region.lua` | which regions; reads them, writes effect, envelopes and memory; follows Flex Time |
+| `effects/reapertino_voice.jsfx` | our own pitch shifter for single voices |
+| `scripts/reapertino_panel_pitch.lua` | the Pitch side of the window |
+| `scripts/reapertino_panel_flex.lua` | the window itself: Time, and the switch between both |
 
 ## The ear
 
@@ -33,3 +35,18 @@ drag a bar to another note, pull it to perfect pitch, straighten a drift, take a
     E.measure(track, s0, s1) -> {p, d0, d1, vib, rate}  -- centre; drift at the beginning and the end in semitones from the centre; depth of the vibrato in semitones, its rate in Hz
 
 Time grid dt about 5 ms. Never octave errors that last; better no pitch than a wrong one.
+
+## The region
+
+- The effect is the first of the take. Its four sliders are, in this order: shift (semitones), pitch sung (MIDI note, 0 = pass through), formants (semitones), gain (dB). Take envelopes move them, projects depend on this order: never change it.
+- An envelope point stands at (project time - start of the region) x play rate. Envelopes know nothing about stretch markers, so `R.before` and `R.follow` write them anew in the same undo step when Flex Time moves something.
+- `P_EXT:reapertino_pitch` remembers the notes and settings. Notes live in seconds of the source, so trimming, splitting and looping keep them.
+- Between two notes the correction changes once, over the glide the singer really made, not at the border of the notes.
+- When somebody edits the envelopes by hand the panel says so. It compares the middle of each note only, REAPER rounds the rest a little.
+
+## Testing
+
+- `tests/test_pitch.py` engine, `tests/test_pitch_region.py write|later` what stands in the project, `sound` renders and lets the ear hear the result, `tests/test_pitch_panel.py` the window.
+- An audio accessor of a take gives the sound before its effects, one of a track plays effects but no envelopes. Only a render tells what is heard.
+- REAPER keeps the peaks of a file that is overwritten. Give each render a new name.
+- A panel gets the key first and reads Alt and Ctrl a round later. On a busy machine a tap of 50 ms is over by then: `Keys.press` holds longer when the load is high.
