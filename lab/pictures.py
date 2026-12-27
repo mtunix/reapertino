@@ -110,7 +110,7 @@ def lists(out,name):
 def newtracks(out,name):
     with Studio('dark13',dock=300) as s: s.view();s.panel('NEW_TRACKS');time.sleep(2);s.shot(f'{out}/{name}.png',FULL)
 def preview(out,name):
-    """what the setup window shows (setup/NAME-*.png), in three sizes: preview-dark13-look. all: everything, panels: own menus and toolbar, look: no scripts"""
+    """what the setup window shows (setup/NAME-*.png), in four sizes: preview-dark13-look. all: everything, panels: own menus and toolbar, look: no scripts"""
     _,look,part=name.split('-');W,H=1260,800
     with Studio(look,dock=236,size=(2*W,2*(H+TOP//2)),more={'all':[],'panels':['--no-keys','--no-mouse','--no-menus','--no-prefs'],'look':['--no-panels','--no-prefs']}[part]) as s:
         s.view(1,29);select(s,'Synth Lead',1)
@@ -118,7 +118,7 @@ def preview(out,name):
         time.sleep(1);s.k.move(2*W-3,2*(H+TOP//2)-3);s.cursor(9);time.sleep(.6);p=f'{out}/{look}-{part}.png';s.r.shot(p,f'{2*W}x{2*H}+0+{TOP}')
         from PIL import Image
         im=Image.open(p).convert('RGB')
-        for n,w in(('',580),('@150',870),('@200',1160)): im.resize((w,round(w*H/W)),Image.LANCZOS).quantize(256,kmeans=3,dither=Image.Dither.NONE).save(f'{out}/{look}-{part}{n}.png',optimize=True)
+        for n,w in(('@75',435),('',580),('@150',870),('@200',1160)): im.resize((w,round(w*H/W)),Image.LANCZOS).quantize(256,kmeans=3,dither=Image.Dither.NONE).save(f'{out}/{look}-{part}{n}.png',optimize=True)
 def main():
     out=os.path.abspath(sys.argv[1]);os.makedirs(out,exist_ok=True)
     for n in sys.argv[2:] or 'hero classic stock steps smart piano library loops lists newtracks'.split(): globals()[n.split('-')[0]](out,n)

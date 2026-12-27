@@ -30,7 +30,7 @@ def main(version):
     number=version.removeprefix('v');os.makedirs('package',exist_ok=True);out='package/'+name()
     with tempfile.TemporaryDirectory() as t:
         with open(t+'/version.txt','w') as f: f.write(number)
-        data=[(f'{ROOT}/{d}',d) for d in('dist','scripts')]+[(f'{ROOT}/menus/reapertino_control_bar_state.lua','menus')]+[(f'{ROOT}/setup/{f}.png','setup') for f in('icon',*(f'{l}-{k}{z}' for l in('dark13','classic') for k in('all','panels','look') for z in('','@150','@200')))]+[(t+'/version.txt','setup'),(ROOT+'/LICENSE','.'),(ROOT+'/NOTICE.md','.')]
+        data=[(f'{ROOT}/{d}',d) for d in('dist','scripts')]+[(f'{ROOT}/menus/reapertino_control_bar_state.lua','menus')]+[(f'{ROOT}/setup/{f}.png','setup') for f in('icon',*(f'{l}-{k}{z}' for l in('dark13','classic') for k in('all','panels','look') for z in('','@75','@150','@200')))]+[(t+'/version.txt','setup'),(ROOT+'/LICENSE','.'),(ROOT+'/NOTICE.md','.')]
         c=[sys.executable,'-m','PyInstaller','--noconfirm','--clean','--log-level','WARN','--windowed','--name',APP,'--icon',ROOT+'/setup/icon.png','--paths',ROOT,'--distpath',t+'/out','--workpath',t+'/work','--specpath',t,'--exclude-module','PIL']
         if sys.platform=='darwin': c+=['--osx-bundle-identifier','io.github.mtunix.reapertino.setup']          # a real app, a single file would unpack itself at each start
         else: c+=['--onefile']

@@ -119,7 +119,10 @@ class Window:
             except (AttributeError,OSError): pass
         s.resource=resource;s.reaper=reaper;s.ready=ready;s.events=queue.Queue();s.stop=threading.Event();s.busy=False;s.page=None
         w=s.w=tk.Tk(className='ReaPertino Setup');w.withdraw();w.title('ReaPertino Setup');w.configure(bg=BG);w.resizable(False,False)
-        s.zoom=1 if sys.platform=='darwin' else min(3,max(1,w.winfo_fpixels('1i')/96))
+        # as large as the scale of the screen, but the buttons at the bottom must not be under the taskbar or outside: 688 units high, the title bar and the taskbar need 80. A 14 inch laptop with 1920x1080 at 150% has not enough room
+        z=1 if sys.platform=='darwin' else min(3,max(1,w.winfo_fpixels('1i')/96));s.room=w.winfo_screenwidth(),w.winfo_screenheight()-(120 if sys.platform=='darwin' else round(80*z))
+        s.zoom=1 if sys.platform=='darwin' else max(.7,min(z,s.room[1]/688,s.room[0]/960));s.size=None
+        if s.zoom<z: w.tk.call('tk','scaling',float(w.tk.call('tk','scaling'))*s.zoom/z)          # the fonts too
         s.images={'icon':tk.PhotoImage(file=os.path.join(PICTURES,'icon.png'))};w.iconphoto(True,s.images['icon'])
         s.images['icon']=s.images['icon'].subsample(max(1,round(512/s.px(44))))
         f=s.font=font.nametofont('TkDefaultFont').actual()['family'];z=13 if sys.platform=='darwin' else 10
@@ -200,6 +203,12 @@ class Window:
         b=s.ttk.Button(on,text=text,command=do,style=style,takefocus=True);b.pack(**{'side':'right','padx':(s.px(10),0),**k});b.bind('<Return>',lambda e:(b.invoke(),'break')[1]);return b
     # ---- the first page
     def main(s):
+        """with the largest preview that fits on the screen"""
+        l=[x for x,z in(('@200',1.75),('@150',1.2),('',0),('@75',0)) if s.zoom>=z]
+        for s.size in l[l.index(s.size) if s.size in l else 0:]:
+            s.first();s.w.update_idletasks()
+            if s.w.winfo_reqwidth()<=s.room[0] and s.w.winfo_reqheight()<=s.room[1]: break
+    def first(s):
         p,ttk,tk=s.show(),s.ttk,s.tk;m,o,problem=state(s.resource);s.found=m
         s.variant.set(o['variant'] if m else 'dark13')
         h=ttk.Frame(p);h.pack(fill='x');ttk.Label(h,image=s.images['icon']).pack(side='left',padx=(0,s.px(14)));q=ttk.Frame(h);q.pack(side='left')
@@ -208,14 +217,13 @@ class Window:
         if problem and '"Remove without the backup"' not in problem: s.label(q,problem,'Red.TLabel',900)
         else:
             t=f'{NAMES.get(m["variant"],m["variant"])} is installed, since {m["time"][:16]}. You can change or remove it here.' if m else 'Makes REAPER look and work in the style of Logic Pro. You can remove it again at any time.'
-            s.label(q,t+(' '+old if old else ''),'Soft.TLabel',980 if old else 700)          # two lines at most: beside the icon there is room for them
+            s.label(q,t+(' '+old if old else ''),'Soft.TLabel',900 if old else 700)          # two lines at most: beside the icon there is room for them
         if '"Remove without the backup"' in problem: return s.lost(p,problem)
         for n,v in s.parts.items(): v.set(o[n])
         c=ttk.Frame(p);c.pack(fill='x',pady=(s.px(6 if old else 14),0));l,r=ttk.Frame(c),ttk.Frame(c);l.pack(side='left',fill='both',expand=True);r.pack(side='right',fill='y',padx=(s.px(20),0))
         s.label(l,'Look','Head.TLabel',pady=(0,s.px(5)));s.cards=s.choices(l,s.variant,list(NAMES.items()),s.changed)
         s.label(l,'What comes along','Head.TLabel',pady=(s.px(14),s.px(5)));s.starts=s.choices(l,s.set,[x[:2] for x in SETS],s.start);ttk.Frame(l,height=s.px(8)).pack();s.rows(l,PARTS,s.tick).pack(fill='x')
-        # the preview is as large as the scale of the screen, when the window still fits
-        s.size=next((x for x,z,h in(('@200',1.75,737),('@150',1.2,552)) if s.zoom>=z and h+335*s.zoom<s.w.winfo_screenheight()-100),'');s.shown=None;s.later=None
+        s.shown=None;s.later=None
         f,q=s.card(r,7);f.pack(fill='x');i=s.preview('dark13','look');s.canvas=tk.Canvas(q,width=i.width(),height=i.height(),bg=CARD,highlightthickness=0,bd=0);s.canvas.pack()
         f,q=s.card(r,14,pady=9);f.pack(fill='both',expand=True,pady=(s.px(8),0));w=i.width()/s.zoom-20
         s.sign=ttk.Label(q,style='Card.TLabel');s.sign.pack(side='left',anchor='n',padx=(0,s.px(10)));g=ttk.Frame(q,style='In.TFrame');g.pack(side='left',fill='both',expand=True)
@@ -263,8 +271,8 @@ class Window:
         warn,title,text=(True,*hint) if hint else s.message(on);s.sign.configure(image=s.images['warn' if warn else 'info']);s.title_.configure(text=title,foreground=AMBER if warn else TEXT);s.what.configure(text=text)
         s.picture(s.variant.get(),'look' if 'panels' not in on else 'all' if 'menus' in on else 'panels')
     def preview(s,look,part):
-        n=f'{look}-{part}'
-        if n not in s.images: s.images[n]=s.tk.PhotoImage(master=s.w,file=os.path.join(PICTURES,f'{n}{s.size}.png'));s.soften(s.images[n],s.px(5))
+        n=f'{look}-{part}{s.size}'
+        if n not in s.images: s.images[n]=s.tk.PhotoImage(master=s.w,file=os.path.join(PICTURES,f'{n}.png'));s.soften(s.images[n],s.px(5))
         return s.images[n]
     def picture(s,look,part):
         """shows the new state. What comes gets a frame for a moment. What goes gets one before it is gone, so that nobody has to search for the difference"""
