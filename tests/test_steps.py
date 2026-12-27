@@ -205,7 +205,7 @@ def life(T):
         T.check('a stretched region is noticed; written again its notes are on the grid',t[0]=='stretch' and t[1]=='ok' and [n[0] for n in g.notes if n[3]==36][:3]==[0,768,1536],t[:2]+g.notes[:4])
         # tempo changes afterwards: MIDI follows the beats
         t=L('clear() '+make(0,16)+'r.SetTempoTimeSigMarker(0,-1,r.TimeMap2_QNToTime(0,3),-1,-1,87,3,4,false) return E.check(K(1),E.read(K(1)))');T.check('a tempo change under the region: still its pattern',t=='ok',t)
-        L('r.DeleteTempoTimeSigMarker(0,0)')
+        L('r.DeleteTempoTimeSigMarker(0,0)'+(' r.DeleteTempoTimeSigMarker(0,1)' if VERSION<7061 else ''))          # the shortened bar goes too, see tempo_map
         # the region parameters of the inspector work on top of the pattern
         Q=f'local Q=dofile([[{ROOT}/scripts/reapertino_region_quantize.lua]]) '
         t=L('clear() '+Q+make()+'local tk=r.GetActiveTake(it) local v={} for k,x in pairs(Q.get(tk)) do v[k]=x end v.velocity=20 Q.set(tk,v) local s=E.check(tk,E.read(tk)) local P=E.read(tk) E.put(P.rows[1],2,"on",true) E.put(P.rows[1],2,"vel",60) E.write(tk,P) return s.." "..E.check(tk,E.read(tk)).." "..Q.get(tk).velocity.." "..dump(it)').split(' ',3);g=Region(t[3])

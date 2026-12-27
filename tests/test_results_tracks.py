@@ -59,7 +59,8 @@ local function bpm(t,v,a,b) r.SetTempoTimeSigMarker(0,-1,t,-1,-1,v,a or 0,b or 0
 local function odd() bpm(0,120,4,4) bpm(8,100,3,4) r.SNM_SetIntConfigVar("projmeasoffs",-3) r.UpdateTimeline() setloc(8,15.2) end
 local function cur_to(t) r.SetEditCurPos2(0,t,false,false) end
 -- the mouse was at this time on this track when the right-click menu opened
-local function at_mouse(t,tr) local x=0 while x<1919 and r.GetSet_ArrangeView2(0,false,x,x+1,0,0)<t do x=x+1 end r.SetExtState("ReaPertinoLive","Mouse",x.." "..(tr and math.floor(tv(tr,"I_TCPSCREENY")+20) or 160),false) end
+local function screen_y(i) local y=tv(i,"I_TCPSCREENY") if y>0 then return y end local _,_,top=r.BR_Win32_GetWindowRect(r.BR_Win32_FindWindowEx(r.BR_Win32_HwndToString(r.GetMainHwnd()),"0","REAPERTrackListWindow","",true,false)) return top+tv(i,"I_TCPY") end          -- unknown before 7.54
+local function at_mouse(t,tr) local x=0 while x<1919 and r.GetSet_ArrangeView2(0,false,x,x+1,0,0)<t do x=x+1 end r.SetExtState("ReaPertinoLive","Mouse",x.." "..(tr and math.floor(screen_y(tr)+20) or 160),false) end
 '''
 CASES={}
 CASES['cut']=[
