@@ -91,6 +91,10 @@ def sound(T,r):
     new(r);b,_=render(r,'local d=load(1) for _,n in ipairs(d.notes) do n.to=n.p-5 end write(d)');T.check('a fourth lower',there(b,[q[2]-5 for q in NOTES]),b)
     new(r);b,wet=render(r,'local d=load(1) d.notes[4].gain=-12 write(d)');power=lambda x:sum(v*v for v in cut(x,2.2,2.5));db=10*math.log10(power(wet)/power(dry));T.check('12 dB quieter, same pitch',abs(db+12)<.3 and there(b,[q[2] for q in NOTES]),(db,b))
     new(r,'r.SetMediaItemTakeInfo_Value(k,"D_PLAYRATE",.8) r.SetMediaItemInfo_Value(it,"D_LENGTH",4.2/.8)');b,_=render(r,'local d=load(1) d.set.correct=100 write(d)',5.25);T.check('slower and corrected',len(b)==6 and all(abs(x[2]-p)<.1 and abs(x[0]*.8-q[0])<.04 for x,p,q in zip(b,[57,60,61,64,62,58],NOTES)),b)
+    # moved in time and in pitch: the fourth note comes 80 ms later, up to the end all is heard at its place
+    new(r,'r.SetTakeStretchMarker(k,-1,0,0) r.SetTakeStretchMarker(k,-1,1.86,1.86) r.SetTakeStretchMarker(k,-1,2.08,2.0) r.SetTakeStretchMarker(k,-1,3.25,3.25)');b,_=render(r,'local d=load(1) d.set.correct=100 write(d)')
+    T.check('moved in time and corrected',len(b)==6 and all(abs(x[2]-p)<.1 for x,p in zip(b,[57,60,61,64,62,58])) and abs(b[3][0]-2.08)<.03 and abs(b[5][0]-3.4)<.03,b)
+    new(r,'r.SetMediaItemInfo_Value(it,"B_LOOPSRC",1) r.SetMediaItemInfo_Value(it,"D_LENGTH",8.4)');b,_=render(r,'local d=load(1) d.set.correct=100 write(d)',8.4);T.check('looped: corrected in each round',len(b)==12 and all(abs(x[2]-p)<.06 for x,p in zip(b,[57,60,61,64,62,58]*2)),b)
 if __name__=='__main__':
     T=Report('pitch region '+PART)
     with installed() as r: {'write':write,'later':later,'sound':sound}[PART](T,r)
