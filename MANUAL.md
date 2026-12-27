@@ -25,12 +25,15 @@ Then install it, in a terminal in that folder:
 
 The first installation is Classic. For the Logic 13 look and keys add `--variant dark13`.
 
-**Installing again** keeps the variant and the options you chose. To change the look, name the other variant. To add a part you left out, use `--keys`, `--mouse` or `--startup`.
+**Installing again** keeps the variant and the options you chose. To change the look, name the other variant. To add a part you left out, use its name without `no-`, for example `--keys`.
 
 | Option | Meaning |
 |---|---|
-| `--no-keys` | only the look, REAPER keeps its keys |
+| `--no-panels` | only the theme, without scripts. The buttons that need them are left out, and so are the keys, mouse actions and menus |
+| `--no-keys` | REAPER keeps its keys |
 | `--no-mouse` | the mouse stays as it is |
+| `--no-menus` | your menus and toolbars stay as they are |
+| `--no-prefs` | REAPER behaves as before when it plays, records and edits. Only the settings that the look and the panels need are changed |
 | `--no-startup` | nothing is added to `Scripts/__startup.lua`. The control bar buttons then never light up, and track icons only appear after you use one of the icon commands. The inspector does not open with REAPER, key `I` opens it |
 | `--wait` | wait until no REAPER is running |
 

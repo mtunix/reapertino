@@ -152,7 +152,7 @@ def twice(k,x,y):
 def panel_lab(variant='dark13',**k):
     r=installed(variant=variant,ini={'dockheight':398},**k);return r
 def start(r,key='y',more=''):
-    r.close_about();scene(r,more);k=Keys(r.d,r);k.move(1500,2);r.xkey('focus:REAPER v7');k.press(key);time.sleep(1);k.move(1500,300);return k
+    r.close_about();scene(r,more);k=Keys(r.d,r);k.move(1500,2);r.xkey('focus:REAPER v7');k.opens('smart') or k.press(key);time.sleep(1);k.move(1500,300);return k
 def test_panel(T):
     """turning, typing, menus, learn and mapping with a real mouse and keyboard"""
     r=panel_lab();ck=T.check

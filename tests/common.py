@@ -18,7 +18,7 @@ class Keys:
     """sends real key and mouse events (XTEST) to one display. With a lab as the second argument it waits after each click, move while dragging and key until REAPER
     and its panels have seen it: a panel reads the mouse once per round, on a busy machine a short click would fall between two rounds"""
     def __init__(s,display,lab=None):
-        s.seen=lab.rounds if lab else lambda n=2:None
+        s.seen=lab.rounds if lab else lambda n=2:None;s.lab=lab if '--no-keys' in os.environ.get('REAPERTINO_TEST_PARTS','') else None
         X=s.X=C.CDLL('libX11.so.6');T=s.T=C.CDLL('libXtst.so.6')
         X.XOpenDisplay.restype=C.c_void_p;X.XOpenDisplay.argtypes=[C.c_char_p]
         X.XStringToKeysym.restype=C.c_ulong;X.XStringToKeysym.argtypes=[C.c_char_p]
@@ -41,7 +41,13 @@ class Keys:
     def up(s):
         if s.k!='wheel': s.raw(XK.get(s.k,s.k),0)
         for x in reversed(s.m): s.raw(x,0)
+    def opens(s,ch):
+        """a key of ours that opens a panel. In an installation without our keys its command runs instead, as from the button"""
+        n={**({'cmd+3':'STEPS'} if 'test_steps' in sys.argv[0] else {}),'cmd+alt+n':'NEW_TRACKS','smart':'SMART'}.get(ch) if s.lab else None
+        if n: s.lab.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_{n}"),0)')
+        return bool(n)
     def press(s,ch,hold=.05,seen=True):
+        if s.lab and '+' in ch and s.opens(ch): return
         s.down(ch);time.sleep(hold);s.up();time.sleep(hold)
         if seen: s.seen()
     def move(s,x,y): s.T.XTestFakeMotionEvent(s.d,-1,int(x),int(y),0);s.X.XSync(s.d,0)
@@ -87,10 +93,10 @@ class TestLab(Lab):
         s.lua('local r=reaper r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(r.GetTrackMediaItem(r.GetTrack(0,2),1),true) r.SetOnlyTrackSelected(r.GetTrack(0,2)) r.SetEditCurPos(4,false,false) r.GetSet_ArrangeView2(0,true,0,0,0,26) r.UpdateArrange()')
 def lab(offset=0,**k): return TestLab(DISPLAY+offset,**k)
 def installed(offset=0,variant='dark13',more=(),ini=None,**k):
-    """a lab with a real installation of this project, not started yet"""
+    """a lab with a real installation of this project, not started yet. REAPERTINO_TEST_PARTS="--no-keys --no-menus" leaves parts out"""
     import subprocess
     r=lab(offset,sws=True,ini={'mixwnd_vis':1,'mixwnd_dock':1,'dockheight':285,'undomaxmem':100,**(ini or {})},**k)
-    p=subprocess.run([sys.executable,'-B',ROOT+'/install.py','install','--variant',variant,'--resource',r.dir,*more],capture_output=True,text=True)
+    p=subprocess.run([sys.executable,'-B',ROOT+'/install.py','install','--variant',variant,'--resource',r.dir,*more,*os.environ.get('REAPERTINO_TEST_PARTS','').split()],capture_output=True,text=True)
     if p.returncode: raise RuntimeError(p.stdout+p.stderr)
     return r
 def edges(r):

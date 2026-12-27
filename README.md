@@ -48,7 +48,7 @@ There are two versions: **Dark 13** with the colours and keys of Logic 13 (all p
 
 You need [REAPER](https://www.reaper.fm/download.php) 7, started at least once. There are two ways, both end in the same window. Your old settings are saved first.
 
-![The setup window: choose a look, press Install](docs/setup.png)
+![The setup window: choose a look and what comes along, press Install](docs/setup.png)
 
 ### With the setup program
 
@@ -65,7 +65,7 @@ You need [REAPER](https://www.reaper.fm/download.php) 7, started at least once. 
    - **Windows** says "Windows protected your PC": click *More info*, then *Run anyway*.
    - **Mac** says that it cannot check the app: close the message, open *System Settings > Privacy & Security*, scroll down and click *Open Anyway*.
    - **Linux:** right-click the file, *Properties*, allow *Executable as Program*. Then open it.
-3. **Choose a look and press Install.** Then start REAPER and press `Shift+/` for the list of all keys.
+3. **Choose a look and what comes along, then press Install.** The picture shows what you get. Then start REAPER and press `Shift+/` for the list of all keys.
 
 ### With ReaPack, from inside REAPER
 
@@ -79,7 +79,7 @@ Usually without any warning, and ReaPack tells you about new versions. You need 
 2. Open *Extensions > ReaPack > Browse packages*, search for **ReaPertino**, right-click "ReaPertino: look, keys and panels" and choose *Install*. Press *OK*.
 3. Open *Actions > Show action list*, search for **ReaPertino Setup** and press *Run*. REAPER closes and the setup window opens.
 
-After an update in ReaPack, run *ReaPertino Setup* once more.
+After an update in ReaPack, run *ReaPertino Setup* once more. It remembers what you chose.
 
 ### Good to have
 
@@ -87,7 +87,13 @@ A few keys need the free [SWS extension](https://www.sws-extension.org). The set
 
 ### Only the look, please
 
-In the setup window switch off the key commands and the mouse actions. If you want nothing but the colours and graphics, take the package **ReaPertino Look** in ReaPack instead.
+The setup window has three starting points, and you can switch every part on or off:
+
+- **Like Logic:** everything, also the keys, mouse actions, menus and settings.
+- **Look and panels:** all buttons and panels work, your own keys, mouse actions, menus and settings stay.
+- **Only the look:** just the theme, without scripts. The buttons that need scripts are left out.
+
+The package **ReaPertino Look** in ReaPack is the same as *Only the look*.
 
 ### Back to how it was
 
@@ -104,7 +110,7 @@ python3 install.py install --variant dark13
 python3 install.py uninstall
 ```
 
-`classic` is the other look, `--no-keys` and `--no-mouse` leave parts out, `--dry-run` only shows what would happen. [All options](MANUAL.md#install)
+`classic` is the other look, `--no-keys`, `--no-mouse`, `--no-menus`, `--no-prefs` and `--no-panels` leave parts out, `--dry-run` only shows what would happen. [All options](MANUAL.md#install)
 
 ### Build it yourself
 

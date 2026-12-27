@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The setup window and the way through ReaPack:  test_window.py pages | index | reaper
+"""The setup window and the way through ReaPack:  test_window.py pages | index | reaper | look dark13 | look classic
+look: the package with the look alone, in a REAPER without our scripts and settings.
 reaper: a real ReaPack (from ~/.config/REAPER/UserPlugins) fetches the packages from a small server here, then the script closes REAPER, the window installs and starts REAPER again.
 With REAPERTINO_SETUP=FILE the packed program (ci/setup_app.py) is used there, otherwise setup/window.py."""
 from common import *
@@ -12,7 +13,7 @@ def picture(display,name):
     if SHOTS: subprocess.run(['import','-window','root',f'{SHOTS}/{name}.png'],env=dict(os.environ,DISPLAY=display))
 def test_pages():
     import window as W
-    T=Report('setup window pages');C=T.check;d=f':{DISPLAY}';x=subprocess.Popen(['Xvfb',d,'-screen','0','1000x800x24','-nolisten','tcp'],stderr=subprocess.DEVNULL);os.environ['DISPLAY']=d;wait(lambda:os.path.exists(f'/tmp/.X11-unix/X{DISPLAY}'))
+    T=Report('setup window pages');C=T.check;d=f':{DISPLAY}';x=subprocess.Popen(['Xvfb',d,'-screen','0','1160x768x24','-nolisten','tcp'],stderr=subprocess.DEVNULL);os.environ['DISPLAY']=d;wait(lambda:os.path.exists(f'/tmp/.X11-unix/X{DISPLAY}'))
     calls=[];real=W.webbrowser.open,W.I.users,W.call;W.webbrowser.open=calls.append;W.I.os.fsync=lambda f:None
     from tkinter import messagebox
     messagebox.askokcancel=lambda *a,**k:(calls.append(a),True)[1]
@@ -33,18 +34,30 @@ def test_pages():
             C('no settings of REAPER: it says so, and Install is off','Start REAPER once' in said() and off('Install'),said())
             open(res+'/reaper.ini','wb').write(ini);w.resource=res;w.main();C('a folder with settings: Install is on, nothing to remove',not off('Install') and 'Remove' not in said(),said());pump(s=.3);picture(d,'pages-main')
             C('Dark 13 with keys and mouse is chosen',(w.variant.get(),w.keys.get(),w.mouse.get())==('dark13',True,True))
+            st=W.sys.modules['tkinter.ttk'].Style(w.w);bad=[(q.winfo_class(),str(q.cget('style')),x) for q in all_() if 'style' in q.keys() for x in ('active','disabled') if str(st.lookup(q.cget('style') or q.winfo_class(),'background',[x])) not in (W.BG,W.CARD,'#34343a')]
+            C('nothing gets a light ground under the mouse',not bad,bad)
+            # the parts, and what the window says about them
+            on=lambda:sorted(k for k,v in w.parts.items() if v.get());box_=lambda n:[q for q in all_() if q.winfo_class()=='TCheckbutton' and q.cget('text')==n][0];pick=lambda n:[q for q in all_() if q.winfo_class()=='TRadiobutton' and q.cget('text')==n][0].invoke();every_=sorted(W.I.OPTIONS.keys()-{'startup'})
+            C('everything is chosen, the preview shows it',on()==every_ and w.set.get()=='all' and w.shown==('dark13','all') and 'like Logic' in said(),(on(),w.shown))
+            pick('Only the look');C('only the look: nothing else, and a warning why buttons go',on()==[] and w.shown==('dark13','look') and 'control bar disappears' in said() and 'need scripts' in said(),said());C('... what goes is framed before it goes',len(w.canvas.find_withtag('frame'))==len(W.CHANGES['dark13']['panels']));pump(s=.3);picture(d,'pages-goes')
+            C('... then the picture changes',pump(lambda:not w.canvas.find_withtag('frame'),5) and str(w.images['dark13-look']) in [w.canvas.itemcget(i,'image') for i in w.canvas.find_all()]);picture(d,'pages-look')
+            box_('Key commands').invoke();C('keys need the scripts: they come along, and it says so',on()==['keys','panels'] and 'Also switched on: Buttons and panels' in said() and w.set.get()=='' and w.shown==('dark13','panels'),(on(),said()));pump(s=.3);picture(d,'pages-comes');box_('Menus and toolbars').invoke();C('with our menus the toolbar in the preview is ours',w.shown==('dark13','all'))
+            box_('Buttons and panels').invoke();C('without the scripts keys and menus go, and it says so',on()==[] and 'Also switched off: Key commands, Menus and toolbars' in said(),(on(),said()));pick('Look and panels');C('look and panels: own things stay',on()==['panels'] and 'as you know it' in said() and w.shown==('dark13','panels'),said());pump(s=1.3);picture(d,'pages-panels')
+            pick('Classic');C('the other look, the same parts',w.shown==('classic','panels') and on()==['panels']);pick('Only the look');pump(s=.3);picture(d,'pages-classic');[pick(x) for x in('Like Logic','Look and panels','Only the look','Like Logic')];pump(s=1.4);C('many clicks in a row: the last one counts',w.shown==('classic','all') and not w.canvas.find_withtag('frame'));pick('Dark 13')
+            tall=set();[(pick(x),w.w.update(),tall.add(w.w.winfo_reqheight())) for x in('Only the look','Look and panels','Like Logic')];[(box_(x).invoke(),w.w.update(),tall.add(w.w.winfo_reqheight())) for x in('Buttons and panels','Key commands','Mouse actions')];C('the window does not jump, and fits on a small screen',len(tall)==1 and max(tall)<=690 and w.w.winfo_reqwidth()<=1160,(tall,w.w.winfo_reqwidth()));pick('Like Logic');pump(s=1.3)
+            C('a frame for every look and change lies inside of the picture',all(0<=a<b_<=1000 and 0<=t_<u<=640 for l in W.CHANGES.values() for g in l.values() for a,t_,b_,u in g))
             # REAPER is open: it waits, Cancel goes back, closing REAPER goes on
             W.I.users=lambda *a:[7];b=[q for q in all_() if 'text' in q.keys() and q.cget('text')=='Install'][0];b.focus_force();w.w.update();b.event_generate('<Return>');C('it asks to close REAPER',pump(lambda:'Please close REAPER' in said(),5),said());picture(d,'pages-wait');press('Cancel');C('Cancel goes back',done() and not w.found and 'Install' in said(),said());C('nothing was touched',os.listdir(res)==['reaper.ini'])
             press('Install');pump(lambda:'Please close REAPER' in said(),5);W.I.users=lambda *a:[];C('it goes on by itself',done() and 'ReaPertino is ready' in said(),said());picture(d,'pages-ready')
             C('the theme is there',os.path.exists(res+'/ColorThemes/ReaPertinoDark13.ReaperThemeZip') and os.path.exists(res+'/reaper-kb.ini'));C('it speaks of SWS','SWS' in said());press('Get SWS');C('... and opens its page',calls.pop()=='https://www.sws-extension.org')
             box=[q for q in all_() if q.winfo_class()=='Text'];C('it names the replaced settings',len(box)==1 and 'vumaxvol' in box[0].get('1.0','end'))
             w.main();C('it knows what is installed','Dark 13 is installed' in said() and w.found['variant']=='dark13',said())
-            w.variant.set('classic');w.keys.set(False);w.mouse.set(False);press('Install again or change');C('the other look, without keys and mouse',done() and 'ready' in said(),said());o=W.I.options(W.I.active(res));C('... is what install.py wrote down',o=={'variant':'classic','keys':False,'mouse':False,'startup':True},o)
+            w.variant.set('classic');w.keys.set(False);w.mouse.set(False);press('Install again or change');C('the other look, without keys and mouse',done() and 'ready' in said(),said());o=W.I.options(W.I.active(res));C('... is what install.py wrote down',o=={'variant':'classic','panels':True,'keys':False,'mouse':False,'menus':True,'prefs':True,'startup':True},o)
             C('without the keys it does not promise their list','Shift+/' not in said(),said())
             w.main();C('the choice is shown again',(w.variant.get(),w.keys.get(),w.mouse.get())==('classic',False,False))
             press('Remove ReaPertino');C('removed',done() and 'removed' in said(),said());C('it asked first',calls and 'old REAPER back' in calls.pop()[1]);C('all is as before',open(res+'/reaper.ini','rb').read()==ini and sorted(os.listdir(res))==['ReaPertino-Backups','reaper.ini'],os.listdir(res))
             # a lost backup
-            w.main();press('Install');done();shutil.rmtree(res+'/ReaPertino-Backups');w.main();C('a lost backup: it says what can be done, without words for the terminal','Remove without the backup' in said() and off('Install') and 'install.py' not in said() and '--' not in said(),said());pump(s=.3);picture(d,'pages-lost')
+            w.main();press('Install');done();shutil.rmtree(res+'/ReaPertino-Backups');w.main();C('a lost backup: it says what can be done, without words for the terminal','Remove without the backup' in said() and '| Install |' not in f'{said()} |' and 'install.py' not in said() and '--' not in said(),said());C('... and in few words',len(said())<520 and 'reaper-kb' not in said(),len(said()));pump(s=.3);picture(d,'pages-lost');press('Details');C('the exact words come on request','Found:' in said() and 'install.py' not in said(),said())
             press('Remove without the backup');C('it warns',done() and 'can NOT come back' in calls.pop()[1]);C('that works too','removed' in said() and not glob.glob(res+'/ColorThemes/*'),said())
             # a full disk, or any other trouble
             W.call=lambda *a:(2,'/x/reaper.ini: No space left on device. Free some space first.\nThe install stopped in the middle. Nothing is lost: when the problem is solved, run the same command again, or "install.py uninstall" to go back.')
@@ -136,4 +149,35 @@ def test_reaper():
                 except OSError: pass
             srv.shutdown();r.stop()
     return T.end()
-if __name__=='__main__': sys.exit({'pages':test_pages,'index':test_index,'reaper':test_reaper}[sys.argv[1]]())
+def test_look(variant):
+    """what somebody has who installs only the look (issue 2): the transport buttons work, regions have the colour of their track, notes do not stick out at the left"""
+    import install as I
+    from PIL import Image
+    T=Report('look alone '+variant);C=T.check;name='ReaPertino'+{'dark13':'Dark13','classic':'Classic'}[variant];full=I.source(f'dist/ColorThemes/{name}.ReaperThemeZip')
+    with tempfile.TemporaryDirectory(prefix='reapertinolook-') as t:
+        path=f'{t}/{name}.ReaperThemeZip';open(path,'wb').write(I.source(f'dist/ColorThemes/{name}.ReaperThemeZip',look=True))
+        for scale in(1,1.5,2):
+            with lab(size=(1920,1080) if scale==1 else (3200,1800),scale=scale if scale>1 else None) as r:
+                r.install_theme(path);r.scene()
+                # ---- the buttons
+                at=dict(x.split('=') for x in r.lua("""local o,seen={},{}
+                    for y=100,%d,5 do for x=0,%d,5 do local _,i=reaper.GetThingFromPoint(x,y) if i:find("^trans%%.") then local q=seen[i] or {x,y,x,y} seen[i]={math.min(q[1],x),math.min(q[2],y),math.max(q[3],x),math.max(q[4],y)} end end end
+                    for i,q in pairs(seen) do o[#o+1]=i.."="..(q[1]+q[3])//2 ..","..(q[2]+q[4])//2 end return table.concat(o," ")"""%(r.size[1]-5,r.size[0]-5)).split())
+                C(f'{scale}: REAPER finds its own buttons',all('trans.'+n in at for n in('rew','fwd','stop','play','pause','rec','repeat')),at)
+                state=lambda:r.lua('return reaper.GetPlayState().." "..reaper.GetSetRepeat(-1).." "..string.format("%.2f",reaper.GetCursorPosition())').split()
+                def press(n,before=''):
+                    r.lua('reaper.OnStopButton() reaper.SetEditCurPos(4,false,false) '+before+' return 1');time.sleep(.2);a=state();r.xkey('click:'+at.get('trans.'+n,'1,1'));wait(lambda:state()!=a,3);return a,state()
+                run='reaper.OnPlayButton()'
+                for n,before,good in(('play','',lambda a,b:b[0]=='1'),('stop',run,lambda a,b:b[0]=='0'),('pause',run,lambda a,b:b[0]=='2'),('rew','',lambda a,b:float(b[2])<4),('fwd','',lambda a,b:float(b[2])>4),('repeat','',lambda a,b:a[1]!=b[1]),('rec','',lambda a,b:int(b[0])&4)):
+                    a,b=press(n,before);C(f'{scale}: a click on {n} works',good(a,b),(a,b))
+                r.lua('reaper.OnStopButton() return 1');r.keys('escape')
+                # ---- the regions
+                x0,y0,x1,y1=(int(v) for v in r.lua("""local it=reaper.GetTrackMediaItem(reaper.GetTrack(0,0),0) local a,b,c,d for y=100,%d,2 do for x=0,%d,2 do if reaper.GetItemFromPoint(x,y,true)==it then a=math.min(a or x,x) b=math.min(b or y,y) c=math.max(c or x,x) d=math.max(d or y,y) end end end return a.." "..b.." "..c.." "..d"""%(r.size[1]//3,r.size[0]-5)).split())
+                f=r.dir+'/look.png';r.shot(f);px=Image.open(f).convert('RGB');far=lambda a,b:max(abs(i-j) for i,j in zip(a,b));mid=px.getpixel(((x0+x1)//2,y1-round(8*scale)))
+                C(f'{scale}: a region has the colour of its track',far(mid,(204,167,25))<30,mid)
+                lane=px.getpixel((x0-round(12*scale),(y0+y1)//2));rows=range(y0+round(26*scale),y1-round(6*scale))
+                first=[next(x for x in range(x0-round(8*scale),x1) if far(px.getpixel((x,y)),lane)>45) for y in rows]
+                C(f'{scale}: notes begin where the region begins',len(set(first))==1,sorted(set(first)))
+                if SHOTS: shutil.copy(f,f'{SHOTS}/look-{variant}-{scale}.png')
+    return T.end()
+if __name__=='__main__': sys.exit(test_look(sys.argv[2]) if sys.argv[1]=='look' else {'pages':test_pages,'index':test_index,'reaper':test_reaper}[sys.argv[1]]())

@@ -237,7 +237,7 @@ def layout(c,T):
         a('set lg_open folderstate<0 + folderdepth folderstate folderdepth')      # lines that go on below this track
         a(f'set lg_by ?lg_one{{0}} - lg_mid {k(9)} + lg_y {k(22)}')
         # pill: as wide as Logic's, narrower when there is little room, then without pan knob, then gone
-        a('set lg_fz '+('0' if master else f'w<{k(300)} 0 {k(24)}'))      # room for the freeze button, only when the list is not narrow
+        a('set lg_fz '+('0' if master or c.bare else f'w<{k(300)} 0 {k(24)}'))      # room for the freeze button, only when the list is not narrow
         a(f'set lg_free - - - w lg_x lg_fz {k(78+6+37)}')
         a(f'set lg_pan ?lg_one{{0}} 0 lg_free{{0}}<{k(44)} 0 1')
         a(f'set lg_pw ?lg_pan{{0}} lg_free + lg_free {k(28)}')
@@ -303,7 +303,7 @@ def layout(c,T):
         # M S R I
         for n,dx in(('mute',0),('solo',18))+(() if master else (('recarm',42),('recmon',60))):
             a(f'set {T}.{n} {low}+ [lg_x lg_by] {q(dx,0,18,BH)}')
-        if not master:      # two pictures, the script tells which one (lg_frozen), and one area for the mouse on top. With two buttons a click gets lost when they change places under it
+        if not master and not c.bare:      # two pictures, the script tells which one (lg_frozen), and one area for the mouse on top. With two buttons a click gets lost when they change places under it
             for n,on in(('freeze','?lg_frozen{0} [0] '),('freeze_on','!lg_frozen{0} [0] '),('freeze_do','')):
                 a(f"custom {T}.custom.{n} '' "+("0 ''" if on else "_RSREAPERTINO_FREEZE_CLICK 'Freeze: play the track from an audio file, to save processing power. Click again to get its regions and plug-ins back'")+f" 'reapertino_{n}'")
                 a(f'set {T}.custom.{n} {low}!lg_fz{{0}} [0] {on}+ [lg_x lg_by] {q(84,0,18,BH)}')

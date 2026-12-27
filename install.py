@@ -8,9 +8,12 @@
 Options: --resource DIR   REAPER's resource folder (default: ~/.config/REAPER, on macOS ~/Library/Application Support/REAPER, on Windows %APPDATA%\\REAPER)
          --no-mouse       leave the mouse as it is       --no-startup  do not start the helpers (control bar, track icons) with REAPER
          --no-keys        leave the keyboard as it is    --wait        wait until no REAPER uses the folder
+         --no-menus       keep your menus and toolbars   --no-prefs    leave the settings alone that change how REAPER works
+         --no-panels      only the look: no scripts at all. The control bar then has only the buttons that REAPER can do itself.
+                          Keys, mouse actions and menus call our scripts, so they are left out too
          --without-backup (uninstall only) for a lost or damaged backup: takes out what belongs to this project, and sets the
                           preferences that still have its values to REAPER's defaults. Your older settings cannot come back then.
-         Installing again keeps the variant and what was left out before; --keys, --mouse and --startup add those parts again.
+         Installing again keeps the variant and what was left out before; --panels, --keys, --mouse, --menus, --prefs and --startup add those parts again.
 
 Close REAPER first: it rewrites its files when it quits.
 
@@ -27,7 +30,8 @@ VARIANTS={'classic':'ReaPertinoClassic','dark13':'ReaPertinoDark13'}
 ICONS={'classic':'dist/toolbar_icons','dark13':'dist/toolbar_icons-dark13'}      # same file names, both go to Data/toolbar_icons
 MENUS={True:'dist/reaper-menu.ini',False:'dist/reaper-menu-nokeys.ini'}         # with our keys; without them REAPER does not know our scripts
 PANELS={'classic':'dist/panels','dark13':'dist/panels-dark13'}                     # pictures and colours of the inspector and library, go next to the scripts
-OPTIONS={'keys':'keys','mouse':'mouse actions','startup':'start script'}          # parts that can be left out with --no-...
+OPTIONS={'panels':'buttons and panels','keys':'keys','mouse':'mouse actions','menus':'menus and toolbars','prefs':'behaviour of REAPER','startup':'start script'}          # parts that can be left out with --no-...
+SCRIPTED=('keys','mouse','menus','startup')               # these call our scripts, so they need the part "panels"
 PICTURES='track_icons/ReaPertino'                          # under dist/ here, under Data/ there: for REAPER's own icon window
 SCRIPTS='Scripts/ReaPertino';STARTUP='Scripts/__startup.lua';HELPER='reapertino_control_bar_state.lua';BACKUPS='ReaPertino-Backups'
 # Until 2026-12-26 this project had no name of its own. Its files, scripts and settings from that time are found, replaced and taken over
@@ -99,6 +103,14 @@ PREFS=[
  ('dockheight_l',235,'new','width of the inspector'),
  ('dockheight_r',300,'new','width of the library'),
 ]
+# Which part a preference belongs to. All others belong to the look: without them the theme is not drawn as it is meant
+GROUPS={'panels':['projtimemode2','dockermode1','dockermode2','dockheight_l','dockheight_r'],
+ 'menus':['custommenu','toolbar:header'],
+ 'prefs':['projtimemode','zoomshowarm','loopnewitems','promptendrec','scrubmode','undomask','stopprojlen','itemclickmovecurs','screenset_autosave','[reaper_sexplorer]docked','[REAPERdockpref]explorer','[regmgr]dock','[REAPERdockpref]regmgr','[regmgr]flags',
+  'midieditor','midioctoffs','[midiedit]uselastlen','[midiedit]dock','[midiedit]lastvelhand','[midiedit]lane0','[midiedit]numlanes','[midiedit]shownotenames','[midiedit]snapflags','[midiedit]lastspac']}
+def chosen(on):
+    """the preferences for these parts, on(part) says whether it is wanted"""
+    return [x for x in PREFS if all(on(g) for g,l in GROUPS.items() if x[0] in l)]
 def place(k):
     m=re.fullmatch(r'\[(.+?)\](.+)',k);return [m[1],m[2]] if m else ['reaper',k]
 # The mixer theme needs these factory values; status warns when they differ.
@@ -337,12 +349,17 @@ def options(m):
     """variant and options of the installation m, or those of a first one. The records of earlier versions do not name the options, but their files tell them"""
     if m is None: return {'variant':'classic',**dict.fromkeys(OPTIONS,True)}
     kinds={f['kind']:f['record'] for f in m['files'] if f['path']!='reaper.ini'};k=kinds.get('keys') or {'mine':()}
-    o={'keys':any(n.startswith('KEY') and n not in k.get('extra',[]) for n in k['mine']),'mouse':'settings' in kinds,'startup':'startup' in kinds}
+    o={'panels':True,'prefs':True,'menus':'menus' in kinds,'keys':any(n.startswith('KEY') and n not in k.get('extra',[]) for n in k['mine']),'mouse':'settings' in kinds,'startup':'startup' in kinds}
     return {'variant':m['variant'] if m['variant'] in VARIANTS else 'classic',**o,**{x:v for x,v in m.get('options',{}).items() if x in OPTIONS}}
 def choose(a,old):
     """what the command line does not say stays as it is installed; returns whether nothing differs from that"""
     was=options(old)
     for k,v in was.items(): setattr(a,k,v if a.asked[k] is None else a.asked[k])
+    need=[k for k in SCRIPTED if a.asked[k]]
+    if a.asked['panels'] is False and need: raise Stop(f'--no-panels does not go together with --{need[0]}: that part needs the scripts.')
+    if need and not a.panels: a.panels=True;a.startup=a.asked['startup'] is not False
+    elif a.panels and not was['panels'] and a.asked['startup'] is None: a.startup=True          # it only went with the scripts
+    if not a.panels: [setattr(a,k,False) for k in SCRIPTED]
     return all(getattr(a,k)==v for k,v in was.items())
 def parts(a):
     off=[k for k in OPTIONS if not getattr(a,k)]
@@ -351,10 +368,19 @@ THEMES={f'{x}.ReaperThemeZip' for x in(*VARIANTS.values(),*Before.VARIANTS)}
 def scale(ini):
     """widths of docked windows are screen pixels"""
     m=re.match(r'\s*(\d+(?:\.\d+)?)',ini.get('.swell','ui_scale') or '');return min(4,max(1,float(m[1]))) if m else 1
-def source(rel):
+def source(rel,look=False):
+    """look: the theme for a REAPER without our scripts"""
     p=os.path.join(HERE,rel)
     if os.path.isfile(p):
-        with open(p,'rb') as f: return fitted(rel,f.read())
+        with open(p,'rb') as f: b=f.read()
+        if look:
+            t=source(rel.replace('.ReaperThemeZip','.look.txt'))
+            if t is None: return None
+            z=zipfile.ZipFile(io.BytesIO(b));o=io.BytesIO()
+            with zipfile.ZipFile(o,'w',zipfile.ZIP_DEFLATED) as w:
+                for i in z.infolist(): w.writestr(i,t if i.filename.endswith('rtconfig.txt') else z.read(i))
+            b=o.getvalue()
+        return fitted(rel,b)
 DIGITS={'darwin':'Menlo','win32':'Lucida Console'}          # the display needs a font whose digits all have one width; Noto Mono is not there, these are as wide
 def fitted(rel,b):
     """a file of dist/ for this system"""
@@ -374,8 +400,8 @@ def fitted(rel,b):
 def wanted(a,resource):
     """[(target, kind, data)] and messages about parts that do not exist"""
     n=VARIANTS[a.variant];out=[];miss=[]
-    def copy(src,dst):
-        b=source(src)
+    def copy(src,dst,**k):
+        b=source(src,**k)
         if b is None: miss.append(f'{src} does not exist, skipped')
         else: out.append((dst,'file',b))
         return b
@@ -384,29 +410,33 @@ def wanted(a,resource):
         if os.path.isfile(p):
             with open(p,'rb') as h: return h.read()
     zoom=scale(Ini(old('reaper.ini')))
-    theme=f'ColorThemes/{n}.ReaperThemeZip';prefs=[[*place(k),round(v*zoom) if k.startswith('dockheight') else v,how] for k,v,how,_ in PREFS]
-    if copy('dist/'+theme,theme) is not None: prefs.append(['reaper','lastthemefn5',os.fsencode(os.path.join(os.path.realpath(resource),theme)).decode('latin-1'),'set'])      # the bytes of the path, see lines()
+    theme=f'ColorThemes/{n}.ReaperThemeZip';prefs=[[*place(k),round(v*zoom) if k.startswith('dockheight') else v,how] for k,v,how,_ in chosen(lambda g:getattr(a,g))]
+    if copy('dist/'+theme,theme,look=not a.panels) is not None: prefs.append(['reaper','lastthemefn5',os.fsencode(os.path.join(os.path.realpath(resource),theme)).decode('latin-1'),'set'])      # the bytes of the path, see lines()
     if sys.platform not in DIGITS: copy(f'dist/libSwell-{a.variant}.colortheme','libSwell-user.colortheme')
-    for src,dst in((ICONS[a.variant],'Data/toolbar_icons'),('dist/'+PICTURES,'Data/'+PICTURES)):
+    for src,dst in((ICONS[a.variant],'Data/toolbar_icons'),)*a.menus+(('dist/'+PICTURES,'Data/'+PICTURES),)*a.panels:
         icons=os.path.join(HERE,src);found=False
         for d,_,fs in sorted(os.walk(icons)):
             for f in sorted(fs):
                 if f.endswith('.png'): rel=os.path.relpath(os.path.join(d,f),icons);copy(f'{src}/{rel}',f'{dst}/{rel}');found=True
         if not found: miss.append(f'{src} does not exist, skipped')
     keymap=f'KeyMaps/{n}.ReaperKeyMap';menu=MENUS[a.keys and source('dist/'+keymap) is not None];b=source(menu)
-    if b is None: miss.append(f'{menu} does not exist, toolbars skipped');prefs=[p for p in prefs if p[1]!='custommenu']
+    if not a.menus: pass
+    elif b is None: miss.append(f'{menu} does not exist, toolbars skipped');prefs=[p for p in prefs if p[1]!='custommenu']
     else: out.append(('reaper-menu.ini','menus',b))
     mouse()                                                # stops when the project folder is not complete
+    if a.panels: scripts(a,copy,out,'dist/'+keymap,keymap)
+    out.append(('reaper.ini','settings',prefs))
+    return out,miss
+def scripts(a,copy,out,maps,keymap):
+    """everything that needs our scripts"""
     for f in sorted(os.listdir(HERE+'/scripts')):
         if f.endswith('.lua'): copy('scripts/'+f,f'{SCRIPTS}/{f}')
     for f in('look.lua','sheet-100.png','sheet-150.png','sheet-200.png'): copy(f'{PANELS[a.variant]}/{f}',f'{SCRIPTS}/panels/{f}')
     helper=copy('menus/'+HELPER,f'{SCRIPTS}/{HELPER}')
     if helper is not None and a.startup: out.append((STARTUP,'startup',None))
-    km=copy('dist/'+keymap,keymap) if a.keys else join([x for x in lines(source('dist/'+keymap) or b'') if re.match(r'SCR .* RSREAPERTINO_('+'|'.join([ALWAYS]+[v[len(ID[0])+2:]+' ' for *_,v,_ in(mouse() if a.mouse else []) if v.startswith('_'+ID[0]+'_')])+')',x)])
+    km=copy(maps,keymap) if a.keys else join([x for x in lines(source(maps) or b'') if re.match(r'SCR .* RSREAPERTINO_('+'|'.join([ALWAYS]+[v[len(ID[0])+2:]+' ' for *_,v,_ in(mouse() if a.mouse else []) if v.startswith('_'+ID[0]+'_')])+')',x)])
     if km: out.append(('reaper-kb.ini','keys',km))         # without the keys: only the names of the scripts that stand in our menus or belong to the mouse
     if a.mouse: out.append(('reaper-mouse.ini','settings',mouse()))
-    out.append(('reaper.ini','settings',prefs))
-    return out,miss
 MENU='reaper-menu.ini'
 def menu_edits(fo,olds):
     """after undo_all: {name: [our text, your older text or None]} of the menus and toolbars that came from this project and were changed by the user"""
@@ -768,9 +798,9 @@ def install(a):
     swap_in(fo,a,m,'installing',False)
     m['state']='installed';save(m);retire(root,m);clean(root,m);move_data(root);a.touched=False
     code=verify(fo,a);print(f'Done. The old files are in {m["dir"]}')
-    if not any(f.startswith('reaper_sws') for f in (os.listdir(os.path.join(root,'UserPlugins')) if os.path.isdir(os.path.join(root,'UserPlugins')) else [])):
+    if a.panels and not any(f.startswith('reaper_sws') for f in (os.listdir(os.path.join(root,'UserPlugins')) if os.path.isdir(os.path.join(root,'UserPlugins')) else [])):
         print('The SWS extension is missing: a few keys (count-in, notes, channel strip copy) need it.')
-    print('Projects you already have keep their own ruler units and track heights. The keys are listed in KEYS.md.')
+    print('Projects you already have keep their own ruler units and track heights.'+(' The keys are listed in KEYS.md.' if a.keys else ''))
     return code
 def take_over(fo):
     """what stays in the files of the user, own toolbars, custom actions, places of windows, gets the names of today"""
