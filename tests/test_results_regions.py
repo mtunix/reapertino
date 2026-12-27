@@ -139,12 +139,16 @@ def run(rep,p,c,verbose):
     if b[3]!='': bad.append('check: '+b[3])
     rep.check(f'{who}: result',not bad,'\n    '+'\n    '.join(bad) if bad else '')
     if c['undo'] is None:
-        rep.check(f'{who}: nothing changed, Undo and Redo as before',s1['undo']==s0['undo'] and not diff(s0,s1),(s1['undo'],diff(s0,s1)))
+        # before 7.50 an undo block that changed nothing leaves an empty step when something else was selected before it. Commands that only select go without a block
+        empty=VERSION<7050 and 'select_' not in str(last) and s1['undo']=='(Unknown action)|nil'
+        rep.check(f'{who}: nothing changed, Undo and Redo as before',(s1['undo']==s0['undo'] or empty) and not diff(s0,s1),(s1['undo'],diff(s0,s1)))
     else:
         u=f"ReaPertino: {c['undo']}" if c['undo'][0]!='=' else c['undo'][1:]
         rep.check(f'{who}: undo step',s1['undo'].split('|')[0]==u,s1['undo'])
         p.undo();x=parts(p.lua('return snap()'));rep.check(f'{who}: one Undo gives back everything',not diff(s0,x) and x['undo'].split('|')[0]==s0['undo'].split('|')[0],(x['undo'],diff(s0,x)))
-        p.redo();y=parts(p.lua('return snap()'));rep.check(f'{who}: Redo',not diff(s1,y),diff(s1,y))
+        p.redo();y=parts(p.lua('return snap()'));d=diff(s1,y)
+        if VERSION<7050: d=[x for x in d if not re.search(': - (KEYSNAP|TRACKSEL) 0$',x)]          # settings of the piano roll that nobody changed
+        rep.check(f'{who}: Redo',not d,d)
     if verbose: print(f'  {time.time()-t:.2f} s  {who}',flush=True)
 V=lambda p,l=4,off=0,more='',rate=1: f'{p}+{l:.10g}'+(f' off{off:.10g}' if off else '')+(f' rate{rate:.10g}' if rate!=1 else '')+(' '+more if more else '')          # an audio region
 STAR=lambda *a:J(*a)

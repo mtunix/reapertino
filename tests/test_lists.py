@@ -587,7 +587,7 @@ def test_panel(T):
     finally: r.stop()
 def test_hands(T):
     """the panel while other things happen: another take, the piano roll, a script, Undo in the middle of a drag, another project tab, typing that ends with a click elsewhere, odd texts"""
-    r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))');redo=lambda:L('return tostring(r.Undo_CanRedo2(0))');row=lambda i,base=EV:base+20*i
+    r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))');empty=lambda:VERSION<7050 and undo()=='(Unknown action)';redo=lambda:L('return tostring(r.Undo_CanRedo2(0))');row=lambda i,base=EV:base+20*i          # empty: before 7.50 a command that changed nothing leaves a step without a name when another region was selected before
     def is_(what,f,want,timeout=4): v=[None];T.until(what,lambda:(v.__setitem__(0,f()),v[0]==want)[1],lambda:v[0],timeout)
     def page(p): L(f'r.SetExtState("ReaPertinoLive","ListsPage","{p}",false)');wait(lambda:L('return r.GetExtState("ReaPertinoLive","ListsPage")')=='');k.seen(4)
     def say(t):
@@ -604,7 +604,7 @@ def test_hands(T):
         page('event')
         # a drag and somebody else
         piece();k.click(1720,row(0));k.drag(X['val'],row(0),X['val'],row(0)-10);is_('a note is louder',clean,N0.replace('v80','v85'));hold(X['num'],row(0));T.check('while the mouse is down the project stays as it is',clean()==N0.replace('v80','v85') and undo()=='ReaPertino: Event value',(notes(),undo()))
-        k.press('cmd+z');k.seen(4);k.button(1,0);k.seen(5);T.check('Ctrl+Z in the middle of a drag: the undone edit does not come back, the drag is left out',clean()==N0 and undo()=='nil' and redo()=='ReaPertino: Event value',(notes(),undo(),redo()))
+        k.press('cmd+z');k.seen(4);k.button(1,0);k.seen(5);T.check('Ctrl+Z in the middle of a drag: the undone edit does not come back, the drag is left out',clean()==N0 and (undo()=='nil' and redo()=='ReaPertino: Event value' or empty()),(notes(),undo(),redo()))
         hold(X['num'],row(1));L('r.Undo_BeginBlock2(0) r.MIDI_InsertNote(TK,false,false,100,200,0,40,50,false) r.Undo_EndBlock2(0,"script",-1)');k.seen(4);k.button(1,0);is_('a script writes a note in the middle of a drag: both are there',clean,', '.join([N[0],'100+100 c1 p40 v50',N[1].replace('p61','p71')]+N[2:]));T.check('... each with its own step',undo()=='ReaPertino: Event number',undo());k.press('cmd+z');is_('... undone one by one',lambda:clean()+undo(),', '.join([N[0],'100+100 c1 p40 v50']+N[1:])+'script')
         # typing and somebody else
         piece();panel_double(k,X['val'],row(0));L('r.MIDI_SetNote(TK,1,nil,nil,nil,nil,nil,nil,9,true) r.MIDI_InsertNote(TK,false,false,100,200,0,40,50,false)');say('99');k.press('enter');is_('typed while a script changes other notes',clean,', '.join([N[0].replace('v80','v99'),'100+100 c1 p40 v50',N[1].replace('v81','v9')]+N[2:]))
@@ -625,7 +625,7 @@ def test_hands(T):
         piece();L('r.MIDI_SetCC(TK,0,nil,nil,nil,nil,nil,7) r.MIDI_Sort(TK)');k.seen(15);w0=len(r.windows());k.move(1905,row(2));time.sleep(.3);k.button(1,1);time.sleep(.1);k.button(1,0);T.until('the menu of a controller opens',lambda:len(r.windows())>w0,lambda:(w0,len(r.windows())));k.press('down',seen=False);k.press('down',seen=False);k.press('enter',seen=False);time.sleep(.5);is_('... and changes its number',lambda:L('local _,_,_,_,_,_,n=r.MIDI_GetCC(TK,0) return n'),'2')
         # nothing can move: no step, Redo stays
         piece(False);L('r.Undo_BeginBlock2(0) r.SetMediaItemInfo_Value(IT2,"D_LENGTH",2) r.Undo_EndBlock2(0,"shorter",-1) r.SetMediaItemInfo_Value(IT,"I_GROUPID",5) r.SetMediaItemInfo_Value(IT2,"I_GROUPID",5) r.SetMediaItemInfo_Value(IT,"C_LOCK",1) r.Undo_OnStateChangeEx2(0,"base",-1,-1)');k.seen(8);b=L(REG)
-        for what,x in(('moved',X['bar']),('made longer',1868)): k.drag(x,row(2),x,row(2)-7);k.seen(4);T.check(f'a region in a group with a locked one is {what}: nothing happens, no step',L(REG)==b and undo()=='base',(b,L(REG),undo()))
+        for what,x in(('moved',X['bar']),('made longer',1868)): k.drag(x,row(2),x,row(2)-7);k.seen(4);T.check(f'a region in a group with a locked one is {what}: nothing happens, no step',L(REG)==b and (undo()=='base' or empty()),(b,L(REG),undo()))
         # old lyrics and other odd texts: what is typed goes into the line
         page('event')
         for name,t in(('a long Latin-1 lyric',b'M\xfcller und die sch\xf6ne lange Zeile die nicht passt'),('a short one',b'M\xfcl'),('a lyric cut inside of a letter',b'M\xc3\xbcller und die sch\xc3'),('a text with line breaks',b'one\r\ntwo\tthree'),('odd bytes only',b'\xff\xfe\x80\xc0'),('nothing but blanks',b'   ')):
