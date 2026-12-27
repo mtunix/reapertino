@@ -91,10 +91,15 @@ class Panel:
     def tip(s,x,y):
         """the text the panel has for the tooltip there. Only after lab_(True)"""
         s.k.move(5,5);time.sleep(.3);s.L('r.SetExtState("ReaPertinoTest","tip","",false)');s.k.move(x,y);time.sleep(1.5);t=s.L('return r.GetExtState("ReaPertinoTest","tip")');s.k.move(5,5);return t
+    def hold(s,on):
+        """it stops listening until hold(False). For all that is tested "while it listens": a fast machine has heard minutes before the test has pressed a button"""
+        s.L(f'r.SetExtState("ReaPertinoTest","hold","{"yes" if on else ""}",false)')
     def quantize(s): s.k.click(X0+360,Y0+18)
     def power(s): s.k.click(X0+299,Y0+18)
 def lab_(menu=False):
     r=installed(variant=VAR,ini={'dockheight':398})
+    f=r.dir+'/'+SCR_DIR+'/reapertino_panel_flex.lua';t=open(f).read();line='local function share()';assert t.count(line)==1;at=t.index('\n',t.index(line))          # for Panel.hold()
+    open(f,'w').write(t[:at]+'\n  if r.GetExtState("ReaPertinoTest", "hold") == "yes" then return 0 end'+t[at:])
     if menu:                                     # a menu does not open but takes the entry the test has named
         f=r.dir+'/'+SCR_DIR+'/reapertino_ui.lua';t=open(f).read();line='  local tw = U.width(s, size); font(size); set(c, alpha)\n';assert t.count('gfx.showmenu(s)')==1 and t.count(line)==1
         t=t.replace(line,line+'  local W_ = r.GetExtState("ReaPertinoTest", "words"); if W_ ~= "" then r.SetExtState("ReaPertinoTest", "words", W_ .. s .. "\\t" .. string.format("%.0f %.0f %.0f", c[1], c[2], c[3]) .. "\\n", false) end\n')          # for Panel.words()
@@ -346,9 +351,7 @@ def long(T):
         for kind in('all','red','green','blue'):
             d=lambda a,b:math.dist(eyes(a,kind),eyes(b,kind));v=d(tint('slow'),tint('quick')),min(d(c['slow'],c['off']),d(c['slow'],c['bad']),d(c['quick'],c['off'])),min(d(tint('slow'),c['lane']),d(tint('quick'),c['lane']));T.check(f'{"dark" if dark else "classic"}, eyes: {kind}: pulled and squeezed differ, from the warning colours too, and from none',v[0]>8 and v[1]>30 and v[2]>8,v)
     with lab_() as r:
-        # a fast machine has heard it all before the test has pressed Quantize: so listening can be held
-        f=r.dir+'/'+SCR_DIR+'/reapertino_panel_flex.lua';s=open(f).read();line='local function share()';assert s.count(line)==1;at=s.index('\n',s.index(line));open(f,'w').write(s[:at]+'\n  if r.GetExtState("ReaPertinoTest", "hold") == "yes" then return 0 end'+s[at:])
-        p=Panel(T,r);k=p.k;hold=lambda on:p.L(f'r.SetExtState("ReaPertinoTest","hold","{"yes" if on else ""}",false)');R=__import__('random').Random(7);h=[.2*(i+1)+R.gauss(0,.012) for i in range(894)];p.region([.5],len=2);p.open();fs=[clicks(r.dir+f'/m{i}.wav',[t+i*.001 for t in h],180,ch=2,amp=.2+.2*i) for i in range(4)];p.pos,p.len=2,180
+        p=Panel(T,r);k=p.k;hold=p.hold;R=__import__('random').Random(7);h=[.2*(i+1)+R.gauss(0,.012) for i in range(894)];p.region([.5],len=2);p.open();fs=[clicks(r.dir+f'/m{i}.wav',[t+i*.001 for t in h],180,ch=2,amp=.2+.2*i) for i in range(4)];p.pos,p.len=2,180
         four='clear() '+' '.join(f'add([[{f}]],2,180,"Mic {i+1}")' for i,f in enumerate(fs))+' done()';lane=lambda n=0:(X0+SIDE+20,Y0+72+72*n,1900,Y0+144+72*n);bright=lambda b:sum(v>66 for v in picture(r,b).convert('L').tobytes())          # the lanes that wait are in the shade, the bars there below 66
         hold(True);p.L(four);time.sleep(1.6);k.move(5,5);T.check('while it listens the waveforms are there already',all(bright(lane(i))>1500 for i in range(4)),[bright(lane(i)) for i in range(4)])
         p.quantize();time.sleep(.3);T.check('Quantize, pressed while it listens, writes nothing yet',p.undo()=='base',p.undo());hold(False);t0=time.time();T.until('and is done as soon as all is heard',lambda:len(p.marks(1))>300 and p.undo()=='Quantize audio',p.undo,40);t=time.time()-t0;print(f'  four microphones, three minutes each: {t:.0f} s');T.check('four microphones of three minutes in less than 25 s',t<25,t)
@@ -417,7 +420,7 @@ def several(T):
         q=[clicks(r.dir+f'/mic{i}.wav',[t+i*.0005 for t in HITS],4.05,amp=.4+.2*i) for i in range(3)];p.L('clear() '+' '.join(f'add([[{x}]],2,4,"Mic {i+1}")' for i,x in enumerate(q))+' '+' '.join(f'do local it=r.AddMediaItemToTrack(T({i+1})) local q=r.AddTakeToMediaItem(it) r.SetMediaItemTake_Source(q,r.PCM_Source_CreateFromFile([[{x}]])) r.SetMediaItemInfo_Value(it,"D_POSITION",6.03) r.SetMediaItemInfo_Value(it,"D_LENGTH",4) end' for i,x in enumerate(q))+' done()');time.sleep(1.2);p.quantize();T.until('verse and chorus of three microphones: all six',lambda:all(count(6)),lambda:count(6));w=[p.marks(i) for i in range(1,7)]          # the regions are numbered track by track: 1 and 2 are the verse and the chorus of the first microphone
         same=lambda a,b:len(a)==len(b) and all(abs(x[0]-y[0])<2e-4 and abs(x[1]-y[1])<2e-4 for x,y in zip(a,b));T.check('the microphones of each part stay together to the sample, the two parts are different',same(w[0],w[2]) and same(w[0],w[4]) and same(w[1],w[3]) and same(w[1],w[5]) and not same(w[0],w[1]),w[:2]);T.check('one step',p.undo()=='Quantize audio',p.undo())
         # long files: a command waits for all
-        x=[clicks(r.dir+f'/long{i}.wav',[.25*j+(.02 if j%2 else -.014) for j in range(1,470)],118,ch=2) for i in range(3)];p.L('clear() '+' '.join(f'add([[{f_}]],{2+120*i},118,"Long {i+1}")' for i,f_ in enumerate(x))+' done()');time.sleep(.5);p.quantize();time.sleep(.2);T.check('three long files: while it listens Quantize writes nothing',p.undo()=='base',p.undo());T.until('when all three are heard they are quantized together',lambda:all(len(p.marks(i))>300 for i in(1,2,3)),lambda:[len(p.marks(i)) for i in(1,2,3)],60);T.check('one step',p.undo()=='Quantize audio',p.undo());p.clean()
+        x=[clicks(r.dir+f'/long{i}.wav',[.25*j+(.02 if j%2 else -.014) for j in range(1,470)],118,ch=2) for i in range(3)];p.hold(True);p.L('clear() '+' '.join(f'add([[{f_}]],{2+120*i},118,"Long {i+1}")' for i,f_ in enumerate(x))+' done()');time.sleep(.5);p.quantize();time.sleep(.2);T.check('three long files: while it listens Quantize writes nothing',p.undo()=='base',p.undo());p.hold(False);T.until('when all three are heard they are quantized together',lambda:all(len(p.marks(i))>300 for i in(1,2,3)),lambda:[len(p.marks(i)) for i in(1,2,3)],60);T.check('one step',p.undo()=='Quantize audio',p.undo());p.clean()
 def along(T):
     """regions that were flexed together come in by themselves"""
     with lab_(True) as r:
@@ -536,17 +539,18 @@ def tabs(T):
         for n,(what,do) in enumerate((('Quantize',p.quantize),('Flex off',p.power))):          # a file for each case: what was heard once is known
             f=new(n+1);TAB(0)
             if n: f0=f;p.L('r.Undo_DoUndo2(0)') if p.undo()!='base' else None
+            p.hold(True)
             for i in(1,0): TAB(i);use(f)
             time.sleep(.3);do();time.sleep(.2);T.check(f'{what} in the first tab, while it listens: nothing is written yet',p.undo()=='base' and any('then '+what in w for w in p.words()),(p.undo(),list(p.words())));TAB(1)
-            T.check('the second tab comes to the front: it says that the command was dropped',f'Not done: {what}. Another project came to the front while Flex was listening.' in p.words(),list(p.words()));T.until('it has listened',lambda:not any('Listening' in w for w in p.words()),timeout=40);time.sleep(.8);T.check('the second project stays as it is',p.undo()=='base' and not p.marks() and p.setting('grid') is None,p.undo())
+            T.check('the second tab comes to the front: it says that the command was dropped',f'Not done: {what}. Another project came to the front while Flex was listening.' in p.words(),list(p.words()));p.hold(False);T.until('it has listened',lambda:not any('Listening' in w for w in p.words()),timeout=40);time.sleep(.8);T.check('the second project stays as it is',p.undo()=='base' and not p.marks() and p.setting('grid') is None,p.undo())
             TAB(0);time.sleep(1.5);T.check('and so does the first: nothing changed, no undo step',p.undo()=='base' and not p.marks() and p.setting('grid') is None,p.undo());T.until('it is heard',lambda:not any('Listening' in w for w in p.words()),timeout=40)
         p.quantize();T.until('Quantize now: at once',lambda:p.undo()=='Quantize audio' and len(p.marks())>1000,p.undo);TAB(1);T.check('only here',p.undo()=='base' and not p.marks(),p.undo())
         # another version is opened in the same tab, or the same file once more
         import shutil;other=r.dir+'/other.rpp';shutil.copy(song,other)
         for n,(file,says) in enumerate(((other,'Another project file was opened'),(other,'The region got another sound'))):
-            use(new(8+n));time.sleep(.3);p.quantize();time.sleep(.2);p.L(f'r.Main_openProject([[noprompt:{file}]])',timeout=60);T.check(f'{["another file is","the same file is"][n]} opened in the same tab: the command is dropped too',f'Not done: Quantize. {says} while Flex was listening.' in p.words(),list(p.words()));time.sleep(6);T.check('and nothing is written',not p.marks() and p.setting('grid') is None,p.undo())
+            p.hold(True);use(new(8+n));time.sleep(.3);p.quantize();time.sleep(.2);p.L(f'r.Main_openProject([[noprompt:{file}]])',timeout=60);T.check(f'{["another file is","the same file is"][n]} opened in the same tab: the command is dropped too',f'Not done: Quantize. {says} while Flex was listening.' in p.words(),list(p.words()));p.hold(False);time.sleep(6);T.check('and nothing is written',not p.marks() and p.setting('grid') is None,p.undo())
         # saved for the first time meanwhile: that is still the same project
-        p.L('r.Main_OnCommand(40859,0)');time.sleep(.4);f=new(10);p.L(f'add([[{f}]],2,680,"New") done()');time.sleep(.4);p.quantize();time.sleep(.2);p.L(f'r.Main_SaveProjectEx(0,[[{r.dir}/fresh.rpp]],0)');T.until('a new project is saved while it listens: Quantize is done',lambda:p.undo()=='Quantize audio' and len(p.marks())>1000,lambda:(p.undo(),list(p.words())),40);p.clean()
+        p.L('r.Main_OnCommand(40859,0)');time.sleep(.4);f=new(10);p.hold(True);p.L(f'add([[{f}]],2,680,"New") done()');time.sleep(.4);p.quantize();time.sleep(.2);p.L(f'r.Main_SaveProjectEx(0,[[{r.dir}/fresh.rpp]],0)');p.hold(False);T.until('a new project is saved while it listens: Quantize is done',lambda:p.undo()=='Quantize audio' and len(p.marks())>1000,lambda:(p.undo(),list(p.words())),40);p.clean()
 def playing(T):
     with lab_() as r:
         p=Panel(T,r);k=p.k;p.region();p.open();pos=lambda:float(p.L('return r.GetPlayPosition()'))
