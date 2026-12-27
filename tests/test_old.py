@@ -9,7 +9,7 @@ local gid="%s" '''
 # every function that changes notes: one step, Undo and Redo exact, nothing before it is touched
 NOTES=(('a note','MIDI_SetNote(TK,0,nil,nil,240,720,nil,64,nil)'),('a new note','MIDI_InsertNote(TK,false,false,960,1200,0,67,90)'),('a note goes','MIDI_DeleteNote(TK,0)'),('all events','MIDI_SetAllEvts(TK,("i4Bs4"):pack(960,0,"\\xb0\\x7b\\0"))'),
  ('a controller','MIDI_SetCC(TK,0,nil,nil,nil,nil,nil,nil,99)'),('a new controller','MIDI_InsertCC(TK,false,false,480,176,0,1,5)'),('a curve','MIDI_SetCCShape(TK,0,1,0)'),('a controller goes','MIDI_DeleteCC(TK,0)'),
- ('a text','MIDI_SetTextSysexEvt(TK,0,nil,nil,nil,1,"b")'),('a new text','MIDI_InsertTextSysexEvt(TK,false,false,480,1,"c")'),('a text goes','MIDI_DeleteTextSysexEvt(TK,0)'))
+ ('the selection','MIDI_SelectAll(TK,true) or true'),('a text','MIDI_SetTextSysexEvt(TK,0,nil,nil,nil,1,"b")'),('a new text','MIDI_InsertTextSysexEvt(TK,false,false,480,1,"c")'),('a text goes','MIDI_DeleteTextSysexEvt(TK,0)'))
 def main():
     T=Report('old');ck=T.check
     with lab(sws=True,ini={'undomaxmem':100}) as r:

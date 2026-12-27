@@ -18,6 +18,7 @@ for _, name in ipairs {"MIDI_SetNote", "MIDI_InsertNote", "MIDI_DeleteNote", "MI
   local real = r[name]
   r[name] = function(take, ...) local ok = real(take, ...); if ok then changed(take) end return ok end
 end
+local all = r.MIDI_SelectAll; function r.MIDI_SelectAll(take, on) all(take, on); changed(take) end          -- which notes are selected is part of the step too
 if V >= 7074 then return C end
 
 -- before 7.74 it forgot here that the middle of a control may not be the middle of its values: ReaEQ said 6 dB instead of 0
