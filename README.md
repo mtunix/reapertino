@@ -1,7 +1,7 @@
 # ReaPertino
 
 **A REAPER theme in the style of Logic Pro**  
-[See it in motion on the website](https://mtunix.github.io/reapertino/)
+[See it in motion on the website](https://mtunix.github.io/reapertino/) · [Join the Discord](https://discord.gg/jvrbS7kXPc)
 
 [![Tests](https://github.com/mtunix/reapertino/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mtunix/reapertino/actions/workflows/tests.yml)
 
@@ -29,6 +29,15 @@ It is more than a colour theme, and it can be undone: one click brings your old 
 | New Tracks | `Ctrl+Alt+N` | several tracks at once, with instrument and input |
 
 These are the keys of the Dark 13 version. `Ctrl` is Logic's Command key, `Alt` is Option, `Super` is Control.
+
+### Cheat sheets
+
+The everyday keys on two pages, all the others on six more. Take the one for your look and your computer:
+
+| | Mac | Windows | Linux |
+|---|---|---|---|
+| **Dark 13** (keys of Logic 13) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Dark13-Mac.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Dark13-Windows.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Dark13-Linux.pdf) |
+| **Classic** (keys of Logic 11 and 12) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Mac.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Windows.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Linux.pdf) |
 
 ## Pictures
 
@@ -134,11 +143,11 @@ This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.
 ## Read more
 
 - [Manual](MANUAL.md): every panel in detail
-- [Keys](KEYS.md): the list to print
+- [Keys](KEYS.md): the full list, also as [cheat sheets](#cheat-sheets)
 - [For changes](MANUAL.md#for-changes): how the project is built and tested
 - [Sources and names](NOTICE.md)
 
-Something does not work? [Open an issue](https://github.com/mtunix/reapertino/issues) and say which system and which version of REAPER you use.
+Something does not work? [Open an issue](https://github.com/mtunix/reapertino/issues) and say which system and which version of REAPER you use. For questions and everything else there is the [Discord](https://discord.gg/jvrbS7kXPc).
 
 ## Licence
 
