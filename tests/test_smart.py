@@ -225,7 +225,7 @@ def test_more(T):
             sl(.5)
         menu(290,774,'down','down','down','enter');ck('the menu of a plug-in: Bypass',L('return tostring(r.TrackFX_GetEnabled(T(1),0))')=='false' and name()=='ReaPertino: Bypass ReaSynth',name());k.click(255,774);sl(.4);ck('its switch turns it on again',L('return tostring(r.TrackFX_GetEnabled(T(1),0))')=='true')
         # scrolling beside the knobs
-        grab('a');k.move(900,1040);sl(.2);n=name()
+        k.move(900,1040);sl(1);grab('a');n=name()          # first away from the switch, whose tooltip would be in the picture
         for _ in range(4): k.button(5,1);k.button(5,0);sl(.05)
         sl(.4);grab('b');ck('the wheel beside the knobs scrolls',changed(r.dir+'/a.png',r.dir+'/b.png',(240,790,1900,1010)) and name()==n);keep('scrolled')
         for _ in range(12): k.button(4,1);k.button(4,0);sl(.05)

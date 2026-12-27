@@ -305,6 +305,10 @@ dark13	main	Windows	Global Commands	Show/Hide Browser	B	b	@library	ReaPertino: S
 dark13	main	Windows	Global Commands	Show/Hide Smart Controls	Y	y	@smart	ReaPertino: Show/hide Smart Controls	same	
 classic	main	Windows	Global Commands	Show/Hide Smart Controls	B	b	@smart	ReaPertino: Show/hide Smart Controls	same	
 both	main	Windows	Global Commands	Open Step Sequencer	Command-3	cmd+3	@steps	ReaPertino: Show/hide Step Sequencer	same	
+dark13	main	Windows	Main Window Tracks	Show/Hide Flex Pitch/Time	F	f	@flex	ReaPertino: Show/hide Flex	close	timing only, in a panel at the bottom
+classic	main	Windows	Main Window Tracks	Show/Hide Flex Pitch/Time	Command-F	cmd+f	@flex	ReaPertino: Show/hide Flex	close	timing only, in a panel at the bottom
+dark13	main	Regions: edit	Main Windows Tracks and Various Editors	Flex On/Off	Control-F	ctrl+f	@flex_power	ReaPertino: Flex on/off	close	opens the Flex panel first when it is closed
+classic	main	Regions: edit	Main Windows Tracks and Various Editors	Flex/Follow Tempo On/Off	Control-F	ctrl+f	@flex_power	ReaPertino: Flex on/off	close	opens the Flex panel first when it is closed; the tempo part is missing
 both	main	Windows	Global Commands	Open Tempo List	Option-Shift-T	alt+shift+t	@lists_tempo	ReaPertino: Open tempo list	same	
 dark13	main	Windows	Global Commands	Search in Browser	Command-F	cmd+f	@library_search	ReaPertino: Search in the library	close	opens the library and types into its search field
 dark13	main	Windows	Main Window Tracks	Show/Hide Project Files	O	o	@project_bay	ReaPertino: Show/hide project bay	close	project bay

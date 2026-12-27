@@ -166,6 +166,43 @@ A pattern is a normal MIDI region: the panel writes its notes, and the piano rol
 
 Not as in Logic: rows for plug-in parameters are missing, and so are rows that follow the chord track. A pattern region can be edited in the piano roll as well.
 
+## Flex
+
+[Picture](docs/flex.png)
+
+Flex shows how early or late each hit of a recording is, and moves the hits into time. Open it with `F` (`Ctrl+F` in the classic look), or View > Flex. Opening it changes nothing.
+
+It is best on drums, percussion, guitars and keys, recorded one by one. Check the lines yourself with singing, bowed strings, basses with much finger noise, fast quiet piano, and whole mixes.
+
+In three steps:
+
+1. **Select** an audio region. For drums with several microphones select the regions of all of them.
+2. **Look at the line below the small picture.** Mostly it is empty. Otherwise it says what to do first:
+   - `Fits 1/8 Triplet better`: click it to use that grid.
+   - `All 25 ms early: move region`: the playing is good, only the whole region lies beside the grid. Click it, that is better than stretching. If the take was cut into pieces, select them all: pieces that touch each other move together, so no gap opens.
+   - `Several players: flex separately`: click it when these are different players. Do not click it for the microphones of one drum kit.
+   - `Too loose for 1/16`: Quantize may take the wrong line for some hits, check them.
+   - `These hits follow no grid`: do not quantize, move single hits by hand.
+3. Click **Quantize**, and compare with **the power button** (`Super+F`), also while the project plays. Your settings stay when Flex is off.
+
+What you see and can change:
+
+- **The numbers below the hits** are milliseconds: `+18` is late, `-7` is early. Grey is close enough, amber and red are not. The small picture at the left shows all hits together: faint as played, strong as it is now.
+- **Leave alone** does not touch hits that are closer to the grid than this. **Strength** decides how far the others move. You see the result while you drag a slider, the region changes when you let go. Each change is one Undo step.
+- **Keep the feel** is for a drummer who always plays some beats a little late or early, often 2 and 4. When Flex notices that, the panel offers `2 and 4 are 13 ms late: keep it`. Then Quantize brings these hits to their usual place, not to the line, and only takes away what is loose.
+- **Hits**: to the right the panel also counts quiet hits, to the left only the clear ones.
+- **By hand:** drag a line. It jumps to the grid while Snap is on, `Ctrl` does the opposite, `Shift` is for small steps. Double-click between the lines to set a point of your own, double-click a line to take back what you did with it. Drag a frame over several lines to move them together. Right-click for more. Quantize never moves what you placed by hand.
+- **Colors:** blue parts are played faster than recorded, pale green ones slower, small arrows show the same. A dashed line shows where a hit was.
+- **Several regions:** Quantize and the settings change all selected regions in one Undo step. The panel shows the hits of one, the arrows beside `1 of 20 selected` go to the others.
+- **Drums with several microphones:** their regions get the same changes and stay together. Later one selected region is enough to change all of them. Regions that you grouped in REAPER always stay together too.
+- **Several players** selected at once each get their own timing. Flex takes them apart by itself only when it is sure, otherwise it asks with the button above. Functions > Flex Separately and Flex Together change it at any time, Flex remembers that. The arrows beside `Player 1 of 4` go from one to the next.
+- **Sound** chooses how REAPER stretches. Keep Precise, or take Default when the panel says that a stretch is very long.
+- **Keys** after a click into the panel: the left and right arrows go from hit to hit, with `Alt` they move it by 1 ms, with `Alt+Shift` by 10 ms. `Q` is Quantize. `Delete` takes back or removes hits, never regions. All other keys go to REAPER.
+- **After you move a region** or change the tempo, the panel offers `Update`. It does not move anything by itself.
+- **Functions > Remove Flex** takes everything back. The results are REAPER's own stretch markers, so the project also opens without ReaPertino. When you change the markers in the tracks, the panel says so and goes on from there.
+
+Not as in Logic: pitch cannot be changed here, and there is no slicing. The lines are in the panel, not on the tracks.
+
 ## New Tracks
 
 [Picture](docs/new-tracks.png)
@@ -246,7 +283,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 
 - Dark 13: the header of a selected track is brighter than the header of a stack. In Logic 13 both have the same grey and are hard to tell apart.
 - The menus of the row above the tracks and of the piano roll open at the pointer, not below their button.
-- No Live Loops, Flex or Session Players. Smart Controls have one look for all plug-ins, no scaling graphs and no arpeggiator. Input FX are not shown.
+- No Live Loops, Flex Pitch or Session Players. Smart Controls have one look for all plug-ins, no scaling graphs and no arpeggiator. Input FX are not shown.
 - Notes and waveforms use the full height of a region. Behind the name a field in the colour of the region hides them.
 - A region that starts left of the view shows its name with `<<` in front. No stereo or loop sign follows a name.
 - The lanes for markers and regions are above the bar numbers, Logic's are below. All lines in the ruler have the colour of the bar numbers.
@@ -268,7 +305,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 - Mixer: a silent track shows `-inf` in its peak field, Logic leaves it empty. Volumes between -10 and +10 dB have two decimals. A selected strip stays dark behind fader and meter. All three are drawn by REAPER itself.
 - Track headers: the level is a line at the lower edge of the volume slider. In Logic it runs behind the round thumb, but REAPER draws meters on top of everything. Gain reduction shows in the mixer only.
 - Automation lanes: the text is yellow for volume and green for pan as in Logic, and white for everything else. REAPER does not tell the theme more. The slider, the power switch and the red record button are extras of REAPER.
-- Inspector: no Pitch Source, Default Region Type, Internal MIDI In, MIDI Out Channel, Clip Length, Q-Flam or Flex, because REAPER has nothing like them. Reverse and Velocity Scale are extra. The faders go up to +12 dB, so 0 dB sits a little lower than in Logic.
+- Inspector: no Pitch Source, Default Region Type, Internal MIDI In, MIDI Out Channel, Clip Length, Q-Flam or Flex. Flex has a panel of its own, for the rest REAPER has nothing like it. Reverse and Velocity Scale are extra. The faders go up to +12 dB, so 0 dB sits a little lower than in Logic.
 - Mixer: the meter numbers go in equal steps (0, 6, 12 ... 60), because REAPER's meters are linear.
 - The regions of a muted track, and of all others while one is soloed, are dark in their own colour instead of grey. REAPER has one setting for regions and lane together: with grey regions the lane would be black and dark track colours could not be seen any more.
 - Menus: the keys have the same white as the entries (grey in Logic), the corners are square and some letters are underlined. Windows: a check box has a cross instead of a blue field with a tick, the OK button is not blue, all rows of a list have one colour. REAPER draws these, a theme can only colour them.
@@ -292,13 +329,13 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 | `trackicons/` | draws the track icons. `python3 trackicons/build.py`, then build the theme |
 | `setup/` | `window.py` is the setup window (`python3 setup/window.py`, needs Tk), `reapertino_setup.lua` opens it from REAPER. `python3 ci/setup_app.py v1.0.1` makes a program of it for the system it runs on, `ci/reapack.py` writes the list for ReaPack |
 | `ci/`, `.github/` | the tests at GitHub, after each push: all of `tests/` on Linux, a short one on macOS and Windows. They fetch REAPER and SWS from their makers |
-| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 219 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
+| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 268 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
 | `docs/development/` | background, and the plan for the tests |
 | `site/` | the [website](https://mtunix.github.io/reapertino/); `lab/pictures.py` takes its pictures in a real REAPER, `site/make.py` makes them ready |
 
 After a change: build, close REAPER, install again.
 
-**Releases:** a tag such as `v1.0.1` on `main` builds the ZIP file, the four setup programs and the themes for ReaPack, tries them out and puts them into a draft at GitHub. Write the text (ReaPack shows it as the list of changes), then publish it. That starts the website again, which writes `index.xml` for ReaPack from all published releases.
+**Releases:** a tag such as `v1.0.1` on `main` builds the ZIP file, the four setup programs and the themes for ReaPack, tries them out and puts them into a draft at GitHub. Write the text (ReaPack shows it as the list of changes), then publish it. When the menus or toolbars have changed since the last release, copy `dist/reaper-menu.ini` and `dist/reaper-menu-nokeys.ini` to `tests/old` with the number of the version in the name, so that the next versions still know them. That starts the website again, which writes `index.xml` for ReaPack from all published releases.
 
 **Branches:** `main` is the version to install. New work goes to `dev`, and from there to `main` when all tests at GitHub are green. Please send pull requests to `dev`. The branch `pictures` is written by the tests: the last screenshots from macOS and Windows.
 

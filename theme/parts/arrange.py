@@ -77,7 +77,10 @@ misc_dpi_translate 174 200''')
     C('fadezone_color',W);R('fadezone_drawmode',dm(.20));C('fadearea_color',W);R('fadearea_drawmode',dm(0));C('col_mi_fade2',W);R('col_mi_fade2_drawmode',dm(0))
     for k in('col_mi_left','col_mi_leftsel'):C(k,K);R(k+'b',dm(0))      # the item image has its own edge
     C('item_grouphl',W);C('col_offlinetext',(60,60,60));C('selitem_tag',W);C('selitem_dot',W);C('activetake_tag',p['accent'])
-    C('col_stretchmarker',W);C('col_stretchmarker_h0',W);C('col_stretchmarker_h1',p['accent']);C('col_stretchmarker_h2',p['rec']);C('col_stretchmarker_b',W);R('col_stretchmarkerm',dm(.6));C('col_stretchmarker_text',W);C('col_stretchmarker_tm',p['cycle'])
+    # stretch markers, also those of the Flex panel: quiet, a quantized region has one at each hit. The handles stay to be dragged, the numbers are dark so that they do not mix with the waveform
+    C('col_stretchmarker',W)
+    for k in('col_stretchmarker_h0','col_stretchmarker_h1','col_stretchmarker_h2','col_stretchmarker_b'):C(k,(200,204,210))
+    R('col_stretchmarkerm',dm(.3));C('col_stretchmarker_text',(60,64,70));C('col_stretchmarker_tm',p['cycle'])
     C('take_marker',p['cycle']);C('take_marker_sel',p['accent'])
     # muted tracks: one overlay for the lane and its regions. The colour of the lane half over it keeps the lane as it is, and the regions get dark in their own colour. Grey ones
     # as in Logic (blend mode 5) come only with a black lane, and dark track colours vanish in it

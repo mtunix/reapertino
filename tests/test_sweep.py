@@ -93,7 +93,7 @@ WINDOWS={'marker_goto':'Go to marker','rename_regions':'Rename','marker_rename':
  **{f'screenset_{i}':'Save Windows Screenset' for i in range(1,10)}}
 def window_ok(c,t): return t=='menu' and ('_menu_' in '_'+c or c in MENU) or c in WINDOWS and re.search(WINDOWS[c],t)
 # after a command: options and windows go back to what they were, so that the next one starts from the same state
-LATE=('inspector','library','library_search','loops','new_inst','new_tracks','lists','lists_tempo','lists_marker','steps')          # panels, they need a moment
+LATE=('inspector','library','library_search','loops','new_inst','new_tracks','lists','lists_tempo','lists_marker','steps','flex','flex_power')          # panels, they need a moment
 LONG=LATE+('join','flatten_merge','freeze_on','freeze_off')          # three times the limit: a panel reads its files first, REAPER writes an audio file
 CLEAN={'autopunch':'r.Main_OnCommand(40252,0)','replace':'r.Main_OnCommand(40252,0) if ts(41186)==1 then r.Main_OnCommand(41330,0) end',
  'marker_list':'if ts(40326)==1 then r.Main_OnCommand(40326,0) end','project_bay':'if ts(41157)==1 then r.Main_OnCommand(41157,0) end',
@@ -102,6 +102,7 @@ CLEAN={'autopunch':'r.Main_OnCommand(40252,0)','replace':'r.Main_OnCommand(40252
 CLEAN['smart']='run"SMART"'
 CLEAN.update(dict.fromkeys(('steps',),'run"STEPS"'))
 CLEAN.update(dict.fromkeys(('lists', 'lists_tempo', 'lists_marker'),'run"LISTS"'))
+CLEAN.update(dict.fromkeys(('flex','flex_power'),'if r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_FLEX"))==1 then run"FLEX" end'))
 # commands that do nothing without a preparation: they run twice, as they are and after this Lua
 PREP={'paste_replace':'local o={} for i=0,r.CountSelectedMediaItems(0)-1 do o[#o+1]=r.GetSelectedMediaItem(0,i) end sel(I(3,1)) r.SetCursorContext(1,nil) r.Main_OnCommand(40057,0) sel(table.unpack(o))',
  'solo_recall':'r.SetMediaTrackInfo_Value(T(2),"I_SOLO",2) r.SetMediaTrackInfo_Value(T(5),"I_SOLO",1)','loops_to_regions':'run"LOOP_REGION"','loop_region':'run"LOOP_REGION"','select_muted':'r.SetMediaItemInfo_Value(I(5,2),"B_MUTE",1) r.SetMediaItemInfo_Value(I(9,2),"B_MUTE",1)',
@@ -419,6 +420,7 @@ RIGHT=[
  ('inspector library library_search loops new_inst','options','','docker','the panel opens in a docker'),
  ('smart','options','','docker','Smart Controls open in a docker'),
  ('steps','options','','docker','the panel opens in a docker'),
+ ('flex flex_power','options','','docker','the panel opens in a docker, the power button opens it when it is closed'),
  ('lists lists_tempo lists_marker','options','','docker','the panel opens in a docker'),
  ('marker_list project_bay','options','','manager|project bay','this is what it is for'),
  ('piano_roll piano_roll_open score score_open','options','','MIDI','the piano roll is open'),

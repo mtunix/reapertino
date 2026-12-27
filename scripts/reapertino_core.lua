@@ -1574,6 +1574,10 @@ function L.library_search()            -- opens the library if it is closed; the
   r.SetExtState("ReaPertinoLive", "LibrarySearch", "1", false)
   local id = r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"); if id ~= 0 and r.GetToggleCommandState(id) ~= 1 then main(id) end
 end
+function L.flex_power()                -- Flex of the selected regions on or off. The panel does it, it knows their hits; closed, it opens first and only shows them
+  quiet(); local id = r.NamedCommandLookup("_RSREAPERTINO_FLEX"); if id == 0 then return end
+  if r.GetToggleCommandState(id) == 1 then r.SetExtState("ReaPertinoLive", "FlexPower", tostring(r.time_precise()), false) else main(id) end
+end
 -- takes: fixed lanes when the track has them, classic takes otherwise
 function L.take(dir)
   local it = r.GetSelectedMediaItem(0, 0)
