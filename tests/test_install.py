@@ -435,7 +435,7 @@ def old_version():
             try: return run(d,*a)
             finally: I.HERE,I.PREFS,I.ICONS,I.MENUS=was
         yield go
-ICONS3={b'RSREAPERTINO_'+x for x in b'''AUTOMATION_VIEW FREEZE_CLICK FREEZE_OFF FREEZE_ON ICONS_BY_NAME ICONS_CHOOSE ICONS_SELECTED INSPECTOR FORWARD LCD_DIVISIONS LCD_KEY LIBRARY LISTS LISTS_TEMPO LISTS_MARKER LOOPS NEW_TRACKS SMART STEPS MARKER_LIST MENU_DRAG MENU_EDIT MENU_FUNCTIONS MENU_LCD MENU_SNAP MENU_TEMPO MENU_VIEW PLAY_ONLY PROJECT_BAY RECORD REPLACE REWIND STOP TIMEBASE_BEATS TIMEBASE_TIME TOOL_POINTER TUNER WAVEFORM_ZOOM'''.split()}      # the scripts that are there without keys too
+ICONS3={b'RSREAPERTINO_'+x for x in b'''AUTOMATION_VIEW FREEZE_CLICK FREEZE_OFF FREEZE_ON ICONS_BY_NAME ICONS_CHOOSE ICONS_SELECTED INSPECTOR FORWARD LCD_DIVISIONS LCD_KEY LIBRARY LISTS LISTS_TEMPO LISTS_MARKER LOOPS NEW_TRACKS SMART STEPS FLEX MARKER_LIST MENU_DRAG MENU_EDIT MENU_FUNCTIONS MENU_LCD MENU_SNAP MENU_TEMPO MENU_VIEW PLAY_ONLY PROJECT_BAY RECORD REPLACE REWIND STOP TIMEBASE_BEATS TIMEBASE_TIME TOOL_POINTER TUNER WAVEFORM_ZOOM'''.split()}      # the scripts that are there without keys too
 def test_upgrade():
     """an installation of the first version is there, then this version is installed over it"""
     rep=Report('installer upgrade');T=rep.check;V=list(I.VARIANTS);own=dict(BASE);own['reaper.ini']=own['reaper.ini'].replace(b'foo=1\n',b'foo=1\nhelp=2\nrulerlayout=5\n')
@@ -510,6 +510,7 @@ def before_the_name():
                         rel=back(os.path.relpath(os.path.join(q,f),ROOT));b=rd(q,f);os.makedirs(os.path.dirname(f'{p}/{rel}'),exist_ok=True)
                         open(f'{p}/{rel}','wb').write(b if f.endswith(('.png','Zip')) else back(b.decode()).encode())
             shutil.copy(ROOT+'/tests/old/install-logic.py',p+'/install.py')
+            for f in('reaper-menu','reaper-menu-nokeys'): open(f'{p}/dist/{f}.ini','wb').write(back(rd(ROOT,f'tests/old/{f}-1.0.ini').decode()).encode())          # the menus of that time, those of today have more in them
         s=importlib.util.spec_from_file_location('install_logic',p+'/install.py');O=importlib.util.module_from_spec(s);s.loader.exec_module(O)
         def go(d,*a):
             assert os.path.realpath(d).startswith(os.path.realpath(tempfile.gettempdir())+'/')
@@ -666,6 +667,8 @@ def test_again():
     # 5
     with world({**BASE,'reaper-menu.ini':MENU.encode()+b'\n'+VIEW4.encode()}) as d:
         edit(d,I.STARTUP,lambda b:(I.BEGIN+'\n'+I.CALL+'\n'+I.END+'\n').encode()+b);c,o=run(d,'uninstall','--without-backup');T('--without-backup knows the View toolbar of the version before',rd(d,'reaper-menu.ini').strip()==MENU.encode().strip() and 'Floating toolbar 4' not in o,o)
+        now={I.Menus.mark(l) for f in I.MENUS.values() for n,l in I.Menus.split(rd(ROOT,f)) if n}|set(I.OLD_MENUS);l=[(f,n,I.Menus.mark(x)) for f in sorted(os.listdir(ROOT+'/tests/old')) if re.fullmatch(r'reaper-menu.*-\d+\.\d+.*\.ini',f) for n,x in I.Menus.split(rd(ROOT,'tests/old/'+f)) if n and I.Menus.mark(x) not in now]
+        T('... and the toolbars and menus of each released version (tests/old). What is missing belongs into OLD_MENUS of install.py',not l,l)
         T('... and the marks of all its toolbars, also when they are changed again',{'50a47ca3c297dea3','f1c723c86ea8e066','7b04f9a6620e9203','db3bed231a73d04f','1ac887320a0bf788','7a51442dfc89163e','bd2a79691baa764c','0b6f8fdf9e4a69d3','ac2e0c3377ca761f','9d2758039c890305','2466ecbe61e25bb8','bdf3da2ddbe8e793','a59301fd9210c542','3f2b00138afbdf3e','af277fd1051324ab','3edb2c3faee241b0','d586892284643af7'}<=set(I.OLD_MENUS))
     # 6 the path in reaper.ini is the path on the disk, byte for byte
     for n in('Müll er/Ré aper','Łódź 音楽/REAPER'):

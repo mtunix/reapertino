@@ -38,7 +38,7 @@ ID=('RSREAPERTINO','RSLOGIC');FILE=('reapertino_','logic_')
 def renamed(t):
     """names of that time in a text of the user -> the names of today"""
     return re.sub(r'\blogic_(?=\w+\.(?:lua|png)\b)',FILE[0],re.sub(r'\b_RSLOGIC_(?=\w)','_'+ID[0]+'_',t))
-ALWAYS='ICONS_|INSPECTOR |LIBRARY |SMART |STEPS |LISTS|LOOPS |NEW_TRACKS |AUTOMATION_VIEW |REPLACE |TUNER |FREEZE_|TOOL_POINTER |WAVEFORM_ZOOM |LCD_|TIMEBASE_|MENU_|MARKER_LIST |PROJECT_BAY |PLAY_ONLY |STOP |RECORD |REWIND |FORWARD '          # scripts of the control bar and the menus: registered without our keys too
+ALWAYS='ICONS_|INSPECTOR |LIBRARY |SMART |STEPS |FLEX |LISTS|LOOPS |NEW_TRACKS |AUTOMATION_VIEW |REPLACE |TUNER |FREEZE_|TOOL_POINTER |WAVEFORM_ZOOM |LCD_|TIMEBASE_|MENU_|MARKER_LIST |PROJECT_BAY |PLAY_ONLY |STOP |RECORD |REWIND |FORWARD '          # scripts of the control bar and the menus: registered without our keys too
 
 # Preferences written to the section [reaper] of reaper.ini: (key, value, how, what for).
 # A key of another section is written as '[section]key'. 'bits5-1': 5 is REAPER's own value, bit 1 goes.
@@ -329,7 +329,8 @@ bb819040ada2186d d492e9c7b44d6893 fb37c5f45db957c4 7a4bbdbbb107c3d8 670cffd8ccee
 ad79b302abe3ce06 40729072d497c718 3f6bf9f5ab421ebf c4c0cbfdd3cef677 66f9e9dcd7109708 c3cc748119460a17 7081a1a0b7eb928d 0770b6b710c81113
 5d251a4745cdb3c2 d49260bdda5d8df5 0e1fe0b64a95311c 1deca21ebf096b20 c13f28e7617599bb 308fdedbbabc1ca3 3b402fbd9aebf041 e38b551b609bb11a
 3b221520115fce2e f77f450677a8ed60 1f01562254a38070 40f6cc5c156004da 37bf6efc29877f4d 01bdfb8df0d09ac9 d0d855c4b9311fcb b96c87a942695dfe
-a139e525b5c47e35 1a57d3d7be0d4326 888b6881761fc6b4 e9372e7e20d4ce90 a6aa720ec37154ea 84e29a02ef1178ad'''.split()
+a139e525b5c47e35 1a57d3d7be0d4326 888b6881761fc6b4 e9372e7e20d4ce90 a6aa720ec37154ea 84e29a02ef1178ad
+9fedb87ea6d96b6d 6d99057a2759eace'''.split()
 KINDS={'keys':Keys,'menus':Menus,'settings':Settings,'startup':Startup}
 
 # ---- what gets installed ----

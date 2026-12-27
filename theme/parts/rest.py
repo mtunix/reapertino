@@ -127,7 +127,7 @@ def build(c):
 def colours(c):
     p=c.p;C,R=c.color,c.raw;K=(0,0,0);acc=p['accent'];green=p['slot_read'];red=p['rec']
     R('col_nodarkmodemiscwnd',1);C('genlist_selfg',W);C('col_buttonbg',K);C('col_tl_bgsel',W);C('playrate_edited',p['cycle']);C('selitem_dot',W);R('itembg_drawmode',dm(1));R('fadearea_drawmode',dm(0))
-    C('col_stretchmarker_b',W);C('locked_overlay_col',K);C('col_routingact',green);C('col_vudoint',K)
+    C('locked_overlay_col',K);C('col_routingact',green);C('col_vudoint',K)
     for a,q in(('tcp',.2),('mcp',.12)): R(a+'_list_scrollbar_mode',dm(q));R(a+'_list_scrollbar_mouseover_mode',dm(.5))
     C('tcp_list_scrollbar',p['knob']);C('tcp_list_scrollbar_mouseover',W)
     C('midi_grid2',W);C('midi_selbg',W);C('midi_gridh',K);C('midi_notefg',W);C('midi_itemctl',K);C('midifont_col_light_unsel',W);C('score_fg',K);C('col_explorer_sel',W);C('explorer_pitchtext',W)

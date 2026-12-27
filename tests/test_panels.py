@@ -2,7 +2,7 @@
 """What all panels have in common: the command opens and closes them, the lamp of the command and the button of the control bar follow, a panel behind another tab of its
 docker comes to the front instead of closing, a panel that was open comes back after a restart of REAPER, and no script reports an error."""
 from common import *
-PANELS=(('inspector','Inspector','lgInspector'),('library','Library','lgLibrary'),('lists','List Editors','lgLists'),('smart','Smart Controls','lgSmart'),('steps','Step Sequencer',None))
+PANELS=(('inspector','Inspector','lgInspector'),('library','Library','lgLibrary'),('lists','List Editors','lgLists'),('smart','Smart Controls','lgSmart'),('steps','Step Sequencer',None),('flex','Flex',None))
 FIND='''local r=reaper local function find(t) local n,o=0,nil local function look(h) while h and not o and n<9999 do n=n+1 if select(2,r.BR_Win32_GetWindowText(h))==t then o=h return end
  local c=r.BR_Win32_GetWindow(h,5) if c then look(c) end h=r.BR_Win32_GetWindow(h,2) end end look(r.BR_Win32_GetWindow(r.GetMainHwnd(),0)) return o end '''
 def main():

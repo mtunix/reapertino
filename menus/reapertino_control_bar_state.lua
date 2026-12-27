@@ -146,7 +146,7 @@ end
 local function open_panels()
   if r.GetExtState(SECTION, "PanelsOpened") ~= "" then return end
   r.SetExtState(SECTION, "PanelsOpened", "1", false)
-  for _, p in ipairs {{"inspector", "1"}, {"library", "0"}, {"lists", "0"}, {"smart", "0"}, {"steps", "0"}} do
+  for _, p in ipairs {{"inspector", "1"}, {"library", "0"}, {"lists", "0"}, {"smart", "0"}, {"steps", "0"}, {"flex", "0"}} do
     local id, state = r.NamedCommandLookup("_RSREAPERTINO_" .. p[1]:upper()), r.GetExtState("ReaPertino", "panel_" .. p[1])
     if id ~= 0 and (state == "" and p[2] or state) == "1" and not on(id) then r.Main_OnCommand(id, 0) end
   end

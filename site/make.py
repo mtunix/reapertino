@@ -6,7 +6,7 @@ HERE=os.path.dirname(os.path.abspath(__file__));ROOT=os.path.dirname(HERE);IMG=H
 LOW='3369x745+471+1344'          # the panel at the bottom
 RIGHT='599x1950+3241+170'        # the panel at the right
 # name: raw picture, part of it, widths
-PICTURES={'hero':('hero',None,(2560,1280)),'stock':('stock',None,(2560,1280)),'dark':('hero',None,(2560,1280)),'classic':('classic',None,(2560,1280)),'steps':('steps',LOW,(2400,1200)),'smart':('smart',LOW,(2400,1200)),
+PICTURES={'hero':('hero',None,(2560,1280)),'stock':('stock',None,(2560,1280)),'dark':('hero',None,(2560,1280)),'classic':('classic',None,(2560,1280)),'steps':('steps',LOW,(2400,1200)),'flex':('flex',LOW,(2400,1200)),'smart':('smart',LOW,(2400,1200)),
  'piano':('piano',LOW,(2400,1200)),'mixer':('hero','2330x590+471+1532',(2330,1165)),'library':('library',RIGHT,(599,)),'loops':('loops',RIGHT,(599,)),'lists':('lists',RIGHT,(599,)),'inspector':('smart','466x1950+0+170',(466,)),'newtracks':('newtracks','1276x746+1282+673',(1284,))}
 def run(*a): subprocess.run(a,check=True)
 def pictures(raw):
@@ -31,7 +31,7 @@ def keys():
     t=open(ROOT+'/KEYS.md',encoding='utf-8').read();t=t.split('## Play and record')[1].split('## Piano roll')[0];o={'':{},'Ctrl':{},'Shift':{}}
     for k,f in re.findall(r'^\| (.+?) \| (.+?) \|',t,re.M):
         m=re.fullmatch(r'(?:(Ctrl|Shift)\+)?([A-Z,.;/\'0-9]|Space|Enter)',k)
-        if m and '*(Classic)*' not in f: o[m[1] or ''].setdefault(m[2],re.sub(r'\s*\*\(.*?\)\*','',f))
+        if m and '*(Classic)*' not in f: o[m[1] or ''].setdefault(m[2],re.sub(r'\s*\*\(.*?\)\*','',f).replace('Flex Pitch/Time','Flex'))          # pitch is not in it
     return o
 def data():
     s,w,glue,ends=words();icons([k for k,_ in s])

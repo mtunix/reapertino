@@ -107,9 +107,34 @@ def loops(out,name):
     with Studio('dark13',dock=300,prepare=files) as s: s.view(1,31);select(s,'Electric Guitar',1);s.panel('LOOPS');time.sleep(6);s.shot(f'{out}/{name}.png',FULL)
 def lists(out,name):
     with Studio('dark13',dock=300) as s: s.view(1,31);select(s,'Synth Lead',1);s.panel('LISTS');time.sleep(2);s.cursor(17);s.shot(f'{out}/{name}.png',FULL)
+MICS=(('Kick In',(214,92,74)),('Snare Top',(222,164,62)),('Overheads',(86,140,206)),('Room',(110,170,104)))
+def flex(out,name):
+    """four bars of drums over four microphones, played by a human and moved to the grid"""
+    def files(r):
+        R=random.Random(9);d=r.dir+'/audio';one={}
+        for n in('Kick','Snare','Hi-Hat'):
+            with wave.open(f'{d}/{n}.wav') as w: x=array.array('h',w.readframes(w.getnframes()));one[n]=[v/32768*min(1,(len(x)-i)/len(x)*3) for i,v in enumerate(x)]          # the end of a sound cut off would be a hit of its own
+        hits=[(b*16+q,n,v) for b in range(4) for n,l in(('Kick',((0,1),(7,.8),(10,.95))+(((13,.7),) if b%2 else ())),('Snare',((4,1),(12,1))+(((9,.22),(15,.3)) if b%2 else ((6,.2),))),('Hi-Hat',tuple((i,.5 if i%4 else .8) for i in range(0,16,2)))) for q,v in l]
+        level={'Kick In':(1,.05,.02),'Snare Top':(.07,1,.09),'Overheads':(.22,.6,.8),'Room':(.5,.55,.28)};late=[R.gauss(3,9.5)/1000 for _ in range(64)]
+        for n,_ in MICS:
+            a=[0.]*int(4*BAR*SR);far={'Overheads':.003,'Room':.009}.get(n,0);tail=n=='Room'
+            for q,k,v in hits:
+                g=level[n][('Kick','Snare','Hi-Hat').index(k)]*v;st=int((q*BAR/16+max(-q,late[q])+far)*SR)
+                for m,(dt,x) in enumerate(((0,1),(.031,.34),(.057,.22),(.093,.13)) if tail else ((0,1),)):
+                    for i,y in enumerate(one[k]):
+                        j=st+int(dt*SR)+i
+                        if j<len(a): a[j]+=y*g*x
+            save(f'{d}/{n}.wav',a)
+    with Studio('dark13',prepare=files) as s:
+        for i,(n,c) in enumerate(MICS):
+            s.L(f'''r.InsertTrackAtIndex({i},true) local t=r.GetTrack(0,{i}) r.GetSetMediaTrackInfo_String(t,"P_NAME","{n}",true) r.SetTrackColor(t,r.ColorToNative({c[0]},{c[1]},{c[2]})) local it=r.AddMediaItemToTrack(t) local k=r.AddTakeToMediaItem(it)
+              r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile([[{s.r.dir}/audio/{n}.wav]])) r.GetSetMediaItemTakeInfo_String(k,"P_NAME","{n}",true) r.SetMediaItemInfo_Value(it,"D_POSITION",{16*BAR}) r.SetMediaItemInfo_Value(it,"D_LENGTH",{4*BAR})''')
+        s.view(16,22);s.cmd(40047);s.L('r.SelectAllMediaItems(0,false) for i=0,3 do local t=r.GetTrack(0,i) r.SetMediaItemSelected(r.GetTrackMediaItem(t,0),true) if i==0 then r.SetOnlyTrackSelected(t) end end r.UpdateArrange()')
+        s.cursor(17);s.panel('FLEX');time.sleep(5)
+        s.shot(f'{out}/{name}-played.png',FULL);s.k.click(2*596,2*(1080-398+20));time.sleep(1.5);s.shot(f'{out}/{name}.png',FULL)
 def newtracks(out,name):
     with Studio('dark13',dock=300) as s: s.view();s.panel('NEW_TRACKS');time.sleep(2);s.shot(f'{out}/{name}.png',FULL)
 def main():
     out=os.path.abspath(sys.argv[1]);os.makedirs(out,exist_ok=True)
-    for n in sys.argv[2:] or 'hero classic stock steps smart piano library loops lists newtracks'.split(): globals()[n](out,n)
+    for n in sys.argv[2:] or 'hero classic stock steps smart piano library loops lists newtracks flex'.split(): globals()[n](out,n)
 if __name__=='__main__': main()

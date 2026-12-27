@@ -7,7 +7,7 @@ HERE=os.path.dirname(os.path.abspath(__file__));ROOT=os.path.dirname(HERE);OUT=o
 NAME={'classic':'ReaPertinoClassic','dark13':'ReaPertinoDark13'}[VARIANT];EXE=OUT+{'linux':'/reaper/reaper','darwin':'/reaper/REAPER.app/Contents/MacOS/REAPER','win32':'/reaper/reaper.exe'}[sys.platform]
 RES=f'{OUT}/resource {VARIANT}';SHOTS=OUT+'/shots';BAD=[];OK=0        # a space in the name, as in "Application Support"
 BRIDGE=re.search(r"BRIDGE=r'''(.*?)'''",open(ROOT+'/lab/lab.py',encoding='utf-8').read(),re.S)[1].replace('os.rename(','os.remove(out.."/res.txt") os.rename(')
-PANELS=dict(library='_RSREAPERTINO_LIBRARY',loops='_RSREAPERTINO_LOOPS',smart='_RSREAPERTINO_SMART',steps='_RSREAPERTINO_STEPS',lists='_RSREAPERTINO_LISTS',newtracks='_RSREAPERTINO_NEW_TRACKS')
+PANELS=dict(library='_RSREAPERTINO_LIBRARY',loops='_RSREAPERTINO_LOOPS',smart='_RSREAPERTINO_SMART',steps='_RSREAPERTINO_STEPS',flex='_RSREAPERTINO_FLEX',lists='_RSREAPERTINO_LISTS',newtracks='_RSREAPERTINO_NEW_TRACKS')
 def check(what,good,info=''):
     global OK
     if good: OK+=1;print('  ok  ',what,flush=True)

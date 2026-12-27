@@ -170,16 +170,25 @@ function U.take_wheel() local w = M.wheel; M.wheel = 0 return w end
 
 -- help text after a moment of rest, as REAPER shows it
 local tip = {}
+-- REAPER needs up to half a second to take a text away, and as long as it lies there it catches every click. One that gets another text first is out of the way at once
+local function hide_tip()
+  local x, y = r.GetMousePosition(); r.TrackCtl_SetToolTip(" ", x + 14, y + 18, true); r.TrackCtl_SetToolTip("", x + 14, y + 18, true)
+  tip.shown = nil
+end
 function U.tip(id, text)
-  if tip.id ~= id then tip = {id = id, text = text, since = M.now} else tip.text = text end
+  if tip.id ~= id then if tip.shown then hide_tip() end tip = {id = id, text = text, since = M.now} else tip.text = text end
   tip.seen = true
 end
-local function show_tip()
-  if not tip.seen then if tip.shown then r.TrackCtl_SetToolTip("", 0, 0, true) end tip = {} return end
-  tip.seen = nil
-  if M.held or U.edit or U.pop then if tip.shown then r.TrackCtl_SetToolTip("", 0, 0, true) end tip.since, tip.shown = M.now, nil return end
+local function show_tip(drawn)                 -- drawn: the page was painted in this round. Only then it is known whether the mouse still is where the text belongs
+  if drawn then if not tip.seen then if tip.shown then hide_tip() end tip = {} end tip.seen = nil end
+  if not tip.id then return end
+  if M.held or U.edit or U.pop then if tip.shown then hide_tip() end tip.since = M.now return end
+  local x, y = r.GetMousePosition(); if tip.shown and math.abs(x - tip.x) + math.abs(y - tip.y) > 3 then hide_tip(); tip.since = M.now end          -- it may lie over what the mouse is going to
   if not tip.shown and M.now - tip.since > .7 then
-    local x, y = r.GetMousePosition(); r.TrackCtl_SetToolTip(tip.text, x + 14, y + 18, true); tip.shown = true
+    tip.x, tip.y, tip.shown = x, y, true
+    -- at the lower edge of the screen REAPER would push it up, onto the mouse: there it stands above
+    local _, lines = tip.text:gsub("\n", ""); local tall, _, top, _, low = px(20 * (lines + 1) + 8), r.my_getViewport(0, 0, 0, 0, x, y, x + 1, y + 1, false)
+    r.TrackCtl_SetToolTip(tip.text, x + 14, top < low and y + 18 + tall > low and y - tall or y + 18, true)
   end
 end
 
@@ -645,7 +654,7 @@ function U.run(P)
       draw_meters()
       if U.over then U.over() end              -- something carried by the mouse
     end
-    show_tip()
+    show_tip(redraw)
     if (M.released or M.rdown == false and touched) and not U.edit and not M.held and not U.keep then give_back() end
     gfx.update(); return true
   end
