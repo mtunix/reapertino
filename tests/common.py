@@ -19,11 +19,12 @@ MOD={'cmd':'Control_L','alt':'Alt_L','ctrl':'Super_L','shift':'Shift_L'}
 # before 7.68 a docker with a single window has its strip of tabs too: 15 pixels at the outer edge. The window of an installed lab hangs over the screen by that much at both sides, so all places are
 # the same as with the present REAPER, only the buttons at the top stand further out and what belongs to the lower edge of a panel at the side is 6 pixels lower
 STRIP,LOW=(15,6) if VERSION<7068 else (0,0)
+WIDE={}                                          # display -> width of the screen, for an installed lab that hangs over it
 class Keys:
     """sends real key and mouse events (XTEST) to one display. With a lab as the second argument it waits after each click, move while dragging and key until REAPER
     and its panels have seen it: a panel reads the mouse once per round, on a busy machine a short click would fall between two rounds"""
     def __init__(s,display,lab=None):
-        s.seen=lab.rounds if lab else lambda n=2:None;s.wide=getattr(lab,'wide',0)
+        s.seen=lab.rounds if lab else lambda n=2:None;s.wide=WIDE.get(display,0)
         X=s.X=C.CDLL('libX11.so.6');T=s.T=C.CDLL('libXtst.so.6')
         X.XOpenDisplay.restype=C.c_void_p;X.XOpenDisplay.argtypes=[C.c_char_p]
         X.XStringToKeysym.restype=C.c_ulong;X.XStringToKeysym.argtypes=[C.c_char_p]
@@ -75,7 +76,7 @@ class TestLab(Lab):
     about=False;counting=None;still=False;up=None;patience=60
     def lua(s,code,timeout=20):
         """at least a minute, and more for the first answer while REAPER starts: on a crowded machine the usual 20 seconds were too short. A REAPER that has ended is noticed at once"""
-        if VERSION<7078 and s.up is not s.p: super().lua(f'dofile("{ROOT}/scripts/reapertino_compat.lua")',90);s.up=s.p          # what a test does itself (write notes ...) needs the same bridge as the scripts, else Undo goes back too far
+        if VERSION<7078 and s.up is not s.p: super().lua(f'local v=dofile("{ROOT}/scripts/reapertino_compat.lua").version assert(v=={VERSION},"this REAPER is "..v..", not {VERSION}")',90);s.up=s.p          # what a test does itself (write notes ...) needs the same bridge as the scripts, else Undo goes back too far
         v=super().lua(code,max(timeout,s.patience if s.up is s.p else 90));s.up=s.p;return v
     def rounds(s,n=2,timeout=3):
         """waits until REAPER has gone round n times: all running scripts have had their turn, events sent before are handled. False when it stands still (an open menu, a dialog)"""
@@ -93,12 +94,12 @@ class TestLab(Lab):
         """the demo project in exactly the state that the tests expect, whatever lab/scene.lua adds"""
         super().scene(mixer)
         s.lua('local r=reaper r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(r.GetTrackMediaItem(r.GetTrack(0,2),1),true) r.SetOnlyTrackSelected(r.GetTrack(0,2)) r.SetEditCurPos(4,false,false) r.GetSet_ArrangeView2(0,true,0,0,0,26) r.UpdateArrange()')
-def lab(offset=0,**k): return TestLab(DISPLAY+offset,**k)
+def lab(offset=0,**k): WIDE.pop(f':{DISPLAY+offset}',None);return TestLab(DISPLAY+offset,**k)
 def installed(offset=0,variant='dark13',more=(),ini=None,**k):
     """a lab with a real installation of this project, not started yet"""
     import subprocess
     wide=k.get('size',(1920,))[0];r=lab(offset,sws=True,ini={'mixwnd_vis':1,'mixwnd_dock':1,'dockheight':285,'undomaxmem':100,**({'dockheight_l':235+STRIP,'dockheight_r':300+STRIP,'wnd_x':-STRIP,'wnd_w':wide+2*STRIP} if STRIP else {}),**(ini or {})},**k)
-    r.wide=wide if STRIP else 0
+    WIDE[r.d]=wide if STRIP else 0
     # the font of the panels comes with REAPER since 7.70. The tests know the columns of the panels with it, so an older REAPER can be given a folder with Inter-Regular.ttf and Inter-Medium.ttf
     if VERSION<7070 and os.environ.get('REAPERTINO_TEST_FONTS'): [r.put('home/.local/share/fonts/'+n,os.path.join(os.environ['REAPERTINO_TEST_FONTS'],n)) for n in('Inter-Regular.ttf','Inter-Medium.ttf')]
     p=subprocess.run([sys.executable,'-B',ROOT+'/install.py','install','--variant',variant,'--resource',r.dir,*more],capture_output=True,text=True)

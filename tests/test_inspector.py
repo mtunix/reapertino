@@ -149,6 +149,10 @@ def test_values(T):
         # record arm by selection, as our New Track commands set it
         L('r.SetMediaTrackInfo_Value(t,"I_RECARM",1) r.SetMediaTrackInfo_Value(t,"B_AUTO_RECARM",1)');time.sleep(.4);k.click(67,1010);time.sleep(.3);a=(q('r.GetMediaTrackInfo_Value(t,"I_RECARM")'),q('r.GetMediaTrackInfo_Value(t,"B_AUTO_RECARM")'));k.click(67,1010);time.sleep(.3);b=q('r.GetMediaTrackInfo_Value(t,"I_RECARM")');T.check('R on a track that arms itself: off and on, as the R of REAPER',a==('0.0','0.0') and b=='1.0',(a,b));k.click(67,1010)
         k.click(182,188);time.sleep(.3);L('r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(r.GetTrackMediaItem(t,1),true) r.Undo_OnStateChangeEx2(0,"other",-1,-1)');time.sleep(.4);k.click(145,235);time.sleep(.3);T.check('colours close when another region is selected',undo()!='ReaPertino: Region color',undo())
+        # the curve of a fade: only audio regions have this part
+        au='local a for i=0,r.CountMediaItems(0)-1 do local x=r.GetMediaItem(0,i) if not r.TakeIsMIDI(r.GetActiveTake(x)) then a=x break end end '
+        L(au+'r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(a,true) r.SetOnlyTrackSelected(r.GetMediaItem_Track(a)) r.SetMediaItemInfo_Value(a,"D_FADEINLEN",.5) r.UpdateArrange() r.Undo_OnStateChangeEx2(0,"fade",-1,-1)');time.sleep(.6);k.click(100,342);time.sleep(.6);k.drag(165,402,165,372);time.sleep(.4)
+        c=lambda:float(L(au+'return r.GetMediaItemInfo_Value(a,"D_FADEINDIR")'));a=(c(),undo());L('r.Undo_DoUndo2(0)');T.check('curve of a fade: one step, and Undo',a[0]>.05 and a[1]=='ReaPertino: Fade In curve' and abs(c())<1e-6,(a,c()))
     finally: r.stop()
 def test_pieces(T):
     """quantize memory after a split, for pooled regions and at the edges of the source"""

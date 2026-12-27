@@ -92,7 +92,7 @@ def narrow(rep):
     """smaller windows: the display keeps its place between the groups, nothing overlaps and nothing sticks out"""
     T=rep.check
     for w in(1600,1360,1200,1000,820):
-        with installed(variant='dark13',size=(w,900)) as r:
+        with installed(variant='dark13',size=(w,900),ini={'wnd_x':0,'wnd_w':w} if STRIP else None) as r:          # the bar has to end with the screen here, see STRIP in common.py
             r.close_about();r.scene();Keys(r.d).move(w//2,500);time.sleep(.8);im=shot(r,f'{w}x102+0+17');y=CY-TOP
             # capsules and display: runs of their colours along the lower edge of the buttons, between them the bar
             runs=[];bar=(31,31,31)

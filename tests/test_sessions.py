@@ -177,6 +177,7 @@ BAR={'rewind':571,'forward':606,'stop':641,'play':676,'pause':711,'record':746,'
 ROW={'edit':34,'functions':103,'view':174,'grid':226,'names':253,'automation':288,'fades':315,'catch':351,'pointer':932,'marquee':959,'range':986,'snap':1408,'wave':1693}
 HEAD={'number':(12,22),'name':(140,11),'mute':(98,31),'solo':(116,31),'arm':(140,31),'monitor':(158,31),'fader':(325,31),'pan':(388,30),'icon':(62,22)}      # in a track header of normal height
 STRIP={'slot1':12,'slot2':28,'slot3':44,'send1':64,'auto':138,'pan':168,'fader':260,'arm':341,'mute':361,'name':383}        # in a mixer strip
+if VERSION<7068: STRIP={k:v-(0 if v<60 else 8 if v<100 else 15) for k,v in STRIP.items()}          # the mixer alone below has a strip of tabs there
 class Walk:
     """takes the steps of a session and checks after each one what has to hold always"""
     def __init__(s,r): s.r=r;s.peeked=False;s.p=Project(r);s.k=Hands(r.d);s.n=0;s.k.sync=s.sync
@@ -408,7 +409,7 @@ KNOWN=[
 ('no step','',r'^the project changed without an undo step: (track \d+: [-+] [A-Za-z0-9+/=]{100,}( / |$)|\.\.\. \d+ more)+$','O4'),          # a plug-in keeps something about its window among its settings
 ('undo','','"(Record|Create) \\w+ envelope.*next: Create','O7'),('empty step','','is Record \\w+ envelope','O7'),('empty step','','is Split at razor edit edges','O1'),
 ('empty step','','is (Razor edit|Select razor edit area|Clear razor edits)\\|nil','O1'),
-('empty step','','is (Toggle show tempo envelope|(Show/hide|Change) region/marker display|Toggle master track visible|Show/hide all track envelopes)\\|nil$','O9'),          # REAPER's own commands on keys
+('empty step','','is (Toggle show tempo envelope|(Show/hide|Change) region/marker display|Show/hide project markers/regions|Toggle master track visible|Show/hide all track envelopes)\\|nil$','O9'),          # REAPER's own commands on keys, the second name of the marker lanes is that of older ones
 ('empty step','','is Close FX','O4'),('empty step','Explode takes','','O5'),
 ('undo','','next: Change active take','O6'),('empty step','Insert tempo/time signature','','O11'),('empty step','click','is Delete razor edit area','O13'),('empty step','click (head|strip)','is Adjust track (pan|volume)','O12'),          # a click with modifiers on a fader or a pan that stands there already
 ]
@@ -488,9 +489,10 @@ class Session(Walk):
         s.rep.check(f'{s.name}: there was something to undo',float(s.steps)>5,s.steps)
         s.k.main();s.k.press('cmd+s');s.rep.check(f'{s.name}: Ctrl+S saves',wait(lambda:s.lua('return r.IsProjectDirty(0)')=='0',5,.1));a=s.settle();panels=s.lua('return ts(ids"INSPECTOR").." "..math.max(0,ts(ids"LIBRARY")).." "..ts(40078)')
         restart(s.r);s.k=Hands(s.r.d);s.lua(f'r.Main_openProject("noprompt:{s.file}")');time.sleep(1);b=s.settle()
-        d=diff(a,b,most=6);s.rep.check(f'{s.name}: saved, restarted, opened: the same project',not d,' / '.join(d));w=[x for x in s.k.others() if not x.startswith('VST')];s.rep.check(f'{s.name}: no window with an error after the restart',not w,w)          # windows of plug-ins open again with their project
+        d=[x for x in diff(a,b,most=6) if VERSION>=7078 or not re.match(r'master: . TRACKID ',x)]          # REAPER keeps the id of the output in the project since 7.78
+        s.rep.check(f'{s.name}: saved, restarted, opened: the same project',not d,' / '.join(d));w=[x for x in s.k.others() if not x.startswith('VST')];s.rep.check(f'{s.name}: no window with an error after the restart',not w,w)          # windows of plug-ins open again with their project
         p=s.lua('return ts(ids"INSPECTOR").." "..math.max(0,ts(ids"LIBRARY")).." "..ts(40078)');s.rep.check(f'{s.name}: the panels are as before',p==panels,f'{p}, before {panels}')
-POINTS=lambda t:f'(function() local e,o=env({t},"Volume"),{{}} for i=0,r.CountEnvelopePoints(e)-1 do local _,x,v=r.GetEnvelopePoint(e,i) o[#o+1]=string.format("%.4g",x)..(r.ScaleFromEnvelopeMode(r.GetEnvelopeScalingMode(e),v)<.6 and "v" or "") end return table.concat(o," ") end)()'          # "v": below -4.4 dB
+POINTS=lambda t:f'(function() local e,o=env({t},"Volume"),{{}} for i=0,r.CountEnvelopePoints(e)-1 do local _,x,v=r.GetEnvelopePoint(e,i) o[#o+1]=string.format("%.4g",{"math.floor(x*20+.5)/20" if VERSION<7068 else "x"})..(r.ScaleFromEnvelopeMode(r.GetEnvelopeScalingMode(e),v)<.6 and "v" or "") end return table.concat(o," ") end)()'          # "v": below -4.4 dB. The song is drawn a few pixels wider by an older REAPER (common.py): a click is up to 10 ms beside the place
 POOLED='(function() local a={} for i=1,2 do a[i]=select(2,r.GetItemStateChunk(I(9,i),"",false)):match("POOLEDEVTS (%S+)") end return tostring(a[1]==a[2]) end)()'
 def regions(s):
     """editing regions with automation"""
@@ -634,13 +636,13 @@ def mix(s):
     S('copy the channel strip, paste it on track 5',lambda:(s.track(3)(),time.sleep(.3),k.press('alt+cmd+c'),time.sleep(.3),s.track(5)(),time.sleep(.3),k.press('alt+cmd+v')),EFFECTS(5),'ReaEQ, ReaDelay')
     S('the strip in the inspector: drag the first effect below the second',lambda:k.drag(57,594,57,620),EFFECTS(5),'ReaDelay, ReaEQ');S('... Alt-drag copies one',lambda:k.drag(57,594,57,630,('alt',)),EFFECTS(5),'ReaDelay, ReaEQ, ReaDelay')
     S('... Undo twice','cmd+z cmd+z',EFFECTS(5),'ReaEQ, ReaDelay',rules=False)
-    n='r.GetTrackNumSends(T(6),0)';S('track 6, a send to the choir from the menu',lambda:(s.track(6)(),time.sleep(.5),menu(48,655,'down','enter')()),n,1);S('... Undo','cmd+z',n,0);S('... Redo','shift+cmd+z',n,1)
+    n='r.GetTrackNumSends(T(6),0)';S('track 6, a send to the choir from the menu',lambda:(s.track(6)(),time.sleep(.5),menu(48,660,'down','enter')()),n,1);S('... Undo','cmd+z',n,0);S('... Redo','shift+cmd+z',n,1)
     v=s.lua('return '+dB(6));S('drag its fader in the inspector',lambda:k.drag(39,901,39,880),f'tv(6,"D_VOL")>1.1','true');S('Alt-click: 0 dB',lambda:k.click(39,880,('alt',)),dB(6)+':gsub("-0.0","0.0")','0.0');S('double click the number, type -6',lambda:(s.field(38,818),k.say('-6'),k.press('enter')),dB(6),'-6.0')
     S('... Undo: 0 dB','cmd+z',dB(6)+':gsub("-0.0","0.0")','0.0');S('... Undo: as dragged','cmd+z','tv(6,"D_VOL")>1.1','true');S('... Undo: as before','cmd+z',dB(6),v)
     S('the fader in the mixer',lambda:k.drag(260+77*7,687+STRIP['fader'],260+77*7,687+STRIP['fader']+40),dB(8)+'~="-1.9"','true');S('... Undo','cmd+z',dB(8),'-1.9')
     S('click track 7: M, S, Super+Alt+R',lambda:(s.track(7)(),time.sleep(.3),k.press('m'),time.sleep(.2),k.press('s'),time.sleep(.2),k.press('ctrl+alt+r')),state(7),'111',rules=False)
     S('the same three by button',lambda:[(k.click(*s.head(7,b)),time.sleep(.2)) for b in('mute','solo','arm')],state(7),'000',rules=False)
-    S('... and in the mixer',lambda:[(k.click(279+77*6-18+36*i,687+361),time.sleep(.2)) for i in(0,1)],state(7),'110',rules=False);S('Alt+S: solo off','alt+s',state(7),'100');S('... and back','alt+s',state(7),'110')
+    S('... and in the mixer',lambda:[(k.click(279+77*6-18+36*i,687+STRIP['mute']),time.sleep(.2)) for i in(0,1)],state(7),'110',rules=False);S('Alt+S: solo off','alt+s',state(7),'100');S('... and back','alt+s',state(7),'110')
     S('off again, by key','s m',state(7),'000',rules=False)
     S('Ctrl+Shift+D: tracks 8 to 10 in a stack',lambda:(s.track(8)(),time.sleep(.3),s.track(10,mods=('shift',))(),time.sleep(.3),k.press('shift+cmd+d')),'r.CountTracks(0).." "..tv(8,"I_FOLDERDEPTH").." "..select(2,r.GetTrackName(T(8))).." "..trk()','13 1.0 Stack 1 8')
     S('... its mute silences them',lambda:k.press('m'),state(8),'100');S('Ctrl+Super+Left closes it','ctrl+cmd+left','tv(8,"I_FOLDERCOMPACT")','2.0');S('Ctrl+Super+Right opens it','ctrl+cmd+right','tv(8,"I_FOLDERCOMPACT")','0.0');S('Ctrl+Shift+U: no stack','shift+cmd+u','r.CountTracks(0)',12)
