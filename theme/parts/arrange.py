@@ -64,7 +64,7 @@ misc_dpi_translate 174 200''')
     # regions (media items)
     grey=(110,116,122)
     for k in('col_mi_bg','col_mi_bg2'):C(k,grey)
-    for k in('col_tr1_itembgsel','col_tr2_itembgsel'):C(k,W)      # the field behind the title of a selected region: a quarter track colour (selitem_tintalpha in install.py), like the light band of item_bg_sel.png
+    for k in('col_tr1_itembgsel','col_tr2_itembgsel'):C(k,grey)      # a selected region on a track without a colour; white would hide its white waveform. REAPER's field behind the name has this colour too and would be a dark box on the light band of item_bg_sel.png, so install.py switches it off (peaksedges)
     R('itembg_drawmode',dm(1))
     C('col_mi_label',W);C('col_mi_label_sel',(30,32,36));C('col_mi_label_float',(215,215,215));C('col_mi_label_float_sel',W)
     for k in('col_tr1_peaks','col_tr2_peaks','col_tr1_ps2','col_tr2_ps2'):C(k,W)      # waveforms and notes: REAPER mixes in a quarter of the track colour, that is Logic's pale tint
@@ -161,7 +161,6 @@ def images(c,note):
     p=c.p;bg=p['arrange'];edge=(0,0,0,220)
     def item(sel):
         # one flat colour with a dark line at the left (1 pixel) and at the bottom (2), like the gaps between Logic's regions. A selected region has a light title band and a light outline.
-        # The top row is plain, because REAPER's field behind the title starts there
         def f(d,u):
             box=(1,0,24,38)
             d.rect(0,0,24,40,bg);d.rect(0,-4,24,40,edge,r=3,corners=(False,False,False,True))
