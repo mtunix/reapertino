@@ -145,7 +145,7 @@ def test_files():
             os.rename(p+'/dist',p+'/later')
             for more in((),('--dry-run',)): c,o=run(d,'install',*more);T('nothing was built yet: it says how and changes nothing '+' '.join(more),c==2 and 'python3 build.py' in o and tree(d)==a,o)
         finally: os.rename(p+'/later',p+'/dist')
-        try: c,o=run(d,'install');T('missing parts are skipped and named',c==0 and all(x in o for x in('ReaperThemeZip does not exist','colortheme does not exist','toolbar_icons does not exist','reaper-menu.ini does not exist')) and I.Ini(rd(d,'reaper.ini')).get('reaper','lastthemefn5')=='/old/My.ReaperTheme',o)
+        try: c,o=run(d,'install');T('missing parts are skipped and named',c==0 and all(x in o for x in('ReaperThemeZip does not exist','colortheme does not exist','toolbar_icons does not exist','reaper-menu.ini does not exist','reapertino_voice.jsfx does not exist')) and I.Ini(rd(d,'reaper.ini')).get('reaper','lastthemefn5')=='/old/My.ReaperTheme',o)
         finally: I.HERE=here
         run(d,'uninstall');T('... and it comes out clean',tree(d)==a)
     P=lambda *a,cwd='/',exe='/opt/REAPER',home='/home/u',xdg='':(1,['reaper',*a],cwd,exe,home,xdg)

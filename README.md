@@ -54,6 +54,10 @@ The everyday keys on two pages, all the others on six more. Take the one for you
 
 ![Flex with four drum microphones](docs/flex.png)
 
+**Flex Pitch:** a sung line, moved to the notes of F minor. The shadows are where it was sung, vibrato and glides stay.
+
+![Flex Pitch with a sung line](docs/flex-pitch.png)
+
 There are two versions: **Dark 13** with the colours and keys of Logic 13 (all pictures above), and **Classic** after Logic 11 and 12:
 
 ![The Classic version](docs/classic.png)

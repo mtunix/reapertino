@@ -511,7 +511,7 @@ def scripts(a,copy,out,maps,keymap):
     """everything that needs our scripts"""
     for f in sorted(os.listdir(HERE+'/scripts')):
         if f.endswith('.lua'): copy('scripts/'+f,f'{SCRIPTS}/{f}')
-    for f in sorted(os.listdir(HERE+'/effects')):
+    for f in sorted(os.listdir(HERE+'/effects')) if os.path.isdir(HERE+'/effects') else ['reapertino_voice.jsfx']:          # a missing one is named like every other part
         if f.endswith('.jsfx'): copy('effects/'+f,f'{EFFECTS}/{f}')
     for f in('look.lua','sheet-100.png','sheet-150.png','sheet-200.png'): copy(f'{PANELS[a.variant]}/{f}',f'{SCRIPTS}/panels/{f}')
     helper=copy('menus/'+HELPER,f'{SCRIPTS}/{HELPER}')

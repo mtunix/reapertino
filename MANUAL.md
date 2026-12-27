@@ -222,6 +222,8 @@ What you see and can change:
 
 ### Flex Pitch
 
+[Picture](docs/flex-pitch.png)
+
 Flex Pitch shows the notes of a singer, or of an instrument that plays one note at a time, and moves them. Open Flex and click **Pitch** at the top. Opening it changes nothing.
 
 1. Select the region. Each note is a bar beside the piano. The white line is the pitch as it was sung, with its vibrato and glides. The number below a note says how many cents (hundredths of a semitone) it is off: `+20` is sharp, `-20` is flat.

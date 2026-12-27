@@ -131,7 +131,27 @@ def flex(out,name):
               r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile([[{s.r.dir}/audio/{n}.wav]])) r.GetSetMediaItemTakeInfo_String(k,"P_NAME","{n}",true) r.SetMediaItemInfo_Value(it,"D_POSITION",{16*BAR}) r.SetMediaItemInfo_Value(it,"D_LENGTH",{4*BAR})''')
         s.view(16,22);s.cmd(40047);s.L('r.SelectAllMediaItems(0,false) for i=0,3 do local t=r.GetTrack(0,i) r.SetMediaItemSelected(r.GetTrackMediaItem(t,0),true) if i==0 then r.SetOnlyTrackSelected(t) end end r.UpdateArrange()')
         s.cursor(17);s.panel('FLEX');time.sleep(5)
-        s.shot(f'{out}/{name}-played.png',FULL);s.k.click(2*596,2*(1080-398+20));time.sleep(1.5);s.shot(f'{out}/{name}.png',FULL)
+        s.shot(f'{out}/{name}-played.png',FULL);s.k.click(2*666,2*(1080-398+20));time.sleep(1.5);s.shot(f'{out}/{name}.png',FULL)
+# four bars in F minor: sixteenth, how many, MIDI note, cents off
+MELODY=((0,3,65,-24),(3,1,67,18),(4,4,68,31),(8,2,67,-12),(10,2,65,22),(12,4,63,-38),(18,2,60,15),(20,2,63,-20),(22,2,65,27),(24,6,68,-29),(30,2,70,34),(32,6,72,-22),(38,2,70,16),(40,4,68,-33),(44,2,67,25),(46,2,65,-10),(50,2,63,30),(52,2,65,-26),(54,2,67,19),(56,7,65,-31))
+def sung(p,bars=4):
+    """a voice as somebody sings it: it comes from below, wanders, and long notes get a vibrato"""
+    R=random.Random(5);a=[0.]*int(bars*BAR*SR);ph=0;held=None;end=-9;q=BAR/16
+    for i in range(len(a)):
+        t=i/SR;n=next((x for x in MELODY if x[0]*q+.03<=t<(x[0]+x[1])*q-(.0 if any(y[0]==x[0]+x[1] for y in MELODY) else .09)+.03),None)
+        if not n: held=None;continue
+        if n is not held: old=held and pitch;held,born=n,t;wander=R.uniform(-.12,.12);first=old is None or t-end>.05
+        u=t-born;goal=n[2]+n[3]/100+wander*math.sin(u*2.1);vib=.32*min(1,max(0,(u-.25)/.35))*math.sin(math.tau*5.4*u);pitch=goal+vib-(1.1 if first else 0)*math.exp(-u*24)+((old-goal)*math.exp(-u*30) if old else 0);end=t
+        f=440*2**((pitch-69)/12);ph+=f/SR;left=(n[0]+n[1])*q+.03-t;e=(min(1,u/.05) if first else 1)*(min(1,max(0,left-.09)/.08) if not any(y[0]==n[0]+n[1] for y in MELODY) else 1)*(.8+.2*math.sin(min(3.1,u*4)))
+        a[i]=e*sum(math.sin(math.tau*ph*k)*(.5/k+math.exp(-((k*f-700)/210)**2)*.8+math.exp(-((k*f-1250)/260)**2)*.45+math.exp(-((k*f-2700)/380)**2)*.2) for k in range(1,12))
+    save(p,a)
+def pitch(out,name):
+    """four bars of singing, moved to the notes of F minor"""
+    with Studio('dark13',prepare=lambda r:sung(r.dir+'/audio/lead.wav')) as s:
+        s.L(f'''r.InsertTrackAtIndex(0,true) local t=r.GetTrack(0,0) r.GetSetMediaTrackInfo_String(t,"P_NAME","Vocal Chorus",true) r.SetTrackColor(t,r.ColorToNative(86,140,206)) local it=r.AddMediaItemToTrack(t) local k=r.AddTakeToMediaItem(it)
+          r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile([[{s.r.dir}/audio/lead.wav]])) r.GetSetMediaItemTakeInfo_String(k,"P_NAME","Vocal Chorus",true) r.SetMediaItemInfo_Value(it,"D_POSITION",{16*BAR}) r.SetMediaItemInfo_Value(it,"D_LENGTH",{4*BAR}) r.SetExtState("ReaPertino","flex_mode","pitch",true)''')
+        s.view(16,22);s.cmd(40047);select(s,'Vocal Chorus',0);s.cursor(17);s.panel('FLEX');time.sleep(6)
+        s.shot(f'{out}/{name}-sung.png',FULL);s.k.click(2*664,2*(1080-398+20));time.sleep(1.5);s.shot(f'{out}/{name}.png',FULL)
 def newtracks(out,name):
     with Studio('dark13',dock=300) as s: s.view();s.panel('NEW_TRACKS');time.sleep(2);s.shot(f'{out}/{name}.png',FULL)
 def preview(out,name):
@@ -146,5 +166,5 @@ def preview(out,name):
         for n,w in(('@75',435),('',580),('@150',870),('@200',1160)): im.resize((w,round(w*H/W)),Image.LANCZOS).quantize(256,kmeans=3,dither=Image.Dither.NONE).save(f'{out}/{look}-{part}{n}.png',optimize=True)
 def main():
     out=os.path.abspath(sys.argv[1]);os.makedirs(out,exist_ok=True)
-    for n in sys.argv[2:] or 'hero classic stock steps smart piano library loops lists newtracks flex'.split(): globals()[n.split('-')[0]](out,n)
+    for n in sys.argv[2:] or 'hero classic stock steps smart piano library loops lists newtracks flex pitch'.split(): globals()[n.split('-')[0]](out,n)
 if __name__=='__main__': main()
