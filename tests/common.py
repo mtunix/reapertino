@@ -5,7 +5,9 @@ sys.dont_write_bytecode=True
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for d in('lab','keymap'): sys.path.insert(0,os.path.join(ROOT,d))
 import build as B
-from lab import Lab
+from lab import Lab,REAPER
+try: VERSION=int(''.join('%d%03d'%tuple(int(v) for v in open(os.path.dirname(REAPER)+'/whatsnew.txt',errors='replace').readline().split()[0].lstrip('v').split('.')[:2])))          # of the REAPER to test: 7.61 is 7061
+except (OSError,ValueError,IndexError,TypeError): VERSION=7999
 try: os.nice(5)
 except OSError: pass
 DISPLAY=int(os.environ.get('REAPERTINO_TEST_DISPLAY','160'))
@@ -64,6 +66,13 @@ def files(variant,kb=None):
         if n.endswith('.lua'): f[SCR_DIR+'/'+n]=ROOT+'/scripts/'+n
     f[SCR_DIR+'/panels']=ROOT+'/dist/panels'+('-dark13' if variant=='dark13' else '')
     return f
+# before 7.68 a docker with a single window has its strip of tabs too: 15 pixels at the outer edge. What hangs at the lower edge of a panel is 6 pixels lower
+STRIP,LOW=(15,6) if VERSION<7068 else (0,0)
+class Docked(Keys):
+    """for places in the inspector (left) and in the panels at the right that are written down for the present REAPER in a window of 1920x1080"""
+    def move(s,x,y):
+        if y>100: x,y=(x-STRIP,y+(LOW if y>900 else 0)) if x>1600 else (x+STRIP,y+(LOW if x<260 and y>450 else 0))
+        super().move(x,y)
 class TestLab(Lab):
     about=False;counting=None;still=False;up=None;patience=60
     def lua(s,code,timeout=20):
@@ -89,7 +98,9 @@ def lab(offset=0,**k): return TestLab(DISPLAY+offset,**k)
 def installed(offset=0,variant='dark13',more=(),ini=None,**k):
     """a lab with a real installation of this project, not started yet"""
     import subprocess
-    r=lab(offset,sws=True,ini={'mixwnd_vis':1,'mixwnd_dock':1,'dockheight':285,'undomaxmem':100,**(ini or {})},**k)
+    r=lab(offset,sws=True,ini={'mixwnd_vis':1,'mixwnd_dock':1,'dockheight':285,'undomaxmem':100,**({'dockheight_l':235+STRIP,'dockheight_r':300+STRIP} if STRIP else {}),**(ini or {})},**k)
+    # the font of the panels comes with REAPER since 7.70. The tests know the columns of the panels with it, so an older REAPER can be given a folder with Inter-Regular.ttf and Inter-Medium.ttf
+    if VERSION<7070 and os.environ.get('REAPERTINO_TEST_FONTS'): [r.put('home/.local/share/fonts/'+n,os.path.join(os.environ['REAPERTINO_TEST_FONTS'],n)) for n in('Inter-Regular.ttf','Inter-Medium.ttf')]
     p=subprocess.run([sys.executable,'-B',ROOT+'/install.py','install','--variant',variant,'--resource',r.dir,*more],capture_output=True,text=True)
     if p.returncode: raise RuntimeError(p.stdout+p.stderr)
     return r

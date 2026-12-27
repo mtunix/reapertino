@@ -29,12 +29,19 @@ for _, w in ipairs {"TrackFX", "TakeFX"} do
     return real(t, fx, p, v, s or "")
   end
 end
+-- before 7.74 a new track below the last one of a stack was put outside of it
+local command = r.Main_OnCommand
+function r.Main_OnCommand(id, flag)
+  local up = id == 40001 and r.GetLastTouchedTrack(); command(id, flag); if not up or up == r.GetMasterTrack(0) then return end
+  local d, t = r.GetMediaTrackInfo_Value(up, "I_FOLDERDEPTH"), r.GetTrack(0, math.floor(r.GetMediaTrackInfo_Value(up, "IP_TRACKNUMBER")))
+  if d < 0 and t and r.IsTrackSelected(t) then r.SetMediaTrackInfo_Value(up, "I_FOLDERDEPTH", 0); r.SetMediaTrackInfo_Value(t, "I_FOLDERDEPTH", d) end
+end
 if V >= 7062 then return C end
 
 -- before 7.62 the output was never muted when asked, and there were no functions for one region or marker
 local value = r.GetMediaTrackInfo_Value
 function r.GetMediaTrackInfo_Value(t, k)
-  if k == "B_MUTE" and t == r.GetMasterTrack(0) then return r.GetMasterMuteSoloFlags() & 1 end
+  if k == "B_MUTE" and t == r.GetMasterTrack(0) then return (r.GetMasterMuteSoloFlags() & 1) + .0 end
   return value(t, k)
 end
 if not r.GetRegionOrMarker then dofile(HERE .. "reapertino_compat_markers.lua") end
@@ -58,12 +65,16 @@ function r.GetMediaTrackInfo_Value(t, k)
   end
   return f.n
 end
-if V >= 7021 then return C end
+if V >= 7023 then return C end
 
--- before 7.21 it said "one after the last" instead of -1 for a preset that is not in the list
-for _, w in ipairs {"TrackFX", "TakeFX"} do
-  local real = r[w .. "_GetPresetIndex"]
-  r[w .. "_GetPresetIndex"] = function(t, fx) local i, n = real(t, fx); return i >= n and -1 or i, n end
+-- before 7.23 a tempo change on its way to another bar still counted in the way, with its own tempo and signature: it arrived beside the bar. So it becomes like the one in front of it first
+local put = r.SetTempoTimeSigMarker
+function r.SetTempoTimeSigMarker(p, i, t, m, b, bpm, n, d, line)
+  if i > 0 and t < 0 then
+    local _, _, m0, b0, own = r.GetTempoTimeSigMarker(p, i); local _, _, _, _, before, _, _, ramp = r.GetTempoTimeSigMarker(p, i - 1)
+    if m ~= m0 or math.abs(b - b0) > 1e-7 then put(p, i, -1, m0, b0 < 1e-6 and 0 or b0, ramp and own or before, 0, 0, false) end
+  end
+  return put(p, i, t, m, b, bpm, n, d, line)
 end
 if V >= 7019 then return C end
 
@@ -77,23 +88,22 @@ function r.GetSetEnvelopeInfo_String(e, k, v, set)
   return true, is
 end
 if not r.GetSetTempoTimeSigMarkerFlag then
-  -- one change is "PT time tempo shape signature selected flags", what is 0 at the end is missing
-  local text, at                                 -- of the whole tempo line, for the moment in which all changes are asked one after the other
-  for _, name in ipairs {"SetTempoTimeSigMarker", "DeleteTempoTimeSigMarker", "AddTempoTimeSigMarker"} do local real = r[name]; if real then r[name] = function(...) text = nil; return real(...) end end end
+  -- one change is "PT time tempo shape signature selected flags" in the text of the tempo line, what is 0 at the end is missing
+  local lines, points, at                        -- the text and which of its lines are changes: kept for the moment in which all of them are asked one after the other
+  local function read()
+    local e = r.GetTrackEnvelopeByName(r.GetMasterTrack(0), "Tempo map"); local ok, s; if e then ok, s = r.GetEnvelopeStateChunk(e, "", false) end
+    lines, points, at = {}, {}, r.GetProjectStateChangeCount(0); if not ok then return end
+    for l in s:gmatch("[^\n]+") do lines[#lines + 1] = l; if l:match("^PT ") then points[#points + 1] = #lines end end
+    return e
+  end
+  for _, name in ipairs {"SetTempoTimeSigMarker", "DeleteTempoTimeSigMarker", "AddTempoTimeSigMarker"} do local real = r[name]; r[name] = function(...) lines = nil; return real(...) end end
   function r.GetSetTempoTimeSigMarkerFlag(_, i, flag, set)
-    local e = r.GetTrackEnvelopeByName(r.GetMasterTrack(0), "Tempo map"); if not e then return 0 end
-    if set or i == 0 or not text or r.GetProjectStateChangeCount(0) ~= at then local ok, s = r.GetEnvelopeStateChunk(e, "", false); text, at = {}, r.GetProjectStateChangeCount(0)
-      if ok then for l in s:gmatch("[^\n]+") do text[#text + 1] = l end end end
-    local n = -1
-    for at_line, l in ipairs(text) do if l:match("^PT ") then n = n + 1
-      if n == i then
-        local w = {}; for x in l:gmatch("%S+") do w[#w + 1] = x end
-        if not set then return math.tointeger(tonumber(w[7])) or 0 end
-        for k = 5, 7 do w[k] = w[k] or "0" end w[7] = ("%d"):format(flag)
-        local o = table.move(text, 1, #text, 1, {}); o[at_line] = table.concat(w, " "); text = nil
-        r.SetEnvelopeStateChunk(e, table.concat(o, "\n") .. "\n", false); return flag
-      end end end
-    return 0
+    local e; if set or i == 0 or not lines or r.GetProjectStateChangeCount(0) ~= at then e = read() end
+    local k = points[i + 1]; if not k then return 0 end
+    local w = {}; for x in lines[k]:gmatch("%S+") do w[#w + 1] = x end
+    if not set then return math.tointeger(tonumber(w[7])) or 0 end
+    for j = 5, 7 do w[j] = w[j] or "0" end w[7] = ("%d"):format(flag); lines[k] = table.concat(w, " ")
+    r.SetEnvelopeStateChunk(e, table.concat(lines, "\n") .. "\n", false); lines = nil; return flag
   end
 end
 if V >= 7010 then return C end

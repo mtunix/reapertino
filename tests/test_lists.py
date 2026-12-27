@@ -300,7 +300,7 @@ def test_places(T):
         # markers and arrangement markers
         L('SONG(1,1) r.Undo_OnStateChangeEx2(0,"start",-1,-1)');a=L('return SNAP()')
         q=L("""local m=E.markers() local o={#m} STEP("m",function() return E.move_markers(m,4) end) for i,x in ipairs(E.markers()) do if math.abs(x.q-m[i].q-4)>1e-7 or x.area and math.abs(x.e-m[i].e-4)>1e-7 or x.id~=m[i].id then o[#o+1]=i end end STEP("m",function() return E.move_markers(E.markers(),-4) end) o[#o+1]=tostring(E.move_markers(E.markers(),0)) return table.concat(o," ")""");T.check('all markers a bar later',q=='6 false',q);b=L('return SNAP()');T.check('... and back',a==b,[x for x in zip(a.split('\n'),b.split('\n')) if x[0]!=x[1]][:3]);q=L('r.Undo_DoUndo2(0) r.Undo_DoUndo2(0) return SNAP()');T.check('... and undone',q==a)
-        q=L("""local m=E.markers() local by=function(n) for _,x in ipairs(E.markers()) do if x.name==n then return x end end end local o={} E.move_markers({by"m1"},60) o[1]=("%.3f %.3f"):format(by"m1".q-m[2].q,by"m1".e-m[2].e) E.move_markers({by"m1"},-60) o[2]=("%.3f %.3f"):format(by"m1".q-m[2].q,by"m1".e-m[2].e) E.size_markers({by"m1",by"m0"},2) o[3]=("%.3f"):format(by"m1".e-m[2].e) E.name_marker(by"m0","Verse") E.color_markers({by"Verse"},0x1000000|255) o[4]=tostring(by"Verse".own) o[5]=tostring(E.new_marker(by"Verse".q)) o[6]=#E.markers() local id=E.new_marker(8) o[7]=#E.markers() id=E.new_marker(12,20) for _,x in ipairs(E.markers()) do if x.id==id then o[8]=x.q.." "..x.e end end o[9]="-" E.delete_markers{by"m1",by"m2",by"m3"} o[10]=#E.markers() r.Main_OnCommand(40589,0) r.Main_OnCommand(40569,0) local x,y=E.move_markers({by"Verse"},1) o[11]=tostring(x)..y:sub(1,18) r.Main_OnCommand(40570,0) o[12]=E.move_markers({by"Verse"},1) and "moved" return table.concat(o,"|")""");T.check('far moves, length, name, colour, new, delete, locked',q=='60.000 60.000|0.000 0.000|2.000|true|false|6|7|12.0 20.0|-|5|falseMarkers are locked|moved',q)
+        q=L("""local m=E.markers() local by=function(n) for _,x in ipairs(E.markers()) do if x.name==n then return x end end end local o={} E.move_markers({by"m1"},60) o[1]=("%.3f %.3f"):format(by"m1".q-m[2].q,by"m1".e-m[2].e) E.move_markers({by"m1"},-60) o[2]=("%.3f %.3f"):format(by"m1".q-m[2].q,by"m1".e-m[2].e) E.size_markers({by"m1",by"m0"},2) o[3]=("%.3f"):format(by"m1".e-m[2].e) E.name_marker(by"m0","Verse") E.color_markers({by"Verse"},0x1000000|255) o[4]=tostring(by"Verse".own) o[5]=tostring(E.new_marker(by"Verse".q)) o[6]=#E.markers() local id=E.new_marker(8) o[7]=#E.markers() id=E.new_marker(12,20) for _,x in ipairs(E.markers()) do if x.id==id then o[8]=x.q.." "..x.e end end o[9]="-" E.delete_markers{by"m1",by"m2",by"m3"} o[10]=#E.markers() r.Main_OnCommand(40589,0) r.Main_OnCommand(40569,0) local x,y=E.move_markers({by"Verse"},1) o[11]=tostring(x)..y:sub(1,18) r.Main_OnCommand(40570,0) o[12]=E.move_markers({by"Verse"},1) and "moved" return table.concat(o,"|")""");T.check('far moves, length, name, colour, new, delete, locked',q.replace('-0.000','0.000')=='60.000 60.000|0.000 0.000|2.000|true|false|6|7|12.0 20.0|-|5|falseMarkers are locked|moved',q)
 TEMPO=r"""-- do the times of the markers fit their tempos and places?
 function WHOLE() local t,q,b,l0=0,0,nil,nil for i=0,r.CountTempoTimeSigMarkers(0)-1 do local _,tt,_,_,bpm,_,_,l=r.GetTempoTimeSigMarker(0,i) local qq=r.TimeMap2_timeToQN(0,tt) if b then t=t+(qq-q)*60/(l0 and (b+bpm)/2 or b) end if math.abs(t-tt)>2e-3 then return false end q,b,l0=qq,bpm,l end return true end
 function LIST() local o={} for _,x in ipairs(E.tempos()) do local m,a,_,b=E.bar_of(x.q) o[#o+1]=("t %d %.4f %.4f %s"):format(m,(x.q-a)/b+1e-9,x.bpm,x.line and "ramp" or "-") end for _,x in ipairs(E.signatures()) do o[#o+1]=("s %d %d/%d"):format(x.m,x.n,x.d) end return table.concat(o,"\n") end
@@ -321,13 +321,19 @@ def test_tempo(T):
                     at(*s[:2])
                     if len(s)>2: k.press('cmd+a',seen=False);typed(s[2])
             time.sleep(.2);k.press('enter',seen=False);wait(lambda:'Edit Tempo' not in str(r.windows()));time.sleep(.3)
+        # an older REAPER marks more bars as "partial before it" (flag 4) while something moves over them, and forgets it again: that is not compared. And before 7.23 its dialog counts the way with
+        # the tempo and the signature of the change that moves, so it lands beside the bar that was typed: there only the place is asked, for the bar that a present REAPER brings it to
+        def same(what,base,a,b,q):
+            if VERSION<7061: a,b=(re.sub(r'flag ([4567])\.',lambda m:f'flag {int(m[1])-4}.',x) for x in(a,b))
+            if VERSION<7023 and 'later' in what: T.check(f'{what} {base}: at its bar',('tempo 13.142857 28.000000 140.000000 7' if 'signature' in what else 'tempo 11.000000 22.000000 140.000000 -1') in b,(q,b));return
+            T.check(f'{what} {base}: as with the dialog',a==b,(q,[x for x in zip(a.split('\n'),b.split('\n')) if x[0]!=x[1]][:4]))
         for base in((0,0),(1,1)):
             for name,steps,code in(('tempo of the first one',(0,'100'),'E.set_tempo(T_{1},-20)'),('tempo of the second',(1,'90.5'),'E.set_tempo(T_{2},-49.5)'),('a tempo later',(1,(235,22,'6.3.00')),'E.move_tempos(T_{2},6)'),('a tempo earlier',(1,(235,22,'4.2.50')),'E.move_tempos(T_{2},-2.5)'),
                 ('time signature 5/8',(2,(197,88,'5'),(248,88,'8')),'E.set_signature(S_{2},5,8)'),('3/4 at the start',(0,(197,88,'3')),'E.set_signature(S_{1},3)'),('a signature without tempo changes',(5,(197,88,'5')),'E.set_signature(S_{4},5)'),('the signature goes, its tempo stays',(2,(16,88)),'E.delete_signatures(S_{2})'),('the tempo goes, its signature stays',(2,(16,56)),'E.delete_tempos(T_{3})')):
-                L(f'SONG{base}');dialog(*steps);a=L('return SNAP()');L(f'SONG{base}');q=L(f'local x,y={code} return tostring(x)..tostring(y)');b=L('return SNAP()');T.check(f'{name} {base}: as with the dialog',a==b,(q,[x for x in zip(a.split('\n'),b.split('\n')) if x[0]!=x[1]][:4]))
+                L(f'SONG{base}');dialog(*steps);a=L('return SNAP()');L(f'SONG{base}');q=L(f'local x,y={code} return tostring(x)..tostring(y)');b=L('return SNAP()');same(name,base,a,b,q)
         for base in((0,0),(1,1)):                     # a signature without a tempo of its own: REAPER moves it as a whole
             for name,pos,d in(('later','8.1.00',1),('earlier','5.1.00',-2)):
-                S=f'SONG{base} r.GetSetTempoTimeSigMarkerFlag(0,2,3,true) ';L(S);dialog(2,(235,22,pos));a=L('return SNAP()');q=L(S+f'local x,y=E.move_signatures(S_{{2}},{d}) return tostring(x)');b=L('return SNAP()');T.check(f'signature {name} {base}: as with the dialog',a==b,(q,[x for x in zip(a.split('\n'),b.split('\n')) if x[0]!=x[1]][:4]))
+                S=f'SONG{base} r.GetSetTempoTimeSigMarkerFlag(0,2,3,true) ';L(S);dialog(2,(235,22,pos));a=L('return SNAP()');q=L(S+f'local x,y=E.move_signatures(S_{{2}},{d}) return tostring(x)');b=L('return SNAP()');same(f'signature {name}',base,a,b,q)
         # in a ramp: the tempo that is heard stays the same, whatever is done with the signature
         L('EMPTY(1,1) local S=r.SetTempoTimeSigMarker S(0,-1,0,-1,-1,120,4,4,false) S(0,-1,-1,4,0,60,0,0,true) S(0,-1,-1,12,0,180,0,0,false)');h=L('return HEARD(0,60)')
         q=L('local a=tostring((E.new_signature(33))) return a..LIST():gsub("\\n","|")');near=lambda a,b:all(abs(float(x)-float(y))<.0011 for x,y in zip(a.split(),b.split()))
@@ -494,7 +500,7 @@ def panel_lab(variant='dark13',**k):
 EV,LI=280,229
 X=dict(bar=1645,beat=1656,div=1667,tick=1692,status=1712,ch=1765,num=1792,val=1822,len=1890)
 def test_panel(T):
-    r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))')
+    r=panel_lab();k=Docked(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))')
     def page(p): L(f'r.SetExtState("ReaPertinoLive","ListsPage","{p}",false)');wait(lambda:L('return r.GetExtState("ReaPertinoLive","ListsPage")')=='');k.seen(4)
     def say(t):
         for c in t: k.press({' ':'space','.':'period','/':'slash','#':'shift+3'}.get(c,c),.02,seen=False)
@@ -567,7 +573,7 @@ def test_panel(T):
     finally: r.stop()
 def test_hands(T):
     """the panel while other things happen: another take, the piano roll, a script, Undo in the middle of a drag, another project tab, typing that ends with a click elsewhere, odd texts"""
-    r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))');redo=lambda:L('return tostring(r.Undo_CanRedo2(0))');row=lambda i,base=EV:base+20*i
+    r=panel_lab();k=Docked(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))');redo=lambda:L('return tostring(r.Undo_CanRedo2(0))');row=lambda i,base=EV:base+20*i
     def is_(what,f,want,timeout=4): v=[None];T.until(what,lambda:(v.__setitem__(0,f()),v[0]==want)[1],lambda:v[0],timeout)
     def page(p): L(f'r.SetExtState("ReaPertinoLive","ListsPage","{p}",false)');wait(lambda:L('return r.GetExtState("ReaPertinoLive","ListsPage")')=='');k.seen(4)
     def say(t):
@@ -622,7 +628,7 @@ def test_hands(T):
     finally: r.stop()
 def test_follow(T):
     """the list and the rest of REAPER: arrange window, piano roll, takes, other projects, closing in the middle of a drag, playback"""
-    r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))');row=lambda i:EV+20*i
+    r=panel_lab();k=Docked(r.d,r);L=lambda c:r.lua(c);notes=lambda:L('return NOTES()');undo=lambda:L('return tostring(r.Undo_CanUndo2(0))');row=lambda i:EV+20*i
     def is_(what,f,want,timeout=4): v=[None];T.until(what,lambda:(v.__setitem__(0,f()),v[0]==want)[1],lambda:v[0],timeout)
     N0='0+240 c1 p60 v80, 480+240 c1 p61 v81, 960+240 c1 p62 v82, 1440+240 c1 p63 v83';hold=lambda x,y:(k.move(x,y),time.sleep(.2),k.button(1,1),time.sleep(.2),[(k.move(x,y-i),time.sleep(.05)) for i in range(0,21,2)],k.seen())
     try:
@@ -661,7 +667,7 @@ def test_follow(T):
 def test_big(T):
     """ten thousand notes in one region, 1200 regions, 200 markers: how long the work takes, what an idle panel costs"""
     import glob
-    r=panel_lab();k=Keys(r.d,r);L=lambda c:r.lua(c);row=lambda i:EV+20*i
+    r=panel_lab();k=Docked(r.d,r);L=lambda c:r.lua(c);row=lambda i:EV+20*i
     def pid():
         for p in glob.glob('/proc/[0-9]*'):
             try:
