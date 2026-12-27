@@ -2,6 +2,7 @@
 """Flex Pitch in the project (scripts/reapertino_pitch_region.lua): the notes of a self-made voice are changed, then the region is cut, moved, stretched. At the place of each note the
 effect must still get the right shift.
   python3 tests/test_pitch_region.py write     what is written, undone, removed; locked, frozen, MIDI, several rounds of a loop, transposed, faster
+  python3 tests/test_pitch_region.py sound     rendered and heard again: every note at its new pitch and time, untouched ones as they were
   python3 tests/test_pitch_region.py later     cut, trimmed and split afterwards, saved and opened again; Flex Time before and after it; notes as MIDI"""
 import math,struct,sys,wave
 from common import *
@@ -72,7 +73,25 @@ def later(T,r):
     new(r);p=r.dir+'/saved.rpp';ok('saved and opened again',g(do+f'r.Main_SaveProjectEx(0,[[{p}]],0) r.Main_openProject("noprompt:"..[[{p}]]) return heard()'),RIGHT)
     new(r);v=g(do+'local ok=step("midi",function() return R.midi(d,d.notes,d.track) end) local tk=r.GetActiveTake(r.GetTrackMediaItem(r.GetTrack(0,1),0)) local o={} local _,n=r.MIDI_CountEvts(tk) for i=0,n-1 do local _,_,_,a,b,_,p,v=r.MIDI_GetNote(tk,i) o[#o+1]=string.format("%d %.2f",p,r.MIDI_GetProjTimeFromPPQPos(tk,a)) end return table.concat(o," ")').split()
     T.check('notes as MIDI, where they are heard',v[::2]==['57','60','61','64','62','58'] and all(abs(float(a)-1-q[0])<.06 for a,q in zip(v[1::2],NOTES)),v)
+COUNT=[0]
+def render(r,code,sec=4.2):
+    """the project as REAPER plays it: the file, and its notes as our ear hears them. A new name each time, REAPER keeps the peaks of a file that is overwritten"""
+    COUNT[0]+=1;f=f'heard{os.getpid()}-{COUNT[0]}-{int(time.time()*10)%10**6}'
+    v=r.lua(LUA+code+f''' r.GetSet_LoopTimeRange2(0,true,false,1,1+{sec},false) for k,v in pairs{{RENDER_SRATE=44100,RENDER_CHANNELS=1,RENDER_BOUNDSFLAG=2,RENDER_SETTINGS=0,RENDER_ADDTOPROJ=0,RENDER_TAILFLAG=0}} do r.GetSetProjectInfo(0,k,v,true) end
+      r.GetSetProjectInfo_String(0,"RENDER_FILE",r.GetResourcePath(),true) r.GetSetProjectInfo_String(0,"RENDER_PATTERN","{f}",true) r.GetSetProjectInfo_String(0,"RENDER_FORMAT","ZXZhdxAAAA==",true) r.Main_OnCommand(42230,0)
+      local j=ear.job(r.PCM_Source_CreateFromFile(r.GetResourcePath().."/{f}.wav")) while not j.done and not j.fault do j:step(1) end local o={{}} for _,n in ipairs(j.notes) do o[#o+1]=string.format("%.3f:%.3f:%.3f",n.s0,n.s1,n.p) end return table.concat(o," ")''',90)
+    w=wave.open(f'{r.dir}/{f}.wav');d=struct.unpack('<%dh'%(w.getnframes()*w.getnchannels()),w.readframes(w.getnframes()))[::w.getnchannels()];w.close();return [tuple(map(float,q.split(':'))) for q in v.split()],d
+def sound(T,r):
+    def there(n,want,by=.06,late=.03): return len(n)==len(want) and all(abs(a[2]-p)<=by and abs(a[0]-q[0])<=late and abs(a[1]-q[1])<=late for a,p,q in zip(n,want,NOTES))
+    new(r);a,dry=render(r,'');T.check('as sung',there(a,[q[2] for q in NOTES]),a)
+    new(r);b,wet=render(r,'local d=load(1) d.set.correct=100 write(d)');T.check('all corrected',there(b,[57,60,61,64,62,58]),b)
+    new(r);b,wet=render(r,'local d=load(1) d.notes[4].to=68 write(d)');T.check('one note four higher, the others stay',there(b,[57.3,59.8,61.2,68,62,57.7]),b)
+    cut=lambda x,a,b:x[int(a*44100):int(b*44100)];same=lambda a,b:max(abs(p-q) for p,q in zip(cut(dry,a,b),cut(wet,a,b)))
+    T.check('sample for sample as before away from it',same(0,1.7)<=1 and same(3.2,4.1)<=1,(same(0,1.7),same(3.2,4.1)))
+    new(r);b,_=render(r,'local d=load(1) for _,n in ipairs(d.notes) do n.to=n.p-5 end write(d)');T.check('a fourth lower',there(b,[q[2]-5 for q in NOTES]),b)
+    new(r);b,wet=render(r,'local d=load(1) d.notes[4].gain=-12 write(d)');power=lambda x:sum(v*v for v in cut(x,2.2,2.5));db=10*math.log10(power(wet)/power(dry));T.check('12 dB quieter, same pitch',abs(db+12)<.3 and there(b,[q[2] for q in NOTES]),(db,b))
+    new(r,'r.SetMediaItemTakeInfo_Value(k,"D_PLAYRATE",.8) r.SetMediaItemInfo_Value(it,"D_LENGTH",4.2/.8)');b,_=render(r,'local d=load(1) d.set.correct=100 write(d)',5.25);T.check('slower and corrected',len(b)==6 and all(abs(x[2]-p)<.1 and abs(x[0]*.8-q[0])<.04 for x,p,q in zip(b,[57,60,61,64,62,58],NOTES)),b)
 if __name__=='__main__':
     T=Report('pitch region '+PART)
-    with installed() as r: {'write':write,'later':later}[PART](T,r)
+    with installed() as r: {'write':write,'later':later,'sound':sound}[PART](T,r)
     sys.exit(T.end())
