@@ -216,8 +216,8 @@ end
 local function bars(t) return r.format_timestr_pos(t + 1e-7, "", 2) end
 local BLACKS = {[1] = true, [3] = true, [6] = true, [8] = true, [10] = true}
 -- a smooth line through points {x, y}, thick pixels wide
-local function stroke(l, c, alpha, thick)
-  U.set(c, alpha); for i = 2, #l do local a, b = l[i - 1], l[i]; if a[1] and b[1] then for k = 0, thick - 1 do gfx.line(a[1], a[2] + k - (thick - 1) / 2, b[1], b[2] + k - (thick - 1) / 2, 1) end end end
+local function stroke(l, c, alpha, thick, from, to)          -- between from and to it is faint: a name stands there
+  U.set(c, alpha); for i = 2, #l do local a, b = l[i - 1], l[i]; if a[1] and b[1] then if from then U.set(c, a[1] >= from and a[1] < to and alpha * .28 or alpha) end for k = 0, thick - 1 do gfx.line(a[1], a[2] + k - (thick - 1) / 2, b[1], b[2] + k - (thick - 1) / 2, 1) end end end
 end
 local function path(n, o, shifted)             -- the sung line of a note as points of the picture, thinned to one for each pixel
   local d, tr, cv = cur.doc, cur.track, cur.curve; local q = E.body(tr, n); local l, last_x = {}, -9
@@ -249,7 +249,7 @@ function D.paint()
     if level == 1 and on then U.text(tostring(bar), x + px(4), 0, px(60), G.ruler - px(4), 11, C.fx_number) elseif level == 2 and quarter >= px(46) then U.text((bars(q[1]):match("^(-?%d+%.%d+)")) or "", x + px(4), 0, px(60), G.ruler - px(4), 10, C.fx_good, nil, .75) end end end
   if cur.ready then
     if not cur.peak then local v = -90; for _, q in ipairs(cur.notes) do local b = E.body(cur.track, q); for i = b.i, b.j do v = max(v, cur.track.e[i] or -90) end end cur.peak = v end
-    local ink, bh = cur.ink, max(px(7), min(px(20), round(row) - 1)); G.bh = bh; G.boxes = {}
+    local ink, bh = cur.ink, max(px(7), min(px(20), round(row) - 1)); G.bh = bh; G.boxes = {}; local names = {}
     visible(function(q, i, x, z, o)
       local g = set.on and E.goal(set, q) or q.p; local moved = abs(g - q.p) > .005; local y = lanes + round(Y(g)) - bh // 2; local xa, xz = floor(max(-px(4), x)), ceil(min(w + px(4), z)); if xz - xa < 2 then xz = xa + 2 end
       if y + bh > lanes - bh and y < lanes + lh + bh then
@@ -259,9 +259,10 @@ function D.paint()
         for k = 0, #c do local t = max(1, bh * c[k]); if base + k < xz then U.rect(base + k, y + (bh - t) / 2, 1, t, ink, .62) end end
         if hand and xz - xa > px(6) then U.rect(xa + px(2), y + bh - max(1, px(1.5)), xz - xa - px(4), max(1, px(1.5)), C.fx_hand, .95) end
         G.boxes[#G.boxes + 1] = {q, i, xa, y, xz - xa, bh, o}
-        if q ~= nil and xz - xa >= px(30) and bh >= px(12) then local s = E.name(round(g)); U.text(s, xa + px(5), y, xz - xa - px(6), bh, 10, WHITE, nil, .92) end
+        if q ~= nil and xz - xa >= px(30) and bh >= px(12) then local s = E.name(round(g)); local tw = U.width(s, 10); if xz - xa >= tw + px(12) then names[#names + 1] = {s, xa + px(5), y, tw + px(2)}; names[q] = names[q] or {}; names[q][o] = names[#names] end end
       end end)
-    visible(function(q, i, x, z, o) stroke(path(q, o, true), WHITE, .85, max(1, round(px(1.4)))) end)
+    visible(function(q, i, x, z, o) local s = names[q] and names[q][o]; stroke(path(q, o, true), WHITE, .85, max(1, round(px(1.4))), s and s[2] - px(2), s and s[2] + s[4]) end)
+    for _, s in ipairs(names) do U.text(s[1], s[2], s[3], s[4], bh, 10, WHITE, nil, .95) end
     -- how far beside its note, in cents. The worst first, where there is no room one is left out
     if see.numbers then local l = {}; for _, b in ipairs(G.boxes) do local g = set.on and E.goal(set, b[1]) or b[1].p; l[#l + 1] = {b, round((g - E.nearest(set, g)) * 100)} end
       table.sort(l, function(a, b) if abs(a[2]) ~= abs(b[2]) then return abs(a[2]) > abs(b[2]) end return a[1][3] < b[1][3] end); local used, cell = {}, px(6)
@@ -405,7 +406,7 @@ function D.bar()
   x = T.group(x, y, h, {{id = "power", pic = "power", w = px(27), on = on and C.sq_blue, off = not cur, tip = on and "Flex Pitch off: hear the region as it was sung" or "Flex Pitch on", fn = A.power}}) + px(12)
   local q, qw = on and cur.doc.set.correct > 0 or soon and soon.id == "correct", px(66); if x + qw <= U.w - px(4) then x = T.group(x, y, h, {{id = "correct", text = "Correct", w = qw, on = q and C.sq_blue, off = not cur, tip = "Move all notes to the scale (Q)", fn = A.correct}}) + px(16) end
   if W >= 700 then local w = U.width("Snap:", 11); U.text("Snap:", x, y, w + px(2), h, 11, C.sq_dim); x = x + w + px(6) end
-  if W >= 520 then x = T.group(x, y, h, {{id = "snap", pic = "power", w = px(27), on = see.snap and C.sq_blue, tip = "A note you drag jumps from note to note. Hold Ctrl for the opposite", fn = function() T.switch("snap") end}}) + px(12) end
+  if W >= 520 then x = T.group(x, y, h, {{id = "snap", pic = W >= 700 and "power" or nil, text = W < 700 and "Snap" or nil, w = px(W >= 700 and 27 or 42), on = see.snap and C.sq_blue, tip = "A note you drag jumps from note to note. Hold Ctrl for the opposite", fn = function() T.switch("snap") end}}) + px(12) end
   if #all > 1 and W >= 940 then x = D.which(x, y, h) end
   local rx, sw = U.w - px(9), px(W >= 900 and 90 or 56)
   if cur and G.w and G.w > 0 and G.y and rx - sw - px(48) > x + px(8) then

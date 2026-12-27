@@ -54,6 +54,7 @@ class Keys:
         return bool(n)
     def press(s,ch,hold=.05,seen=True):
         if s.lab and '+' in ch and s.opens(ch): return
+        hold=max(hold,min(.25,.05*os.getloadavg()[0]/(os.cpu_count() or 1)))          # a panel reads the key first and Alt or Ctrl a round later: on a busy machine a short press is over by then
         s.down(ch);time.sleep(hold);s.up();time.sleep(hold)
         if seen: s.seen()
     def move(s,x,y):

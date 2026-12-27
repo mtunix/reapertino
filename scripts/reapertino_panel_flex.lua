@@ -653,7 +653,7 @@ function D.bar()
   x = D.modes(x, y, h, W) + px(8); x = D.group(x, y, h, {{id = "power", pic = "power", w = px(27), on = (on_all("on") or soon and soon.id == "power") and C.sq_blue, off = not doc, tip = on_all("on") and "Flex off: hear the region as it was" or "Flex on", fn = A.power}}) + px(12)
   local q, qw = on_all("quantize") or soon and soon.id == "quantize", px(W < 760 and 29 or 70); if x + qw <= U.w - px(4) then x = D.group(x, y, h, {{id = "quantize", pic = W < 760 and "fx_quantize" or nil, text = "Quantize", w = qw, on = q and C.sq_blue, off = not doc, tip = "Move all hits to the grid (Q)", fn = A.quantize}}) + px(16) end
   if W >= 480 then
-    label("Snap:", 700); x = D.group(x, y, h, {{id = "snap", pic = "power", w = px(27), on = see.snap and C.sq_blue, tip = "A line you drag jumps to the grid. Hold Ctrl for the opposite", fn = function() switch("snap") end}}) + px(2)
+    label("Snap:", 700); x = D.group(x, y, h, {{id = "snap", pic = W >= 700 and "power" or nil, text = W < 700 and "Snap" or nil, w = px(W >= 700 and 27 or 42), on = see.snap and C.sq_blue, tip = "A line you drag jumps to the grid. Hold Ctrl for the opposite", fn = function() switch("snap") end}}) + px(2)
     if W >= 620 then local w = px(W >= 860 and 128 or 96); D.pop("snap_grid", x, y, w, h, snap_grid == "" and "As Quantize" or grid_name(snap_grid), function(a, b) U.menu(grid_menu(snap_grid, function(g) snap_grid = g; setting("snap_grid", g); U.dirty = true end, {"As Quantize", function() snap_grid = ""; setting("snap_grid", ""); U.dirty = true end, on = snap_grid == ""}), a, b) end, "Grid for dragging"); x = x + w end
   end
   if #all > 1 and W >= 940 then x = D.which(x + px(12), y, h) end

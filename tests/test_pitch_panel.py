@@ -3,11 +3,13 @@
   python3 tests/test_pitch_panel.py hands      drag, fine, snap off, handles, several, rubber band, right-click menu, Escape
   python3 tests/test_pitch_panel.py keys       arrows, Q, Delete, Select All, undo, what goes on to REAPER
   python3 tests/test_pitch_panel.py settings   Correct, Steady, scale, the sliders of a note, typed values, Alt-click, Flex Pitch off
-  python3 tests/test_pitch_panel.py regions    several regions, none, MIDI, locked, chords, the switch to Time and back, removing"""
-import math,re,struct,sys,wave
+  python3 tests/test_pitch_panel.py regions    several regions, none, MIDI, locked, chords, the switch to Time and back, removing
+  python3 tests/test_pitch_panel.py look [classic|dark13] [scale]   the colours, a corrected region, windows from wide to tiny. REAPERTINO_PICTURES=folder keeps the pictures"""
+import math,os,re,struct,sys,time,wave
 from common import *
+from test_steps import picture,unlike
 from test_pitch_region import voice,NOTES,SCR_DIR as _
-PART=(sys.argv+['hands'])[1];X0,Y0,SIDE,KEYS,EDGE=235,687,250,34,14
+PART=(sys.argv+['hands'])[1];VAR=(sys.argv+['']*2)[2] or 'dark13';SCALE=float((sys.argv+['']*3)[3] or 1);OUT=os.environ.get('REAPERTINO_PICTURES');X0,Y0,SIDE,KEYS,EDGE=235,687,250,34,14
 INFO='''local r=reaper local it=r.GetSelectedMediaItem(0,0) or r.GetMediaItem(0,0) local tk=r.GetActiveTake(it) return (r.Undo_CanUndo2(0) or "-").."#"..r.TakeFX_GetCount(tk).."#"..select(2,r.GetSetMediaItemTakeInfo_String(tk,"P_EXT:reapertino_pitch","",false))'''
 class Panel:
     def __init__(s,T,r): s.T,s.r=T,r;r.close_about();s.k=Keys(r.d,r);s.len=4.2
@@ -72,7 +74,19 @@ def regions(T,r):
     k.click(514,Y0+18);time.sleep(1.5);k.click(560,Y0+18);time.sleep(1);T.check('Time and back changes nothing',p.undo()=='ReaPertino: Correct pitch',p.undo())
     p.region('r.SetMediaItemInfo_Value(it,"C_LOCK",1)');k.click(X0+663-235,Y0+18);k.seen();T.check('locked: nothing happens',p.info()==('base',0,''),p.info())
     p.region('r.SetMediaItemInfo_Value(it,"D_POSITION",300)');r.lua('reaper.SelectAllMediaItems(0,false)');time.sleep(.8);k.click(X0+663-235,Y0+18);T.check('no region: nothing to click',p.undo()=='base',p.undo())
+def look(T,r):
+    p=Panel(T,r);k=p.k;tag=f'{VAR}-{round(SCALE*100)}';S=lambda v:round(v*SCALE)
+    toggle=lambda:r.lua('reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_FLEX"),0)');shown=lambda:r.lua('return reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_FLEX"))')=='1'
+    def shot(name): k.move(5,5);time.sleep(.5);i=picture(r);OUT and i.save(f'{OUT}/{tag}-{name}.png');return i
+    p.region();p.open();time.sleep(1);a=shot('sung');k.click(1500,1000);k.press('q');T.until('corrected',lambda:p.set().get('correct')=='100',p.info);b=shot('corrected');T.check('one sees that it is corrected',unlike(a,b)>1000,unlike(a,b))
+    for w,h in((1500,420),(900,300),(620,260),(420,220),(300,160)):
+        toggle();T.until('closed',lambda:not shown());r.lua(f'reaper.SetExtState("ReaPertino","place_flex","0 {S(w)} {S(h)} 100 100",true)');toggle();T.until(f'a window of {w} x {h}',lambda:shown() and "'Flex'" in str(r.windows()),lambda:r.windows(),15);time.sleep(1.2)
+        i=shot(str(w)).crop((100,100,min(1920,100+S(w)),min(1080,100+S(h))));c=len(i.getcolors(1<<24));T.check(f'{w} x {h} shows something',c>60,c)
+    f=r.lua('return reaper.GetExtState("ReaPertinoLive","panel_flex_fault")');T.check('no error in the panel',not f,f[:400])
 if __name__=='__main__':
     T=Report('pitch panel '+PART)
+    if PART=='look':
+        with installed(variant=VAR,ini={'dockheight':round(398*SCALE)},scale=SCALE if SCALE!=1 else None) as r: look(T,r)
+        sys.exit(T.end())
     with installed(ini={'dockheight':398}) as r: {'hands':hands,'keys':keys,'settings':settings,'regions':regions}[PART](T,r)
     sys.exit(T.end())
