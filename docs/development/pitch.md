@@ -44,6 +44,28 @@ Time grid dt about 5 ms. Never octave errors that last; better no pitch than a w
 - Between two notes the correction changes once, over the glide the singer really made, not at the border of the notes.
 - When somebody edits the envelopes by hand the panel says so. It compares the middle of each note only, REAPER rounds the rest a little.
 
+## Why an effect of our own (REAPER 7.86, measured from renders)
+
+Mean over -5, -2, +0.3, +2 and +5 semitones. Synthetic voices are compared with the exact result, real ones (2 singers, 2 speakers) with the original.
+
+| | own effect | Soloist mono | Pro, formants most | Rubber Band, formants |
+|---|---|---|---|---|
+| synthetic: pitch, median / 95 % in cents | 0.9 / 4.0 | 2.3 / 6.4 | 2.5 / 8.8 | 1.8 / 20.8 |
+| synthetic: formants, dB off | 0.8 | 2.0 | 2.7 | 4.0 |
+| synthetic: spectral distance, dB | 1.7 | 2.1 | 2.8 | 3.4 |
+| real: pitch, median / 95 % in cents | 1.9 / 9.5 | 3.6 / 12.9 | 5.8 / 19.9 | 4.4 / 27.8 |
+| real: colour, dB changed | 0.6 | 1.0 | 1.8 | 3.3 |
+| real: clarity, dB changed | -1.3 | -0.6 | -1.1 | -1.4 |
+| notes after a changed one | identical | identical, up to 26 samples off | changed | changed |
+
+The formants of the synthetic voices are poles, which is what our effect expects, so they favour it a little. It is weaker in clarity when a real voice goes down far.
+
+- A take with a pitch envelope, even at 0, is silent up to the next block of 512 samples. A step is heard 3 to 12 ms late, depending on where in the block it falls. Soloist mono keeps formants, Soloist speech does not.
+- Take effects get the sound after stretch markers, fades and the volumes of region and take. `pdc_delay` is made up for completely, also when playback starts within the region. Envelopes arrive once per block, `slider_next_chg` makes them exact to the sample.
+- REAPER puts a linear point where a region is split. Points of the shape "square" become a ramp there, so we write pairs of linear ones.
+- Trimming by action moves the points along. Reversing does not mirror them.
+- In a JSFX a slider with a name (`slider1:val=0`) cannot be read as `slider1` any more.
+
 ## Testing
 
 - `tests/test_pitch.py` engine, `tests/test_pitch_region.py write|later` what stands in the project, `sound` renders and lets the ear hear the result, `tests/test_pitch_panel.py` the window.
