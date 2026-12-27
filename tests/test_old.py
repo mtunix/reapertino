@@ -13,7 +13,7 @@ NOTES=(('a note','MIDI_SetNote(TK,0,nil,nil,240,720,nil,64,nil)'),('a new note',
 def main():
     T=Report('old');ck=T.check
     with lab(sws=True,ini={'undomaxmem':100}) as r:
-        r.close_about();r.lua(KIT);r.lua(f'dofile("{ROOT}/scripts/reapertino_compat.lua") real=nil')
+        r.close_about();r.lua(KIT);r.lua(f'dofile("{ROOT}/scripts/reapertino_compat.lua")')
         L=lambda c,**k:r.lua(c,**k);eq=lambda what,got,want:ck(what,got==want,f'{got!r}, not {want!r}');v=L('return r.GetAppVersion()');print('  REAPER',v)
         ck('the version',int(L('return reapertino_compat.version'))==VERSION,v)
         # notes
@@ -31,6 +31,7 @@ def main():
           o[#o+1]=("%.0f"):format(r.GetMediaTrackInfo_Value(T(2),"I_FREEZECOUNT")) return table.concat(o)''',timeout=60),'0112100')
         # lines
         eq('a line: visible, active, armed',L('''SONG() r.SetOnlyTrackSelected(T(1)) r.Main_OnCommand(40406,0) local e=r.GetTrackEnvelopeByName(T(1),"Volume") local o={} for _,k in ipairs{"VISIBLE","ACTIVE","ARM"} do for _,v in ipairs{"0","1","0"} do r.GetSetEnvelopeInfo_String(e,k,v,true) o[#o+1]=select(2,r.GetSetEnvelopeInfo_String(e,k,"",false)) end r.GetSetEnvelopeInfo_String(e,k,"1",true) end return table.concat(o).." "..r.CountEnvelopePoints(e)'''),'010010010 1')
+        eq('... one step, and Undo',L('''local g=function(k) return select(2,r.GetSetEnvelopeInfo_String(r.GetTrackEnvelopeByName(T(1),"Volume"),k,"",false)) end local o={} for _,k in ipairs{"VISIBLE","ACTIVE","ARM"} do r.Undo_OnStateChangeEx2(0,"before",-1,-1) STEP(function() r.GetSetEnvelopeInfo_String(r.GetTrackEnvelopeByName(T(1),"Volume"),k,"0",true) end) o[#o+1]=g(k)..UNDO()..g(k) end return table.concat(o," ")'''),'0step1 0step1 0step1')
         eq('points of an automation item: those that are seen',L('''local e=r.GetTrackEnvelopeByName(T(1),"Volume") local a=r.InsertAutomationItem(e,-1,0,2) for i=0,3 do r.InsertEnvelopePointEx(e,a|0x10000000,.25+i*.5,.5,0,0,false,true) end r.Envelope_SortPointsEx(e,a) r.GetSetAutomationItemInfo(e,a,"D_LOOPSRC",1,true) r.GetSetAutomationItemInfo(e,a,"D_STARTOFFS",.6,true) r.GetSetAutomationItemInfo(e,a,"D_LENGTH",5,true)
           local bad=0 for x=.5,4.5,.25 do local ok,t=r.GetEnvelopePointEx(e,a,r.GetEnvelopePointByTimeEx(e,a,x)) local best for i=0,r.CountEnvelopePointsEx(e,a)-1 do local _,p=r.GetEnvelopePointEx(e,a,i) if p<=x+1e-9 then best=p end end if not ok or math.abs(t-best)>1e-6 then bad=bad+1 end end return bad.." "..tostring((r.GetEnvelopePointEx(e,a,r.GetEnvelopePointByTimeEx(e,a,0)))).." "..r.GetEnvelopePointByTimeEx(e,-1,-1)'''),'0 false -1')
         # markers

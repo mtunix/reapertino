@@ -75,6 +75,7 @@ class TestLab(Lab):
     about=False;counting=None;still=False;up=None;patience=60
     def lua(s,code,timeout=20):
         """at least a minute, and more for the first answer while REAPER starts: on a crowded machine the usual 20 seconds were too short. A REAPER that has ended is noticed at once"""
+        if VERSION<7078 and s.up is not s.p: super().lua(f'dofile("{ROOT}/scripts/reapertino_compat.lua")',90);s.up=s.p          # what a test does itself (write notes ...) needs the same bridge as the scripts, else Undo goes back too far
         v=super().lua(code,max(timeout,s.patience if s.up is s.p else 90));s.up=s.p;return v
     def rounds(s,n=2,timeout=3):
         """waits until REAPER has gone round n times: all running scripts have had their turn, events sent before are handled. False when it stands still (an open menu, a dialog)"""

@@ -45,6 +45,17 @@ function r.GetMediaTrackInfo_Value(t, k)
   return value(t, k)
 end
 if not r.GetRegionOrMarker then dofile(HERE .. "reapertino_compat_markers.lua") end
+if V >= 7050 then return C end
+
+-- before 7.50 it made no undo step when a line was shown, hidden, switched on or off with this function, before 7.19 the function did not know these settings at all. Written into the text of the line it does
+local WORD = {VISIBLE = "VIS", ACTIVE = "ACT", ARM = "ARM"}
+local info = r.GetSetEnvelopeInfo_String
+function r.GetSetEnvelopeInfo_String(e, k, v, set)
+  local word = WORD[k]; if not word or not set and V >= 7019 then return info(e, k, v, set) end
+  local ok, s = r.GetEnvelopeStateChunk(e, "", false); local is = ok and s:match("\n" .. word .. " (%d)"); if not is then return false, "" end
+  if set and is ~= v then return r.SetEnvelopeStateChunk(e, (s:gsub("(\n" .. word .. " )%d", "%1" .. v, 1)), false), v end
+  return true, is
+end
 if V >= 7046 then return C end
 
 -- before 7.46 the flag "count the points of the whole loop" of an automation item meant the opposite
@@ -78,15 +89,7 @@ function r.SetTempoTimeSigMarker(p, i, t, m, b, bpm, n, d, line)
 end
 if V >= 7019 then return C end
 
--- before 7.19 there was no other way to a line's settings than its text, and none to the flags of a tempo change
-local WORD = {VISIBLE = "VIS", ACTIVE = "ACT", ARM = "ARM"}
-local info = r.GetSetEnvelopeInfo_String
-function r.GetSetEnvelopeInfo_String(e, k, v, set)
-  local word = WORD[k]; if not word then return info(e, k, v, set) end
-  local ok, s = r.GetEnvelopeStateChunk(e, "", false); local is = ok and s:match("\n" .. word .. " (%d)"); if not is then return false, "" end
-  if set and is ~= v then return r.SetEnvelopeStateChunk(e, (s:gsub("(\n" .. word .. " )%d", "%1" .. v, 1)), false), v end
-  return true, is
-end
+-- before 7.19 a script could not ask for the flags of a tempo change
 if not r.GetSetTempoTimeSigMarkerFlag then
   -- one change is "PT time tempo shape signature selected flags" in the text of the tempo line, what is 0 at the end is missing
   local lines, points, at                        -- the text and which of its lines are changes: kept for the moment in which all of them are asked one after the other
