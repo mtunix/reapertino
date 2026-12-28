@@ -316,6 +316,7 @@ def lab_(menu=False):
         open(f, "w").write(
             t.rstrip()[: -len("return F")]
             + """
+local r=reaper
 local fit_=F.fit function F.fit(d,p) local a,s=fit_(d,p),r.GetExtState("ReaPertinoTest","fit") if s=="" then return a end local o={} for k,v in pairs(a) do o[k]=v end for k,v in s:gmatch("(%w+)=(%S+)") do if v=="no" then o[k]=nil else o[k]=tonumber(v) or v end end return o end
 -- and how it sorts three regions that nobody flexed yet. ReaPertinoTest/parts = split: 1 and 2 are one player, 3 another one; maybe: it is in doubt; slow: split, but it takes five seconds to know
 local parts_,since=F.parts,setmetatable({},{__mode="k"}) function F.parts(s,h,sec) local how=r.GetExtState("ReaPertinoTest","parts") if how=="" or #s~=3 or not h[1] then return parts_(s,h,sec) end
