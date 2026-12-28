@@ -82,7 +82,7 @@ After updating REAPER, start and close it once, then install ReaPertino again. T
 - **Tuner:** puts ReaTune on the input of the selected audio track and record enables it. Click again and the track is as before.
 - **Snap:** the blue button switches it, the field beside it sets the value. A value of REAPER that is not in the menu shows as "Own Value".
 - The numbers of the display use the font Noto Mono (`fonts-noto-mono`), on macOS Menlo and on Windows Lucida Console.
-- All other texts use the font Inter, which REAPER brings along from 7.70 on. Older versions on Linux take a font of the system and write the names of the tracks a little smaller. To have Inter there too, copy the two `Inter` files from the folder `fonts` of this project to `~/.local/share/fonts` and start REAPER again.
+- All other texts use the font Inter, which REAPER brings along from 7.70 on. Older versions on Linux take a font of the system and write the names of the tracks a little smaller. To have Inter there too, copy the two `Inter` files from the folder `fonts` of this project to `~/.local/share/fonts` and start REAPER again. On Windows the panels use Segoe UI when there is no Inter, or when an old Inter (version 3) is installed in Windows: it goes before the one of REAPER, and some of its letters are broken there. Remove "Inter Medium" in the Windows settings under Fonts, or install version 4, and the panels use Inter again.
 
 ## Inspector
 
