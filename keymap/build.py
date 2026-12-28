@@ -29,8 +29,9 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 import keys_md  # noqa: E402
-from chords import PUNCT, linux  # noqa: E402, F401  the tests use them from here
-from chords import WHEEL, by_name, code, norm, split  # noqa: E402
+
+# PUNCT and linux are not needed here: the tests reach them through this file
+from chords import PUNCT, WHEEL, by_name, code, linux, norm, split  # noqa: E402, F401
 
 ACTIONS = ROOT + "/keymap/reaper-7.86-actions.tsv"
 # look -> (name of its file, version of Logic that it follows)
