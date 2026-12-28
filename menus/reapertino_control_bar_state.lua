@@ -44,7 +44,6 @@ local ACTION_TRIM_BEHIND_ITEMS = 41117
 local ACTION_PROJECT_BAY = 41157
 local ACTION_TAPE_MODE = 41186
 local ACTION_TOOLBAR = 41297
-local ACTION_PREROLL = 41819
 local ACTION_GRID_OF_FRAMES = 41885
 local ACTION_MARQUEE_TOOL = 42616 -- mouse modifiers A, see MOUSE in reapertino_core_setup.lua
 local ACTION_RAZOR_TOOL = 42618 -- mouse modifiers B
@@ -272,7 +271,6 @@ local STATE = {
   end,
 
   -- transport and modes
-  lgPreroll = action(ACTION_PREROLL),
   lgCountIn = action(ACTION_COUNT_IN),
   lgMetronome = action(ACTION_METRONOME),
   lgReplace = action(ACTION_TAPE_MODE),
