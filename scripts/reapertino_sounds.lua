@@ -13,7 +13,8 @@ local floor = math.floor
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local P = dofile(HERE .. "reapertino_plugins.lua")
 local N = dofile(HERE .. "reapertino_track_names.lua")
-local S = {plugins = P, names = N}
+local W = dofile(HERE .. "reapertino_files.lua")
+local S = {plugins = P, names = N, files = W}
 local EXT = "ReaPertino"
 -- "win", "mac" or "linux". Folders have / between their parts everywhere, also on Windows: REAPER understands both there
 S.os = (os.getenv("REAPERTINO_OS") or r.GetOS()):lower(); S.os = S.os:find("^win") and "win" or (S.os:find("osx") or S.os:find("mac")) and "mac" or "linux"
@@ -103,13 +104,11 @@ local function read(path, most, from)
 end
 local function write(name, s)                   -- into the data folder, whole or not at all
   r.RecursiveCreateDirectory(DATA:sub(1, -2), 0)
-  local f = io.open(DATA .. name .. ".tmp", "wb"); if not f then return false end
-  local ok = f:write(s) and f:close()
-  return ok and os.rename(DATA .. name .. ".tmp", DATA .. name) or false
+  return (W.write(DATA .. name, s))
 end
 -- a list that is there but cannot be read must not be written anew: everything in it would be gone
-local function safe(name) local f, _, code = io.open(DATA .. name, "rb"); if f then f:close() end return f ~= nil or code == 2 end          -- 2: there is no such file yet
-local function lines(name) local o = {} for l in (read(DATA .. name) or ""):gmatch("[^\n]+") do o[#o + 1] = l end return o end
+local function safe(name) W.mend(DATA .. name); local f, _, code = io.open(DATA .. name, "rb"); if f then f:close() end return f ~= nil or code == 2 end          -- 2: there is no such file yet
+local function lines(name) W.mend(DATA .. name); local o = {} for l in (read(DATA .. name) or ""):gmatch("[^\n]+") do o[#o + 1] = l end return o end
 local function is_dir(p) return r.EnumerateFiles(p, 0) ~= nil or r.EnumerateSubdirectories(p, 0) ~= nil end
 
 -- base64

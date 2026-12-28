@@ -177,10 +177,11 @@ return function(E)
   function X.clear_steps(P, r1, r2, i1, i2) local new = false; for k = r1, r2 do for i = i1, i2 do if P.rows[k].steps[i] then P.rows[k].steps[i] = nil; new = true end end end return new end
   -- the user's own patterns ----------------------------------------------------------------------------------------------------------------------
   -- Data/ReaPertino/patterns.tsv, one in a line: "pattern" or "template", name, text. Written into a new file first, so a crash never leaves half of it
+  local W = dofile(HERE .. "reapertino_files.lua")
   local FILE = r.GetResourcePath() .. "/Data/ReaPertino/patterns.tsv"
   X.FILE = FILE
   local function lines()                        -- every line, also those this program cannot read: a newer one may have written them
-    local o, f = {}, io.open(FILE, "rb"); if not f then return o end
+    W.mend(FILE); local o, f = {}, io.open(FILE, "rb"); if not f then return o end
     for l in f:lines() do local kind, name, text = l:match("^(%a+)\t([^\t]+)\t([^\r]+)"); o[#o + 1] = {line = l}; if (kind == "pattern" or kind == "template") and E.decode(text) then o[#o].kind, o[#o].name, o[#o].text = kind, name, text end end
     f:close() return o
   end
@@ -189,10 +190,9 @@ return function(E)
     table.sort(o, function(a, b) if a.kind ~= b.kind then return a.kind < b.kind end local x, y = a.name:lower(), b.name:lower(); if x ~= y then return x < y end return a.name < b.name end) return o
   end
   local function write(l)
-    r.RecursiveCreateDirectory(r.GetResourcePath() .. "/Data/ReaPertino", 0); local f, why = io.open(FILE .. ".tmp", "wb"); if not f then return false, why end
-    local ok = true; for _, q in ipairs(l) do ok = ok and f:write(q.line or q.kind .. "\t" .. q.name .. "\t" .. q.text, "\n") end ok = f:close() and ok
-    if not ok then os.remove(FILE .. ".tmp") return false, "the disk may be full" end
-    return os.rename(FILE .. ".tmp", FILE)
+    r.RecursiveCreateDirectory(r.GetResourcePath() .. "/Data/ReaPertino", 0)
+    local o = {}; for _, q in ipairs(l) do o[#o + 1] = (q.line or q.kind .. "\t" .. q.name .. "\t" .. q.text) .. "\n" end
+    return W.write(FILE, table.concat(o))
   end
   function X.clean(name) name = name:gsub("[%c]", " "):gsub("^%s+", ""):gsub("%s+$", ""); return name ~= "" and name or nil end
   function X.save(kind, name, P)                -- replaces one of the same name
