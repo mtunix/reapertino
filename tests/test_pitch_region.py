@@ -51,6 +51,14 @@ def write(T,r):
     ok('one note by hand, its neighbours stay',g('local d=load(1) d.notes[2].to=62 write(d) return heard()'),'57.3 62 61.2 64.35 62 57.7')
     v=g('local d=load(1) d.changed=not R.same(d,E.curve(d.track,d.notes,d.set)) local a=d.changed local e=r.TakeFX_GetEnvelope(K(1),0,0,false) r.DeleteEnvelopePointRange(e,.9,1.2) r.InsertEnvelopePoint(e,1.05,-3,0,0,false,false) return tostring(a).." "..tostring(R.same(d,E.curve(d.track,d.notes,d.set)))');T.check('it sees that somebody drew in the envelope',v=='false false',v)
     v=g('local d=load(1) local ok=step("off",function() return R.clear(d) end) return tostring(ok).." "..'+FX);T.check('removed',v=='true 0 false',v);ok('as sung again',g('return heard()'),SUNG)
+    # the glide between a changed note and an untouched one is written to its end, on both sides, and before the untouched one behind it the way back: a line to 0 that ends together with the shift
+    new(r);BACK='local function back() local e=r.TakeFX_GetEnvelope(K(1),0,4,false) local o={} for i=0,(e and r.CountEnvelopePoints(e) or 0)-1 do local _,t,v=r.GetEnvelopePoint(e,i) o[#o+1]=string.format("%.4f:%.3f",t,v) end return table.concat(o," ") end '
+    v=g(BACK+'''local d=load(1) d.notes[2].to=62 write(d) local c=E.curve(d.track,d.notes,d.set) local e=r.TakeFX_GetEnvelope(K(1),0,0,false) local w,last=0,0 for i=1,d.track.n do local s=d.track.t0+(i-1)*d.track.dt if s<4.1 then local _,x=r.Envelope_Evaluate(e,s,0,0) w=math.max(w,abs(x-(c.shift[i] or 0)))
+      if (c.shift[i] or 0)~=0 then last=s+d.track.dt end end end return string.format("%.3f %.4f ",w,last)..back()''').split()
+    T.check('the glides into and out of a changed note are whole',float(v[0])<.05,v);p=[tuple(map(float,q.split(':'))) for q in v[2:]]
+    T.check('the way back is one line to the end of the shift',len(p)==3 and p[0][1]==0 and p[1][1]>1 and p[2][1]==0 and abs(p[2][0]-float(v[1]))<.002 and .85<p[1][0]<1.25,v)
+    v=g(BACK+'dofile(S.."reapertino_pitch_tune.lua").mirror(I(1)) return back()');T.check('turned around it would lead the wrong way: gone',all(float(q.split(':')[1])==0 for q in v.split()),v)
+    new(r,'r.SetMediaItemInfo_Value(it,"B_LOOPSRC",1) r.SetMediaItemInfo_Value(it,"D_LENGTH",10)');v=g(BACK+'local d=load(1) d.notes[2].to=62 write(d) return back()').split();T.check('a loop: a way back in every round',len(v)==9 and all(abs(float(v[i+3].split(':')[0])-float(v[i].split(':')[0])-4.2)<.002 for i in range(6)),v)
     # a hole in the voice (a consonant) right beside the middle of each note is no change by somebody else
     new(r);v=g('local o="" for side=0,1 do local d=load(1) d.set.correct=100 local p={table.unpack(d.track.p)} for _,n in ipairs(d.notes) do local i=floor(((n.a+n.b)/2-d.track.t0)/d.track.dt)+1 for k=1,6 do p[side==0 and i+k or i+1-k]=false end end d.track=setmetatable({p=p},{__index=d.track}) write(d) o=o..tostring(R.same(d,E.curve(d.track,d.notes,d.set),d.track)).." " end return o');T.check('holes in the voice: still ours',v=='true true ',v)
     v=g('local e=r.TakeFX_GetEnvelope(K(1),0,1,false) return r.CountEnvelopePoints(e)');T.check('few points',int(v)<90,v)
@@ -92,6 +100,20 @@ def sound(T,r):
     new(r);b,wet=render(r,'local d=load(1) d.notes[4].to=68 write(d)');T.check('one note four higher, the others stay',there(b,[57.3,59.8,61.2,68,62,57.7]),b)
     cut=lambda x,a,b:x[int(a*44100):int(b*44100)];same=lambda a,b:max(abs(p-q) for p,q in zip(cut(dry,a,b),cut(wet,a,b)))
     T.check('sample for sample as before away from it',same(0,1.7)<=1 and same(3.2,4.1)<=1,(same(0,1.7),same(3.2,4.1)))
+    # an untouched note joined to a changed one: at its right pitch at once, the changed one and the glide between them as they were drawn
+    def period(x,at,T):
+        a=round(at*44100);l=range(int(T*.8),int(T*1.25)+2);w=int(1.3*T);c=[]
+        for k in l:
+            p=a-(w+k)//2;u,v=x[p:p+w],x[p+k:p+k+w];c.append(sum(i*j for i,j in zip(u,v))/math.sqrt(sum(i*i for i in u)*sum(j*j for j in v)+1))
+        i=max(range(1,len(c)-1),key=c.__getitem__);return l[i]+.5*(c[i-1]-c[i+1])/(c[i-1]-2*c[i]+c[i+1])
+    for by,play in((3.65,1),(-2.35,1),(-.35,1),(.3,1),(-2.35,.8)):
+        slow='r.SetMediaItemTakeInfo_Value(k,"D_PLAYRATE",.8) r.SetMediaItemInfo_Value(it,"D_LENGTH",4.2/.8)' if play<1 else '';new(r,slow);ref=render(r,'',4.2/play)[1] if slow else dry
+        shift=[float(v) for v in r.lua(LUA+f'local d=load(1) d.notes[4].to=d.notes[4].p+{by} write(d) local c=E.curve(d.track,d.notes,d.set) local o={{}} for i=0,60 do o[#o+1]=string.format("%.4f",c.shift[floor((2.45+i*.005-c.t0)/c.dt+.5)+1] or 0) end return table.concat(o," ")',60).split()]
+        b,wet=render(r,'',4.2/play);off=[]
+        for i in range(0,61,2):
+            at=(2.45+i*.005)/play;t=44100/(440*2**(((64.35 if i<30 else 62.)-69)/12));P=period(ref,at,t);off.append(abs(1200*math.log2(P/period(wet,at,P*2**(-shift[i]/12)))-100*shift[i]))
+        T.check(f'note four by {by:g}{", slower" if slow else ""}: the next one is right at once',max(off[18:])<25 and max(off[21:])<3,[round(v) for v in off]);T.check('and the glide as drawn',max(off)<45,round(max(off)))
+        T.check('soon sample for sample',max(abs(p-q) for p,q in zip(ref[int(2.68/play*44100):int(3.3/play*44100)],wet[int(2.68/play*44100):]))<=1)
     new(r);b,_=render(r,'local d=load(1) for _,n in ipairs(d.notes) do n.to=n.p-5 end write(d)');T.check('a fourth lower',there(b,[q[2]-5 for q in NOTES]),b)
     new(r);b,wet=render(r,'local d=load(1) d.notes[4].gain=-12 write(d)');power=lambda x:sum(v*v for v in cut(x,2.2,2.5));db=10*math.log10(power(wet)/power(dry));T.check('12 dB quieter, same pitch',abs(db+12)<.3 and there(b,[q[2] for q in NOTES]),(db,b))
     new(r,'r.SetMediaItemTakeInfo_Value(k,"D_PLAYRATE",.8) r.SetMediaItemInfo_Value(it,"D_LENGTH",4.2/.8)');b,_=render(r,'local d=load(1) d.set.correct=100 write(d)',5.25);T.check('slower and corrected',len(b)==6 and all(abs(x[2]-p)<.1 and abs(x[0]*.8-q[0])<.04 for x,p,q in zip(b,[57,60,61,64,62,58],NOTES)),b)

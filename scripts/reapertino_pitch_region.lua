@@ -5,12 +5,13 @@
 -- markers of Flex Time they are written anew (R.follow), from what the take remembers: P_EXT:reapertino_pitch = the text of the engine and how the region was tuned.
 local r = reaper
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
+local huge = math.huge
 return function(E, F)                          -- the engine of the pitch, the one of the timing: for the markers
 local R = {FORMANTS = true}
 local KEY, VOICE, IDENT = "P_EXT:reapertino_pitch", "JS:ReaPertino/reapertino_voice.jsfx", "reapertino_voice"
 -- the controls of the effect in their order: name, value at rest, how far a line may be beside the curve, steps of the values (short numbers make a small project).
 -- The pitch sung only tells the effect where to look for the next period, it finds that itself: a seventh of a semitone beside it changes nothing
-local LANES = {{"shift", 0, .012, 1000}, {"pitch", 0, .15, 100}, {"form", 0, .02, 1000}, {"gain", 0, .05, 100}}
+local LANES = {{"shift", 0, .012, 1000}, {"pitch", 0, .15, 100}, {"form", 0, .02, 1000}, {"gain", 0, .05, 100}, {"back", 0, 0, 1000}}
 local SAME, ROOM = 1e-6, 2                     -- ROOM: seconds beside the region that are written too, for pulling its edges
 local function item(it, k) return r.GetMediaItemInfo_Value(it, k) end
 local function take(tk, k) return r.GetMediaItemTakeInfo_Value(tk, k) end
@@ -32,7 +33,9 @@ function R.pick(p)                             -- the selected audio regions, or
   if #l == 0 then return l, "Select a recording of one voice or one instrument to see its notes." end return l
 end
 local function find(tk) for i = 0, r.TakeFX_GetCount(tk) - 1 do local ok, s = r.TakeFX_GetNamedConfigParm(tk, i, "fx_ident"); if ok and s:find(IDENT, 1, true) then return i end end end
-local function lane(tk, fx, k, make) return r.TakeFX_GetEnvelope(tk, fx, k - 1, make or false) end
+-- an effect that was loaded before an update has no "way back" yet, there REAPER's own bypass stands at that place
+local function has(tk, fx, k) return k < 5 or (select(2, r.TakeFX_GetParamName(tk, fx, k - 1)) or ""):find("^Way back") ~= nil end
+local function lane(tk, fx, k, make) return has(tk, fx, k) and r.TakeFX_GetEnvelope(tk, fx, k - 1, make or false) or nil end
 function R.who(d)                              -- which sound this is. The address alone does not tell: REAPER gives that of a deleted region to the next one
   local s = d.src; while s do local up = r.GetMediaSourceParent(s); if not up then break end s = up end
   return table.concat({tostring(d.tk), tostring(d.src), select(2, r.GetSetMediaItemTakeInfo_String(d.tk, "GUID", "", false)), s and r.GetMediaSourceFileName(s, "") or "", d.size}, " ")
@@ -115,8 +118,8 @@ end
 local function points(d, curve, track, k)
   local name, rest, tol, fine = LANES[k][1], LANES[k][2], LANES[k][3], LANES[k][4]; local v, first, final = {}, nil, nil
   if k > 2 then local any = false; for _, n in ipairs(d.notes) do any = any or n[name] end if not any then return {} end end
-  for i = 1, track.n do local x = rest; local c = curve.owner[i]
-    if c and curve.busy[c] then if name == "pitch" then x = track.p[i] or 0 else x = curve[name][i] or rest end end
+  for i = 1, track.n do local x = rest; local c = curve.owner[i]          -- a glide reaches into the next note, also into one that stays as it was
+    if c and (curve.busy[c] or (curve.shift[i] or 0) ~= 0) then if name == "pitch" then x = track.p[i] or 0 else x = curve[name][i] or rest end end
     v[i] = x; if x ~= rest then first = first or i; final = i end end
   if not first then return {} end first, final = max(1, first - 1), min(track.n, final + 1); if name == "pitch" then for i = first + 1, final do if v[i] == 0 and v[i - 1] ~= 0 then v[i] = 0 end end end
   local o, a, b = {}, d.from - ROOM, d.to + ROOM
@@ -126,6 +129,14 @@ local function points(d, curve, track, k)
     -- a long note may begin and end far beside the region: where the line crosses the limit it gets a point
     if s0 and s0 < a and s > a then add(a, v0 + (q[2] - v0) * (a - s0) / (s - s0)) end if s0 and s0 < b and s > b then add(b, v0 + (q[2] - v0) * (b - s0) / (s - s0)) end
     if s >= a and s <= b then add(s, q[2]) end s0, v0 = s, q[2] end end
+  return o
+end
+-- The lane "way back": straight lines to 0, 1 where the glide begins. So the effect knows from value and slope how much time is left, at any speed of the region
+local function way_back(d, curve)
+  local o = {}; for _, shift in ipairs(d.rounds) do for _, q in ipairs(curve.back) do
+    local function at(i) return F.place_of(d.now, d.start, curve.t0 + (i - 1) * curve.dt + shift) end
+    local p, a, b = at(q[1] - 1), at(q[1]), at(q[3]); local s = curve.t0 + (q[1] - 1) * curve.dt + shift; if s > d.from - ROOM and s < d.to + ROOM and a > p + 1e-7 and b > a + 1e-7 and p > (o[#o] and o[#o][1] or -huge) - 1e-7 then
+      if not o[#o] or p > o[#o][1] + 1e-7 then o[#o + 1] = {p, 0} end o[#o + 1] = {a, floor((q[3] - q[1]) / (q[3] - q[2]) * 1000 + .5) / 1000}; o[#o + 1] = {b, 0} end end end
   return o
 end
 local function busy(set, notes)                -- the notes with something to do
@@ -143,8 +154,8 @@ local function sound(d, curve, track)          -- the effect and its envelopes. 
   local any = false; for _, b in pairs(curve.busy) do any = any or b end local fx = find(d.tk)
   if not any then if fx then r.TakeFX_Delete(d.tk, fx) end return true end
   if not fx then fx = r.TakeFX_AddByName(d.tk, VOICE, -1000); if fx < 0 then return false, "The effect ReaPertino Voice is missing. Install ReaPertino again." end r.TakeFX_SetOpen(d.tk, fx, false) end
-  for k, q in ipairs(LANES) do local l = points(d, curve, track, k); local e = lane(d.tk, fx, k, #l > 0)
-    if e then put(e, l, q[2]); hide(e) end if #l == 0 then r.TakeFX_SetParam(d.tk, fx, k - 1, q[2]) end end
+  for k, q in ipairs(LANES) do local l = k == 5 and way_back(d, curve) or k < 5 and points(d, curve, track, k); local e = lane(d.tk, fx, k, #l > 0)
+    if e then put(e, l, q[2]); hide(e) end if #l == 0 and has(d.tk, fx, k) then r.TakeFX_SetParam(d.tk, fx, k - 1, q[2]) end end
   return true
 end
 function R.write(d, curve, track)              -- the caller makes the undo step: U.change(name, function() return (R.write(...)) end, 4)

@@ -22,6 +22,9 @@ function T.mirror(it)
   for p = 0, 3 do local e = r.TakeFX_GetEnvelope(tk, fx, p, false); if e then
     local l, n = {}, r.CountEnvelopePoints(e); for i = 0, n - 1 do local _, t, v = r.GetEnvelopePoint(e, i); l[n - i] = {len - t, v} end
     for i, q in ipairs(l) do r.SetEnvelopePoint(e, i - 1, q[1], q[2], 0, 0, false, true) end r.Envelope_SortPoints(e) end end
+  -- the way back leads into the note behind, that one is in front now. Without it the effect gets back a little later, until the panel writes the region anew
+  local ok, name = r.TakeFX_GetParamName(tk, fx, 4); local e = ok and name:find("^Way back") and r.TakeFX_GetEnvelope(tk, fx, 4, false)
+  if e then r.DeleteEnvelopePointRange(e, -1e9, 1e9); r.SetEnvelopePoint(e, 0, 0, 0, 0, 0, false, false) r.Envelope_SortPoints(e) end
   r.UpdateItemInProject(it)
 end
 return T

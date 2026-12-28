@@ -7,6 +7,7 @@ desc:ReaPertino Voice (pitch of a single voice)
 //   2. the tract (envelope of the spectrum) at each mark: a line through the harmonics, their places are known, as an all-pole filter (tract)
 //   3. what is left without the tract, one period long pieces, is laid down at the new distance, at fractions of a sample (grain)
 //   4. the filter runs over that in the time of the output (@sample). So formants keep their place and ring on naturally between far periods
+// "Way back" falls in a straight line before a note that stays as it was sung: so the periods can be back on their own places when it begins (way_back).
 // Where nothing is to do (no pitch, or no shift and no formants) the sound passes sample for sample. On the way there the last periods glide back onto their own places.
 // GPL-3.0, part of ReaPertino.
 
@@ -14,6 +15,7 @@ slider1:0<-24,24,0.001>Shift (semitones)
 slider2:0<0,127,0.001>Pitch sung (MIDI note, 0 = pass through)
 slider3:0<-12,12,0.001>Formants (semitones)
 slider4:0<-60,24,0.001>Gain (dB)
+slider5:0<0,1000,0.001>Way back (1 = the last glide begins, 0 = there)
 
 in_pin:left input
 in_pin:right input
@@ -45,7 +47,7 @@ FMIN = 50; PMIN = 69 + 12*log(FMIN/440)/log(2);
 CUT = .65;                                    // half a piece reaches so far, in periods; it is flat up to 1 - CUT
 GN = 1024;                                    // grid of the envelope
 n = 0; on = 0; w = 0; dw = 0; q0 = q1 = 0; mono = 1; differ = -1000000000; pitched = 0; calm = 4; steep = 2000/srate; leave = 0; ys = 0; sl = 0; T = srate/200;
-v1 = slider1; v2 = slider2; v3 = slider3; v4 = slider4;
+v1 = slider1; v2 = slider2; v3 = slider3; v4 = slider4; v5 = slider5; home = 0; off = 0; push = 0;
 
 // the sound at i (a whole number), one stretch readable up to RS from there
 function at(i) ( XX + 2*(i & RM) );
@@ -148,12 +150,22 @@ function between(i, j) local(c, k, m, s0, s1, s2)
   loop(5, m = mark(c + k) - mark(c); s0 += m; s1 += k*m; s2 += k*k*m; k += 1);
   grow = (s2 - 2*s0)/7; s1*.1 + grow*((i + j)/2 - c) );
 
+// How much longer or shorter the periods must be from u on, so that they stand on those of the sound when the shift gets there. s: the shift at u, j: the mark there, z: the distance.
+// Known are the time left and the shape of the glide, so also what the shift itself will still add. The nearer side is chosen, and kept
+function ease(x) ( x < 1 ? x*x*(3 - 2*x) : 1 );
+function way_back(j, u, s, z, len) local(x, e, i, l)
+( x = v5 + home*(u - now); l = -x/home - min(T, -.1/home); push = 0;
+  home < 0 && x > 0 ? (
+    s /= max(.02, ease(x)); e = i = 0; loop(8, i += 1; e += 1 - 2^(s*ease(x*(i - .5)/8)/12));
+    e = e*x/(-8*home*T) + (u - mark(j))/len; e -= floor(e - off + .5); abs(e) > .7 ? e -= floor(e + .5);
+    push = max(-.035, min(.035, -e/max(1, l/(T*z)))); off = e + push; push *= len ) : off = 0 );
+
 // the next period at u. When leaving, the places come back to those of the original
 function step() local(j, d, s, z, a, b, k, q, len)
 ( need(u); mix = v1 < 0 && !leave && T < LAT/3.9; mix ? need(u + .5*T); j = near(u); j >= jm ? j = jm - 1;
   // going down leaves periods out: those taken keep their distance, and what comes on top is measured by the smooth period, not by the one that happens to be there
-  !leave && jl > 2 && zl > 1 ? ( k = between(jl, j); u = max(ul + .5*zl*k, ul + mark(j) - mark(jl) - (j - jl)*k + zl*(k + grow*max(-1.5, min(1.5, (ul + u - mark(j) - mark(jl))*.5/k)))) );
-  leave == 1 ? ( d = abs(u - mark(j))/T; hop = min(ceil(min(12, d*25)), floor(.04*srate/T) + 1); leave = 2; fr = 1 );
+  !leave && jl > 2 && zl > 1 ? ( k = between(jl, j); u = max(ul + .5*zl*k, ul + push + mark(j) - mark(jl) - (j - jl)*k + zl*(k + grow*max(-1.5, min(1.5, (ul + u - mark(j) - mark(jl))*.5/k)))) );
+  leave == 1 ? ( d = abs(u - mark(j))/T; hop = home < 0 && d < .04 ? 0 : min(ceil(min(12, d*25)), floor(.04*srate/T) + 1); leave = 2; fr = 1 );
   leave == 2 && hop <= 0 ? ( leave = 3; fade_at = mark(j); fade_dw = -1/T );
   leave == 3 ? u = mark(j);
   leave && MQ[(j + 1) & (NM - 1)] < .6 ? hush();                  // the voice has ended meanwhile
@@ -164,8 +176,8 @@ function step() local(j, d, s, z, a, b, k, q, len)
   k = u >= mark(j) ? j : j - 1; q = 0; mix && !leave && z > 1 && k > 0 && k < jm - 1 ? ( q = max(0, min(1, (u - mark(k))/(mark(k + 1) - mark(k)))); d = max(0, min(1, MQ[(k + 1) & (NM - 1)]*10 - 8)); q = q*d + (q >= .5)*(1 - d) );
   d = u - mark(j); q > .02 && q < .98 ? ( grain(k, u, sqrt(z)*(1 - q), j); grain(k + 1, u, sqrt(z)*q, j) ) : grain(j, u, sqrt(z), j);
   jl = leave ? 0 : j; ul = u; zl = z;
-  QT[q1 & (QN - 1)] = j == cs ? 0 : u - .5*len*z; QS[q1 & (QN - 1)] = j; q1 += 1; cs = j;
-  leave == 2 ? (u += len - d/hop; hop -= 1) : u += leave == 3 ? len : max(.5*len, min(2*len, len + (len - a)*b))*z );
+  QT[q1 & (QN - 1)] = j == cs ? 0 : u - .5*len*z; QS[q1 & (QN - 1)] = j; q1 += 1; cs = j; push = 0; home < 0 && !leave ? way_back(j, u, s, z, len) : off = 0;
+  leave == 2 ? (u += len - d/hop; hop -= 1) : u += leave == 3 ? len : max(.5*len, min(2*len, len + (len - a)*b))*z + push );
 
 @slider
 
@@ -175,6 +187,7 @@ p1 = slider_next_chg(1, t1); d1 = p1 > 0 ? (t1 - v1)/p1 : 0;
 p2 = slider_next_chg(2, t2); d2 = p2 > 0 ? (t2 - v2)/p2 : 0;
 p3 = slider_next_chg(3, t3); d3 = p3 > 0 ? (t3 - v3)/p3 : 0;
 p4 = slider_next_chg(4, t4); d4 = p4 > 0 ? (t4 - v4)/p4 : 0;
+v5 = slider5; p5 = slider_next_chg(5, t5); d5 = p5 > 0 ? (t5 - v5)/p5 : 0;
 
 @sample
 bn > 0 ? (                                    // the envelopes, for each sample
@@ -182,13 +195,15 @@ bn > 0 ? (                                    // the envelopes, for each sample
   bn == p2 ? (v2 = t2; p2 = slider_next_chg(2, t2); d2 = p2 > bn ? (t2 - v2)/(p2 - bn) : 0);
   bn == p3 ? (v3 = t3; p3 = slider_next_chg(3, t3); d3 = p3 > bn ? (t3 - v3)/(p3 - bn) : 0);
   bn == p4 ? (v4 = t4; p4 = slider_next_chg(4, t4); d4 = p4 > bn ? (t4 - v4)/(p4 - bn) : 0);
+  bn == p5 ? (v5 = t5; p5 = slider_next_chg(5, t5); d5 = p5 > bn ? (t5 - v5)/(p5 - bn) : 0);
 );
 i = n & RM; a = XX + 2*i; a[0] = a[2*RS] = spl0; a[1] = a[2*RS + 1] = spl1; now = n - LAT;
 spl0 != spl1 ? (differ = n; mono && on ? (mono = 0; memcpy(YR, YL, 2*ORD)));
 a = at(now); x0 = a[0]; x1 = a[1];
 // on the way from a pitch to 0 or back the values in between mean nothing: as before until it is there. The last sample of a block has no slope any more, so wait a little
 calm = abs(d2) > steep ? 0 : calm + 1;
-calm < 4 ? 0 : (pitched = v2 >= PMIN; pitched ? T = srate/(440*2^((v2 - 69)/12))); wish = pitched && (abs(v1) > .002 || abs(v3) > .002);
+calm < 4 ? 0 : (pitched = v2 >= PMIN; pitched ? T = srate/(440*2^((v2 - 69)/12))); home = v5 < .0005 || d5 > 0 ? 0 : d5 < 0 ? d5 : home;          // its slope, the last sample of a block has none
+wish = pitched && (abs(v1) > .002 && (home >= 0 || v5 + home*(.7*T + min(T, -.1/home)) > 0) || abs(v3) > .002);
 wish && !on && now >= 0 ? (sl = 0; fr = 2^(v3/12); begin());
 on ? (
   sl = d1; XS[i] = XS[i + RS] = spl0 + sgn*spl1;
@@ -216,4 +231,4 @@ on ? (
 );
 abs(v4) > .0005 ? (a = exp(v4*.11512925464970229); x0 *= a; x1 *= a);
 spl0 = x0; spl1 = x1;
-n += 1; bn += 1; v1 += d1; v2 += d2; v3 += d3; v4 += d4;
+n += 1; bn += 1; v1 += d1; v2 += d2; v3 += d3; v4 += d4; v5 += d5;

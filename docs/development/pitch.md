@@ -49,10 +49,11 @@ The Time side uses this ear too, see F.mark in flex.md. Both sides share one cop
 
 ## The region
 
-- The effect is the first of the take. Its four sliders are, in this order: shift (semitones), pitch sung (MIDI note, 0 = pass through), formants (semitones), gain (dB). Take envelopes move them, projects depend on this order: never change it.
+- The effect is the first of the take. Its five sliders are, in this order: shift (semitones), pitch sung (MIDI note, 0 = pass through), formants (semitones), gain (dB), way back. Take envelopes move them, projects depend on this order: never change it.
 - An envelope point stands at (project time - start of the region) x play rate. Envelopes know nothing about stretch markers, so `R.before` and `R.follow` write them anew in the same undo step when Flex Time moves something.
 - `P_EXT:reapertino_pitch` remembers the notes and settings. Notes live in seconds of the source, so trimming, splitting and looping keep them.
-- Between two notes the correction changes once, over the glide the singer really made, not at the border of the notes.
+- Between two notes the correction changes once, over the glide the singer really made, not at the border of the notes. That holds also when one of the two is untouched: the glide reaches into it.
+- "Way back" is written only where a changed note glides into an untouched one: a straight line to 0, which stands at 1 where the glide begins and starts up to .3 s earlier, within the changed note. Value and slope tell the effect how much time is left and how long the glide is. It spreads the missing part of a period over that time, so the periods stand on their own places when the untouched note is reached. At 0 the slider does nothing. Without that line (projects from before) it only finds back afterwards, over 30 to 60 ms.
 - Drift and vibrato are told apart only between the glides. A scoop or a fall is drift, never vibrato, and a vibrato that reaches the edge of a note is continued there: else its last swing stays when it is taken out.
 - `E.points` lays as few points as possible. The lane "pitch sung" may be .15 semitones beside the curve, the effect finds the period itself. With .25 speech got worse. If the effect ever leans more on that slider, measure this again.
 - The key: how often folk songs use each step of a scale (Temperley). When both halves of a line have another key, or the notes are few, none is offered.
@@ -84,7 +85,7 @@ What made it clear going down: resonances 60 Hz wider (a line through few harmon
 
 One mode only, no choice between quality and performance: leaving things out saves at most 0.7 % of a core, and as much again going down without the mixed periods, spending twice the load gains nothing that can be told apart. A JSFX cannot tell a render from playing, so a better sound for the bounce alone is not possible either.
 
-Limits of the effect: one voice, 50 Hz and above. An untouched note that is joined to a changed one can change in its first 40 ms or so. 60 ms of latency, made up for by REAPER.
+Limits of the effect: one voice, 50 Hz and above. 60 ms of latency, made up for by REAPER. An untouched note that is joined to a changed one is the sound itself soon after the glide. Measured at 106 places of recordings that were not used while this was made: worst deviation in its first 100 ms 21 cents instead of 88 (median), 12 instead of 80 when the shift is below half a semitone, 1.6 instead of 69 behind the glide. The price is that the end of the changed note bends by 22 instead of 14 cents. Weak: shifts of 4 semitones and more within a short glide.
 
 - A take with a pitch envelope, even at 0, is silent up to the next block of 512 samples. A step is heard 3 to 12 ms late, depending on where in the block it falls. Soloist mono keeps formants, Soloist speech does not.
 - Take effects get the sound after stretch markers, fades and the volumes of region and take. `pdc_delay` is made up for completely, also when playback starts within the region. Envelopes arrive once per block, `slider_next_chg` makes them exact to the sample.

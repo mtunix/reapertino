@@ -12,6 +12,7 @@ local SOFT = .05                                 -- seconds a correction takes a
 local FAR = .3                                   -- what lies so much further from the centre than the middle of the note does is a scoop or a fall
 local SETTLE = .02                               -- so long after a glide a change of drift or vibrato takes to begin, and so long before one to end
 local SWING = .20                                -- the window that tells drift from vibrato, about one swing of a slow vibrato
+local BACK = .3                                  -- so long before the glide into a note that stays as it was sung the effect may begin to find its way back
 local TINY = 1e-4                                -- a hundredth of a cent: nothing
 E.RANGE = {tune = {-50, 50}, correct = {0, 100}, steady = {0, 100}, gain = {-24, 12}, form = {-12, 12}, vib = {0, 3}, tilt = {-3, 3}}
 
@@ -126,7 +127,7 @@ end
 
 -- the correction of all notes, frame by frame: {t0, dt, n, shift, gain, form = {[frame] = value}, first, last}. Frames without a value belong to no note. to be drawn and to be written
 function E.curve(tr, notes, set)
-  local out = {t0 = tr.t0, dt = tr.dt, n = tr.n, shift = {}, gain = {}, form = {}, owner = {}}; if not set.on then return out end
+  local out = {t0 = tr.t0, dt = tr.dt, n = tr.n, shift = {}, gain = {}, form = {}, owner = {}, back = {}}; if not set.on then return out end
   local S, G, O, W = out.shift, out.gain, out.form, out.owner; local soft, keep = SETTLE / tr.dt, 1 - set.steady / 100; local from, to = {}, {}
   local function calm(i, j) for k = i, j do local v = S[k]; if v and v ~= 0 and abs(v) < TINY then S[k] = 0 end end end          -- nothing is exactly nothing: there the effect lets the sound pass
   for x, n in ipairs(notes) do local o = notes[x + 1]; if o and o.a - n.b < LEGATO then from[x], to[x] = glide(tr, n, body(tr, n), o, body(tr, o)) end end
@@ -153,6 +154,14 @@ function E.curve(tr, notes, set)
     end
     for k = i, floor(a) do S[k] = ca end for k = ceil(z), j do S[k] = cb end          -- a glide that lies all on one side of the border
     calm(min(floor(a), j), max(ceil(z), i))
+  end
+  -- Where a changed note goes over into one that stays as it was: {first frame, the frame where the way to 0 begins, the one where it ends}. Before that way the shift stands still
+  for x, a in pairs(from) do local n, o = notes[x], notes[x + 1]; local z, first = ceil(to[x]), max(n.body.i, ceil(to[x - 1] or 1))
+    if keep == 1 and not (o.vib or o.t0 or o.t1 or o.form) and abs(E.goal(set, o) - o.p) < TINY then
+      if abs(S[max(n.body.i, floor(a))] or 0) < TINY then z = floor(a); while z > first and (S[z - 1] or 0) == 0 do z = z - 1 end a = z - soft end          -- only its vibrato or its end were changed
+      local k = max(n.body.i, ceil(a)); local v, low = S[k], max(first, ceil(a - BACK / tr.dt)); while k > low and S[k - 1] and abs(S[k - 1] - v) < .5 do k = k - 1 end
+      if z > k + 1 and z > first and (S[z - 1] or 0) ~= 0 then out.back[#out.back + 1] = {k, max(k, a), z} end
+    end
   end
   return out
 end
