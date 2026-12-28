@@ -1,49 +1,99 @@
-# Logic Pro 11/12 look. Sampled from the screenshots in Apple's user guide (approximate, JPEG/scaled).
+# Colours of ReaPertino Classic, after Logic Pro 11 and 12: #RRGGBB (red, green, blue).
+#
+# All pictures are drawn with them, and the layout (theme/rtconfig) uses them, too. After a change:
+#
+#     python3 theme/build.py classic
+#
+# and load the theme again. CUSTOMIZING.md in the main folder explains it step by step.
+# The values were read from screenshots in Apple's user guide, so they are close, not exact.
+
 [colors]
-arrange     = "#303030"   # arrange background
-arrange_alt = "#363636"   # lane of the selected track
-grid        = "#262626"
-ruler       = "#3A3A3A"
-header      = "#575757"   # track header
-header_sel  = "#737373"
-header_line = "#3C3C3C"
-panel       = "#454545"   # inspector, mixer background
-strip       = "#4B4B4B"   # channel strip
-strip_sel   = "#626262"
-bar         = "#A6A6A6"   # control bar
-bar_text    = "#262626"
-bar_button  = "#C4C4C4"
-lcd         = "#24262E"
-lcd_text    = "#C6D8E8"
-lcd_label   = "#7F8A94"
-text        = "#EBEBEB"
-text_dim    = "#A8A8A8"
-button      = "#6B6B6B"   # M S R I, off
-well        = "#1E1E1E"   # pill and slot background
-knob        = "#8E8E8E"
-mute        = "#1C8CD6"
-solo        = "#D6BE1E"
-rec         = "#E0302C"
-input       = "#E6821E"
-play        = "#3FBF4B"
-cycle       = "#D9A62B"
-metronome   = "#963CC8"
-slot_instr  = "#2F8F3E"
-slot_fx     = "#1F6FC4"
-slot_send   = "#1F6FC4"
-slot_read   = "#2F9E44"
-accent      = "#3D8BE8"
-menu        = "#2B2B2B"
-menu_text   = "#E0E0E0"
-# control bar and toolbars
-bar_group   = "#9C9C9D"
-bar_line    = "#6E6E6E"
-bar_icon    = "#4A4A4A"
-bar_play    = "#1E892F"
-bar_metro   = "#7E2FAE"
-lcd_dim     = "#8393A4"
-lcd_line    = "#31343D"
-tb          = "#474747"
-tb_button   = "#5A5A5A"
-tb_on       = "#276EB8"
-tb_icon     = "#EBEBEB"
+
+# Arrange view
+arrange      = "#303030"    # background
+arrange_alt  = "#363636"    # lane of the selected track
+ruler        = "#3A3A3A"    # ruler
+panel        = "#454545"    # window parts around the arrange view
+
+# Track list, also used by the envelopes
+header       = "#575757"    # a track
+header_sel   = "#737373"    # a selected track
+header_line  = "#3C3C3C"    # lines in the track list
+
+# Texts and plain buttons everywhere
+text         = "#EBEBEB"    # texts
+text_dim     = "#A8A8A8"    # less important texts
+button       = "#6B6B6B"    # a button that is off
+well         = "#1E1E1E"    # fields and slots
+knob         = "#8E8E8E"    # knobs
+strip        = "#4B4B4B"    # background of the mixer in small windows
+accent       = "#3D8BE8"    # blue for things that are selected or active
+
+# Buttons that are on
+mute         = "#1C8CD6"    # M
+solo         = "#D6BE1E"    # S
+rec          = "#E0302C"    # R, and everything about recording
+input        = "#E6821E"    # monitoring, phase
+play         = "#3FBF4B"    # a track that receives
+cycle        = "#D9A62B"    # cycle range
+metronome    = "#963CC8"    # MIDI hardware sends
+slot_instr   = "#2F8F3E"    # instrument slot of the inspector
+slot_fx      = "#1F6FC4"    # plug-in slots
+slot_send    = "#1F6FC4"    # sends
+slot_read    = "#2F9E44"    # automation: Read
+
+# Control bar
+bar          = "#A6A6A6"    # background
+bar_line     = "#6E6E6E"    # line below it
+bar_group    = "#9C9C9D"    # plate behind a group of buttons
+bar_icon     = "#4A4A4A"    # icons
+bar_play     = "#1E892F"    # play is on
+bar_metro    = "#7E2FAE"    # count-in and metronome
+lcd          = "#24262E"    # display
+lcd_text     = "#C6D8E8"    # numbers in the display
+lcd_dim      = "#8393A4"    # small words in the display
+lcd_line     = "#31343D"    # lines in the display
+lcd_label    = "#7F8A94"    # captions in other displays
+
+# The row below the control bar, and the toolbars
+tb           = "#474747"    # background
+tb_on        = "#276EB8"    # a button that is on
+
+# ---------- Details of the track list ----------
+
+[track]
+line         = "#424242"    # line below a track
+line2        = "#424242"    # lines between the bands of nested stacks
+frame        = "#666666"    # frame around the arrow of a stack
+frame_sel    = "#828282"    # the same, stack selected
+well         = "#393939"    # groove of the volume
+thumb        = "#8B8B8B"    # the round thumb in it
+knob         = "#868686"    # pan knob
+point        = "#181818"    # its pointer
+ring         = "#00000056"  # ring around the knob (the last two digits: opacity)
+sep          = "#00000026"  # line between two buttons (with opacity)
+red          = "#AB1D13"    # record button in automatic mode
+orange       = "#F39D1A"    # monitoring button
+
+# ---------- Details of the mixer ----------
+
+[mixer]
+strip        = "#575757"    # a strip
+sel          = "#737373"    # a selected strip
+sep          = "#464646"    # line between two strips
+text         = "#F0F0F0"    # texts
+dim          = "#AAAAAA"    # less important texts
+btn          = "#666666"    # a button that is off
+fx           = "#266EB7"    # plug-ins
+green        = "#53D86A"    # sends, and automation Read
+touch        = "#B78E2C"    # automation Touch
+latch        = "#BD6617"    # automation Latch
+write        = "#BE2824"    # automation Write
+well         = "#393939"    # number fields
+bar          = "#303030"    # the dark block behind the meter bars
+read         = "#67E87D"    # peak number
+knob         = "#868686"    # pan knob
+ring         = "#393939"    # ring around the knob
+pointer      = "#0A0A0A"    # its pointer
+name         = "#80868C"    # name bar of a track without a colour
+master       = "#A41A88"    # name bar of the master

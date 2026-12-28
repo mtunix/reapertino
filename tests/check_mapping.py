@@ -115,13 +115,10 @@ def main():
         )
         | {
             x.lower()
+            for f in ("5-tracks.txt", "8-transport.txt")
             for x in re.findall(
-                r"['\"]_RSREAPERTINO_(\w+)['\"]", open(ROOT + "/theme/parts/transport.py").read()
+                r"\b_RSREAPERTINO_(\w+)", open(ROOT + "/theme/rtconfig/" + f).read()
             )
-        }
-        | {
-            x.lower()
-            for x in re.findall(r"_RSREAPERTINO_(\w+)", open(ROOT + "/theme/parts/tcp.py").read())
         }
         | {x.lower() for x in re.findall(r'"_RSREAPERTINO_(\w+)",\s*"', core)}
         | {

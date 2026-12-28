@@ -584,7 +584,12 @@ def test_systems():
                     else ["ReaPertinoDark13.ReaperTheme"]
                     + ["ReaPertinoDark13/rtconfig.txt"] * (sys.platform == "win32")
                 )
-                and (b"'lgTallDigits' 1 " in y.read("ReaPertinoDark13/rtconfig.txt"))
+                and bool(
+                    re.search(
+                        rb"(?m)^define_parameter lgTallDigits '[^']*' 1 ",
+                        y.read("ReaPertinoDark13/rtconfig.txt"),
+                    )
+                )
                 == (sys.platform == "win32")
                 and n == I.fitted("a.ReaperThemeZip", b),
                 (f, l),

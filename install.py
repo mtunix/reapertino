@@ -940,7 +940,7 @@ def fitted(rel, b):
             if i.filename.endswith(".ReaperTheme"):
                 d = re.sub(rb"(?m)^trans_font=([0-9A-F]+)", font, d)
             if i.filename.endswith("rtconfig.txt") and sys.platform == "win32":
-                d = d.replace(b"'lgTallDigits' 0 ", b"'lgTallDigits' 1 ")
+                d = re.sub(rb"(?m)^(define_parameter lgTallDigits '[^']*') 0 ", rb"\1 1 ", d)
             w.writestr(i, d)
     return o.getvalue()
 

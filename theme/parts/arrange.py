@@ -2,7 +2,7 @@
 
 import colorsys
 from PIL import Image
-from kit import Pen, mix, lighten, darken, native, PINK
+from kit import Pen, mix, lighten, darken, PINK
 from parts.tcp import fx_blue
 
 CYCLE = (155, 128, 0)  # Logic 13's cycle strip
@@ -25,22 +25,6 @@ def build(c):
     W = (255, 255, 255)
     K = (0, 0, 0)
     dark = c.variant == "dark13"
-    c.head(f"""
-peaksedges 0
-tcp_showborders 0
-tcp_folderindent 0
-tcp_heights 1 24 44 66
-tcp_master_minheight 24
-envcp_min_height 24
-tcp_vol_zeroline 00000000
-tcp_pan_zeroline 00000000
-tcp_width_zeroline 00000000
-tcp_vupeakwidth 2
-no_meter_reclbl 1
-item_volknobfg FFFFFFFF FFFFFFFF FFFFFFFF
-misc_dpi_translate 50 100
-misc_dpi_translate 134 150
-misc_dpi_translate 174 200""")
     # fonts
     for i, f in enumerate((1, 1.5, 2)):
         for n, px in enumerate(FONTS):

@@ -52,10 +52,10 @@ macro envelopePanel
 	measureStacks
 	measureEnvelope
 
-	boxSelectable envcp.custom.background '[0 0 w h]' env_selected 'TRACK_SELECTED' 'TRACK'
+	boxSelectable envcp.custom.background '[0 0 w h]' env_selected 'TRACK_HIGHLIGHT' 'TRACK_BACKGROUND'
 	envelopeStacks
 	numberColumn envcp
-	box envcp.custom.line '+ [0 h w hairline] * [0 -1] hairline' 'TRACK_LINE'
+	box envcp.custom.line '+ [0 h w hairline] * [0 -1] hairline' 'TRACK_LINE_NORMAL'
 
 	set namePlace		?tooLow{0} [0] name100{0}<24 [0] + [nameLeft nameTop nameWidth] * scale [0 0 0 17]
 	picture envcp.custom.name reapertino_env_name namePlace

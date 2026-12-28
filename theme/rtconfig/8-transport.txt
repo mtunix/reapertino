@@ -102,12 +102,12 @@ endmacro
 ; ---- Control bar
 
 macro groupPlate name left count shown
-	picture trans.custom.##name cb_group '?shown{0} + [left] * scale * [BAR_BUTTON] [1 1 count 1] [0]'
+	picture trans.custom.##name cb_group '?shown{0} + [left] * scale * [BAR_BUTTON_SIZE] [1 1 count 1] [0]'
 endmacro
 
 ; A button, and the same in colour for "on". number: its place in the group, from 0. state: the parameter that a script sets.
 macro barButton name command text state left number shown
-	set buttonPlace		?shown{0} + [left] * scale + [BAR_BUTTON] * [number] BAR_BUTTON_WIDTH [0]
+	set buttonPlace		?shown{0} + [left] * scale + [BAR_BUTTON_SIZE] * [number] BAR_BUTTON_WIDTH [0]
 	switchButton name command 'text' state buttonPlace cb_##name
 endmacro
 
@@ -119,7 +119,7 @@ macro switchButton name command text state place image
 endmacro
 
 macro transportButton element longNumber shortNumber
-	show element '+ [transportLeft] * scale + [BAR_BUTTON] * ?showLong{0} [longNumber] [shortNumber] BAR_BUTTON_WIDTH'
+	show element '+ [transportLeft] * scale + [BAR_BUTTON_SIZE] * ?showLong{0} [longNumber] [shortNumber] BAR_BUTTON_WIDTH'
 endmacro
 
 ; REAPER's own buttons show the state, but some work differently from Logic's. So an area with our command lies on top of them.
@@ -130,7 +130,7 @@ endmacro
 
 macro transportButtons
 	set transportButtonCount	?showLong{0} 8 6
-	picture trans.custom.transportGroup cb_group '+ [transportLeft] * scale * [BAR_BUTTON] + [1 1 0 1] [0 0 transportButtonCount]'
+	picture trans.custom.transportGroup cb_group '+ [transportLeft] * scale * [BAR_BUTTON_SIZE] + [1 1 0 1] [0 0 transportButtonCount]'
 	transportButton trans.rew 0 0
 	transportButton trans.fwd 1 1
 	transportButton trans.stop 2 2
@@ -203,7 +203,7 @@ macro position
 	set statusLeft		+ displayLeft missingWidth
 	set statusWidth		- + + + * digitWidth lgShortPosition{0}==2 8 5 hairline extraBar extraBeat missingWidth
 	show trans.status '?showsBars{0} + [statusLeft 0 statusWidth] * scale [12 9 0 28] + [displayLeft 0 positionWidth] * scale [8 8 -16 26]'
-	set trans.status.color		[LCD_TEXT LCD]
+	set trans.status.color		[LCD_TEXT_BRIGHT LCD_BACKGROUND]
 	set trans.status.margin		lgShortPosition{0}<3 [0] - [0 0 positionWidth] * scale [0 0 266]
 	set trans.status.margin		?showsBars{0} * scale ?lgTallDigits{0} [0 0 -298 -2] [0 -3 -340 -3] .
 endmacro
@@ -222,13 +222,13 @@ macro positionWords
 	set barWordLeft		+ displayLeft * extraBar 0.5
 	set beatWordLeft	+ + displayLeft extraBar * extraBeat 0.5
 	set divWordLeft		+ + displayLeft extraBar extraBeat
-	displayText wordBar 'BAR' '?showsBars{0} + [barWordLeft] * scale [16 34.5 40 11] [0]' 1 'LCD_TEXT_DIM' 0.5
+	displayText wordBar 'BAR_BACKGROUND' '?showsBars{0} + [barWordLeft] * scale [16 34.5 40 11] [0]' 1 'LCD_TEXT_DIM' 0.5
 	displayText wordBeat 'BEAT' '?showsBars{0} + [beatWordLeft] * scale [64 34.5 40 11] [0]' 1 'LCD_TEXT_DIM' 0.5
 	displayText wordDiv 'DIV' 'lgShortPosition{0}==2 + [divWordLeft] * scale [104 34.5 40 11] [0]' 1 'LCD_TEXT_DIM' 0.5
 endmacro
 
 macro keyText text number
-	displayText key##number 'text' 'lgKey{0}==number + [tempoLeft] * scale [60 26 49 15] [0]' 4 'LCD_TEXT' 0.5
+	displayText key##number 'text' 'lgKey{0}==number + [tempoLeft] * scale [60 26 49 15] [0]' 4 'LCD_TEXT_BRIGHT' 0.5
 endmacro
 
 macro display
@@ -243,16 +243,16 @@ macro display
 	box trans.custom.displayLine3 '+ [tempoLeft] * scale [112 11 1 28]' 'LCD_LINE'
 
 	show trans.bpm.edit '+ [tempoLeft] * scale [3 6.5 51 15]'
-	textStyle trans.bpm.edit 4 'LCD_TEXT' '[0 0 0 0 0.5]'
+	textStyle trans.bpm.edit 4 'LCD_TEXT_BRIGHT' '[0 0 0 0 0.5]'
 	displayText wordTempo 'TEMPO' '+ [tempoLeft] * scale [3 34.5 51 11]' 1 'LCD_TEXT_DIM' 0.5
-	displayText baseBeats 'BEATS' 'lgTimebase{0}==0 + [tempoLeft] * scale [4 23 49 12] [0]' 1 'LCD_TEXT' 0.5
-	displayText baseTime 'TIME' 'lgTimebase{0}==1 + [tempoLeft] * scale [4 23 49 12] [0]' 1 'LCD_TEXT' 0.5
+	displayText baseBeats 'BEATS' 'lgTimebase{0}==0 + [tempoLeft] * scale [4 23 49 12] [0]' 1 'LCD_TEXT_BRIGHT' 0.5
+	displayText baseTime 'TIME' 'lgTimebase{0}==1 + [tempoLeft] * scale [4 23 49 12] [0]' 1 'LCD_TEXT_BRIGHT' 0.5
 	custom trans.custom.tempoMenu '' _RSREAPERTINO_MENU_TEMPO 'Tempo: tap, time base of the project' 'cb_lcdfield'
 	show trans.custom.tempoMenu '+ [tempoLeft] * scale [4 21 49 24]'
 
 	perScale signatureTop 9 15 20											; at 100 % REAPER draws it one pixel lower than the tempo
 	show trans.curtimesig '+ [tempoLeft signatureTop] * scale [59 0 51 15]'
-	textStyle trans.curtimesig 4 'LCD_TEXT' '[0 0 0 0 0.5]'
+	textStyle trans.curtimesig 4 'LCD_TEXT_BRIGHT' '[0 0 0 0 0.5]'
 	keyText 'Cmaj' 0
 	keyText 'Dbmaj' 1
 	keyText 'Dmaj' 2
@@ -311,19 +311,19 @@ endmacro
 
 ; The words that open a menu, and the picture that lights up below the mouse.
 macro rowMenu word command image x width
-	rowText word##word 'word' always rowLeft x width 10 'MENU_ROW_TEXT'
+	rowText word##word 'word' always rowLeft x width 10 'MENU_ROW_TEXT_BRIGHT'
 	custom trans.custom.menu##word '' command 'word menu' 'image'
 	show trans.custom.menu##word '+ [rowLeft] * scale [x ROW_TOP width ROW_BUTTON]'
 endmacro
 
 macro snapText text number
 	set isChosen		lgGrid{0}==number 1 0
-	rowText snap##number 'text' isChosen snapLeft 61 114 10 'MENU_ROW_TEXT'
+	rowText snap##number 'text' isChosen snapLeft 61 114 10 'MENU_ROW_TEXT_BRIGHT'
 endmacro
 
 macro dragText text number
 	set isChosen		lgDrag{0}==number showDrag 0
-	rowText drag##number 'text' isChosen snapLeft 215 92 10 'MENU_ROW_TEXT'
+	rowText drag##number 'text' isChosen snapLeft 215 92 10 'MENU_ROW_TEXT_BRIGHT'
 endmacro
 
 macro zoomButtons name x image outCommand inCommand text
@@ -424,9 +424,9 @@ macro transportPanel
 	measureRow
 
 	set barHeight		* scale BAR_HEIGHT
-	box trans.custom.bar '[0 0 w barHeight]' 'BAR'
+	box trans.custom.bar '[0 0 w barHeight]' 'BAR_BACKGROUND'
 	box trans.custom.barLine '+ [0 barHeight w hairline] * [0 -1] hairline' 'BAR_LINE'
-	box trans.custom.row '+ [0 barHeight w] * scale [0 0 0 ROW_HEIGHT]' 'MENU_ROW'
+	box trans.custom.row '+ [0 barHeight w] * scale [0 0 0 ROW_HEIGHT]' 'MENU_ROW_BACKGROUND'
 	box trans.custom.rowLine '+ + [0 barHeight w hairline] * [0 -1] hairline * scale [0 ROW_HEIGHT]' 'MENU_ROW_LINE'
 	controlBar
 	display

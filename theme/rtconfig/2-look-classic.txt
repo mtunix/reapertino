@@ -2,68 +2,86 @@
 
 ; ---- Colours: red green blue opacity. The same colours are in the pictures, see theme/palettes/classic.toml
 
-def NO_COLOUR				128 134 140 255			; tile and stripe of a track without a colour
-def COLOUR_MASTER_TILE		255 80 220 255			; icon of the master track
+; tile and stripe of a track without a colour
+def NO_COLOUR				128 134 140 255
+; icon of the master track
+def COLOUR_MASTER_TILE		255 80 220 255
 
-def TRACK					@header 255
-def TRACK_SELECTED			@header_sel 255
-def TRACK_LINE				@track.line 255			; line below a track
+def TRACK_BACKGROUND		@header 255
+def TRACK_HIGHLIGHT		@header_sel 255
+; line below a track
+def TRACK_LINE_NORMAL		@track.line 255
 def TRACK_LINE_SELECTED		@track.line 255
 def TRACK_NUMBER			255 255 255 240
-def STACK_LINE				255 255 255 80			; the line beside the tracks of a stack
+; the line beside the tracks of a stack
+def STACK_LINE				255 255 255 80
 def TRACK_TEXT				@text 255
 def TRACK_MASTER_STRIPE		176 0 138 255
 
-def ENVELOPE_VOLUME			247 227 48 255			; name and value of a volume envelope
+; name and value of a volume envelope
+def ENVELOPE_VOLUME			247 227 48 255
 def ENVELOPE_PAN			40 232 76 255
 
-def STRIP					@mixer.strip 255
-def STRIP_SELECTED			@mixer.sel 255
+def STRIP_BACKGROUND		@mixer.strip 255
+def STRIP_HIGHLIGHT		@mixer.sel 255
 def STRIP_LINE				@mixer.sep 255
-def STRIP_TEXT				@mixer.text 255
+def STRIP_TEXT_BRIGHT		@mixer.text 255
 def STRIP_TEXT_DIM			@mixer.dim 255
-def STRIP_PEAK				@mixer.read 255			; peak number
+; peak number
+def STRIP_PEAK_NORMAL		@mixer.read 255
 def STRIP_PEAK_CLIPPED		255 112 100 255
-def STRIP_NO_COLOUR			@mixer.name				; name bar of a track without a colour. Without opacity: the last pixels fade out
+; name bar of a track without a colour. Without opacity: the last pixels fade out
+def STRIP_NO_COLOUR			@mixer.name
 def STRIP_MASTER			@mixer.master
-def STRIP_TICK				240 240 240 120			; lines beside the fader
-def STRIP_STACK_LINE		@mixer.text 110			; above the names of a stack
+; lines beside the fader
+def STRIP_TICK_NORMAL		240 240 240 120
+; above the names of a stack
+def STRIP_STACK_LINE		@mixer.text 110
 def STRIP_TICK_0DB			246 246 246 255
 
-def BAR						@bar 255				; control bar
+; control bar
+def BAR_BACKGROUND			@bar 255
 def BAR_LINE				@bar_line 255
-def LCD						@lcd 255
-def LCD_TEXT				@lcd_text 255
+def LCD_BACKGROUND			@lcd 255
+def LCD_TEXT_BRIGHT			@lcd_text 255
 def LCD_TEXT_DIM			@lcd_dim 255
 def LCD_LINE				@lcd_line 255
-def MENU_ROW				@tb 255					; the row below the control bar
+; the row below the control bar
+def MENU_ROW_BACKGROUND		@tb 255
 def MENU_ROW_LINE			58 58 58 255
-def MENU_ROW_TEXT			224 224 224 255
+def MENU_ROW_TEXT_BRIGHT	224 224 224 255
 def MENU_ROW_TEXT_DIM		168 168 168 255
 def MENU_ROW_DIVIDER		70 70 70 255
 def MENU_ROW_ZOOM_DIVIDER	74 74 74 255
 
 ; ---- Tracks and envelopes, sizes at 100 %
 
-def NUMBER_COLUMN			18						; width of the column with the track numbers
+; width of the column with the track numbers
+def NUMBER_COLUMN			18
 def NUMBER_LEFT				0
-def COLOUR_STRIPE_WIDTH		18						; the track colour fills the whole column
+; the track colour fills the whole column
+def COLOUR_STRIPE_WIDTH		18
 def NUMBER_WIDTH			18
-def STACK_ARROW				26						; left edge of the frame around arrow and icon of a stack
+; left edge of the frame around arrow and icon of a stack
+def STACK_ARROW				26
 
 ; Where icon and name stand. A project with stacks needs room for the arrows.
-def ICON_MIDDLE				44
+def ICON_MIDDLE_FLAT		44
 def ICON_MIDDLE_STACKS		56
-def NAME_LEFT				66
+def NAME_LEFT_FLAT			66
 def NAME_LEFT_STACKS		92
-def NAME_LEFT_NO_ICON		26						; in a narrow track list
+; in a narrow track list
+def NAME_LEFT_NO_ICON_FLAT	26
 def NAME_LEFT_NO_ICON_STACKS 37
 
 ; ---- Mixer, sizes at 100 %
 
-def MIXER_LEFT				5						; space at the left of buttons and fields
-def MIXER_BUTTON			17						; height of a button
-def MIXER_ROW				21						; a button and the space below it
+; space at the left of buttons and fields
+def MIXER_LEFT				5
+; height of a button
+def MIXER_BUTTON			17
+; a button and the space below it
+def MIXER_ROW				21
 def FADER_CAP_WIDTH			15
 def FADER_CAP_HEIGHT		38
 macro findCapLine									; the line on the cap, from its upper edge
@@ -76,7 +94,8 @@ def SHOW_PAN				242
 def SHOW_FX					263
 def SHOW_OUTPUT				284
 def SHOW_AUTOMATION			305
-def SHOW_LISTS				341						; inserts and sends
+; inserts and sends
+def SHOW_LISTS				341
 def SHOW_INPUT				397
 def SHOW_ICON				425
 
@@ -157,20 +176,26 @@ endmacro
 
 ; ---- Control bar, sizes at 100 %
 
-def BAR_BUTTON				0 12 29 26				; left, top, width, height
+; left, top, width, height
+def BAR_BUTTON_SIZE			0 12 29 26
 def BAR_BUTTON_WIDTH		29
-def PLACE_SMART				0						; order of the editor buttons
+; order of the editor buttons
+def PLACE_SMART				0
 def PLACE_MIXER				1
 def PLACE_PENCIL			2
 
 ; Left edges of the groups. Transport and display belong together: "beside the display" is the space between them.
 def VIEWS_LEFT				11
 def EDITORS_LEFT			147
-def TRANSPORT_LONG			242						; from the left edge of the transport buttons to the display, with all 8 buttons
-def TRANSPORT_SHORT			184						; the same with 6 buttons
+; from the left edge of the transport buttons to the display, with all 8 buttons
+def TRANSPORT_LONG			242
+; the same with 6 buttons
+def TRANSPORT_SHORT			184
 def BESIDE_DISPLAY			10
-def CLICK_AFTER_MODES		100						; count-in and metronome move to the right by this when the modes are shown
-def WINDOWS_RIGHT			127						; from the left edge of the last group to the edge of the window
+; count-in and metronome move to the right by this when the modes are shown
+def CLICK_AFTER_MODES		100
+; from the left edge of the last group to the edge of the window
+def WINDOWS_RIGHT			127
 
 ; What needs how much room beside the display (all groups, without modes and editors, and that with the short transport).
 def ROOM_ALL				799

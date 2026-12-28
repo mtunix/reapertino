@@ -9,14 +9,19 @@
 ; The rows stand in the middle of the track.
 
 ; Distances from the upper edge of the first row.
-def ICON_HALF			11				; half the height of the icon. It begins as far below the upper edge
+; half the height of the icon. It begins as far below the upper edge
+def ICON_HALF			11
 def BUTTONS_Y			22
-def THIRD_ROW_Y			46				; 49 in tracks from 72 on
+; 49 in tracks from 72 on
+def THIRD_ROW_Y			46
 
-def STACK_LEVEL_WIDTH	11				; how far the tracks of a stack move to the right
-def FREEZE_WIDTH		24				; the button and the space beside it
+; how far the tracks of a stack move to the right
+def STACK_LEVEL_WIDTH	11
+; the button and the space beside it
+def FREEZE_WIDTH		24
 def VOLUME_LONGEST		111
-def VOLUME_SHORTEST		44				; with less room it is hidden
+; with less room it is hidden
+def VOLUME_SHORTEST		44
 
 ; ---- Measures. They only set variables, in pixels of the screen.
 
@@ -32,9 +37,9 @@ macro measureStacks
 	set levelsBelow		folderstate<0 + folderdepth folderstate folderdepth						; levels that go on below this track
 	pixels levelWidth STACK_LEVEL_WIDTH
 
-	set iconX			* scale ICON_MIDDLE
+	set iconX			* scale ICON_MIDDLE_FLAT
 	set iconX			?levels{0} + * scale ICON_MIDDLE_STACKS * levels levelWidth .
-	set nameLeft		?levels{0} ?showIcon{0} NAME_LEFT_STACKS NAME_LEFT_NO_ICON_STACKS ?showIcon{0} NAME_LEFT NAME_LEFT_NO_ICON
+	set nameLeft		?levels{0} ?showIcon{0} NAME_LEFT_STACKS NAME_LEFT_NO_ICON_STACKS ?showIcon{0} NAME_LEFT_FLAT NAME_LEFT_NO_ICON_FLAT
 	toPixels nameLeft
 	set nameLeft		+ nameLeft * levels levelWidth
 endmacro
@@ -95,8 +100,8 @@ endmacro
 ; ---- Parts of a header
 
 macro background panel
-	boxSelectable panel##.custom.background '[0 0 w h]' track_selected 'TRACK_SELECTED' 'TRACK'
-	boxSelectable panel##.custom.line '+ [0 h w hairline] * [0 -1] hairline' track_selected 'TRACK_LINE_SELECTED' 'TRACK_LINE'
+	boxSelectable panel##.custom.background '[0 0 w h]' track_selected 'TRACK_HIGHLIGHT' 'TRACK_BACKGROUND'
+	boxSelectable panel##.custom.line '+ [0 h w hairline] * [0 -1] hairline' track_selected 'TRACK_LINE_SELECTED' 'TRACK_LINE_NORMAL'
 endmacro
 
 macro colourStripe panel

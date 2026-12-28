@@ -9,33 +9,9 @@ space below it, the numbers and the dark block with the two bars. With one lengt
 Three widths: the default, "Narrow" and "Wide". Each width has its own image folder, because the button images contain text and must not be stretched.
 Fader ticks are separate elements placed by formula, so they stay sharp and stay true at every height."""
 
-import math
 import kit
 from kit import lighten, darken, mix, border
-from parts import symbols
 
-# REAPER's fader law, measured with reaper.DB2SLIDER (0..1000 for -inf..+12 dB)
-LAW = {
-    12: 1000,
-    9: 924.5,
-    6: 852.29,
-    3: 782.76,
-    0: 716,
-    -3: 652.84,
-    -6: 592.85,
-    -9: 536.1,
-    -12: 483.95,
-    -15: 435.38,
-    -18: 390.8,
-    -24: 313.3,
-    -30: 250.09,
-    -36: 199.6,
-    -42: 158.9,
-    -48: 126.3,
-    -60: 79.48,
-    -150: 0,
-}
-MAJOR = {12, 6, 0, -6, -12, -24, -42, -150}
 ROW = 16  # slot row height
 # height of a meter from the peak field to the lower end of the bars. The master has a line with the
 # RMS value below it
@@ -51,78 +27,24 @@ NOCOLOR = (128, 134, 140)
 
 
 def look(c):
-    """colours per variant that the palette does not hold"""
-    p = c.p
+    """What differs between the two looks: the colours of the section [mixer] in the palette, and
+
+    edge        True in Classic: buttons have a dark edge, the number fields a light one
+    r           radius of the corners
+    bh          height of buttons and fields
+    x, end      margins at the left and right
+    widths      of a strip: normal, narrow, wide. So that a field has an odd number of pixels, as the meter
+    num         size of the numbers beside the meter
+    th, tw, mid fader cap with its shadow: height, width, and the row of its line
+
+    These sizes are also in theme/rtconfig/2-look-*.txt: both must be changed together."""
     if c.variant == "classic":
-        return dict(
-            strip=(87, 87, 87),
-            sel=(115, 115, 115),
-            sep=(70, 70, 70),
-            btn=(102, 102, 102),
-            btnsel=(130, 130, 130),
-            r=3,
-            edge=True,
-            fx=(38, 110, 183),
-            green=(83, 216, 106),
-            touch=(183, 142, 44),
-            latch=(189, 102, 23),
-            write=(190, 40, 36),
-            well=(57, 57, 57),
-            empty=(80, 80, 80),
-            bar=(48, 48, 48),
-            text=(240, 240, 240),
-            dim=(170, 170, 170),
-            knob=(134, 134, 134),
-            bh=17,
-            x=5,
-            end=6,
-            widths=(72, 50, 104),
-            num=7.2,
-            ring=(57, 57, 57),
-            pointer=(10, 10, 10),
-            name=NOCOLOR,
-            master=(164, 26, 136),
-            read=(103, 232, 125),
-            th=38,
-            tw=15,
-            mid=17,
-        )
-    return dict(
-        strip=(38, 38, 38),
-        sel=(64, 64, 64),
-        sep=(60, 60, 60),
-        btn=(55, 55, 55),
-        btnsel=(74, 75, 77),
-        r=5,
-        edge=False,
-        fx=(0, 100, 179),
-        green=(0, 213, 68),
-        touch=(183, 142, 44),
-        latch=(189, 102, 23),
-        # th, tw, mid: fader cap with shadow, row of its line. bh: height of buttons and fields,
-        # x, end: margins left and right. Widths so that a field has an odd number of pixels, as
-        # the meter
-        write=(190, 40, 36),
-        well=(22, 22, 22),
-        empty=(30, 30, 30),
-        bar=(17, 17, 18),
-        text=(240, 240, 240),
-        dim=(150, 150, 150),
-        knob=(104, 104, 104),
-        bh=18,
-        x=4,
-        end=4,
-        widths=(77, 49, 105),
-        num=7.8,
-        ring=(8, 8, 8),
-        pointer=(240, 240, 240),
-        name=(100, 105, 110),
-        master=(177, 0, 137),
-        read=(0, 200, 70),
-        th=33,
-        tw=17,
-        mid=15,
-    )
+        sizes = dict(edge=True, r=3, bh=17, x=5, end=6, widths=(72, 50, 104), num=7.2)
+        cap = dict(th=38, tw=15, mid=17)
+    else:
+        sizes = dict(edge=False, r=5, bh=18, x=4, end=4, widths=(77, 49, 105), num=7.8)
+        cap = dict(th=33, tw=17, mid=15)
+    return {**c.mixer, **sizes, **cap}
 
 
 GAP = 3  # between two fields or buttons side by side
@@ -844,324 +766,6 @@ def images(c, L, W, sub, put):
     )
 
 
-def col(c, a=255):
-    return " ".join(map(str, c)) + f" {a}"
-
-
-def strip(c, L, W, k, master=False):
-    """WALTER code of a strip. Bottom up: name, M S, R I, meter with the fields, then the rows for which the strip is high enough"""
-    TH, TW, MID = L["th"], L["tw"], L["mid"]
-    BH = L["bh"]
-    wide = W >= 70
-    m = Meter(L, W, k, master)
-    W0 = W
-    W = m.W
-    P = "master.mcp" if master else "mcp"
-    o = [f"clear {P}.*"]
-    S = o.append
-    cw, half = m.cw, m.half
-    x1 = L["x"] + (W - W0) // 2
-    x2 = x1 + cw - half
-    f = k.font
-    R = BH + 4
-
-    def custom(n, img=None):
-        S(f"custom {P}.custom.{n}" + (f" '' 0 '' '{img}'" if img else ""))
-
-    def at(n, cond, x, y, w, h):
-        """element n at x,y(variable),w,h when cond (variable name) is not zero"""
-        S(
-            f"set {P}.{n} "
-            + (f"?{cond}{{0}} " if cond else "")
-            + f"+ [{k(x)} 0 {k(x + w) - k(x)} {h if isinstance(h, str) else k(h)}] [0 {y}]"
-            + (" [0]" if cond else "")
-        )
-
-    S(f"set {P}.size [{k(W)} {k(400)} {k(W)} {k(LOW)}]")
-    # hh: the scroll bar below the strips makes them lower than the master. It leaves the same space
-    # at its lower end, so that all rows stand on one line (lgBar, in pixels:
-    # reapertino_control_bar_state.lua)
-    S("set hh - h lgBar" if master else "set hh h")
-    S(f"set low hh{{0}}<{k(440)} 1 0")
-    # rows, bottom up. v* = shown or not, y* = top edge
-    name, gap = (20, 22), 3
-    bottom = name[0] + gap + BH + 5
-    S(f"set hName ?low{{0}} {k(name[0])} {k(name[1])}")
-    S("set yName - hh hName")
-    S(f"set yMS - yName {k(BH + gap)}")
-    S(f"set yRI - yMS {k(BH + 2)}")
-    need = bottom + BH + 2 + H
-    S(f"set vRI hh{{0}}>={k(need)} 1 0")
-    S(f"set yFB - ?vRI{{0}} yRI yMS {k(5)}")
-    S(f"set mtH {k(H)}")
-    for h_, H_ in LOWER:
-        S(f"set mtH hh{{0}}<{k(h_)} {k(H_)} .")
-    # what stands above the field, in the order of its appearance. Below 'ext' the Audio FX button
-    # stands for the lists of inserts and sends
-    S("set wantExt mcp_wantextmix")
-    pan = 38
-    t0 = need + pan
-    ext = t0 + 2 * R + 57
-    for n, q in (
-        ("Pan", t0),
-        ("Out", t0 + 2 * R),
-        ("Env", t0 + 3 * R),
-        ("In", t0 + 3 * R + 92),
-        ("Ico", t0 + 3 * R + 120),
-    ):
-        S(f"set v{n} hh{{0}}>={k(q)} 1 0")
-    S(f"set vExt ?wantExt{{0}} hh{{0}}>={k(ext)} 1 0 0")
-    S(f"set vFx hh{{0}}>={k(t0 + R)} 1 0")
-    S(f"set vFx ?vExt{{0}} hh{{0}}>={k(520)} 1 0 .")
-    # places of box and digits, all seen from the top of the meter
-    S("set yM - yFB mtH")
-    for i, H_ in enumerate([H] + [b for _, b in LOWER]):
-        a = peak(k(H_))
-        top, bot = (
-            (m.t, m.t + m.fh)
-            if H_ == H
-            else ((round if H_ > 66 else math.ceil)(m.t * a / m.a), round((m.t + m.fh) * a / m.a))
-        )
-        for n, v in (("mtA", a), ("boxT", top), ("boxB", bot), ("txt", m.text(k(H_)))):
-            S(f"set {n} " + (f"mtH{{0}}=={k(H_)} {v} ." if i else str(v)))
-    S(f"set yVol + yM boxT")
-    S("set bh - boxB boxT")
-    S(f"set yBar + yM mtA")
-    S("set barH - mtH mtA")
-    S(f"set yPan - yM {k(36)}")
-    S(f"set yIco - ?vPan{{0}} yPan yM * vIco {k(28)}")
-    S(f"set yEnv - yIco * vEnv {k(R)}")
-    S(f"set yOut - yEnv * vOut {k(R)}")
-    S(f"set extH ?vExt{{0}} - - - yOut * vIn {k(R)} * vFx {k(R)} {k(9)} 0")
-    S(f"set yExt - yOut ?vExt{{0}} + extH {k(5)} 0")
-    S(f"set yIn - yExt * vIn {k(R)}")
-    S(f"set yFx - yIn * vFx {k(R)}")
-    # rows
-    at("fx", "vFx", x1, "yFx", cw, BH)
-    if master:
-        at("mono", "vIn", x1, "yIn", cw, BH)
-    else:
-        custom("inbg", "lg_mcp_inbg")
-        ix, iw = (x1 + 18, cw - 18) if wide else (x1, cw)
-        at("custom.inbg", "vIn", ix, "yIn", iw, BH)
-        at("recinput", "vIn", ix, "yIn", iw, BH)
-        if wide:
-            at("recmode", "vIn", x1, "yIn", 17, BH)
-        else:
-            S(f"set {P}.recmode [0]")
-        S(f"set {P}.recinput.color [{col(L['text'])} 0 0 0 0]")
-        S(f"set {P}.recinput.font [{f(3 if wide else 2)}]")
-        S(f"set {P}.recinput.margin [{k(3)} 0 {k(2)} 0 0.5]")
-    S(f"set {P}.extmixer.mode [1]")
-    at("extmixer.position", "vExt", x1, "yExt", cw + 2, "extH{0}")
-    S(f"set {P}.fxlist.font [{f(2)} {k(ROW)} {k(cw)} {k(cw)}]")
-    S(f"set {P}.fxlist.margin [{k(3)} 0 {k(3)} 0 0.5 0 0 0]")
-    # wide: the pill ends 9 px before the knob, see send()
-    S(f"set {P}.sendlist.font [{f(2)} {k(ROW)} {k(cw)} {k(cw)}]")
-    S(f"set {P}.sendlist.margin [{k(3)} 0 {k(12 if cw > 90 else 3)} 0 0.5 0 0 0]")
-    S(f"set {P}.fxparm.font [{f(2)} {k(ROW)} {k(cw)} {k(cw)}]")
-    S(f"set {P}.fxparm.margin [{k(3)} 0 0 0 0 0 0 0]")
-    if master:
-        custom("out", "lg_mcp_outm")
-        at("custom.out", "vOut", x1, "yOut", cw, BH)
-    else:
-        custom("out", "lg_mcp_out")
-        custom("outst", "lg_mcp_outst")
-        S("set vSt folderdepth>0 0 vOut")
-        at("custom.out", "vSt", x1, "yOut", cw, BH)
-        S("set vSt folderdepth>0 vOut 0")
-        at("custom.outst", "vSt", x1, "yOut", cw, BH)
-    at("io", "vOut", x1, "yOut", cw, BH)
-    at("env", "vEnv", x1, "yEnv", cw, BH)
-    # icon: a box in the track colour behind the pictures of the track list (tcp.py) with their
-    # holes, on the same two backgrounds
-    ix = (W - 1 - 28) / 2
-    S(symbols.decode(master))
-    pic = lambda n, cond: S(f"set {P}.custom.{n} {cond} + [{k(ix)} 0 {k(28)} {k(22)}] [0 yIco] [0]")
-    for suf, sel in (("", "!"), ("_sel", "?")):
-        S(f"set v_sym{suf} {sel}track_selected vIco 0")
-        for i, n in enumerate(symbols.ART):
-            if master and n != "audio":
-                continue
-            custom(
-                f"sym{suf}_{n}",
-                f"reapertino_sym{'_strip' if suf and 'icon_strip' in c.p else suf}_{'m_' if n in symbols.MIXER else ''}{n}",
-            )
-            pic(f"sym{suf}_{n}", f"!v_sym{suf}{{0}} [0] lg_key{{0}}=={i + 1}")
-    custom("tile")
-    pic("tile", "?vIco{0}")
-    S(symbols.tile_color(f"{col((255, 80, 220) if master else NOCOLOR)}"))
-    S(f"set {P}.custom.tile.color " + (f"[0 0 0 0 {col((255, 80, 220))}]" if master else "lg_tile"))
-    # pan, and width for stereo and dual pan
-    px = (W - 1 - 36) / 2
-    if wide:
-        S(
-            f"set {P}.pan ?vPan{{0}} + [0 yPan] trackpanmode>=5 [{k(px - 16)} {k(2)} {k(33)} {k(33)}] [{k(px)} 0 {k(36)} {k(36)}] [0]"
-        )
-        S(
-            f"set {P}.width ?vPan{{0}} trackpanmode>=5 + [0 yPan] [{k(px + 19)} {k(2)} {k(33)} {k(33)}] [0] [0]"
-        )
-    else:
-        S(f"set {P}.pan ?vPan{{0}} + [0 yPan] [{k(px)} 0 {k(36)} {k(36)}] [0]")
-    S(f"set {P}.pan.fadermode [1]")
-    S(f"set {P}.width.fadermode [1]")
-    S(f"set {P}.pan.label [0]")
-    S(f"set {P}.width.label [0]")
-    for e in ("pan", "width", "volume"):
-        S(f"set {P}.{e}.color [0 0 0 0 0 0 0 0]")
-    # number fields: the left one is a box of its own, the right one is part of the meter
-    x0 = k(L["x"])
-    z = (1, 1.5, 2).index(k.f)
-    dig = (10, 15, 20)[z]
-    custom("vbox", "lg_mcp_box")
-    S(f"set {P}.custom.vbox [{x0} yVol {k(m.field)} bh]")
-    # its digits stand on one line with the peak number
-    S(f"set {P}.volume.label + + [{x0} yM {k(m.field)} {k(14)}] [0 txt] [0 {-dig}]")
-    S(f"set {P}.volume.label.color [{col(L['text'])} 0 0 0 0]")
-    S(f"set {P}.volume.label.font [{f(2 if wide else 1)}]")
-    S(f"set {P}.volume.label.margin [0 0 0 0 0.5]")
-    over = ["custom.vbox", "volume.label"]
-    # a low master: the RMS value moves up, 5 px are free above M and S
-    S(f"set rmH {f'?vRI{{0}} {k(RMS)} {k(5)}' if master else 0}")
-    S(f"set {P}.meter + [{m.x} yM {m.w} mtH] [0 0 0 rmH]")
-    S(
-        f"set {P}.meter.readout.color [{col(L['read'])} {col((255, 112, 100) if L['edge'] else (255, 84, 74))}]"
-        if wide
-        else f"set {P}.meter.readout.color [0 0 0 0 0 0 0 0]"
-    )
-    S(f"set {P}.meter.vu.div [0 -2 -3 {GR}]")  # -3: no space before the gain reduction meter
-    if master:
-        S(f"set {P}.meter.vu.rmsdiv [0 -200]")
-    for e in ("lit", "unlit"):
-        for t in ("top", "bottom"):
-            S(f"set {P}.meter.scale.color.{e}.{t} [0 0 0 0 0 0 0 0]")
-    S(f"set {P}.meter.rmsreadout.color [{col(L['dim'] if wide else L['strip'])}]")
-    # fader: its groove starts below the field and ends a little below the bars. The ticks stand at its left
-    ticks = []
-    fades = []
-    gx = L["x"] + (15.5 + max(0, (W0 - 76) // 2.6) if wide else 13)
-    fx = gx - TW / 2
-    S("set yF + yM boxB")
-    S(f"set yF + yF {k(1)}")
-    S(f"set fH - + yFB {k(3)} yF")
-    for db, s in LAW.items():
-        n = "t" + str(db).replace("-", "m")
-        ticks.append(n)
-        big = db in MAJOR
-        l = 9 if big else 4
-        # .21: REAPER rounds the place of the fader cap at 0 dB a little lower, measured
-        custom(n)
-        S(
-            f"set tY + + yF {k(MID) - (1 if not L['edge'] else 0) - (0.21 if db == 0 else 0):g} * {1 - s / 1000:.4f} - fH {k(TH)}"
-        )
-        at("custom." + n, "" if big else "vRI", gx - 1.5 - l, "tY", l, "1")
-        S(
-            f"set {P}.custom.{n}.color [0 0 0 0 {col((246, 246, 246) if db == 0 else L['text'], 255 if db == 0 else 90 if not L['edge'] else 120)}]"
-        )
-    S(f"set {P}.volume [{k(fx)} yF {k(TW) + 1} fH]")
-    S(f"set {P}.volume.fadermode [-1]")
-    # buttons
-    at("mute", "", x1, "yMS", half, BH)
-    at("solo", "", x2, "yMS", half, BH)
-    # the RMS value takes the right side
-    if master:
-        at("menubutton", "vRI", L["x"] if wide else x2, "yRI", m.field - 1 if wide else half, BH)
-    else:
-        a = half // 2 + 1
-        at("recarm", "vRI", x2, "yRI", a, BH)
-        at("recmon", "vRI", x2 + a, "yRI", half - a, BH)
-        at("phase", "vRI", L["x"] - 1, "yRI", 17, BH)
-        S(f"set {P}.phase folderstate==1 {'.' if wide else '[0]'} {P}.phase")
-        S(f"set yFo + yRI {k((BH - 10) / 2)}")
-        at("folder", "vRI", L["x"] + (15 if wide else 0), "yFo", 19, 10)
-        # a thin line above the names holds a track stack together
-        S(f"set brX folderstate==1 {k(5)} 0")
-        S(f"set brR folderstate<0 {k(W - 6)} {k(W)}")
-        S("set brW - brR brX")
-        S(f"set brY - yName {k(2)}")
-        custom("br")
-        S(
-            f"set {P}.custom.br folderstate==1 [brX brY brW {k(1)}] folderdepth>0 [brX brY brW {k(1)}] [0]"
-        )
-        S(f"set {P}.custom.br.color [0 0 0 0 {col(L['text'], 110)}]")
-    # name. dark13: always white, and the track colour gets darker where white would not be readable, as in Logic 13
-    custom("name")
-    S(f"set {P}.custom.name [0 yName {k(W - 1)} hName]")
-    S("set lum + * 0.3 trackcolor_r + * 0.59 trackcolor_g * 0.11 trackcolor_b")
-    if L["edge"]:
-        S("set lgR trackcolor_r")
-        S("set lgG trackcolor_g")
-        S("set lgB trackcolor_b")
-    else:
-        S("set lgF 1")
-        for q in range(156, 256, 6):
-            S(f"set lgF lum{{0}}>{q} {round(154 / (q + 3), 3)} .")
-        for a in "RGB":
-            S(f"set lg{a} * lgF trackcolor_{a.lower()}")
-    base = col(L["master"] if master else L["name"])
-    S(f"set {P}.custom.name.color ?trackcolor_valid [0 0 0 0 lgR lgG lgB 255] [0 0 0 0 {base}]")
-    S(f"set {P}.label [0 yName {k(W - 1)} hName]")
-    S(f"set {P}.label.font [{f(2)}]")
-    S(f"set {P}.label.margin [{k(1)} 0 {k(1)} 0 0.5]")
-    white = "[255 255 255 255 0 0 0 0]"
-    S(
-        f"set {P}.label.color "
-        + (
-            f"?trackcolor_valid lum{{0}}>150 [18 18 18 255 0 0 0 0] {white} {white}"
-            if L["edge"]
-            else white
-        )
-    )
-    if master:  # REAPER calls it MASTER, Logic Stereo Out
-        # it may stand at the right of the tracks
-        custom("sepl")
-        S(f"set {P}.custom.sepl [0 0 {k(1)} h]")
-        S(f"set {P}.custom.sepl.color [0 0 0 0 {col(L['sep'])}]")
-        S(f"custom {P}.custom.title 'Stereo Out' 0 'Stereo Out: the master track'")
-        S(f"set {P}.custom.title [0 yName {k(W - 1)} hName]")
-        S(f"set {P}.custom.title.font [{f(2)}]")
-        S(f"set {P}.custom.title.margin [{k(1)} 0 {k(1)} 0 0.5]")
-        S(f"set {P}.custom.title.color [{col((255, 255, 255))} 0 0 0 0]")
-        S(f"set {P}.label [0]")
-    # long names fade out in the last 2 pixels, REAPER would cut them
-    for i, a in enumerate((130, 215)):
-        n = f"fade{i}"
-        fades.append(n)
-        custom(n)
-        S(f"set {P}.custom.{n} [{k(W - 3 + i)} yName {k(W - 2 + i) - k(W - 3 + i)} hName]")
-        S(
-            f"set {P}.custom.{n}.color ?trackcolor_valid [0 0 0 0 lgR lgG lgB {a}] [0 0 0 0 {col(L['master'] if master else L['name'], a)}]"
-        )
-    # background: declared last = drawn first
-    # a selected strip keeps the normal colour behind fields, fader and meter, because meters are
-    # opaque: REAPER fills them with its own colours where a picture is transparent
-    S(f"set pnH + mtH {k(3)}")
-    custom("panel")
-    S(f"set {P}.custom.panel ?track_selected{{0}} [0 yM {k(W - 1)} pnH] [0]")
-    S(f"set {P}.custom.panel.color [0 0 0 0 {col(L['strip'])}]")
-    custom("bg")
-    S(f"set {P}.custom.bg [0 0 w h]")
-    S(
-        f"set {P}.custom.bg.color ?track_selected [0 0 0 0 {col(L['sel'])}] [0 0 0 0 {col(L['strip'])}]"
-    )
-    custom("sep")
-    S(f"set {P}.custom.sep [{k(W - 1)} 0 {k(W) - k(W - 1)} h]")
-    S(f"set {P}.custom.sep.color [0 0 0 0 {col(L['sep'])}]")
-    for e in (
-        ["io", "custom.sep"]
-        + ([] if master else ["custom.br"])
-        + over
-        + ["custom." + t for t in ticks]
-        + ["volume", "custom.vbox", "volume.label", "custom.name", "label"]
-        + (["custom.title", "custom.sepl"] if master else [])
-        + ["custom." + t for t in fades]
-        + ["extmixer"]
-        + ([] if master else ["folder", "custom.inbg", "recmode", "recinput"])
-    ):
-        S(f"front {P}.{e}")
-    return "\n".join(o)
-
-
 def build(c):
     L = look(c)
     WIDTHS = tuple(zip(("", "Narrow", "Wide"), L["widths"]))
@@ -1208,34 +812,6 @@ def build(c):
         ):
             # Default 7 has shadows and captions in these overlays
             put(n + "_ol.png", 9, 9, lambda d, u, i: None)
-    c.head(
-        "define_parameter lgBar 'lgBar' 0 0 64\n"
-        + "mcp_showborders 0\nmcp_voltext_flags 5 5\nmcp_master_voltext_flags 5 5\nmcp_min_height 180 80\nmcp_vupeakheight 1\nmcp_mastervupeakheight 1\nmcp_vol_zeroline 00000000\nmcp_master_vol_zeroline 00000000\nmcp_pan_zeroline 00000000"
-    )
-
-    def rt(k):
-        both = lambda W: strip(c, L, W, k) + "\n" + strip(c, L, W, k, True)
-        o = ["; ---- mixer ----", both(WIDTHS[0][1])]
-        if k.f == 1:
-            for n, W in WIDTHS[1:]:
-                o += [f'Layout "{n}" "{n.lower()}"', both(W), "EndLayout"]
-        # we are inside build.py's Layout "150%": close it, add ours, open it again
-        else:
-            o.append("EndLayout")
-            for n, W in WIDTHS[1:]:
-                o += [f'Layout "{n} {k}%" "{n.lower()}{k}"', both(W), "EndLayout"]
-            o.append(f'Layout "{k}%" "{k}"')
-        return "\n".join(o)
-
-    c.rt(rt)
-    if len(kit.SCALES) > 1:
-        c.head(
-            "\n".join(
-                f"layout_dpi_translate '{n}' {a} '{n} {b}%'"
-                for n, _ in WIDTHS[1:]
-                for a, b in ((1.34, 150), (1.74, 200))
-            )
-        )
     w = L["text"]
     for a, v in (
         ("col_mixerbg", L["strip"] if L["edge"] else (24, 25, 27)),

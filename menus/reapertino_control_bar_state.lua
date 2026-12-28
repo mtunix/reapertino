@@ -109,7 +109,7 @@ end
 local tuner = false -- is there a tuner on any track? See show_automation
 
 -- height of the scroll bar below the strips of the mixer: only the master is higher then. Its rows
--- go up by as much (theme/parts/mcp.py)
+-- go up by as much (theme/rtconfig/7-mixer.txt)
 local function mixer_bar()
   local m = r.GetMediaTrackInfo_Value(r.GetMasterTrack(0), "I_MCPH")
   for i = 0, r.CountTracks(0) - 1 do

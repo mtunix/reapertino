@@ -24,7 +24,9 @@ def _load():
 _draw = _load()
 _art = {f.__name__: f for f in _draw.KEYS}
 _t = open(ROOT + "/scripts/reapertino_track_names.lua", encoding="utf-8").read()
-KEYS = re.findall(r'\{\s*"(\w+)",\s*"[^"]+",?\s*\}', _t[_t.index("M.SYMBOLS") : _t.index("M.GROUPS")])
+KEYS = re.findall(
+    r'\{\s*"(\w+)",\s*"[^"]+",?\s*\}', _t[_t.index("M.SYMBOLS") : _t.index("M.GROUPS")]
+)
 assert set(KEYS) == set(_art) and len(KEYS) < (1 << KEYBITS) - 1, (
     "reapertino_track_names.lua and trackicons/build.py have different symbols"
 )
@@ -75,64 +77,6 @@ def flat(key, k):
     return im
 
 
-def parameters():
-    return "\n".join(
-        f"define_parameter lgIcon{j} 'lgIcon{j}' 0 0 {(1 << PER * BITS) - 1}"
-        for j in range(TRACKS // PER)
-    )
-
-
-def decode(master=False):
-    """WALTER code: lg_key{0} = number of the picture of this track in ART, from 1; lg_first{0} = 1 for the first track in a stack; lg_frozen{0} = 1 for a frozen track"""
-    if master:
-        return f"set lg_key {ART.index('audio') + 1}"
-    B = 8 * PER  # tracks in one list of eight parameters
-    blocks = range(TRACKS // B)
-    pick = lambda f: " ".join(f"trackidx<{B * (b + 1) + 1} {f(b)}" for b in blocks)
-    bits = lambda s: " ".join(
-        ("+ " if q < KEYBITS - 1 else "") + f"lg_kp{{0}}&{1 << BITS * s + q} {1 << q} 0"
-        for q in range(KEYBITS)
-    )
-    slot = lambda f: " ".join(f"lg_ks{{0}}=={s} {f(s)}" for s in range(PER - 1)) + " " + f(PER - 1)
-    return "\n".join(
-        [
-            "set lg_kl "
-            + pick(lambda b: f"[{' '.join(f'lgIcon{8 * b + j}' for j in range(8))}]")
-            + " [0]",
-            "set lg_ko - trackidx " + pick(lambda b: B * b + 1) + " 0",
-            "set lg_kp "
-            + " ".join(f"lg_ko{{0}}<{PER * (j + 1)} lg_kl{{{j}}}" for j in range(8))
-            + " 0",
-            "set lg_ks - lg_ko "
-            + " ".join(f"lg_ko{{0}}<{PER * (j + 1)} {PER * j}" for j in range(8))
-            + " 0",
-            "set lg_key " + slot(bits),
-            *(
-                f"set {n} " + slot(lambda s: f"lg_kp{{0}}&{1 << BITS * s + KEYBITS + i} 1 0")
-                for i, n in enumerate(("lg_first", "lg_frozen"))
-            ),
-            f"set lg_key ?lg_key{{0}} . folderstate==1 {ART.index('stack') + 1} {ART.index('audio') + 1}",
-        ]
-    )
-
-
 # Logic draws icons brighter than the regions: about this bright (0-255), measured on 32 tracks in
 # Apple's pictures
 MIN = 148
-
-
-def tile_color(grey):
-    """WALTER code: lg_tile = colour of the icon. A dark track colour is made stronger, four times at most and up to full strength, so it keeps its hue; only then
-    white is mixed in"""
-    rgb = "trackcolor_r trackcolor_g trackcolor_b"
-    return f"""set lg_lum + + + * 0.299 trackcolor_r * 0.587 trackcolor_g * 0.114 trackcolor_b 0.01
-set lg_max trackcolor_r>trackcolor_g trackcolor_r trackcolor_g
-set lg_max lg_max{{0}}>trackcolor_b + lg_max 0.01 + trackcolor_b 0.01
-set lg_gain / {MIN} lg_lum
-set lg_max / 255 lg_max
-set lg_gain lg_gain{{0}}>lg_max{{0}} lg_max .
-set lg_gain lg_gain{{0}}>4 4 lg_gain{{0}}<1 1 .
-set lg_lum * lg_gain lg_lum
-set lg_mix lg_lum{{0}}<{MIN} / - {MIN} lg_lum - 255 lg_lum 0
-set lg_tile ?trackcolor_valid + * - 1 lg_mix + * lg_gain [0 0 0 0 {rgb}] [0 0 0 0 0 0 0 255] * lg_mix [0 0 0 0 255 255 255 0] [0 0 0 0 {grey}]
-set lg_tile + * lg_tile [1 1 1 1 1 1 1 0] [0 0 0 0 0 0 0 255]"""

@@ -10,6 +10,7 @@ import argparse, concurrent.futures as F, os, queue, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARTS = [
     ("mapping", "check_mapping.py"),
+    ("layout", "check_layout.py"),
     ("theme files", "test_theme.py"),
     ("tools", "test_tools.py"),
     ("panels", "test_panels.py"),

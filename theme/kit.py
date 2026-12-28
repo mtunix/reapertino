@@ -3,16 +3,14 @@
   def build(c): ...        c is a Ctx. Called once per variant.
 
 Ctx:
-  c.p['key']                    palette colour as (r,g,b); keys come from palettes/<variant>.toml
+  c.p['key']                    colour as (r,g,b) from the section [colors] of palettes/<variant>.toml
+  c.track, c.mixer              the same for the sections [track] and [mixer]
   c.variant                     'classic' (Logic 11/12 look) or 'dark13' (Logic 13 look)
   c.color(key, rgb)             write a colour into the .ReaperTheme [color theme] section
   c.raw(key, value)             write any other value there (draw modes, ints)
   c.font(key, px, face, weight) write a font (user_font1..16, lb_font, lb_font2)
-                                Fonts are shared and set by arrange.py: WALTER number n is the key user_font(n-1).
-                                1=9px 2=10px 3=11px 4=12px 5=14px; k.font(n) picks the 150%/200% copy (6-10, 11-15). 16 is free.
-  c.head(text)                  global rtconfig lines (before every layout)
-  c.rt(fn)                      fn(k)->str : the WALTER code of this part; k is a Scale: k(12) -> 12, 18 or 24.
-                                Emitted once for 100% and again inside the 150% and 200% layouts.
+                                Fonts are shared and set by arrange.py: number n in rtconfig is the key user_font(n-1).
+                                See theme/rtconfig/1-settings.txt for the sizes. 16 is free.
   c.img(name, w, h, draw, nine=None)  draw(d, u) paints in 100% units with d (a Pen) and is rendered at 100/150/200%.
                                 nine=(left,top,right,bottom) adds the 1px pink 9-slice border REAPER expects.
   c.states(name, w, h, draw3, n=3)    a strip of n button states side by side (normal, hover, pressed);
@@ -37,8 +35,9 @@ def font(weight=500):
 
 
 def rgb(h):
+    """ "#RRGGBB" -> (r, g, b), "#RRGGBBAA" -> (r, g, b, opacity)"""
     h = h.lstrip("#")
-    return tuple(int(h[i : i + 2], 16) for i in (0, 2, 4))
+    return tuple(int(h[i : i + 2], 16) for i in range(0, len(h), 2))
 
 
 def native(c):
@@ -66,9 +65,6 @@ class Scale:
 
     def __str__(s):
         return f"{round(s.f * 100)}"
-
-    def font(s, n):
-        return n + {1: 0, 1.5: 5, 2: 10}[s.f]
 
 
 class Pen:
@@ -163,13 +159,14 @@ def border(im, n, k):
 class Ctx:
     def __init__(s, variant):
         s.variant = variant
-        s.pal = tomllib.load(open(f"{HERE}/palettes/{variant}.toml", "rb"))
-        s.p = {k: rgb(v) for k, v in s.pal["colors"].items()}
+        with open(f"{HERE}/palettes/{variant}.toml", "rb") as f:
+            palette = tomllib.load(f)
+        s.p = {k: rgb(v) for k, v in palette["colors"].items()}
+        s.track = {k: rgb(v) for k, v in palette["track"].items()}
+        s.mixer = {k: rgb(v) for k, v in palette["mixer"].items()}
         s.files = {}
         s.colors = {}
         s.fonts = {}
-        s.heads = []
-        s.rts = []
 
     def color(s, k, c):
         s.colors[k] = native(rgb(c) if isinstance(c, str) else c)
@@ -186,12 +183,6 @@ class Ctx:
             + face.encode().ljust(32, b"\0")[:32]
         )
         s.fonts[k] = (b + bytes([sum(b) & 255])).hex().upper()
-
-    def head(s, t):
-        s.heads.append(t.strip("\n"))
-
-    def rt(s, fn):
-        s.rts.append(fn)
 
     def _put(s, name, k, im):
         s.files[("" if k == 1 else f"{round(k * 100)}/") + name] = im
