@@ -103,6 +103,10 @@ A few keys need the free [SWS extension](https://www.sws-extension.org). The set
 
 In the setup window switch off the key commands and the mouse actions. If you want nothing but the colours and graphics, take the package **ReaPertino Look** in ReaPack instead.
 
+### Your own version
+
+Other colours, other sizes, your own pictures: [Making ReaPertino your own](CUSTOMIZING.md) shows how. A handful of colours in a small text file is enough for a theme of your own.
+
 ### Back to how it was
 
 Open the setup window again (the program, or *ReaPertino Setup* in the action list) and press **Remove ReaPertino**. REAPER looks and works as before. Changes that you made in the meantime stay.
@@ -149,7 +153,8 @@ This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.
 
 - [Manual](MANUAL.md): every panel in detail
 - [Keys](KEYS.md): the full list, also as [cheat sheets](#cheat-sheets)
-- [For changes](MANUAL.md#for-changes): how the project is built and tested
+- [Making ReaPertino your own](CUSTOMIZING.md): colours, sizes, pictures
+- [Working on ReaPertino](CONTRIBUTING.md): where everything is, how it is built and tested
 - [Sources and names](NOTICE.md)
 
 Something does not work? [Open an issue](https://github.com/mtunix/reapertino/issues) and say which system and which version of REAPER you use. For questions and everything else there is the [Discord](https://discord.gg/jvrbS7kXPc).

@@ -1,7 +1,70 @@
 # Working on ReaPertino
 
-Thank you for helping. This page says how the code is written and how to check a change. What each folder holds is in the
-[manual](MANUAL.md#for-changes). Pull requests go to the branch `dev`.
+Thank you for helping. This page shows where everything is, how to try a change, and how the code is written. For colours, sizes and
+pictures of your own you do not need it: see [CUSTOMIZING.md](CUSTOMIZING.md).
+
+Pull requests go to the branch `dev`.
+
+## Where is what
+
+Everything is built from the sources below into `dist/`, and `install.py` copies that into REAPER.
+
+| I want to change | Look here |
+|---|---|
+| a colour | `theme/palettes/dark13.toml` or `classic.toml` |
+| where something stands on tracks, in the mixer or in the control bar | `theme/rtconfig/`, one file for each part |
+| how a button, fader or icon looks | `theme/parts/`, one file for each part |
+| a key | `keymap/mapping.tsv`, one line for each command |
+| what a command does | `scripts/`, see below |
+| a panel (inspector, library, Smart Controls, ...) | `scripts/reapertino_panel_*.lua` |
+| a menu or a toolbar | `menus/` |
+| what the installation does | `install.py`, its window is `setup/window.py` |
+
+All folders:
+
+| Folder | What it holds | Build it alone with |
+|---|---|---|
+| `theme/` | the look: colours, pictures, layout | `python3 theme/build.py` |
+| `keymap/` | the keys. Also writes `KEYS.md` and the small scripts for the action list | `python3 keymap/build.py` |
+| `scripts/` | the commands from Logic that REAPER lacks, and the panels, in Lua | |
+| `menus/`, `swell/` | toolbars and menus; menu colours on Linux | `python3 menus/build.py`, `python3 swell/build.py` |
+| `panels/` | the pictures inside the panels | `python3 panels/build.py` |
+| `trackicons/` | the drawings of the track icons | `python3 trackicons/build.py`, then the theme |
+| `setup/` | the setup window, and the script that opens it from REAPER | `python3 ci/setup_app.py v1.0.1` makes a program of it |
+| `lab/`, `tests/` | a separate REAPER on a hidden screen, and the tests that use it | |
+| `ci/`, `.github/` | what GitHub runs after each push, and the releases | |
+| `site/` | the [website](https://mtunix.github.io/reapertino/) | `python3 site/make.py` |
+| `docs/` | pictures for the README; in `development/` background, measurements in Logic, the plan for the tests | |
+
+@SCRIPTS@
+## Try a change
+
+You need Python 3.11 or newer and `python3 -m pip install pillow==12.1.1`.
+
+1. `python3 build.py` builds everything into `dist/`, in about a minute.
+2. Close REAPER and run `python3 install.py`. It saves your settings first, and `python3 install.py uninstall` brings them back.
+3. Run the tests that belong to your change:
+
+   ```
+   python3 tests/run_all.py headers mixer      # parts whose name contains one of these words
+   ```
+
+The tests start their own REAPER on a hidden screen (Linux only), so yours is not touched. All parts together take almost two hours
+with four REAPERs (`-j 4`). Useful parts:
+
+| Part | What it tests |
+|---|---|
+| `mapping`, `layout`, `menus files`, `tools` | the source files, without REAPER, in seconds |
+| `headers`, `mixer`, `bars`, `windows` | the look: tracks, mixer, control bar, other windows |
+| `results` | the exact result of each command |
+| `sweep` | every command in ten situations, 15 minutes |
+| `sessions` | whole working sessions, 6 minutes |
+| `inspector`, `library`, `loops`, `smart`, `steps`, `flex`, `lists`, `new tracks` | one panel each |
+| `installer`, `setup` | installing, updating and removing |
+
+`tests/test_sessions.py random --seed 1` works at random, `tests/test_context_menus.py dark13` clicks every right-click entry,
+`tests/coverage.py` shows the lines that no test runs, and `tests/mutate.py` puts small mistakes into a copy and shows which ones no
+test notices. For the look, `python3 ci/same.py OLD_DIST dist` compares two builds picture by picture.
 
 ## How the code is written
 
@@ -31,3 +94,16 @@ Installed copies and the projects of users depend on these names:
 - the names under which settings are kept (`ExtState` and `P_EXT` keys),
 - the theme parameters that begin with `lg`,
 - the texts of undo steps.
+
+## Branches and releases
+
+`main` is the version to install. New work goes to `dev`, and from there to `main` when all tests at GitHub are green. The branch
+`pictures` is written by the tests: the last screenshots from macOS and Windows.
+
+A tag such as `v1.0.1` on `main` builds the ZIP file, the four setup programs and the themes for ReaPack, tries them out and puts them
+into a draft at GitHub. Then:
+
+1. Write the text of the release. ReaPack shows it as the list of changes.
+2. Publish it. That starts the website again, which writes `index.xml` for ReaPack from all published releases.
+3. When the menus or toolbars have changed since the last release, copy `dist/reaper-menu.ini` and `dist/reaper-menu-nokeys.ini` to
+   `tests/old` with the number of the version in the name, so that the next versions still know them.

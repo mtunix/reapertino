@@ -334,25 +334,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 
 ## For changes
 
-| Folder | Content |
-|---|---|
-| `build.py` | builds all of it, into `dist/` |
-| `theme/` | the look. `palettes/*.toml` holds the colours. `python3 theme/build.py` builds both versions (1 to 2 minutes) |
-| `keymap/` | `mapping.tsv` holds the keys. `python3 keymap/build.py` builds the key maps and KEYS.md |
-| `scripts/` | commands from Logic that REAPER lacks |
-| `menus/`, `swell/` | toolbars, icons, menu colours |
-| `panels/` | pictures for the inspector and library, `python3 panels/build.py`. The panels themselves are `scripts/reapertino_panel_*.lua` |
-| `trackicons/` | draws the track icons. `python3 trackicons/build.py`, then build the theme |
-| `setup/` | `window.py` is the setup window (`python3 setup/window.py`, needs Tk), `reapertino_setup.lua` opens it from REAPER. `python3 ci/setup_app.py v1.0.1` makes a program of it for the system it runs on, `ci/reapack.py` writes the list for ReaPack |
-| `ci/`, `.github/` | the tests at GitHub, after each push: all of `tests/` on Linux, a short one on macOS and Windows. They fetch REAPER and SWS from their makers |
-| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 270 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
-| `docs/development/` | background, and the plan for the tests |
-| `site/` | the [website](https://mtunix.github.io/reapertino/); `lab/pictures.py` takes its pictures in a real REAPER, `site/make.py` makes them ready |
-
-After a change: build, close REAPER, install again.
-
-**Releases:** a tag such as `v1.0.1` on `main` builds the ZIP file, the four setup programs and the themes for ReaPack, tries them out and puts them into a draft at GitHub. Write the text (ReaPack shows it as the list of changes), then publish it. When the menus or toolbars have changed since the last release, copy `dist/reaper-menu.ini` and `dist/reaper-menu-nokeys.ini` to `tests/old` with the number of the version in the name, so that the next versions still know them. That starts the website again, which writes `index.xml` for ReaPack from all published releases.
-
-**Branches:** `main` is the version to install. New work goes to `dev`, and from there to `main` when all tests at GitHub are green. Please send pull requests to `dev`. The branch `pictures` is written by the tests: the last screenshots from macOS and Windows.
+- Your own colours, sizes and pictures: [CUSTOMIZING.md](CUSTOMIZING.md)
+- Working on ReaPertino itself, with a map of all folders: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 Sources and names: [NOTICE.md](NOTICE.md).
