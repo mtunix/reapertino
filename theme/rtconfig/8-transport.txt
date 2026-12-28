@@ -201,7 +201,8 @@ macro position
 	picture trans.custom.twoZeros cb_zero2 '!showsBars{0} [0] ?lgBarMinus{0} [0] missingDigits{0}==2 + + [displayLeft 0 digitWidth] [0 0 digitWidth] * scale [12 9 0 28] [0]'
 
 	set statusLeft		+ displayLeft missingWidth
-	set statusWidth		- + + + * digitWidth lgShortPosition{0}==2 8 5 hairline extraBar extraBeat missingWidth
+	; with hundredths the last character is a blank, and so the field ends a little earlier: else a piece of the "/" behind it shows
+	set statusWidth		- + + + * digitWidth lgShortPosition{0}==2 8 5 lgShortPosition{0}==2 * hairline -1 hairline extraBar extraBeat missingWidth
 	show trans.status '?showsBars{0} + [statusLeft 0 statusWidth] * scale [12 9 0 28] + [displayLeft 0 positionWidth] * scale [8 8 -16 26]'
 	set trans.status.color		[LCD_TEXT_BRIGHT LCD_BACKGROUND]
 	set trans.status.margin		lgShortPosition{0}<3 [0] - [0 0 positionWidth] * scale [0 0 266]
