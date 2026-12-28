@@ -129,6 +129,7 @@ def loops():
 def bounce(r):
     """Bounce Regions in Place: the window opens, and the file is made, with umlauts in its name"""
     c='reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_BOUNCE_REGIONS"),0) return 1';wav=f'{OUT}/my loops/Drum Beat 120bpm.wav'
+    shutil.rmtree(OUT+'/bounced',ignore_errors=True)          # of the run before: CI does this once for each look
     r.lua('local r=reaper r.GetSetProjectInfo_String(0,"RECORD_PATH",[=['+OUT.replace('\\','/')+'/bounced]=],true) r.InsertTrackAtIndex(r.CountTracks(0),false) local t=r.GetTrack(0,r.CountTracks(0)-1) r.SetOnlyTrackSelected(t) local i=r.AddMediaItemToTrack(t) r.SetMediaItemTake_Source(r.AddTakeToMediaItem(i),r.PCM_Source_CreateFromFile([=['+wav+']=])) r.SetMediaItemLength(i,2,false) r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(i,true) return 1')
     r.lua(c);time.sleep(3);shot('bounce');f=read(RES+'/faults.txt').decode('utf-8','replace');check('the window Bounce Regions in Place: no error',not f,f);r.lua(c);time.sleep(2)
     q=r.lua('local r=reaper local B=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_bounce.lua") local n=r.CountTracks(0) local ok,why=B.go(B.normal(),"Bounce ümlaut") local i=r.GetSelectedMediaItem(0,0) local s=r.GetMediaItemTake_Source(r.GetActiveTake(i)) return tostring(ok)..tostring(why or B.raw).."|"..(r.CountTracks(0)-n).."|"..("%.2f"):format(r.GetMediaSourceLength(s)).."|"..r.GetMediaSourceFileName(s,"")',90)
