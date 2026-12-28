@@ -142,6 +142,7 @@ def main():
         ids=re.findall(r'^SCR \d+ \d+ (RSREAPERTINO_\S+)',read(f'{ROOT}/dist/KeyMaps/{NAME}.ReaperKeyMap').decode(),re.M);miss=r.lua('local o="" for n in ("'+' '.join(ids)+'"):gmatch("%S+") do if reaper.NamedCommandLookup("_"..n)==0 then o=o..n.." " end end return o')
         check(f'all {len(ids)} commands are known',len(ids)>200 and not miss,miss)
         print('       fonts:',r.lua('gfx.init("font test",60,60) local o="" for _,n in ipairs{"Inter Medium","Inter","Noto Mono"} do gfx.setfont(1,n,14) local _,f=gfx.getfont() o=o..n.." -> "..tostring(f).." ("..gfx.measurestr("Hamburgefonts")..")  " end gfx.quit() return o'))
+        if sys.platform=='win32': f=r.lua('gfx.init("font test",60,60) local f=dofile(reaper.GetResourcePath().."/Scripts/ReaPertino/reapertino_ui.lua").face() gfx.quit() return f');check('the panels know the Inter of REAPER',f=='Inter Medium',f)
         print('       names of keys:',r.lua('local o={} for _,c in ipairs{"_RSREAPERTINO_SELECT_ALL","_RSREAPERTINO_NEW_AUDIO","43487","40175","41051","40078","_RSREAPERTINO_PLAY","_RSREAPERTINO_ZOOM_SAVE_3"} do local id=tonumber(c) or reaper.NamedCommandLookup(c) for n=0,reaper.CountActionShortcuts(0,id)-1 do local _,d=reaper.GetActionShortcutDesc(0,id,n) o[#o+1]=d end end return table.concat(o,"  ")'))
         try: r.lua(open(ROOT+'/lab/scene.lua',encoding='utf-8').read(),60);check('the demo project is made',r.lua('return reaper.CountTracks(0)')=='12',r.lua('return reaper.CountTracks(0)'))
         except RuntimeError as e: check('the demo project is made',False,e)

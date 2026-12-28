@@ -92,6 +92,19 @@ end
 local FONT = {[7] = 8, [8] = 7, [9] = 1, [10] = 2, [11] = 3, [12] = 4, [13] = 5, [14] = 6}
 local widths, shorts, entries = {}, {}, 0
 local function font(size) gfx.setfont(FONT[size]) end
+-- The font of all panels. REAPER brings Inter 4 along. On Windows an "Inter Medium" that is installed in the system goes before it, and in the panels the letters of
+-- version 3 are broken there: a t looks like a wave. Its letters have other widths, so four signs, compared with the figure 0, tell which one it is: 0.86 in version 4,
+-- 0.74 in version 3, 0.89 and more in the fonts that Windows takes when there is no Inter. Measured in a large size, in a small one the widths are rounded to the same
+local face
+function U.face()
+  if face then return face end
+  face = "Inter Medium"
+  if (os.getenv("REAPERTINO_OS") or r.GetOS()):lower():find("^win") then
+    gfx.setfont(16, face, -400); local a, b = gfx.measurestr("%\"1'"), gfx.measurestr("0000")
+    if b <= 0 or math.abs(a / b - .858) > .015 then face = "Segoe UI" end          -- every Windows has it
+  end
+  return face
+end
 local function forget() widths, shorts, entries = {}, {}, 0 end
 function U.width(s, size)
   local key = size .. s; local w = widths[key]
@@ -499,7 +512,7 @@ function U.run(P)
     if U.sheet and k == U.k then return end
     U.k, U.sheet = k, floor(k * 100); forget()
     gfx.loadimg(SHEET, HERE .. "panels/sheet-" .. U.sheet .. ".png")
-    for size, n in pairs(FONT) do gfx.setfont(n, "Inter Medium", (U.em and -1 or 1) * floor(size * k + .5)) end
+    for size, n in pairs(FONT) do gfx.setfont(n, U.face(), (U.em and -1 or 1) * floor(size * k + .5)) end
   end
   local shape
   local function fit()                         -- a dialog has a size of its own; in the middle again when the scale has changed
