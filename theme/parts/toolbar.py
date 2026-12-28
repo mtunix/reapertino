@@ -40,21 +40,21 @@ def faces(variant):
 
 
 def build(c):
-    toolbar_buttons(c)
-    explorer_buttons(c)
-    ripple_buttons(c)
+    toolbar_buttons(c)  # toolbar_<name>, toolbar_blank
+    explorer_buttons(c)  # toolbar_ex_*, toolbar_dock_*
+    ripple_buttons(c)  # toolbar_ripple_*
     toolbar_colours(c)
     # in windows
-    transport_buttons(c)
-    track_buttons(c)
-    automation_buttons(c)
-    arrow_buttons(c)
-    sliders(c)
-    knob(c)
+    transport_buttons(c)  # gen_play, gen_stop, ...
+    track_buttons(c)  # gen_mute_*, gen_solo_*, gen_phase_*, gen_io, ...
+    automation_buttons(c)  # gen_env*
+    arrow_buttons(c)  # gen_back*, gen_forward*, gen_up*, gen_down*, gen_refresh*
+    sliders(c)  # gen_vol*, gen_pan*
+    knob(c)  # gen_knob_bg_small
     # track list of the piano roll
-    list_letters(c)
-    list_arrows(c)
-    list_icons(c)
+    list_letters(c)  # table_mute_*, table_solo_*, table_recarm_*
+    list_arrows(c)  # table_expand_*, table_sub_expand_*
+    list_icons(c)  # table_visible_*, table_locked_*, table_target_*, table_remove_*
 
 
 # ---------------- One toolbar button (also for menus/build.py) ----------------

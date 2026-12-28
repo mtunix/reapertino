@@ -24,15 +24,15 @@ from parts.tcp import (
 
 
 def build(c):
-    power(c)
-    arm(c)
-    learn(c)
-    modulation(c)
-    hide(c)
-    slider(c)
-    name_and_value(c)
+    power(c)  # envcp_bypass_*
+    arm(c)  # envcp_arm_*
+    learn(c)  # envcp_learn*
+    modulation(c)  # envcp_parammod*
+    hide(c)  # envcp_hide
+    slider(c)  # envcp_fader*, reapertino_pill_env
+    name_and_value(c)  # reapertino_env_*, reapertino_fade_env
     knob(c, "envcp_knob_stack.png")
-    background(c)
+    background(c)  # envcp_bg*
     c.empty("envcp_knob_small.png", KNOB, KNOB)
     c.empty("envcp_namebg.png", 12, 12)
 

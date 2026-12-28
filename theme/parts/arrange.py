@@ -54,14 +54,14 @@ def build(c):
     old_windows(c)
     wiring(c)
     # pictures
-    region_background(c)
-    region_buttons(c)
+    region_background(c)  # item_bg, item_bg_sel
+    region_buttons(c)  # item_mute_*, item_lock_*, item_fx_*, ...
     c.empty("item_seldot.png", 4, 4)  # a selected region has a light title band and outline instead
-    edit_cursor_on_track(c)
-    note_colours(c)
-    lane_size_buttons(c)
-    lane_play_buttons(c)
-    scrollbars(c)
+    edit_cursor_on_track(c)  # cursor_seltrack
+    note_colours(c)  # midi_note_colormap
+    lane_size_buttons(c)  # fixed_lanes_*
+    lane_play_buttons(c)  # lane_solo_*
+    scrollbars(c)  # scrollbar*
 
 
 def is_dark13(c):

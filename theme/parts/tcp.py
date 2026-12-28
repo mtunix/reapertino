@@ -47,31 +47,31 @@ def look(c):
 
 def build(c):
     # buttons
-    mute_and_solo(c)
-    record_arm(c)
-    monitoring(c)
-    fx(c)
-    automation_mode(c)
-    routing(c)
-    freeze(c)
-    phase(c)
-    mono(c)
+    mute_and_solo(c)  # track_mute_*, track_solo_*, tcp_solodefeat_on
+    record_arm(c)  # track_recarm_*
+    monitoring(c)  # track_monitor_*
+    fx(c)  # track_fx_*, and the power switch: track_fxon_*, track_fxoff_*, track_fxempty_*
+    automation_mode(c)  # track_env*
+    routing(c)  # track_io*
+    freeze(c)  # reapertino_freeze*
+    phase(c)  # track_phase_*
+    mono(c)  # track_mono, track_stereo
     # volume, level, pan
-    volume(c)
-    level_meter(c)
-    pan_and_width(c)
+    volume(c)  # tcp_volthumb, reapertino_pill
+    level_meter(c)  # meter_strip_h*, meter_*_h, meter_*_tcp
+    pan_and_width(c)  # tcp_pan_knob_*, tcp_wid_knob_*
     # stacks
-    stack_arrow(c)
-    stack_role(c)
-    stack_frame(c)
+    stack_arrow(c)  # track_fcomp_*
+    stack_role(c)  # track_folder_*
+    stack_frame(c)  # reapertino_frame*, reapertino_corner
     # the rest of a header
-    track_icons(c)
-    end_of_name(c)
-    record_input(c)
-    master_divider(c)
-    icon_background(c)
-    slots(c)
-    unused(c)
+    track_icons(c)  # reapertino_sym_*
+    end_of_name(c)  # reapertino_fade*
+    record_input(c)  # tcp_recinput
+    master_divider(c)  # tcp_pinned_divider*
+    icon_background(c)  # tcp_iconbg*
+    slots(c)  # tcp_fxlist_*, tcp_fxparm_*, tcp_sendlist_*, tcp_send_knob_*
+    unused(c)  # empty pictures
 
 
 # ---------------- Buttons in general ----------------

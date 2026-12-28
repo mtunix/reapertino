@@ -81,30 +81,30 @@ def build(c):
     for folder, width in zip(("", "narrow", "wide"), look(c)["widths"]):
         strip = Strip(c, folder, width)
         # buttons
-        mute_and_solo(strip)
-        record_arm(strip)
-        monitoring(strip)
-        phase(strip)
-        fx(strip)
-        automation_mode(strip)
-        output(strip)
-        record_input(strip)
-        stereo_and_mono(strip)
-        stack_arrow(strip)
+        mute_and_solo(strip)  # mcp_mute_*, mcp_solo_*, mcp_solodefeat_on
+        record_arm(strip)  # mcp_recarm_*
+        monitoring(strip)  # mcp_monitor_*
+        phase(strip)  # mcp_phase_*
+        fx(strip)  # mcp_fx_*
+        automation_mode(strip)  # mcp_env*
+        output(strip)  # mcp_io*, lg_mcp_out*
+        record_input(strip)  # mcp_recmode_*, mcp_recinput, lg_mcp_inbg
+        stereo_and_mono(strip)  # mcp_stereo, mcp_mono
+        stack_arrow(strip)  # mcp_folder_*, mcp_fcomp_*
         # slots
-        fx_slots(strip)
-        send_slots(strip)
-        parameter_slots(strip)
+        fx_slots(strip)  # mcp_fxlist_*, mcp_master_fxlist_*
+        send_slots(strip)  # mcp_sendlist_*
+        parameter_slots(strip)  # mcp_fxparm_*
         # knobs, fader, meter
-        knobs(strip)
-        fader_cap(strip)
-        fader_groove(strip)
-        meter(strip)
+        knobs(strip)  # mcp_pan_knob_*, mcp_vol_knob_*, mcp_send_knob_*, ...
+        fader_cap(strip)  # mcp_volthumb, mcp_master_volthumb
+        fader_groove(strip)  # mcp_volbg, mcp_master_volbg
+        meter(strip)  # mcp_vu, mcp_master_vu, meter_*_v*
         # the rest
-        number_field(strip)
-        backgrounds(strip)
-        mixer_menu(strip)
-        unused(strip)
+        number_field(strip)  # lg_mcp_box
+        backgrounds(strip)  # mcp_iconbg*, mcp_extmixbg*, ...
+        mixer_menu(strip)  # mixer_menu
+        unused(strip)  # empty pictures
     colours(c)
 
 

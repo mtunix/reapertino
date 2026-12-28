@@ -52,20 +52,20 @@ DIGIT_SIZE = 26.8  # as REAPER chooses it for an element of 340 x 34
 
 def build(c):
     bar = Bar(c)
-    transport_buttons(c, bar)
-    record_mode_buttons(c, bar)
-    bar_buttons(c, bar)
-    bar_group(c, bar)
-    display(c)
-    display_zeros(c)
+    transport_buttons(c, bar)  # transport_home, _play, _stop, _pause, _record, _repeat, ...
+    record_mode_buttons(c, bar)  # transport_record_loop, transport_record_item
+    bar_buttons(c, bar)  # cb_<icon>, cb_over
+    bar_group(c, bar)  # cb_group
+    display(c)  # cb_lcd, cb_chevron, cb_lcdfield
+    display_zeros(c)  # cb_zero1, cb_zero2
 
     row = Row(c)
-    row_plates(c, row)
-    row_buttons(c, row)
-    row_menus(c, row)
-    row_zoom(c, row)
+    row_plates(c, row)  # cb_t_group, cb_t_well
+    row_buttons(c, row)  # cb_t_<icon>
+    row_menus(c, row)  # cb_m_<name>
+    row_zoom(c, row)  # cb_zoomv, cb_zoomh, cb_z_minus, cb_z_plus
 
-    text_fields(c)
+    text_fields(c)  # transport_*_bg
 
 
 # ---------------- Control bar ----------------

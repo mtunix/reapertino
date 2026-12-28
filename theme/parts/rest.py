@@ -60,22 +60,22 @@ def build(c):
     for name in UNUSED:
         c.files[name + ".png"] = None
     # regions
-    region_rank_and_time_base(c)
-    region_volume_knob(c)
-    stack_shadow(c)
+    region_rank_and_time_base(c)  # item_rank*, item_timebase_*
+    region_volume_knob(c)  # item_volknob
+    stack_shadow(c)  # folder_start
     # inline editor and score
-    inline_editor_buttons(c)
-    inline_editor_scrollbar(c)
-    score_colours(c)
+    inline_editor_buttons(c)  # midi_inline_*
+    inline_editor_scrollbar(c)  # midi_inline_scroll*
+    score_colours(c)  # midi_score_colormap
     # tracks and transport
-    project_automation(c)
-    pan_sliders(c)
-    volume_knob(c)
-    monitor_fx(c)
-    tempo_basis(c)
-    time_base(c)
-    play_rate(c)
-    info_tiles(c)
+    project_automation(c)  # global_*
+    pan_sliders(c)  # mcp_panbg, mcp_panthumb, ... and the same with tcp
+    volume_knob(c)  # tcp_vol_knob_*
+    monitor_fx(c)  # monitor_fx_*
+    tempo_basis(c)  # transport_basis_*, transport_tap
+    time_base(c)  # transport_timebase_*
+    play_rate(c)  # transport_playspeedthumb, transport_knob_bg_small
+    info_tiles(c)  # tcp_infoblock_*
     empty_pictures(c)
     # colours
     colours(c)

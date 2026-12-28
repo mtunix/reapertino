@@ -1,6 +1,9 @@
 """The tools for drawing the theme: colours, a pen, and the collection of finished pictures. theme/build.py calls build(c) in every
 file of theme/parts, and these draw with what is explained here.
 
+To find the drawing of a picture, look at build() near the top of these files. It names the pictures beside the functions that draw them.
+"mcp_mute_*" stands for mcp_mute_on.png, mcp_mute_off.png and so on.
+
 How a picture is made
 ---------------------
 REAPER wants a picture three times: for screens at 100 %, 150 % and 200 %. So a part does not make pictures. It has functions
