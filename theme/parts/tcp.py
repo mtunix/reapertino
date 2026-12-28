@@ -494,8 +494,7 @@ def grounds(c):
 
 def track_icons(c):
     """One set for each background, see symbols.py. The mixer uses the first two, or its own second one ("_strip"). Its larger tiles
-    ("_m_") are made for the first two only. TODO: the layout of Dark 13 also asks for reapertino_sym_strip_m_audio, _midi and _stack
-    (selected strips), so there is no picture."""
+    ("_m_") are made for these three only."""
     backgrounds = grounds(c)
     if "icon_strip" in c.p:
         backgrounds.append(("_strip", c.p["icon_strip"]))
@@ -504,7 +503,7 @@ def track_icons(c):
             for name in symbols.ART:
                 picture = symbols.picture(name, background, scale)
                 c._put(f"reapertino_sym{ending}_{name}.png", scale, picture)
-            if ending in ("", "_sel"):
+            if ending in ("", "_sel", "_strip"):
                 for name in symbols.MIXER:
                     picture = symbols.picture(name, background, scale, mixer=True)
                     c._put(f"reapertino_sym{ending}_m_{name}.png", scale, picture)
