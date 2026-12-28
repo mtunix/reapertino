@@ -29,7 +29,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 import keys_md  # noqa: E402
-from chords import PUNCT, linux  # noqa: E402, F401  only for the tests
+from chords import PUNCT, linux  # noqa: E402, F401  the tests use them from here
 from chords import WHEEL, by_name, code, norm, split  # noqa: E402
 
 ACTIONS = ROOT + "/keymap/reaper-7.86-actions.tsv"
