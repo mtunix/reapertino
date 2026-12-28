@@ -475,6 +475,7 @@ function L.dress_track(t, inst)
 end
 L.NEW = {inst = "New software instrument track", midi = "New external MIDI track", audio = "New audio track"}
 L.edit = edit
+L.tell = tell
 function L.stack_end(t)                 -- of a closed stack: its last track, and how many stacks end with it besides this one
   local n, level = math.floor(r.GetMediaTrackInfo_Value(t, "IP_TRACKNUMBER")), 1
   while level > 0 and r.GetTrack(0, n) do t = r.GetTrack(0, n); level = level + r.GetMediaTrackInfo_Value(t, "I_FOLDERDEPTH"); n = n + 1 end

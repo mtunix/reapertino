@@ -36,6 +36,8 @@ def main():
         cmd('smart');T('Smart Controls: in front of the mixer',lambda:seen('Smart Controls'));time.sleep(1.1);cmd('smart');T('... closed, the mixer is there again',lambda:not there('Smart Controls') and L('local h=r.BR_Win32_GetMixerHwnd() return tostring(r.BR_Win32_IsWindowVisible(h))')=='true')
         time.sleep(1.1);cmd('new_tracks');T('New Tracks: a window of its own',lambda:seen('New Tracks'));k.press('escape');time.sleep(.5)
         if there('New Tracks'): cmd('new_tracks')
+        time.sleep(1.1);L('r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(r.GetMediaItem(0,0),true)');cmd('bounce_regions');T('Bounce Regions in Place: a window of its own',lambda:seen('Bounce Regions in Place'));k.press('escape');time.sleep(.5)
+        if there('Bounce Regions in Place'): cmd('bounce_regions')
         time.sleep(1.1);cmd('lists');cmd('steps');wait(lambda:seen('List Editors') and seen('Step Sequencer'),8);restart(r)
         T('after a restart the open panels are back',lambda:there('List Editors') and there('Step Sequencer') and not there('Smart Controls') and not there('Library'),lambda:[t for _,t,_ in PANELS if there(t)],15)
         rep.check('no script error','ReaScript' not in r.windows(),r.windows())

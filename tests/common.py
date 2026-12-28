@@ -49,7 +49,7 @@ class Keys:
         for x in reversed(s.m): s.raw(x,0)
     def opens(s,ch):
         """a key of ours that opens a panel. In an installation without our keys its command runs instead, as from the button"""
-        n={**({'cmd+3':'STEPS'} if 'test_steps' in sys.argv[0] else {}),'cmd+alt+n':'NEW_TRACKS','smart':'SMART'}.get(ch) if s.lab else None
+        n={**({'cmd+3':'STEPS'} if 'test_steps' in sys.argv[0] else {}),'cmd+alt+n':'NEW_TRACKS','ctrl+b':'BOUNCE_REGIONS','smart':'SMART'}.get(ch) if s.lab else None
         if n: s.lab.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_{n}"),0)')
         return bool(n)
     def press(s,ch,hold=.05,seen=True):

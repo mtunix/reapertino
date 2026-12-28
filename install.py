@@ -43,7 +43,7 @@ ID=('RSREAPERTINO','RSLOGIC');FILE=('reapertino_','logic_')
 def renamed(t):
     """names of that time in a text of the user -> the names of today"""
     return re.sub(r'\blogic_(?=\w+\.(?:lua|png)\b)',FILE[0],re.sub(r'\b_RSLOGIC_(?=\w)','_'+ID[0]+'_',t))
-ALWAYS='ICONS_|INSPECTOR |LIBRARY |SMART |STEPS |FLEX |LISTS|LOOPS |NEW_TRACKS |AUTOMATION_VIEW |REPLACE |TUNER |FREEZE_|TOOL_POINTER |WAVEFORM_ZOOM |LCD_|TIMEBASE_|MENU_|MARKER_LIST |PROJECT_BAY |PLAY_ONLY |STOP |RECORD |REWIND |FORWARD '          # scripts of the control bar and the menus: registered without our keys too
+ALWAYS='ICONS_|INSPECTOR |LIBRARY |SMART |STEPS |FLEX |LISTS|LOOPS |NEW_TRACKS |BOUNCE_REGIONS |AUTOMATION_VIEW |REPLACE |TUNER |FREEZE_|TOOL_POINTER |WAVEFORM_ZOOM |LCD_|TIMEBASE_|MENU_|MARKER_LIST |PROJECT_BAY |PLAY_ONLY |STOP |RECORD |REWIND |FORWARD '          # scripts of the control bar and the menus: registered without our keys too
 
 # Preferences written to the section [reaper] of reaper.ini: (key, value, how, what for).
 # A key of another section is written as '[section]key'. 'bits5-1': 5 is REAPER's own value, bit 1 goes.
@@ -344,7 +344,10 @@ ad79b302abe3ce06 40729072d497c718 3f6bf9f5ab421ebf c4c0cbfdd3cef677 66f9e9dcd710
 3b221520115fce2e f77f450677a8ed60 1f01562254a38070 40f6cc5c156004da 37bf6efc29877f4d 01bdfb8df0d09ac9 d0d855c4b9311fcb b96c87a942695dfe
 a139e525b5c47e35 1a57d3d7be0d4326 888b6881761fc6b4 e9372e7e20d4ce90 a6aa720ec37154ea 84e29a02ef1178ad
 9fedb87ea6d96b6d 6d99057a2759eace
-0ed827af7b1d6401 a97e2465e372f7c8 0fee7489704a6239 579551bde95de824 007cc96cebc30cda 624d69d2091462e4 727fc4532c0cc792 4d853247c341f5b5 b5595428321d9c27'''.split()
+0ed827af7b1d6401 a97e2465e372f7c8 0fee7489704a6239 579551bde95de824 007cc96cebc30cda 624d69d2091462e4 727fc4532c0cc792 4d853247c341f5b5 b5595428321d9c27
+cdcb664331ab95cf 69b50458a3588cfb 1f919ab41874d489 6b79f3c88d971d53 b03c76462a77b29c f683a95b73ce7e94 b4ce13cebb6715fc 179e3662b7ed6fdc
+deabee2ad0acaa3c 108c781ca8566cf9 29a1e382c1c6ca1a 69fc342113bc9c79 f2db6effda6004e4 bfcd6c296be3d7b2 29471c5ddfe608ed a5c106b3c07c89d7
+eca36ffc1511e347'''.split()
 KINDS={'keys':Keys,'menus':Menus,'settings':Settings,'startup':Startup}
 
 # ---- older versions of REAPER ----

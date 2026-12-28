@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Bounce Regions in Place (scripts/reapertino_bounce.lua makes the sound, scripts/reapertino_panel_bounce.lua is the window).
-  test_bounce.py heard|options|marquee|places|files|safe|window|modal|look [classic]
+  test_bounce.py heard|options|marquee|places|files|safe|window 1|window 2|modal|look [classic]|wm|bare
 heard: the whole song sounds the same after a bounce as before, sample for sample, and one Undo takes it back; options: tail, effects, automation, level, further outputs, destination;
 marquee: a part of a region, seams, take folders; places: where the new track goes, its output and sends; files: names, format, nothing is overwritten; safe: Cancel, silence, errors: the
-project is as before; window: every field with mouse and keys; modal: the keyboard comes and goes back, what is remembered; look: places at 100, 150 and 200%, both looks"""
+project is as before; window: every field with mouse and keys; modal: the keyboard comes and goes back, what is remembered; look: places at 100, 150 and 200%, both looks; wm: with i3, in
+a hidden display and with its own configuration (skipped without i3); bare: without SWS"""
 from project import *
 from array import array
-import json,math,re,shutil,struct,threading,wave
+from PIL import Image
+import json,math,re,shutil,struct,subprocess,threading,wave
 MOD=ROOT+'/scripts/reapertino_bounce.lua';SR=48000
 # copies the first two channels to 3 and 4, and to 5 and 6 softer: an instrument with further outputs
 OUTS='desc:More outputs\nin_pin:a\nin_pin:b\nout_pin:1\nout_pin:2\nout_pin:3\nout_pin:4\n@sample\nspl2=spl0*0.5; spl3=spl1*0.25;\n'
@@ -194,16 +196,17 @@ def files_():
 def safe():
     T=Report('bounce safe');ck=T.check
     with song_lab() as p:
-        L=p.lua;REDO='r.Undo_BeginBlock2(0) r.AddProjectMarker2(0,false,99,0,"redo",77,0) r.Undo_EndBlock2(0,"redo",8) r.Undo_DoUndo2(0) '
-        def refuse(what,sel_,why,o='{}',extra=''): p.fresh(extra);L(sel_+' '+REDO);a,q=p.snap(),p.settings();f=L(f'return go({o})',90);clean(p,T,what,a,q,f,why)
+        L=p.lua;SEL='r.Undo_OnStateChangeEx2(0,"sel",-1,-1) ';REDO='r.Undo_BeginBlock2(0) r.AddProjectMarker2(0,false,99,0,"redo",77,0) r.Undo_EndBlock2(0,"redo",8) r.Undo_DoUndo2(0) '
+        def refuse(what,sel_,why,o='{}',extra='',mark=True): p.fresh(extra);L(sel_+' '+(SEL+REDO if mark else ''));a,q=p.snap(),p.settings();f=L(f'return go({o})',90);clean(p,T,what,a,q,f,why)
         G='pick({"Guitar",1})'
         refuse('nothing is selected','r.SelectAllMediaItems(0,false)','Select a region first.');refuse('a locked region',G,'The region is locked.',extra='r.SetMediaItemInfo_Value(it("Guitar",1),"C_LOCK",1)');refuse('a muted region',G,'The region is muted.',extra='r.SetMediaItemInfo_Value(it("Guitar",1),"B_MUTE",1)')
         refuse('silence',G,'The bounce would be silent. Nothing was changed.',extra='r.SetMediaTrackInfo_Value(tr"Guitar","D_VOL",0)')
-        L('RM=r.Main_OnCommand');fail=lambda what,code,why,o='{}',s=G: (L(code),refuse(what,s,why,o),L('r.Main_OnCommand=RM'))
+        L('RM=r.Main_OnCommand');fail=lambda what,code,why,o='{}',s=G,mark=True: (L(code),refuse(what,s,why,o,mark=mark),L('r.Main_OnCommand=RM'))
         fail('REAPER writes no file','r.Main_OnCommand=function(i,f) if i~=42230 then return RM(i,f) end end','The bounce was stopped. Nothing was changed.')
         SHORT='N=0 r.Main_OnCommand=function(i,f) if i~=42230 then return RM(i,f) end N=N+1 if N==%d then local e=r.GetSetProjectInfo(0,"RENDER_ENDPOS",0,false) r.GetSetProjectInfo(0,"RENDER_ENDPOS",e-.5,true) RM(i,f) r.GetSetProjectInfo(0,"RENDER_ENDPOS",e,true) else return RM(i,f) end end'
         fail('a file that is too short',SHORT%1,'The bounce was stopped. Nothing was changed.');fail('... the third one of four: the others go as well',SHORT%3,'The bounce was stopped. Nothing was changed.','{files="region"}','pick({"Guitar",1},{"Guitar",2},{"Guitar",3},{"Voice",1})')
         fail('... of parts of regions',SHORT%2,'The bounce was stopped. Nothing was changed.','{files="region"}','r.SelectAllMediaItems(0,false) r.GetSetMediaTrackInfo_String(tr"Guitar","P_RAZOREDITS",\'1.2 1.5 "",2.2 3.6 ""\',true)')
+        fail('... the marquee is not in the history',SHORT%2,'The bounce was stopped. Nothing was changed.','{files="region"}','r.SelectAllMediaItems(0,false) r.Undo_OnStateChangeEx2(0,"before",-1,-1) r.GetSetMediaTrackInfo_String(tr"Guitar","P_RAZOREDITS",\'1.2 1.5 "",2.2 3.6 ""\',true)',mark=False)
         fail('an error while it renders','r.Main_OnCommand=function(i,f) if i==42230 then error("bang") end return RM(i,f) end','The regions could not be bounced. Nothing was changed.')
         L('AT=r.AddTakeToMediaItem');L('r.AddTakeToMediaItem=function() error("bang") end');p.fresh();L(G);a,q=p.snap(),p.settings();f=L('return go({})',90);L('r.AddTakeToMediaItem=AT');b=p.snap();ck('an error at the very end: taken back',f.startswith('false|The regions could not be bounced. Nothing was changed.') and not diff(a,b) and p.settings()==q and p.files()==[],(f,diff(a,b),p.files()))
         # while it plays, another speed
@@ -213,11 +216,144 @@ def safe():
         ck('... the sound is the same',x[0][2]==x[1][2] and differ(*x)[0]<SAME,(x[0][2],x[1][2],differ(*x)));L('r.CSurf_OnPlayRateChange(1)')
         # the real Cancel button of REAPER, with its question whether to keep the file
         for keep in('Yes','No'):
-            p.fresh('for i=1,14 do r.TrackFX_AddByName(tr"Guitar","ReaXcomp",false,-1) end r.SetMediaItemInfo_Value(it("Guitar",3),"D_LENGTH",2500) r.SetMediaItemInfo_Value(it("Guitar",3),"B_LOOPSRC",1)');L('pick({"Guitar",3}) '+REDO);a,q=p.snap(),p.settings();res=[]
+            p.fresh('for i=1,14 do r.TrackFX_AddByName(tr"Guitar","ReaXcomp",false,-1) end r.SetMediaItemInfo_Value(it("Guitar",3),"D_LENGTH",2500) r.SetMediaItemInfo_Value(it("Guitar",3),"B_LOOPSRC",1)');L('pick({"Guitar",3}) '+SEL+REDO);a,q=p.snap(),p.settings();res=[]
             th=threading.Thread(target=lambda:res.append(L('return go({})',60)));th.start();ok=wait(lambda:'Rendering to file' in p.r.windows(),15);time.sleep(1);p.r.xkey('focus:Rendering to file','Escape')
             if wait(lambda:'Render Incomplete' in p.r.windows() or res,8) and not res: p.r.xkey('focus:REAPER Render Incomplete',*(['Return'] if keep=='Yes' else ['Tab','Return']))
             th.join(20);clean(p,T,f'Cancel while it renders, keep the file: {keep}',a,q,res[0] if res else 'no answer','The bounce was stopped. Nothing was changed.')
     return T.end()
-PARTS_={'heard':heard,'options':options,'marquee':marquee,'places':places,'files':files_,'safe':safe}
+TITLE='Bounce Regions in Place'
+FINDB='local function find(t) local n,o=0,nil local function look(h) while h and not o and n<9999 do n=n+1 if select(2,r.BR_Win32_GetWindowText(h))==t then o=h return end local c=r.BR_Win32_GetWindow(h,5) if c then look(c) end h=r.BR_Win32_GetWindow(h,2) end end look(r.BR_Win32_GetWindow(r.GetMainHwnd(),0)) return o end local ids=function(n) return r.NamedCommandLookup("_RSREAPERTINO_"..n) end '
+class Dialog:
+    """the window in a real installation, with the song. Places in points from its upper left corner"""
+    AT=dict(name=(250,56),new=(150,88),sel=(270,88),files=(250,116),leave=(150,146),mute=(216,146),delete=(284,146),outs=(200,174),bypass=(200,194),tail=(200,214),region=(200,234),automation=(200,254),normalize=(250,284),restore=(78,334),cancel=(262,334),ok=(346,334))
+    BOX=dict(outs=174,bypass=194,tail=214,region=234,automation=254)
+    def __init__(s,r,T,scale=1,song=True):
+        s.r,s.T,s.k=r,T,scale;r.close_about()
+        for n,q,z in(('a',220,4),('b',330,4),('c',523,4)): tone(f'{r.dir}/{n}.wav',q,z)
+        s.p=Song(r);s.p.n=0;s.K=Keys(r.d,r);s.K.numlock();s.L('if ts(ids"INSPECTOR")==1 then run"INSPECTOR" end ');time.sleep(1)
+        if song: s.L(f'BN=dofile("{MOD}") '+SONG,timeout=60);s.p.load('song')
+        s.main()
+    def L(s,c,**k): return s.p.lua(FINDB+c,**k)
+    def main(s): s.L('r.BR_Win32_SetFocus(r.GetMainHwnd()) r.SetCursorContext(1,nil)')
+    def rect(s):
+        v=s.L(f'local h=find("{TITLE}") if not h then return "" end local _,a,b,c,d=r.BR_Win32_GetWindowRect(h) return string.format("%d %d %d %d",a,b,c,d)');return tuple(map(int,v.split())) if v else None
+    def open(s,how='key'):
+        if how=='key': s.K.press('ctrl+b',seen=False)
+        else: s.L('run"BOUNCE_REGIONS"')
+        ok=wait(s.rect,5);time.sleep(.35);return bool(ok)
+    def gone(s,t=5): ok=wait(lambda:not s.rect(),t);time.sleep(.15);return ok
+    def at(s,n): x,y,*_=s.rect();a,b=n if isinstance(n,tuple) else s.AT[n];return x+a*s.k,y+b*s.k
+    def click(s,n): s.K.click(*s.at(n));time.sleep(.15)
+    def press(s,*keys):
+        for k in keys: s.click(k[1:]) if k[0]=='@' else (s.K.press(k,seen=False),time.sleep(.07))
+    def picture(s): time.sleep(.2);f=s.r.dir+'/w.png';s.r.shot(f);return Image.open(f).convert('RGB').crop(s.rect())
+    def fresh(s,pick_='pick({"Guitar",1})',o=''): s.p.fresh();s.L(f'r.SetExtState("ReaPertino","bounce_regions","{o}",false) '+pick_);s.main();time.sleep(1.1)
+    def list(s): return s.L('return list()').split('\n')
+    def saved(s): return s.L('return r.GetExtState("ReaPertino","bounce_regions")')
+    def finish(s,what,name,state,*keys,track=None):
+        """keys in the open window, then Return: a track with this name, these choices are remembered"""
+        s.press(*keys);s.press('enter');ok=wait(lambda:s.L('return undo()')=='ReaPertino: Bounce regions in place',25);l=s.list();s.T.check(f'{what}: bounced',ok and not s.rect() and any(x.lstrip('*').startswith(name+'/') for x in l),(ok,s.rect(),l));s.T.check(f'{what}: remembered',s.saved()==state,(s.saved(),state))
+def installed_(**k):
+    from common import installed
+    f={f'Effects/test/{n}':t.encode() for n,t in(('outs',OUTS),('shape',SHAPE),('echo',ECHO),('duck',DUCK))};return installed(0,files=f,ini={'dockheight':398,'undomaxmem':256,'undomask':0},**k)
+def window(part='1',var='dark13'):
+    T=Report(f'bounce window {part} {var}');ck=T.check;first=part=='1'
+    with installed_(variant=var) as r:
+        w=Dialog(r,T);L=w.L
+        if first:
+            w.fresh();ck('Control+B opens it',w.open());a=w.rect();ck('its size, in the middle of the main window',(a[2]-a[0],a[3]-a[1])==(400,370) and abs(a[0]+a[2]-1920)<=2 and abs(a[1]+a[3]-1080)<=2,a);ck('the command is lit',L('return ts(ids"BOUNCE_REGIONS")')=='1')
+            w.finish('Return, nothing changed','Riff_bip','');ck('... the regions were muted',w.list()[1].startswith('Guitar/0[(m)1.000-3.000 3.000'),w.list());T.until('... the command is dark again',lambda:L('return ts(ids"BOUNCE_REGIONS")')=='0');T.until('... the main window has the keyboard: Space plays',lambda:(w.K.press('space',seen=False),time.sleep(.4),L('return r.GetPlayState()')=='1')[2],timeout=1);L('r.OnStopButton()')
+            L('r.Undo_DoUndo2(0)');ck('one Undo: all as before',w.list()[1].replace('*','')=='Guitar/0[1.000-3.000 3.000-5.000 6.000-8.000]' and len(w.list())==7,w.list())
+            w.fresh();w.open();w.finish('a name is typed over the old one','lead','','l','e','a','d')
+            w.fresh();w.open();w.finish('arrows, Backspace, Delete, a space, the end',' xf_bipz','','left','delete','delete','right','backspace','space','x','end','z')
+            w.fresh();w.open();w.finish('mouse: every field','Riff_bip','automation=0;bypass=1;source=leave;tail_region=1','@leave','@bypass','@region','@automation');ck('... left as they are',w.list()[1].startswith('Guitar/0[1.000-3.000'),w.list())
+            w.fresh(o='automation=0;bypass=1;source=leave;tail_region=1');w.open();w.finish('Restore Defaults','Riff_bip','','x','y','@restore')
+            w.fresh();w.open();w.finish('a name, then a click elsewhere: the name stays','riffy','source=delete','r','i','f','f','@delete','y')
+            w.fresh();w.open();w.finish('Tab, Space and arrows','Riff_bip','bypass=1;source=delete','tab','tab','right','tab','space')          # name, destination, source, bypass (one region: no file, no outputs)
+            w.fresh();w.open();w.finish('Shift+Tab goes back','Riff_bip','tail=0','shift+tab','shift+tab','shift+tab','shift+tab','shift+tab','shift+tab','shift+tab','space')          # ok, cancel, restore, normalize, automation, tail to region, tail
+            def menu(field,downs):
+                w.click(field);ck(f'{field}: a menu',wait(lambda:"'menu'" in r.windows(),3),r.windows())
+                for _ in range(downs): w.K.press('down',seen=False);time.sleep(.06)
+                w.K.press('enter',seen=False);time.sleep(.4)
+            w.fresh('pick({"Guitar",1},{"Guitar",3},{"Synth",1})');w.open();menu('files',3);menu('normalize',1);w.finish('both menus','Riff_bip_Guitar','files=region;normalize=off');ck('... a file for each region',w.p.files()==['Riff_bip_Guitar_1.wav','Riff_bip_Guitar_2.wav','Riff_bip_Synth.wav'],w.p.files())
+            w.fresh();w.open();w.finish('on the selected track','Guitar','dest=sel','@sel');ck('... in place of the region',w.list()[1].startswith('*Guitar/0[*1.000-3.000 3.000') and len(w.list())==7,w.list())
+        else:
+            # grey fields do nothing
+            w.fresh('pick({"Synth",1})');L('r.TrackFX_Delete(tr"Out 3-4",0)');w.open();w.finish('fields that are not possible do nothing: selected track, file, automation','Chords_bip','','@sel','@files','@automation')
+            w.fresh();w.open();w.finish('no tail in the file: none in the region','Riff_bip','tail=0','@tail','@region')
+            # follows the selection
+            w.fresh();w.open();L('pick({"Voice",1})');time.sleep(.4);w.finish('another region is selected meanwhile','Verse_bip','')
+            w.fresh();w.open();w.press('z');L('pick({"Voice",1})');time.sleep(.4);w.finish('... a typed name stays','z','')
+            w.fresh();w.open();L('r.SelectAllMediaItems(0,false)');time.sleep(.4);im=w.picture();ck('nothing is selected any more: OK is grey',im.getpixel((315,334))[2]-im.getpixel((315,334))[0]<30,im.getpixel((315,334)));w.press('enter','@ok');time.sleep(.5);ck('... and does nothing',bool(w.rect()) and w.p.files()==[]);w.press('escape');w.gone()
+            # a bounce that says no: the window comes back
+            w.fresh();L('r.SetMediaTrackInfo_Value(tr"Guitar","D_VOL",0) local e=r.GetTrackEnvelopeByName(tr"Guitar","Volume") r.GetSetEnvelopeInfo_String(e,"ACTIVE","0",true)');a=w.p.snap();w.open();w.press('h','i','@delete','enter');time.sleep(1.5);T.until('silence: the window comes back',w.rect,timeout=15)
+            time.sleep(.5);im=w.picture();b=w.p.snap();ck('... nothing has changed, nothing is remembered',not diff(a,b) and w.saved()=='' and w.p.files()==[],(diff(a,b),w.saved(),w.p.files()));ck('... with a message',sum(1 for y in range(230,316) if im.getpixel((12,y))!=im.getpixel((12,40)))>12,[im.getpixel((12,y)) for y in range(230,316,8)])
+            L('r.SetMediaTrackInfo_Value(tr"Guitar","D_VOL",1)');time.sleep(.3);w.press('escape');ck('Escape closes the message first',bool(w.rect()));w.finish('... name and choices are still there','hi','source=delete')
+        ck('no script error','ReaScript' not in r.windows(),r.windows())
+    return T.end()
+def modal(var='dark13'):
+    T=Report(f'bounce modal {var}');ck=T.check
+    with installed_(variant=var) as r:
+        w=Dialog(r,T);L=w.L;K=w.K;dirty=lambda:L('return r.IsProjectDirty(0).." "..r.GetExtState("ReaPertino","bounce_regions")');w.fresh();a=w.p.snap();d=dirty()
+        for what,keys in(('Escape',['escape']),('its own key',['ctrl+b']),('Cancel after many changes',['x','y','@delete','@sel','@bypass','@tail','@automation','tab','space','@cancel']),('keys that REAPER would use',['ctrl+m','cmd+m','cmd+i','ctrl+h','cmd+z','cmd+a','cmd+t','f1','tab','r','m','s','delete','home','cmd+d','escape'])):
+            ck(f'{what}: open',w.open());w.press(*keys);ck(f'{what}: closed',w.gone(3),w.rect());b=w.p.snap();ck(f'{what}: nothing has changed',not diff(a,b) and dirty()==d and L('return r.GetPlayState()')=='0',(diff(a,b),d,dirty()));time.sleep(1.1)
+        for how in('escape','ctrl+b'):
+            w.main();w.open();w.press(how);w.gone();time.sleep(.3);K.press('space',seen=False);T.until(f'closed with {how}: Space plays',lambda:L('return r.GetPlayState()')=='1');L('r.OnStopButton()');time.sleep(1)
+        w.main();w.open();L('run"BOUNCE_REGIONS"');ck('the command again closes it',w.gone(3));time.sleep(1.2);w.open('command');ck('... and once more: open',bool(w.rect()));w.press('escape');w.gone();time.sleep(1.1)
+        w.fresh('r.SelectAllMediaItems(0,false)');K.press('ctrl+b',seen=False);time.sleep(1.5);ck('nothing is selected: no window, a hint',not w.rect() and L('return ts(ids"BOUNCE_REGIONS")')=='0',w.rect())
+        # Cancel in the window of REAPER
+        w.fresh();L('for i=1,14 do r.TrackFX_AddByName(tr"Guitar","ReaXcomp",false,-1) end r.SetMediaItemInfo_Value(it("Guitar",3),"D_LENGTH",2500) r.SetMediaItemInfo_Value(it("Guitar",3),"B_LOOPSRC",1) pick({"Guitar",3})');a=w.p.snap();w.open();w.press('enter');ck('it renders, our window is away',wait(lambda:'Rendering to file' in r.windows(),15) and TITLE+"'" not in r.windows(),r.windows());time.sleep(1);r.xkey('focus:Rendering to file','Escape')
+        if wait(lambda:'Render Incomplete' in r.windows(),6): r.xkey('focus:REAPER Render Incomplete','Return')
+        T.until('Cancel in the window of REAPER: ours comes back',w.rect,timeout=15);b=w.p.snap();ck('... nothing has changed, no file is left',not diff(a,b) and w.p.files()==[],(diff(a,b),w.p.files()));time.sleep(.5);w.press('escape','escape');ck('... Escape closes it',w.gone(3))
+        ck('no script error','ReaScript' not in r.windows(),r.windows())
+    return T.end()
+def ink(im,x0,y0,x1,y1,t=50):
+    x0,y0,x1,y1=(round(v) for v in(x0,y0,x1,y1));b=im.getpixel((x0,y0));p=[(x,y) for y in range(y0,y1) for x in range(x0,x1) if max(abs(a-c) for a,c in zip(im.getpixel((x,y)),b))>t]
+    return p and (min(x for x,_ in p),min(y for _,y in p),max(x for x,_ in p)+1,max(y for _,y in p)+1)
+def look(var='dark13'):
+    var={'classic':'classic'}.get(var,'dark13');T=Report(f'bounce look {var}');ck=T.check
+    def one(k):
+        with installed_(variant=var,**({} if k==1 else {'scale':k})) as r:
+            w=Dialog(r,T,scale=k);n=f'{k*100:.0f}%';S=lambda v:round(v*k)
+            w.fresh('pick({"Guitar",1},{"Synth",1})',o='source=delete;tail_region=1');w.open();w.press('tab');w.K.move(5,5);im=w.picture();a=w.rect();ck(f'{n}: size and middle of the screen',im.size==(S(400),S(370)) and abs(a[0]+a[2]-1920)<=2 and abs(a[1]+a[3]-1080)<=2,a)
+            b=ink(im,60*k,6*k,340*k,33*k);ck(f'{n}: title in the middle',b and abs(b[0]+b[2]-400*k)<=2*k,b)
+            for q in(56,88,116,146,284): b=ink(im,4*k,(q-9)*k,113*k,(q+9)*k);ck(f'{n}: the name of the field at {q} ends before it',b and S(12)<=b[0] and 107*k<=b[2]<=111.5*k,b)
+            box=[ink(im,115*k,(y-9)*k,135*k,(y+9)*k,20) for y in w.BOX.values()];ck(f'{n}: boxes below one another',all(b and b[2]-b[0]==b[3]-b[1]==S(14) for b in box) and len({b[0] for b in box})==1,box)
+            for t,x,m in(('Restore Defaults',78,60),('Cancel',262,36),('OK',346,36)): b=ink(im,(x-m)*k,324*k,(x+m)*k,344*k,70);ck(f'{n} {t}: text in the middle',b and abs(b[0]+b[2]-2*x*k)<=2.6*k and abs(b[1]+b[3]-2*334*k)<=3.4*k,b)
+            b=ink(im,(284-19)*k,(146-11)*k,(284-1)*k,(146+11)*k,20);ck(f'{n}: a radio button is round, its dot in the middle',b is not None);e=[im.getpixel(q) for q in((0,im.size[1]//2),(im.size[0]-1,im.size[1]//2),(im.size[0]//2,0),(im.size[0]//2,im.size[1]-1))];ck(f'{n}: an edge on all sides',len(set(e))==1 and e[0]!=im.getpixel((S(4),S(4))),e)
+            # a long name stays in its field
+            w.press('escape');w.gone();time.sleep(1.1);L=w.L;L('r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(it("Guitar",1)),"P_NAME",("A very long name "):rep(8),true)');w.main();w.open();im=w.picture();f=im.getpixel((S(121),S(56)));ck(f'{n}: a long name stays in its field',all(max(abs(p-q) for p,q in zip(im.getpixel((S(381),y)),f))<=12 for y in range(S(50),S(62))),[im.getpixel((S(381),y)) for y in range(S(50),S(62),2)])
+            ck(f'{n}: no script error','ReaScript' not in r.windows())
+    for k in(1,1.5,2): one(k)
+    return T.end()
+def wm():
+    """with a window manager: the keyboard goes to the main window and comes back, and REAPER's own window while it renders"""
+    from test_newtracks import I3
+    T=Report('bounce wm');ck=T.check
+    if subprocess.run('command -v i3',shell=True,capture_output=True).returncode: print('no i3 here: skipped');return T.end()
+    with installed_() as r:
+        i=I3(r)
+        try:
+            w=Dialog(r,T);L=w.L;K=w.K;time.sleep(1);i.msg('[title="^About"] kill');time.sleep(.5);me=lambda:i.windows().get(TITLE);main=lambda:next(v for n,v in i.windows().items() if ' - REAPER v' in n)
+            w.fresh();w.open();ck('it floats and has the keyboard',wait(lambda:me() and me()['float'] and me()['focused'],4),me());w.press('a','b');x,y,*_=w.rect();K.click(x-150,y+345);time.sleep(.5);ck('a click into the main window: it stays in front',main()['focused'] and bool(w.rect()));L('pick({"Guitar",1})')
+            K.click(*w.at((60,20)));time.sleep(.5);ck('a click back: it has the keyboard',me()['focused']);w.press('c');w.finish('... the name goes on','abc','');ck('... then the main window has it',wait(lambda:main()['focused'],3),i.windows())
+            w.fresh();w.open();w.press('d','e');x,y,*_=w.rect();K.click(x-150,y+345);time.sleep(.5);K.press('ctrl+b',seen=False);ck('its key closes it from the main window too',w.gone(3))
+            w.fresh();L('r.SetMediaTrackInfo_Value(tr"Guitar","D_VOL",0) local e=r.GetTrackEnvelopeByName(tr"Guitar","Volume") r.GetSetEnvelopeInfo_String(e,"ACTIVE","0",true)');w.open();w.press('enter');time.sleep(1.5);T.until('silence: the window comes back',w.rect,timeout=15);ck('... with the keyboard',wait(lambda:me() and me()['float'] and me()['focused'],3),me());w.press('escape','escape');ck('... Escape closes it',w.gone(3))
+            ck('nothing asks for attention',not any(v['urgent'] for v in i.windows().values()),i.windows());ck('no script error','ReaScript' not in r.windows())
+        finally: i.p.terminate();i.p.wait(5)
+    return T.end()
+def bare():
+    """REAPER without SWS"""
+    T=Report('bounce bare');ck=T.check
+    r=installed_()
+    for f in os.listdir(r.dir+'/UserPlugins'):
+        if 'sws' in f: os.remove(f'{r.dir}/UserPlugins/{f}')
+    with r:
+        r.close_about();K=Keys(r.d,r);K.numlock()
+        for n,q,z in(('a',220,4),('b',330,4),('c',523,4)): tone(f'{r.dir}/{n}.wav',q,z)
+        p=Song(r);p.lua(SONG,60);p.load('song');ck('SWS is not there',p.lua('return tostring(r.BR_Win32_GetFocus)')=='nil');p.lua('r.SetExtState("ReaPertino","bounce_regions","",false) pick({"Guitar",1}) r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_BOUNCE_REGIONS"),0)')
+        ck('the command opens it',wait(lambda:TITLE in r.windows(),6),r.windows());time.sleep(.6);r.xkey('focus:'+TITLE,'s','o','l','o','Return');ok=wait(lambda:p.lua('return undo()')=='ReaPertino: Bounce regions in place',25);ck('a name, Return: bounced',ok and '*solo/0' in p.lua('return list()') and TITLE+"'" not in r.windows(),(p.lua('return undo().." "..list()'),r.windows()));ck('no script error','ReaScript' not in r.windows(),r.windows())
+    return T.end()
+PARTS_={'heard':heard,'options':options,'marquee':marquee,'places':places,'files':files_,'safe':safe,'window':window,'modal':modal,'look':look,'wm':wm,'bare':bare}
 if __name__=='__main__':
     a=sys.argv[1:] or list(PARTS_);sys.exit(PARTS_[a[0]](*a[1:]))

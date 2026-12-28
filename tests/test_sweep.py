@@ -88,12 +88,12 @@ SAME=[q for q in KEYS_OF if q not in('at','focus')]+['cycle']          # the pla
 # windows that belong to a command. Escape closes them, so the command is cancelled
 MENU=('icons_choose','lcd_key','tool_menu')
 WINDOWS={'color':'olor','marker_goto':'Go to marker','rename_regions':'Rename','marker_rename':'Edit Marker','marker_rename_here':'Edit Marker','marker_list':'Region/Marker Manager','project_bay':'Project Bay','tuner':'Tuner',
- 'freeze_on':'Rendering to file|Building Peaks','freeze_off':'Building Peaks','new_tracks':'New Tracks',
+ 'freeze_on':'Rendering to file|Building Peaks','freeze_off':'Building Peaks','new_tracks':'New Tracks','bounce_regions':'Bounce Regions in Place|Rendering to file|Building Peaks',
  'join':'Consolidating','flatten_merge':'Consolidating','export_tracks':'Render to File','export_all_tracks':'Render to File','piano_roll':'MIDI take|Edit MIDI','piano_roll_open':'MIDI take|Edit MIDI','score':'MIDI take|Edit MIDI','score_open':'MIDI take|Edit MIDI','event_list_open':'MIDI take|Edit MIDI',
  **{f'screenset_{i}':'Save Windows Screenset' for i in range(1,10)}}
 def window_ok(c,t): return t=='menu' and ('_menu_' in '_'+c or c in MENU) or c in WINDOWS and re.search(WINDOWS[c],t)
 # after a command: options and windows go back to what they were, so that the next one starts from the same state
-LATE=('inspector','library','library_search','loops','new_inst','new_tracks','lists','lists_tempo','lists_marker','steps','flex','flex_power')          # panels, they need a moment
+LATE=('inspector','library','library_search','loops','new_inst','new_tracks','bounce_regions','lists','lists_tempo','lists_marker','steps','flex','flex_power')          # panels, they need a moment
 LONG=LATE+('join','flatten_merge','freeze_on','freeze_off')          # three times the limit: a panel reads its files first, REAPER writes an audio file
 CLEAN={'autopunch':'r.Main_OnCommand(40252,0)','replace':'r.Main_OnCommand(40252,0) if ts(41186)==1 then r.Main_OnCommand(41330,0) end',
  'marker_list':'if ts(40326)==1 then r.Main_OnCommand(40326,0) end','project_bay':'if ts(41157)==1 then r.Main_OnCommand(41157,0) end',
@@ -109,7 +109,7 @@ PREP={'paste_replace':'local o={} for i=0,r.CountSelectedMediaItems(0)-1 do o[#o
  'hide_view':'local a=trk() tsel(8) run"HIDE_TRACKS"','unhide_all':'tsel(8) run"HIDE_TRACKS"',**{f'zoom_recall_{i}':f'run"ZOOM_SAVE_{i}" r.adjustZoom(90,1,true,-1)' for i in(1,2,3)},
  **{n:'tsel(4)' for n in('flatten_stack','stack_open','stack_close','duplicate_track','delete_tracks','create_stack','track_zoom_toggle')},'track_zoom_reset':'run"TRACK_ZOOM_TOGGLE"','track_zoom_reset_all':'run"TRACK_ZOOM_TOGGLE"',
  'delete':'sel() tsel(4)','cut':'sel() tsel(4)','tuner':'tsel(12)','unlock':'run"LOCK"','freeze_off':'run"FREEZE_ON"','lock':'run"UNLOCK"'}
-ANSWER={'marker_goto':'1','rename_regions':'a7','marker_rename':'b','marker_rename_here':'b','new_tracks':'3'}          # these run once more, with this text typed into their window and Return instead of Escape
+ANSWER={'marker_goto':'1','rename_regions':'a7','marker_rename':'b','marker_rename_here':'b','new_tracks':'3','bounce_regions':'b'}          # these run once more, with this text typed into their window and Return instead of Escape
 MPREP={'midi_paste':'r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),40010)','paste_replace':'r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),40010)'}
 class Windows(Keys):
     def __init__(s,display):
@@ -207,7 +207,7 @@ class Sweep:
             bad+=s.shut(seen,c,state)
         if ms is None: bad.append('does not end');ms='99999'
         x['ms']=float(ms);x['asked']=bool(seen)
-        if c in LATE and not ed: wait(lambda:s.L(f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c=="inspector" else "LISTS" if c[:5]=="lists" else "STEPS" if c=="steps" else "NEW_TRACKS" if c=="new_tracks" else "LIBRARY"}"))')=='1',4)
+        if c in LATE and not ed: wait(lambda:s.L(f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c=="inspector" else "LISTS" if c[:5]=="lists" else "STEPS" if c=="steps" else "NEW_TRACKS" if c=="new_tracks" else "BOUNCE_REGIONS" if c=="bounce_regions" else "LIBRARY"}"))')=='1',4)
         x['B']=B_=s.parts(s.L('return now()'));bad+=s.shut(seen,c,state)
         if B_['focus']!=A['focus']: wait(lambda:s.L('return keys_at()')==A['focus'],.6);B_['focus']=s.L('return keys_at()')          # a new window takes the keyboard for a moment
         if c.startswith('export_') and not ed:          # what counts is the state after the window was closed

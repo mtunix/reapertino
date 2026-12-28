@@ -190,7 +190,7 @@ local function shorten(from, to, seconds)
   f:close(); if not ok and out then pcall(out.close, out); os.remove(to) end
   return ok
 end
-local STOPPED = "The bounce was stopped."
+local STOPPED, UNABLE = "The bounce was stopped.", "The regions could not be bounced."
 -- one file from a to b. Returns {path, len (what has sound), whole (is there a tail behind b)}, or nil and why. All that is left behind then is in "made"
 local function render(j, dir, name, a, b, o, made)
   local long = b - a
@@ -353,23 +353,26 @@ function B.go(o, name)
   if not name:find("%S") then name = B.name(s) end
   o = B.fit(o, s); r.PreventUIRefresh(1); if r.GetPlayState() ~= 0 then r.OnStopButton() end
   local rate = r.Master_GetPlayRate(0); if rate ~= 1 then r.CSurf_OnPlayRateChange(1) end
-  -- the marquee goes before the undo block and comes back behind it: a track that comes and goes while there is one leaves an "(Unknown action)" in the history
-  local marks = {}; for i = 0, r.CountTracks(0) - 1 do local t = r.GetTrack(0, i); local _, z = r.GetSetMediaTrackInfo_String(t, "P_RAZOREDITS_EXT", "", false); if z ~= "" then marks[#marks + 1] = {t, z}; r.GetSetMediaTrackInfo_String(t, "P_RAZOREDITS_EXT", "", true) end end
-  local fine, fault, touched, made = false, nil, false, {}          -- touched: the project is being changed
-  local ok, raw = pcall(L.edit, "Bounce regions in place", function()
-    local ran, res = xpcall(function()
-      local dir, l, sound = folder(), nil, false
-      for _, e in ipairs(s.tracks) do cut(e) end; l = passes(s, o, name)
-      for _, p in ipairs(l) do
-        p.post = o.automation; local j = journal()
-        local went, f, no = xpcall(function() prepare(j, p, o) return render(j, dir, file_name(p.name), p.a, p.b, o, made) end, debug.traceback)
-        j:back(); if not went then error(f, 0) end
-        if not f then return no end
-        p.file = f; sound = sound or f.sound
-      end
-      if not sound then return "The bounce would be silent." end
-      -- all files are there
-      touched = true; local new, on = {}, {}
+  local marks = {}; for i = 0, r.CountTracks(0) - 1 do local t = r.GetTrack(0, i); local _, z = r.GetSetMediaTrackInfo_String(t, "P_RAZOREDITS_EXT", "", false); if z ~= "" then marks[#marks + 1] = {t, z} end end
+  local made, dir, l, sound = {}, nil, nil, false
+  -- first the files, without an undo block: at the end of one REAPER may write "(Unknown action)" into the history, although everything is as before
+  local ran, res = xpcall(function()
+    dir = folder(); for _, e in ipairs(s.tracks) do cut(e) end; l = passes(s, o, name)
+    for _, p in ipairs(l) do
+      p.post = o.automation; local j = journal()
+      local went, f, no = xpcall(function() prepare(j, p, o) return render(j, dir, file_name(p.name), p.a, p.b, o, made) end, debug.traceback)
+      j:back(); if not went then error(f, 0) end
+      if not f then return no end
+      p.file = f; sound = sound or f.sound
+    end
+    if not sound then return "The bounce would be silent." end
+  end, debug.traceback)
+  if rate ~= 1 then r.CSurf_OnPlayRateChange(rate) end          -- before the undo block: after it there would be a second step "Set project playspeed"
+  local fault, raw = ran and res, not ran and res or nil; if not ran then fault = UNABLE end
+  if fault then for _, e in ipairs(s.tracks) do if e.cuts then e.cuts:back() end end
+  else                                         -- all files are there: now the project
+    local ok, err = pcall(L.edit, "Bounce regions in place", function()
+      local new, on = {}, {}
       for _, p in ipairs(l) do local key = p.group or p
         if o.dest == "sel" then p.t = B.target(#p.tracks == 1 and p.tracks[1] or nil)
         else
@@ -382,22 +385,20 @@ function B.go(o, name)
         for _, p in ipairs(e.pieces) do if how == "delete" then r.DeleteTrackMediaItem(e.t, p.it) elseif how == "mute" then r.SetMediaItemInfo_Value(p.it, "B_MUTE", 1) end end
         if how == "leave" then e.cuts:back() end
       end
+      for _, m in ipairs(marks) do r.GetSetMediaTrackInfo_String(m[1], "P_RAZOREDITS_EXT", "", true) end
       r.SelectAllMediaItems(0, false); for i = 0, r.CountTracks(0) - 1 do local t = r.GetTrack(0, i); r.SetTrackSelected(t, on[t] or false) end
       for _, p in ipairs(l) do r.SetMediaItemSelected(put(p.t, p.file, p.a, p.b - p.a, p.name, o), true) end
-      fine = true
-    end, debug.traceback)
-    if fine then r.TrackList_AdjustWindows(false) return true end
-    B.raw = not ran and res or nil; fault = ran and res or "The regions could not be bounced."          -- raw: for the tests, the user gets the sentence
-    if touched then return true end          -- half of it is done: a step, and Undo takes it back
-    for _, e in ipairs(s.tracks) do if e.cuts then e.cuts:back() end end
-    return false
-  end)
-  if touched and not fine then r.Undo_DoUndo2(0) end
-  if not fine then for _, m in ipairs(marks) do if r.ValidatePtr2(0, m[1], "MediaTrack*") then r.GetSetMediaTrackInfo_String(m[1], "P_RAZOREDITS_EXT", m[2], true) end end end
-  if not fine then for _, p in ipairs(made) do if r.file_exists(p) then os.remove(p) end end end
-  if rate ~= 1 then r.CSurf_OnPlayRateChange(rate) end; r.PreventUIRefresh(-1); r.UpdateArrange()
-  if not ok then B.raw = raw; fine, fault = false, "The regions could not be bounced." end
-  if fine then return true end
-  return false, fault .. " Nothing was changed."
+      r.TrackList_AdjustWindows(false)
+    end)
+    if not ok then                             -- half of it is done, as one step: Undo takes it back
+      fault, raw = UNABLE, err; r.Undo_DoUndo2(0)
+      for _, m in ipairs(marks) do if r.ValidatePtr2(0, m[1], "MediaTrack*") then r.GetSetMediaTrackInfo_String(m[1], "P_RAZOREDITS_EXT", m[2], true) end end
+    end
+  end
+  if fault then for _, p in ipairs(made) do if r.file_exists(p) then os.remove(p) end end end
+  r.PreventUIRefresh(-1); r.UpdateArrange()
+  B.raw = raw                                  -- for the tests, the user gets the sentence
+  if fault then return false, fault .. " Nothing was changed." end
+  return true
 end
 return B

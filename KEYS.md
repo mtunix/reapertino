@@ -225,7 +225,7 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Super+\ | Set Optimal Region Lengths Rounded by Bar | ≈ audio regions grow only as far as their file goes |
 | Shift+\ | Trim Region End to Next Region |  |
 | Ctrl+\ | Crop regions to locators or marquee |  |
-| Super+B | Bounce Regions in Place | ≈ as a new take in the same region |
+| Super+B | Bounce Regions in Place |  |
 | Super+Alt+G | Normalize Region Gain |  |
 | Super+G | Apply Normalize Region Gain Again |  |
 | Super+Alt+Shift+X | Remove Silence from Audio Region |  |

@@ -431,7 +431,8 @@ end
 -- round, for work in the background)}. While U.keep is set the panel keeps the keyboard after a click, for a list with arrow keys; what P.key does not want still goes
 -- to REAPER. super = true: also Super with a letter.
 -- dialog = true: a window like New Tracks. It has the size P.size() -> w, h, stands in the middle of the main window, is never opened by itself, has the whole keyboard
--- (P.key gets everything, nothing goes to REAPER) and ends with U.close().
+-- (what is not typed into a line goes to P.key, nothing goes to REAPER) and ends with U.close(). U.away(fn) closes it for something that opens windows of REAPER and calls fn: when that returns
+-- a text, the dialog comes back with it, else it ends.
 -- A second start of the same command closes the panel. REAPER ends the old copy itself and then starts the new one, which sees that and leaves.
 -- a key of gfx.getchar as REAPER's shortcut knows it: virtual key, modifiers. false when REAPER has nothing on it, or without SWS
 local VK = {[LEFT] = 37, [UP] = 38, [RIGHT] = 39, [DOWN] = 40, [HOME] = 36, [END] = 35, [DEL] = 46, [1885828464] = 33, [1885824110] = 34, [6909555] = 45}
@@ -473,11 +474,11 @@ function U.to_reaper(c)
   if not k then k = c > 256 and c <= 282 and c - 192 or c <= 26 and cap & 36 ~= 0 and c + 64 or c >= 97 and c <= 122 and c - 32 or c end          -- Alt, Super or Ctrl with a letter, letters
   return k < 256 and r.CF_SendActionShortcut(r.GetMainHwnd(), 0, k, cap & 60)
 end
--- is c the shortcut of this command? For a dialog, whose own key closes it. Only shortcuts with Ctrl or Alt and a letter
+-- is c the shortcut of this command? For a dialog, whose own key closes it. Only shortcuts with Ctrl, Alt or Super and a letter
 function U.own_key(c, command)
   local cap, id = floor(gfx.mouse_cap), r.NamedCommandLookup("_RSREAPERTINO_" .. command); if id == 0 or c < 1 or c > 346 then return false end
   local k = c > 256 and c <= 282 and c - 192 or c > 320 and c - 256 or c <= 26 and c + 64 or c >= 97 and c <= 122 and c - 32 or c
-  if k < 65 or k > 90 or cap & 20 == 0 then return false end
+  if k < 65 or k > 90 or cap & 52 == 0 then return false end
   for n = 0, r.CountActionShortcuts(0, id) - 1 do
     local _, d = r.GetActionShortcutDesc(0, id, n); local m, key = U.shortcut(d)
     if key == string.char(k) and m == cap & 60 then return true end
@@ -494,6 +495,8 @@ function U.middle(w, h)
   return floor(max(l, min(x, right - w))), floor(max(t, min(y, low - h)))
 end
 function U.close() U.ending = true end
+local absent                                   -- {what to do, rounds to wait} while a dialog is away
+function U.away(fn) absent = {fn, 2} end
 function U.run(P)
   local EXT = "ReaPertino"
   r.set_action_options(3)
@@ -602,7 +605,19 @@ function U.run(P)
     if M.done then M.held, M.done = nil, nil end
     if M.released then M.held = nil end
   end
+  local function away()                         -- true: the window is not there in this round
+    if not absent then return false end
+    if gfx.w > 0 and not absent.gone then absent.gone = true; U.edit, U.pop = nil, nil; gfx.quit(); give_back() return true end
+    absent[2] = absent[2] - 1; if absent[2] > 0 then return true end          -- REAPER takes the window away and paints what was behind it
+    local fn = absent[1]; absent = nil
+    local ok, fault = xpcall(fn, debug.traceback); if ok and not fault then U.ending = true return true end
+    w, h = P.size(); x, y = U.middle(w, h); gfx.ext_retina = 1; gfx.init(P.title, w, h, 0, x, y)
+    U.sheet, shape, own, first, signature = nil, nil, nil, true, nil; M.held, M.down, M.rdown = nil, false, false; scale(); fit()
+    U.say(ok and fault or "That did not work.", true); if not ok then error(fault, 0) end
+    return true
+  end
   local function frame()
+    if away() then if U.ending then open = false return false end return true end
     local was = M.now; M.now = r.time_precise(); M.gap = M.now - (was or M.now)          -- since the round before: a press may be that old when a busy machine sees it, which counts for a double-click
     scale(); if P.dialog then fit() end
     local c = gfx.getchar()
@@ -613,7 +628,10 @@ function U.run(P)
       if behind then                            -- covered, but the keyboard was left here: nothing in this panel, and no key for deleting goes on
         if c ~= DEL and c ~= 8 then U.keep = nil; give_back(); U.to_reaper(c) end
       elseif hush and not U.edit and M.now - hush < 1.5 then hush = c ~= 13 and c ~= 27 and M.now or nil
-      elseif P.dialog then P.key(c); U.dirty = true
+      elseif P.dialog then
+        if (c == 8 or c == 9 or c == 13) and floor(gfx.mouse_cap) & 36 ~= 0 and not U.own_key(c, P.command) then -- Ctrl or Super with H, I, M: no Backspace, Tab, Enter
+        elseif super(c) or not key(c) then P.key(c) end
+        U.dirty = true
       elseif not key(c) and not (P.key and (P.super or not super(c)) and P.key(c)) and not (U.keep and (c == DEL or c == 8 and not super(c))) then          -- a panel with the keyboard never hands on a key for deleting: it would hit the tracks and regions
         if not U.keep and (focus or r.BR_Win32_SetFocus) then give_back() end                      -- a key for REAPER
         r.SetExtState("ReaPertinoLive", inside, tostring(r.time_precise()), false)
