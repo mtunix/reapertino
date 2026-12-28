@@ -14,11 +14,14 @@ def build(variant,only=None,out=None):
         for x in(c,b): importlib.import_module('parts.'+m).build(x)
         used.append(m)
     name=NAMES[variant];imgs={k:kit.png(v) for k,v in c.files.items() if v is not None}
-    lines=['[color theme]']+[f'{k}={v}' for k,v in c.colors.items()]+['[REAPER]']+[f'{k}={v}' for k,v in c.fonts.items()]+[f'ui_img={name}','']
+    lines=lambda q:'\n'.join(['[color theme]']+[f'{k}={v}' for k,v in q.items()]+['[REAPER]']+[f'{k}={v}' for k,v in c.fonts.items()]+[f'ui_img={name}',''])
     d=out or f'{ROOT}/dist/ColorThemes';os.makedirs(d,exist_ok=True);p=f'{d}/{name}.ReaperThemeZip'
     with open(f'{d}/{name}.look.txt','w',newline='\n') as f: f.write(rtconfig(b))          # install.py puts it into the theme for people who want no scripts
+    with zipfile.ZipFile(f'{d}/{name}.alone.zip','w',zipfile.ZIP_DEFLATED) as z:          # what differs in the file for ReaPack, whose people keep REAPER's own settings
+        z.writestr(f'{name}.ReaperTheme',lines({**c.colors,**c.alone_colors}))
+        for k in sorted(c.alone):z.writestr(f'{name}/{k}',kit.png(c.alone[k]))
     with zipfile.ZipFile(p+'.tmp','w',zipfile.ZIP_DEFLATED) as z:
-        z.writestr(f'{name}.ReaperTheme','\n'.join(lines));z.writestr(f'{name}/rtconfig.txt',rtconfig(c))
+        z.writestr(f'{name}.ReaperTheme',lines(c.colors));z.writestr(f'{name}/rtconfig.txt',rtconfig(c))
         for k in sorted(imgs):z.writestr(f'{name}/{k}',imgs[k])
     os.replace(p+'.tmp',p);print(f'{p}: parts {used}, {len(imgs)} images');return p
 def rtconfig(c):

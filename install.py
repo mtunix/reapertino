@@ -448,17 +448,18 @@ THEMES={f'{x}.ReaperThemeZip' for x in(*VARIANTS.values(),*Before.VARIANTS)}
 def scale(ini):
     """widths of docked windows are screen pixels"""
     m=re.match(r'\s*(\d+(?:\.\d+)?)',ini.get('.swell','ui_scale') or '');return min(4,max(1,float(m[1]))) if m else 1
-def source(rel,look=False):
-    """look: the theme for a REAPER without our scripts"""
+def source(rel,look=False,alone=False):
+    """look: the theme for a REAPER without our scripts. alone: ... and without our preferences too, as ReaPack installs it"""
     p=os.path.join(HERE,rel)
     if os.path.isfile(p):
         with open(p,'rb') as f: b=f.read()
-        if look:
-            t=source(rel.replace('.ReaperThemeZip','.look.txt'))
-            if t is None: return None
+        if look or alone:
+            t=source(rel.replace('.ReaperThemeZip','.look.txt'));x=source(rel.replace('.ReaperThemeZip','.alone.zip')) if alone else b''
+            if t is None or x is None: return None
+            q=zipfile.ZipFile(io.BytesIO(x)) if alone else None;other={i:q.read(i) for i in q.namelist()} if alone else {}
             z=zipfile.ZipFile(io.BytesIO(b));o=io.BytesIO()
             with zipfile.ZipFile(o,'w',zipfile.ZIP_DEFLATED) as w:
-                for i in z.infolist(): w.writestr(i,t if i.filename.endswith('rtconfig.txt') else z.read(i))
+                for i in z.infolist(): w.writestr(i,t if i.filename.endswith('rtconfig.txt') else other.get(i.filename) or z.read(i))
             b=o.getvalue()
         return fitted(rel,b)
 DIGITS={'darwin':'Menlo','win32':'Lucida Console'}          # the display needs a font whose digits all have one width; Noto Mono is not there, these are as wide

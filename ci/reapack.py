@@ -32,7 +32,7 @@ def themes():
     try:
         for system,sys.platform in SYSTEMS.items():
             for look in LOOKS:
-                with open(f'{ROOT}/package/{theme(look,system)}','wb') as f: f.write(I.source(f'dist/ColorThemes/ReaPertino{look}.ReaperThemeZip',look=True))
+                with open(f'{ROOT}/package/{theme(look,system)}','wb') as f: f.write(I.source(f'dist/ColorThemes/ReaPertino{look}.ReaperThemeZip',alone=True))
     finally: sys.platform=was
     print(len(SYSTEMS)*len(LOOKS),'theme files in package/')
 def rtf(t): return '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 \\fswiss Helvetica;}}\\f0 '+re.sub(r'([\\{}])',r'\\\1',t).replace('\n','\\line\n')+'}'

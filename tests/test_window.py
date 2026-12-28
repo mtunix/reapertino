@@ -154,12 +154,12 @@ def test_reaper():
             srv.shutdown();r.stop()
     return T.end()
 def test_look(variant):
-    """what somebody has who installs only the look (issue 2): the transport buttons work, regions have the colour of their track, notes do not stick out at the left"""
+    """what somebody has who installs the theme from ReaPack (issue 2): the transport buttons work, regions have the colour of their track, notes do not stick out at the left"""
     import install as I
     from PIL import Image
     T=Report('look alone '+variant);C=T.check;name='ReaPertino'+{'dark13':'Dark13','classic':'Classic'}[variant];full=I.source(f'dist/ColorThemes/{name}.ReaperThemeZip')
     with tempfile.TemporaryDirectory(prefix='reapertinolook-') as t:
-        path=f'{t}/{name}.ReaperThemeZip';open(path,'wb').write(I.source(f'dist/ColorThemes/{name}.ReaperThemeZip',look=True))
+        path=f'{t}/{name}.ReaperThemeZip';open(path,'wb').write(I.source(f'dist/ColorThemes/{name}.ReaperThemeZip',alone=True))
         for scale in(1,1.5,2):
             with lab(size=(1920,1080) if scale==1 else (3200,1800),scale=scale if scale>1 else None) as r:
                 r.install_theme(path);r.scene()

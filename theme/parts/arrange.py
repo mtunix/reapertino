@@ -68,6 +68,7 @@ misc_dpi_translate 174 200''')
     grey=(110,116,122)
     for k in('col_mi_bg','col_mi_bg2'):C(k,grey)
     for k in('col_tr1_itembgsel','col_tr2_itembgsel'):C(k,SELECTED)      # a selected region without a colour, and the field behind the title of every selected region: there with a quarter track colour (selitem_tintalpha in install.py), exactly like the band of item_bg_sel.png
+    for k,q in(('col_tr1_itembgsel',(128,134,140)),('col_tr2_itembgsel',(128,134,140)),('col_mi_label_sel',W)):c.alone_colors[k]=native(q)      # theme file alone: without the title band a dark name could not be read on dark tracks, and a white one not on SELECTED
     R('itembg_drawmode',dm(1))
     C('col_mi_label',W);C('col_mi_label_sel',(30,32,36));C('col_mi_label_float',(215,215,215));C('col_mi_label_float_sel',W)
     for k in('col_tr1_peaks','col_tr2_peaks','col_tr1_ps2','col_tr2_ps2'):C(k,W)      # waveforms and notes: REAPER mixes in a quarter of the track colour, that is Logic's pale tint
@@ -162,22 +163,24 @@ def item_icons(c):
 
 def images(c,note):
     p=c.p;bg=p['arrange'];edge=(0,0,0,220)
-    def item(sel):
+    def item(sel,band=True):
         # one flat colour with a dark line at the bottom (2 pixels), like the gaps between Logic's regions. A selected region has a light title band and a light outline.
         # The top row is plain, because REAPER's field behind the title starts there
         def f(d,u):
             box=(1,0,24,38)
             d.rect(0,0,24,40,bg);d.rect(0,-4,24,40,edge,r=3,corners=(False,False,False,True))
             d.rect(*box,(0,0,0,0),r=2)
-            if sel: d.rect(*box,(255,255,255,191),r=2);d.rect(2,1,23,37,(0,0,0,0),r=1);d.rect(1,0,24,14,SELECTED+(191,),r=2,corners=(True,True,False,False))
-            if sel: d.rect(0,3,1,14,SELECTED+(191,));d.rect(0,14,1,36,(255,255,255,191))      # the gap at the left is col_mi_left. Here it would be two pixels wide from 150% on, and notes would stick out into it
+            if sel: d.rect(*box,(255,255,255,191),r=2);d.rect(2,1,23,37,(0,0,0,0),r=1)
+            if sel and band: d.rect(1,0,24,14,SELECTED+(191,),r=2,corners=(True,True,False,False))
+            if sel: d.rect(0,3,1,14,(SELECTED if band else (255,255,255))+(191,));d.rect(0,14,1,36,(255,255,255,191))      # the gap at the left is col_mi_left. Here it would be two pixels wide from 150% on, and notes would stick out into it
             else: d.rect(0,3,1,36,(0,0,0,0))
         return f
     c.img('item_bg.png',24,40,item(0),(3,3,3,4));c.img('item_bg_sel.png',24,40,item(1),(3,15,3,4))
+    full,c.files=c.files,c.alone;c.img('item_bg_sel.png',24,40,item(1,False),(3,3,3,4));c.files=full      # theme file alone: REAPER writes the name above the region, the band would be an empty bar
     # on muted regions REAPER ignores the transparency of the edge parts, so give the clear pixels a middle grey instead of black
-    for k in list(c.files):
+    for q,k in[(q,k) for q in(c.files,c.alone) for k in q]:
         if k.endswith(('item_bg.png','item_bg_sel.png')):
-            im=c.files[k];px=im.load()
+            im=q[k];px=im.load()
             for y in range(1,im.size[1]-1):
                 for x in range(1,im.size[0]-1):
                     if px[x,y][3]==0:px[x,y]=(140,140,140,0)

@@ -111,7 +111,7 @@ The setup window has three starting points, and you can switch every part on or 
 - **Look and panels:** all buttons and panels work, your own keys, mouse actions, menus and settings stay.
 - **Only the look:** just the theme, without scripts. The buttons that need scripts are left out.
 
-The package **ReaPertino Look** in ReaPack is the same as *Only the look*.
+The package **ReaPertino Look** in ReaPack is the theme file alone: it looks almost the same, but all settings of REAPER stay as you have them. The names of regions, for example, stand above them, where *Only the look* writes them into the region.
 
 ### Back to how it was
 
