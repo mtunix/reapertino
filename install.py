@@ -1028,7 +1028,7 @@ class Merged:
             self.notes.update({(rel, note.entry): note for note in notes})
             self.ours |= {(rel, entry) for entry in KINDS[kind].ids(record)}
             if kind == "keys":
-                record["extra"] = list(key_entries(extra_keys))
+                record["extra"] = [f"KEY {kb_parse(line)[1]}" for line in lines(extra_keys)]
         self.before[rel] = old
         self.folder.write(rel, new)
         self.files.append(file_entry(rel, kind, old, new, self.folder.disk(rel), record))
