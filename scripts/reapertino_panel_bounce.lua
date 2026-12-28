@@ -125,7 +125,7 @@ local function draw()
   U.box(x, y, w, h, px(6), C.nt_field); local a = U.hit("name", x, y, w, h)
   if a.press and not U.edit then focus = "name"; type_name(a.double) elseif a.double and U.edit then U.edit.all = name ~= "" end
   if not U.typing("name", x + px(8), y, w - px(16), h, 12, C.nt_text) then U.text(name, x + px(8), y, w - px(16), h, 12, C.nt_text) end
-  local t = s and B.target(#s.tracks == 1 and s.tracks[1] or nil); local into = t and "The files go to the selected track (" .. select(2, r.GetTrackName(t)) .. "). Bounced regions on it are replaced" or "The files go to the track that is selected"
+  local t = s and B.target(#s.tracks == 1 and s.tracks[1] or nil); local into = t and "The files go to the selected track (" .. select(2, r.GetTrackName(t)) .. "), through its fader and effects once more. Bounced regions on it are replaced" or "The files go to the track that is selected"
   y = y_(ROW.dest); label("Destination:", y); radios("dest", y, DEST, {sel = no.sel}, {new = "A new audio track below the selected one", sel = no.sel and "No track is selected that could play an audio file. One with an instrument cannot" or into})
   y = y_(ROW.files); label("Destination File:", y); popup("files", y, FILES, no.files and "There is only one region" or nil)
   y = y_(ROW.source); label("Source:", y); radios("source", y, SOURCE, no.source and {leave = true, mute = true, delete = true} or {}, no.source and {leave = "The new region takes the place of the old one", mute = "The new region takes the place of the old one", delete = "The new region takes the place of the old one"} or {leave = "The old regions stay as they are", mute = "The old regions are muted", delete = "The old regions are deleted. Undo brings them back"})

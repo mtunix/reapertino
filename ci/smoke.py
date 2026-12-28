@@ -126,6 +126,14 @@ def loops():
         os.makedirs(os.path.dirname(f'{d}/{n}'),exist_ok=True)
         with wave.open(f'{d}/{n}','wb') as f: f.setparams((1,2,44100,0,'NONE',''));f.writeframes(w.tobytes())
     write(RES+'/Data/ReaPertino/folders.txt',(d+'\n').encode())
+def bounce(r):
+    """Bounce Regions in Place: the window opens, and the file is made, with umlauts in its name"""
+    c='reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_BOUNCE_REGIONS"),0) return 1';wav=f'{OUT}/my loops/Drum Beat 120bpm.wav'
+    r.lua('local r=reaper r.GetSetProjectInfo_String(0,"RECORD_PATH",[=['+OUT.replace('\\','/')+'/bounced]=],true) r.InsertTrackAtIndex(r.CountTracks(0),false) local t=r.GetTrack(0,r.CountTracks(0)-1) r.SetOnlyTrackSelected(t) local i=r.AddMediaItemToTrack(t) r.SetMediaItemTake_Source(r.AddTakeToMediaItem(i),r.PCM_Source_CreateFromFile([=['+wav+']=])) r.SetMediaItemLength(i,2,false) r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(i,true) return 1')
+    r.lua(c);time.sleep(3);shot('bounce');f=read(RES+'/faults.txt').decode('utf-8','replace');check('the window Bounce Regions in Place: no error',not f,f);r.lua(c);time.sleep(2)
+    q=r.lua('local r=reaper local B=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_bounce.lua") local n=r.CountTracks(0) local ok,why=B.go(B.normal(),"Bounce ümlaut") local i=r.GetSelectedMediaItem(0,0) local s=r.GetMediaItemTake_Source(r.GetActiveTake(i)) return tostring(ok)..tostring(why or B.raw).."|"..(r.CountTracks(0)-n).."|"..("%.2f"):format(r.GetMediaSourceLength(s)).."|"..r.GetMediaSourceFileName(s,"")',90)
+    check('Bounce Regions in Place makes the file',q.startswith('truenil|1|2.0') and q.endswith('Bounce ümlaut.wav'),q);p=q.split('|')[-1];b=read(p);f=b.find(b'fmt ');check('... it is a WAV file with 24 bits',b[:4]==b'RIFF' and f>0 and b[f+22:f+24]==b'\x18\0',(p,b[:64]))
+    r.lua('reaper.Undo_DoUndo2(0) reaper.DeleteTrack(reaper.GetTrack(0,reaper.CountTracks(0)-1)) return 1')
 def installer(*a): return subprocess.run([sys.executable,'-B',ROOT+'/install.py',*a,'--resource',RES],capture_output=True,text=True,encoding='utf-8',errors='replace')
 def main():
     shutil.rmtree(RES,ignore_errors=True);ini=b'[REAPER]\nloadlastproj=19\nnewprojdo=0\nsplash=0\nverchk=0\nwnd_x=0\nwnd_y=0\nwnd_w=1600\nwnd_h=1000\nwnd_state=0\nmixwnd_vis=1\nmixwnd_dock=1\ndockheight=300\n'
@@ -155,6 +163,7 @@ def main():
                 while time.time()<end and 'ümlaut' not in read(f).decode('utf-8','replace'): time.sleep(.5)
                 t=read(f).decode('utf-8','replace');check('the search finds the three loops, their kind, tempo and key',sum(x in t for x in('Drum Beat','Bass Line','ümlaut'))==3 and '\tdrums\t120\t' in t and '\tbass\t120\t' in t,t or 'no list');shot('loops')
             if n=='newtracks': r.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("{c}"),0) return 1')
+        bounce(r)
         for c in('_RSREAPERTINO_PLAY','_RSREAPERTINO_STOP'): r.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("{c}"),0) return 1');time.sleep(1.5)
         r.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_STOP"),0) return 1');tidy();keys(r)
         check('still running at the end',r.lua('return 1')=='1')

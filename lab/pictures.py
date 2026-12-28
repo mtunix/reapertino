@@ -154,6 +154,8 @@ def pitch(out,name):
         s.shot(f'{out}/{name}-sung.png',FULL);s.k.click(2*664,2*(1080-398+20));time.sleep(1.5);s.shot(f'{out}/{name}.png',FULL)
 def newtracks(out,name):
     with Studio('dark13',dock=300) as s: s.view();s.panel('NEW_TRACKS');time.sleep(2);s.shot(f'{out}/{name}.png',FULL)
+def bounce(out,name):
+    with Studio('dark13',dock=300) as s: s.view();select(s,'Synth Lead',1);s.panel('BOUNCE_REGIONS');time.sleep(2);s.k.move(5,5);time.sleep(.5);s.shot(f'{out}/{name}.png',FULL)
 def preview(out,name):
     """what the setup window shows (setup/NAME-*.png), in four sizes: preview-dark13-look. all: everything, panels: own menus and toolbar, look: no scripts"""
     _,look,part=name.split('-');W,H=1260,800
@@ -166,5 +168,5 @@ def preview(out,name):
         for n,w in(('@75',435),('',580),('@150',870),('@200',1160)): im.resize((w,round(w*H/W)),Image.LANCZOS).quantize(256,kmeans=3,dither=Image.Dither.NONE).save(f'{out}/{look}-{part}{n}.png',optimize=True)
 def main():
     out=os.path.abspath(sys.argv[1]);os.makedirs(out,exist_ok=True)
-    for n in sys.argv[2:] or 'hero classic stock steps smart piano library loops lists newtracks flex pitch'.split(): globals()[n.split('-')[0]](out,n)
+    for n in sys.argv[2:] or 'hero classic stock steps smart piano library loops lists newtracks bounce flex pitch'.split(): globals()[n.split('-')[0]](out,n)
 if __name__=='__main__': main()

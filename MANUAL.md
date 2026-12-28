@@ -274,6 +274,26 @@ Not as in Logic: there is no slicing. The lines are in the panel, not on the tra
 - Your choices are remembered when you press Create, not when you cancel. The number always starts at 1.
 - **Pattern** makes an instrument track and opens the Step Sequencer.
 
+## Bounce Regions in Place
+
+[Picture](docs/bounce.png)
+
+`Super+B` (Logic's `Control-B`), or Bounce Regions in Place... in the right-click menu of a region and in the Functions menu. It makes an audio file out of the selected regions, with everything the track does to them, and puts it at the same place. With a marquee only what lies inside it is bounced, the regions are cut there. Muted and locked regions are left out.
+
+- **By keys**: what you type becomes the name, `Enter` is OK, `Esc` or `Super+B` closes. `Tab` walks through the fields, the arrows choose, `Space` presses the one with the blue ring.
+- **Destination**: a new track below the old one, in the same stack, with the same output and the same sends. Or the selected track, when that one plays audio: there the file runs through fader and effects once more. For the same sound as before, switch Bypass Effect Plug-ins on and Include Volume/Pan Automation off.
+- **Destination File**: one file for everything, one for each track (all of the same length), or one for each region.
+- **Source**: the old regions stay, are muted, or are deleted. On the destination track the new region always takes their place.
+- **Include Instrument Multi-Outputs**: the drums of a sampler that go to tracks of their own are in the file too.
+- **Add Effects Tail to File**: the file goes on until reverb and echoes are silent, 30 seconds at most. **To Region**: you hear the tail too. Without it the region ends where the old one did, and you can drag its end to the right.
+- **Include Volume/Pan Automation**: off means that fader, pan and their automation are not in the file. The new track gets a copy, so you can still change them.
+- **Normalize**: Overload Protection Only makes the file softer when it would be too loud, On makes it as loud as possible.
+- The file is a stereo WAV with 24 bits in the recording folder of the project. An older file is never overwritten, the new one gets a number. The effects of a stack and of the output are not in the file, they still work on the new track.
+- Your regions are touched only when the whole file is there. After Cancel, or when the bounce would be silent, everything is as before and no file is left. One Undo takes all of it back, only the file stays.
+- Reverbs, echoes and compressors start anew with the file: what sounded before the first region is not in it. Regions out of different stacks come together below both, without the effects of those stacks.
+- A MIDI region whose instrument is on another track cannot be bounced alone: its own track is silent. Bounce Regions in Place says so.
+- `Ctrl+Super+B` still bounces whole tracks, without a window.
+
 ## List editors
 
 [Picture](docs/list-editors.png)
@@ -384,7 +404,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 | `trackicons/` | draws the track icons. `python3 trackicons/build.py`, then build the theme |
 | `setup/` | `window.py` is the setup window (`python3 setup/window.py`, needs Tk), `reapertino_setup.lua` opens it from REAPER. `python3 ci/setup_app.py v1.0.1` makes a program of it for the system it runs on, `ci/reapack.py` writes the list for ReaPack |
 | `ci/`, `.github/` | the tests at GitHub, after each push: all of `tests/` on Linux, a short one on macOS and Windows. They fetch REAPER and SWS from their makers |
-| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 280 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
+| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 335 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
 | `docs/development/` | background, and the plan for the tests |
 | `site/` | the [website](https://mtunix.github.io/reapertino/); `lab/pictures.py` takes its pictures in a real REAPER, `site/make.py` makes them ready |
 

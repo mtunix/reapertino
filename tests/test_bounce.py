@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bounce Regions in Place (scripts/reapertino_bounce.lua makes the sound, scripts/reapertino_panel_bounce.lua is the window).
-  test_bounce.py heard|options|marquee|places|files|safe|window 1|window 2|modal|look [classic]|wm|bare
+  test_bounce.py heard|options|marquee|places|files|safe|window 1|window 2|window 3|modal|look [classic]|wm|bare
 heard: the whole song sounds the same after a bounce as before, sample for sample, and one Undo takes it back; options: tail, effects, automation, level, further outputs, destination;
 marquee: a part of a region, seams, take folders; places: where the new track goes, its output and sends; files: names, format, nothing is overwritten; safe: Cancel, silence, errors: the
 project is as before; window: every field with mouse and keys; modal: the keyboard comes and goes back, what is remembered; look: places at 100, 150 and 200%, both looks; wm: with i3, in
@@ -105,7 +105,7 @@ def heard(part='1/1'):
      ('two tracks of a stack in one file','pick({"Guitar",1},{"Voice",1})','{}',FLAT+'for i=0,1 do r.SetTrackSendInfo_Value(tr"Guitar",0,i,"B_MUTE",1) end'),
      ('a stack with a region of its own','pick({"Stack",1})','{}','wav(tr"Stack","b.wav",2,6,0,"On the stack") r.TrackFX_SetEnabled(tr"Stack",0,false)'),('... and one in it, a file for each track','pick({"Stack",1},{"Guitar",1})','{files="track"}',FLAT+'wav(tr"Stack","b.wav",2,6,0,"On the stack") r.TrackFX_SetEnabled(tr"Stack",0,false)'),
      ('the phase turned, a hidden track, a closed stack','pick({"Voice",1})','{}',FLAT+DRY+'r.SetMediaTrackInfo_Value(tr"Voice","B_PHASE",1) r.SetMediaTrackInfo_Value(tr"Stack","I_FOLDERCOMPACT",2) r.SetMediaTrackInfo_Value(tr"Last","B_SHOWINTCP",0)',SAME,2.1),
-     ('no way to the output but a send','pick({"Guitar",1})','{}',FLAT+'r.SetMediaTrackInfo_Value(tr"Guitar","B_MAINSEND",0)'),('a send before the fader','pick({"Synth",1})','{}','r.SetTrackSendInfo_Value(tr"Synth",0,0,"B_MUTE",1) local x=r.CreateTrackSend(tr"Synth",tr"Room") for k,v in pairs{I_SENDMODE=3,D_VOL=.5,D_PAN=0,I_AUTOMODE=-1} do r.SetTrackSendInfo_Value(tr"Synth",0,x,k,v) end')]
+     ('back on its own track, without effects and fader in the file','pick({"Guitar",1},{"Guitar",2})','{dest="sel",bypass=true,automation=false}'),('no way to the output but a send','pick({"Guitar",1})','{}',FLAT+'r.SetMediaTrackInfo_Value(tr"Guitar","B_MAINSEND",0)'),('a send before the fader','pick({"Synth",1})','{}','r.SetTrackSendInfo_Value(tr"Synth",0,0,"B_MUTE",1) local x=r.CreateTrackSend(tr"Synth",tr"Room") for k,v in pairs{I_SENDMODE=3,D_VOL=.5,D_PAN=0,I_AUTOMODE=-1} do r.SetTrackSendInfo_Value(tr"Synth",0,x,k,v) end')]
     i,n=map(int,part.split('/'))
     with song_lab() as p:
         for c in CASES[i-1::n]: same(p,T,*c)
@@ -191,7 +191,10 @@ def files_():
         t=p.lua('return select(2,r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(r.GetSelectedMediaItem(0,0)),"P_NAME","",false)).."|"..select(2,r.GetTrackName(r.GetSelectedTrack(0,0)))');ck('region and track have the name as it was typed',t=='x.wav|x.wav',t)
         for n,w in(('Riff.wav','Riff_bip'),('Take 3.5','Take 3.5_bip'),('song.MP3','song_bip'),('','Guitar_bip')):
             q=p.lua(f'pick({{"Guitar",1}}) r.SetMediaItemInfo_Value(it("Guitar",1),"B_MUTE",0) r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(it("Guitar",1)),"P_NAME","{n}",true) return BN.name((BN.look()))');ck(f'the name of {n or "a region without one"}',q==w,q)
-        p.fresh();p.lua('pick({"Guitar",1}) CN=r.CalculateNormalization');p.lua('return go({},"Long")',60);x=open(d+'/Long.wav','rb').read();ck('a file that was shortened is a proper one',x[:4]==b'RIFF' and struct.unpack('<I',x[4:8])[0]==len(x)-8 and wave.open(d+'/Long.wav').getnframes()*6==len(x[x.index(b'data')+8:]),len(x))
+        for what,path in(('a folder with an odd name',p.r.dir+'/Größe & [b] 100% #1'),('a folder of its own for the recordings','Audio/deeper/x')):
+            p.fresh();p.lua(f'r.GetSetProjectInfo_String(0,"RECORD_PATH",[=[{path}]=],true) pick({{"Guitar",1}})');f=p.lua('return go({tail=false},"In there").." "..r.GetMediaSourceFileName(r.GetMediaItemTake_Source(r.GetActiveTake(r.GetSelectedMediaItem(0,0))),"")',60);w=os.path.join(p.r.dir,path)+'/In there.wav';ck(what,f=='true|nil '+w and os.path.exists(w),(f,w))
+        p.lua('r.Main_OnCommand(41929,0) r.Main_OnCommand(40859,0)');q=p.lua('local t=add("Guitar",0,{}) wav(t,"a.wav",1,3,0,"New") pick({"Guitar",1}) return r.GetProjectPathEx(0,"").."|"..go({tail=false},"Unsaved").." "..r.GetMediaSourceFileName(r.GetMediaItemTake_Source(r.GetActiveTake(r.GetSelectedMediaItem(0,0))),"")',60);d_,f=q.split('|',1);ck('a project that was never saved',f==f'true|nil {d_}/Unsaved.wav' and d_.startswith(p.r.dir),q)
+        p.load('song');p.fresh();p.lua('pick({"Guitar",1}) CN=r.CalculateNormalization');p.lua('return go({},"Long")',60);x=open(d+'/Long.wav','rb').read();ck('a file that was shortened is a proper one',x[:4]==b'RIFF' and struct.unpack('<I',x[4:8])[0]==len(x)-8 and wave.open(d+'/Long.wav').getnframes()*6==len(x[x.index(b'data')+8:]),len(x))
     return T.end()
 def safe():
     T=Report('bounce safe');ck=T.check
@@ -230,7 +233,8 @@ class Dialog:
     def __init__(s,r,T,scale=1,song=True):
         s.r,s.T,s.k=r,T,scale;r.close_about()
         for n,q,z in(('a',220,4),('b',330,4),('c',523,4)): tone(f'{r.dir}/{n}.wav',q,z)
-        s.p=Song(r);s.p.n=0;s.K=Keys(r.d,r);s.K.numlock();s.L('if ts(ids"INSPECTOR")==1 then run"INSPECTOR" end ');time.sleep(1)
+        s.p=Song(r);s.p.n=0;s.K=Keys(r.d,r);s.K.numlock();
+        if VERSION>=7030: s.L('if ts(ids"INSPECTOR")==1 then run"INSPECTOR" end ');time.sleep(1)          # before, REAPER asks what to do with a script that runs
         if song: s.L(f'BN=dofile("{MOD}") '+SONG,timeout=60);s.p.load('song')
         s.main()
     def L(s,c,**k): return s.p.lua(FINDB+c,**k)
@@ -257,10 +261,10 @@ def installed_(**k):
     from common import installed
     f={f'Effects/test/{n}':t.encode() for n,t in(('outs',OUTS),('shape',SHAPE),('echo',ECHO),('duck',DUCK))};return installed(0,files=f,ini={'dockheight':398,'undomaxmem':256,'undomask':0},**k)
 def window(part='1',var='dark13'):
-    T=Report(f'bounce window {part} {var}');ck=T.check;first=part=='1'
+    T=Report(f'bounce window {part} {var}');ck=T.check
     with installed_(variant=var) as r:
         w=Dialog(r,T);L=w.L
-        if first:
+        if part=='1':
             w.fresh();ck('Control+B opens it',w.open());a=w.rect();ck('its size, in the middle of the main window',(a[2]-a[0],a[3]-a[1])==(400,370) and abs(a[0]+a[2]-1920)<=2 and abs(a[1]+a[3]-1080)<=2,a);ck('the command is lit',L('return ts(ids"BOUNCE_REGIONS")')=='1')
             w.finish('Return, nothing changed','Riff_bip','');ck('... the regions were muted',w.list()[1].startswith('Guitar/0[(m)1.000-3.000 3.000'),w.list());T.until('... the command is dark again',lambda:L('return ts(ids"BOUNCE_REGIONS")')=='0');T.until('... the main window has the keyboard: Space plays',lambda:(w.K.press('space',seen=False),time.sleep(.4),L('return r.GetPlayState()')=='1')[2],timeout=1);L('r.OnStopButton()')
             L('r.Undo_DoUndo2(0)');ck('one Undo: all as before',w.list()[1].replace('*','')=='Guitar/0[1.000-3.000 3.000-5.000 6.000-8.000]' and len(w.list())==7,w.list())
@@ -271,6 +275,7 @@ def window(part='1',var='dark13'):
             w.fresh();w.open();w.finish('a name, then a click elsewhere: the name stays','riffy','source=delete','r','i','f','f','@delete','y')
             w.fresh();w.open();w.finish('Tab, Space and arrows','Riff_bip','bypass=1;source=delete','tab','tab','right','tab','space')          # name, destination, source, bypass (one region: no file, no outputs)
             w.fresh();w.open();w.finish('Shift+Tab goes back','Riff_bip','tail=0','shift+tab','shift+tab','shift+tab','shift+tab','shift+tab','shift+tab','shift+tab','space')          # ok, cancel, restore, normalize, automation, tail to region, tail
+        elif part=='2':
             def menu(field,downs):
                 w.click(field);ck(f'{field}: a menu',wait(lambda:"'menu'" in r.windows(),3),r.windows())
                 for _ in range(downs): w.K.press('down',seen=False);time.sleep(.06)

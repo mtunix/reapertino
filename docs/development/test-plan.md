@@ -24,7 +24,7 @@ The six mistakes not noticed in the second measurement, and ten older ones, have
 
 Not reached: the sweep takes about 40 minutes of REAPER time instead of 10, and three complete runs in a row without a repeated part are not done.
 
-**Since then (2026-12-26):** Smart Controls, Step Sequencer, New Tracks, List Editors and Loop Browser came with tests of their own, the suite has 213 parts. New in all parts: an error inside a script fails the test, also when the panel catches it and goes on. A REAPER of the lab ends with its test, also when that is killed. The table above was not measured again for the new panels.
+**Since then (2026-12-26):** Smart Controls, Step Sequencer, New Tracks, List Editors and Loop Browser came with tests of their own, the suite had 213 parts then. New in all parts: an error inside a script fails the test, also when the panel catches it and goes on. A REAPER of the lab ends with its test, also when that is killed. The table above was not measured again for the new panels.
 
 **Decisions made on the way**
 

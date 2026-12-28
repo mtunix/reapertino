@@ -28,6 +28,7 @@ It is more than a colour theme, and it can be undone: one click brings your old 
 | Flex | `F` | shows how early or late each hit is, and moves drums, guitars and keys into time. Its Pitch side shows the notes of a voice and tunes them |
 | List Editors | `D` | notes, markers and tempo as exact numbers |
 | New Tracks | `Ctrl+Alt+N` | several tracks at once, with instrument and input |
+| Bounce Regions in Place | `Super+B` | turns regions into an audio file, with their effects, at the same place |
 
 These are the keys of the Dark 13 version. `Ctrl` is Logic's Command key, `Alt` is Option, `Super` is Control.
 
