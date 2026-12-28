@@ -43,6 +43,7 @@ def look(c):
     widths          of a strip: normal, narrow, wide. So that a field has an odd number of pixels, as the meter
     number_size     of the numbers beside the meter
     cap_height, cap_width, cap_line     the fader cap with its shadow, and the row of its line
+    empty           colour of an empty slot, only for the panels
 
     These sizes are also in theme/rtconfig/2-look-*.txt: both must be changed together."""
     if c.variant == "classic":
@@ -57,6 +58,7 @@ def look(c):
             cap_height=38,
             cap_width=15,
             cap_line=17,
+            empty=(80, 80, 80),
         )
     else:
         sizes = dict(
@@ -70,6 +72,7 @@ def look(c):
             cap_height=33,
             cap_width=17,
             cap_line=15,
+            empty=(30, 30, 30),
         )
     return {**c.mixer, **sizes}
 
