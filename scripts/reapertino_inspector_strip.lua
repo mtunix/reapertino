@@ -763,7 +763,6 @@ return function(inspector)
       is_target = side == "R",
       track = track,
       is_master = track == r.GetMasterTrack(0),
-      instrument = r.TrackFX_GetInstrument(track), -- -1: none
       left = left,
       full_width = full_width,
       x = x,
@@ -774,12 +773,12 @@ return function(inspector)
       base = base,
       places = places,
     }
-    local _, volume = r.GetTrackUIVolPan(track)
 
     U.clip(left, top, full_width, U.h - top)
     draw_name(strip)
     draw_mute_and_solo(strip)
     draw_record(strip)
+    local _, volume = r.GetTrackUIVolPan(track)
     draw_fader(strip, volume)
     draw_numbers(strip, volume)
     draw_pan(strip)
@@ -792,6 +791,8 @@ return function(inspector)
     if y then
       routing.output(side .. "_out", track, x, y, width)
     end
+    -- asked only now: Freeze in the menu of the name may have changed the plug-ins
+    strip.instrument = r.TrackFX_GetInstrument(track) -- -1: none
     draw_sends(strip)
     draw_effects(strip)
     draw_input_or_instrument(strip)
