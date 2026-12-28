@@ -477,7 +477,7 @@ local function centre(m, e, a, b)
     end
   end
   if #t == 0 then return end
-  table.sort(t, function(x, y) return m[x] < m[y] end)
+  table.sort(t, function(x, y) if m[x] == m[y] then return x < y end return m[x] < m[y] end)         -- equal ones in order too, else the sum below ends in other digits each time
   local s, c = 0, m[t[1]]; for _, i in ipairs(t) do s = s + w[i]; if s >= all / 2 then c = m[i] break end end
   for _ = 1, 2 do local x, y = 0, 0; for _, i in ipairs(t) do local d = abs(m[i] - c); if d < .5 then local g = w[i] * (1 - 2 * d); x = x + g * m[i]; y = y + g end end if y > 0 then c = x / y end end
   return c
@@ -680,6 +680,37 @@ local function tidy(t, seen, rest)
     i = i + 1
   end
 end
+-- Only when somebody said that this is one voice: where the last note still rings the next one starts at a pitch that fits both, a whole number of times too low, or too high.
+-- One voice does not leap there and back within a moment, so that is taken as the pitch of the note beside it
+local function fold(t, rest)
+  local p, n = t.p, t.n; local list, i = {}, 1
+  while i <= n do
+    if p[i] then local a = i; while i < n and p[i + 1] and abs(p[i + 1] - p[i]) < 3 do i = i + 1 end list[#list + 1] = {a, i} end
+    i = i + 1; if i % 1024 == 0 then rest() end
+  end
+  local function beside(j, step)         -- the pitch of the next longer piece on that side, near its edge
+    local q = list[j]; local i = j + step; local y = list[i]
+    while y and y[2] - y[1] <= q[2] - q[1] and max(q[1] - y[2], y[1] - q[2]) <= 12 do i = i + step; y = list[i] end
+    if not y or max(q[1] - y[2], y[1] - q[2]) > 12 then return end
+    local s = {}; for k = step > 0 and y[1] or max(y[1], y[2] - 15), step > 0 and min(y[2], y[1] + 15) or y[2] do if p[k] then s[#s + 1] = p[k] end end table.sort(s); return s[#s // 2 + 1]
+  end
+  for j = #list, 1, -1 do
+    local q = list[j]
+    if q[2] - q[1] < 60 then
+      for side = 1, 2 do
+        local to = beside(j, side == 1 and 1 or -1); local fit, by = 0, {}
+        if to then
+          for k = q[1], q[2] do
+            local d = to - p[k]; local m = floor(2 ^ (abs(d) / 12) + .5)
+            if m > 1 and m <= 6 then local v = d > 0 and p[k] + OCT * log(m) or p[k] - OCT * log(m); if abs(v - to) < 1 then fit = fit + 1; by[k] = v end end
+          end
+        end
+        if fit > .6 * (q[2] - q[1] + 1) then for k = q[1], q[2] do p[k] = by[k] or false; if not by[k] then t.c[k] = 0 end end break end
+      end
+    end
+    if j % 64 == 0 then rest() end
+  end
+end
 -- A drum has a pitch as well: nearly a pure tone, loudest at once, and it falls off without a stop. One among notes is taken away, and where many are like that there are no notes
 local function drums(t, seen, notes, rest)
   local o, thuds = {}, 0
@@ -701,12 +732,12 @@ local function work(job, rest)
     if not m.blocks[b] then local a = b * BLOCK; local z = min(job.frames, a + BLOCK); m.blocks[b] = hear(job, a, z, rest); m.count = m.count + z - a end
     job.at = b + 1; rest()
   end
-  local t, seen = track_of(job, rest); local poly, odd = several(t, seen, rest)
-  if not poly then hums(t, rest); tidy(t, seen, rest) end
-  rest(); m.last = {a = job.a, b = job.b, track = t, notes = poly and {} or drums(t, seen, notes_of(t, rest), rest), poly = poly, odd = odd}
+  local t, seen = track_of(job, rest); local refused, odd = several(t, seen, rest); local poly = refused and not job.alone
+  if not poly then hums(t, rest); if refused then fold(t, rest) end tidy(t, seen, rest) end
+  rest(); m.last = {a = job.a, b = job.b, refused = refused, alone = job.alone, track = t, notes = poly and {} or drums(t, seen, notes_of(t, rest), rest), poly = poly, odd = odd}
 end
 local function finish(job)
-  local l = job.m.last; job.track, job.poly, job.odd = l.track, l.poly, l.odd; job.notes = {}
+  local l = job.m.last; job.track, job.poly, job.odd, job.forced = l.track, l.poly, l.odd, l.refused and not l.poly; job.notes = {}
   for _, q in ipairs(l.notes) do if q.s1 > job.from and q.s0 < job.to then job.notes[#job.notes + 1] = {s0 = q.s0, s1 = q.s1, p = q.p} end end
   job.done = true; job.progress = 1; clean()
   for _, k in ipairs{"raw", "A", "B", "low", "shape", "soft", "short", "middle", "long", "env", "co", "loud", "pair"} do job[k] = nil end
@@ -714,9 +745,10 @@ end
 local function fail(job, why) job.fault = why; job.done = true; job.poly = false; job.notes = {}; job.track = {t0 = 0, dt = DT, n = 0, p = {}, c = {}, e = {}}; return true end
 
 -- source: a PCM_source. from, to: only this part of it (seconds), nil: all. The track then covers this part and at least a second around it, the notes are those that touch it.
+-- alone: somebody who knows says that this is one voice. What would be refused as several gets its notes all the same, and job.forced is true. For all else nothing changes.
 -- The track belongs to the ear, do not change it
-function E.job(source, from, to)
-  local job = setmetatable({source = source, progress = 0, done = false}, Job)
+function E.job(source, from, to, alone)
+  local job = setmetatable({source = source, progress = 0, done = false, alone = alone and true or false}, Job)
   if not there(source) then fail(job, "The audio is not there any more"); return job end
   local kind = r.GetMediaSourceType(source, "")
   local len, beats = r.GetMediaSourceLength(source); local sr = floor(r.GetMediaSourceSampleRate(source) + .5); local ch = r.GetMediaSourceNumChannels(source)
@@ -732,7 +764,7 @@ function E.job(source, from, to)
   job.m = m; touch(m)
   job.from, job.to = max(0, from or 0), min(len, to or len)
   job.a = max(0, floor((job.from - 1) / DT / BLOCK)); job.b = max(0, min((job.frames - 1) // BLOCK, floor((job.to + 1) / DT / BLOCK))); job.a = min(job.a, job.b); job.at = job.a
-  if m.last and m.last.a == job.a and m.last.b == job.b then finish(job) return job end
+  local l = m.last; if l and l.a == job.a and l.b == job.b and (l.alone == job.alone or not l.refused) then finish(job) return job end
   job.A, job.B = r.new_array(CHUNK * job.w), r.new_array(CHUNK * job.w)
   job.low = r.new_array(ceil(((BLOCK + 2 * WARM) * DT + 1) * job.fs) + CHUNK)
   job.shape, job.soft = shape(job), soft(job); job.short, job.middle, job.long = frame(job, SHORT), frame(job, MIDDLE), frame(job, LONG)

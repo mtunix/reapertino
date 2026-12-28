@@ -103,7 +103,7 @@ def plucked(ms,ds,sr=SR,seed=4):
     return mix(t+.3,ev),truth,c
 # asking the ear ------------------------------------------------------------------------------------------------------------
 class Ear:
-    def __init__(s,r,T): s.r=r;s.T=T;s.k=0;s.sum=[0]*8;s.L('ear=dofile([['+ROOT+'/scripts/reapertino_pitch_ear.lua]]) function hear(src,step,from,to) local j=ear.job(src,from,to) while not j:step(step or .05) do end return j end return 1')
+    def __init__(s,r,T): s.r=r;s.T=T;s.k=0;s.sum=[0]*8;s.L('ear=dofile([['+ROOT+'/scripts/reapertino_pitch_ear.lua]]) function hear(src,step,from,to,alone) local j=ear.job(src,from,to,alone) while not j:step(step or .05) do end return j end return 1')
     def L(s,c): return s.r.lua('local r=reaper '+c,170)
     def hear(s,path,args=''):
         t=s.L(f'local src=r.PCM_Source_CreateFromFile([[{path}]]) local j=hear(src{args}) if j.fault then return "!"..j.fault end local t,o=j.track,{{}} for i=1,t.n do o[i]=("%.3f %.2f %.1f"):format(t.p[i] or -1,t.c[i],t.e[i]) end o[#o+1]="notes" '
@@ -215,6 +215,29 @@ def several(T):
         none(E,'fifths and octaves of a guitar',mix(4.3,chords(((40,47,52),(43,50,55),(45,52,57),(40,47)),bright=.9)));none(E,'a strummed guitar',mix(4.3,chords(((40,47,52,56,59,64),(45,52,57,60,64),(43,47,50,55,59,67),(38,45,50,54)),strum=.012)))
         line=(60,62,64,65,64,60);one=voice(line,0,40,'a');none(E,'two voices in thirds',add(one,voice((64,65,67,69,67,64),0,41,'o')));none(E,'a choir of three',add(one,voice((64,65,67,69,67,64),0,43,'o'),voice((67,69,71,72,71,67),0,44,'e')))
         band=mix(4.3,beat(R,26)+[(.2+i*.5,note(m,.5,.7),.5) for i,m in enumerate((28,28,31,33,35,28,33,31))]+four);top=max(map(abs,one));none(E,'a band',band);none(E,'a band with a singer',add(band,[.9*v/top for v in one]))
+        alone(E,add(band,[.9*v/top for v in one]),mix(4.3,four))
+def alone(E,mixed,chord):
+    """somebody says that this is one voice: E.job(source,from,to,true)"""
+    T=E.T;d=E.r.dir;R=random.Random(3);notes=[N(56+R.uniform(-2,2),R.choice((.12,.16,.2)),R.choice((None,'t','s','n')),drift=(R.uniform(-1,2),R.uniform(-3,0)),glide=.08) for _ in range(24)]
+    dry,truth,_=sing(notes,seed=4,jitter=15,breath=.2);wet=room(dry,SR,.8,.8)
+    for n,x in(('dry',dry),('wet',wet),('band',mixed),('chord',chord)): write(d+f'/alone-{n}.wav',[x])
+    E.L('function said(path,alone,step) local s=r.PCM_Source_CreateFromFile(path) local long,j=0,ear.job(s,nil,nil,alone) local known=j.done and 1 or 0 while not j.done do local a=os.clock() j:step(step or .05) long=math.max(long,os.clock()-a) end r.PCM_Source_Destroy(s) if j.fault then error(j.fault) end '
+        'local o={} for i=1,j.track.n do o[i]=("%.17g %.17g %.17g"):format(j.track.p[i] or -1,j.track.c[i],j.track.e[i]) end for _,n in ipairs(j.notes) do o[#o+1]=("%.17g %.17g %.17g"):format(n.s0,n.s1,n.p) end '
+        'return {j.poly,j.forced and true or false,#j.notes,table.concat(o,"|"),known,long,j} end return 1')
+    def say(n,*args):
+        """for each of the arguments: poly, forced, how many notes, equal to the first one, known at once, blocks heard"""
+        v=E.L(f'ear.forget() local o,first={{}} for _,x in ipairs{{{",".join(args)}}} do local v=said([[{d}/alone-{n}.wav]],x==1) first=first or v[4] local k=0 for _,m in pairs(ear.heard) do k=k+m.count end o[#o+1]=("%s %s %d %s %d %d"):format(v[1],v[2],v[3],v[4]==first,v[5],k) end return table.concat(o,"|")')
+        return [q.split() for q in v.split('|')]
+    a,b,c=say('dry','0','1','0');T.check('a normal voice: with and without the word of the user the same track and notes, bit for bit',a[:3]==b[:3]==c[:3] and a[0]=='false' and a[1]=='false' and int(a[2])>10 and b[3]==c[3]=='true',(a,b,c));T.check('and it is known at once',b[4]==c[4]=='1',(b,c))
+    v=E.L(f'ear.forget() local a=said([[{d}/alone-dry.wav]],true) ear.forget() local b=said([[{d}/alone-dry.wav]]) return tostring(a[4]==b[4] and not a[2] and b[5]==0)');T.check('the same when each is heard anew',v=='true',v)
+    a,b,c,e=say('wet','0','1','0','1');T.check('speech in a loud room is refused',a[:3]==['true','false','0'],a);T.check('until somebody says that it is one voice',b[:2]==['false','true'] and int(b[2])>8,b)
+    T.check('both answers are told apart',c[:4]==a[:4] and e[:4]==b[:4],(a,b,c,e));T.check('the sound is heard only once for both',a[5]==b[5]==c[5]==e[5],(a,b,c,e))
+    h=E.hear(d+'/alone-wet.wav',',.05,nil,nil,true');m=[any(min(y,q[1])-max(x,q[0])>.3*(y-x) and abs(q[2]-p)<1 for q in h['notes']) for x,y,p in truth];off=[abs(q[2]-p) for q in h['notes'] for x,y,p in truth if x<(q[0]+q[1])/2<y]
+    T.check('most of what is said gets a note at its pitch',sum(m)>.6*len(m),(sum(m),len(m)));T.check('and hardly a note there is more than two semitones off',sum(v>2 for v in off)<=.1*len(off),off)
+    v=E.L(f'ear.forget() local a=said([[{d}/alone-wet.wav]],true,.0005) ear.forget() local b=said([[{d}/alone-wet.wav]],true,5) return tostring(a[4]==b[4])');T.check('small steps and large ones hear the same with it',v=='true',v)
+    for n in('band','chord'):
+        v=E.L(f'ear.forget() local a=os.clock() local x=said([[{d}/alone-{n}.wav]],false,.008) local b=os.clock() local y=said([[{d}/alone-{n}.wav]],true,.008) return ("%s %s %s %.3f %.3f %.3f"):format(x[1],y[1],y[2],b-a,os.clock()-b,y[6])').split()
+        T.check(f'{n}: somebody insists, and it comes to an end soon, in small steps',v[:3]==['true','false','true'] and float(v[4])<.25*float(v[3])+.05 and float(v[5])<.06,v)
 def drums(T):
     R=random.Random(5);ev=beat(R,36);K,C=kick(R),crash(R)
     def tom(f): n=int(.45*SR);return [math.sin(PI2*f*(i/SR+.012*(1-math.exp(-i/(.03*SR)))))*math.exp(-i/(.12*SR))+.2*R.uniform(-1,1)*math.exp(-i/(.004*SR)) for i in range(n)]

@@ -4,6 +4,7 @@
   python3 tests/test_pitch_panel.py keys       arrows, Q, Delete, Select All, undo, what goes on to REAPER
   python3 tests/test_pitch_panel.py settings   Correct, Steady, scale, the sliders of a note, typed values, Alt-click, Flex Pitch off
   python3 tests/test_pitch_panel.py regions    several regions, none, MIDI, locked, chords, the switch to Time and back, removing
+  python3 tests/test_pitch_panel.py echo       what is refused as several notes: the button that shows its notes all the same
   python3 tests/test_pitch_panel.py tabs       another project in front, while a note is dragged or the ear is busy
   python3 tests/test_pitch_panel.py look [classic|dark13] [scale]   the colours, a corrected region, windows from wide to tiny. REAPERTINO_PICTURES=folder keeps the pictures"""
 import math,os,re,struct,sys,time,wave
@@ -80,6 +81,16 @@ def regions(T,r):
     k.click(514,Y0+18);time.sleep(1.5);k.click(560,Y0+18);time.sleep(1);T.check('Time and back changes nothing',p.undo()=='ReaPertino: Correct pitch',p.undo())
     p.region('r.SetMediaItemInfo_Value(it,"C_LOCK",1)');k.click(X0+663-235,Y0+18);k.seen();T.check('locked: nothing happens',p.info()==('base',0,''),p.info())
     p.region('r.SetMediaItemInfo_Value(it,"D_POSITION",300)');r.lua('reaper.SelectAllMediaItems(0,false)');time.sleep(.8);k.click(X0+663-235,Y0+18);T.check('no region: nothing to click',p.undo()=='base',p.undo())
+def echo(T,r):
+    """speech in a room that rings sounds like several notes and is refused, but the user may say that it is one voice"""
+    import random;from test_pitch_ear import N,room,sing,write,SR as sr
+    p=Panel(T,r);k=p.k;p.region();R=random.Random(3);f=r.dir+'/ringing.wav'
+    x=sing([N(56+R.uniform(-2,2),R.choice((.12,.16,.2)),R.choice((None,'t','s','n')),drift=(R.uniform(-1,2),R.uniform(-3,0)),glide=.08) for _ in range(24)],seed=4,jitter=15,breath=.2)[0];write(f,[room(x,sr,.8,.8)])
+    r.lua('local r=reaper local it=r.GetMediaItem(0,0) r.SetMediaItemTake_Source(r.GetActiveTake(it),r.PCM_Source_CreateFromFile([[%s]])) r.SetMediaItemInfo_Value(it,"D_LENGTH",%.3f) r.UpdateArrange() r.Undo_OnStateChangeEx2(0,"base",-1,-1)'%(f,len(x)/sr));p.open();time.sleep(2.5)
+    shot=lambda n:OUT and (k.move(5,5),time.sleep(.5),picture(r).save(f'{OUT}/{n}.png'));correct=lambda:k.click(X0+663-235,Y0+18)
+    shot('echo-refused');correct();time.sleep(.5);T.check('several notes: Correct does nothing',p.info()==('base',0,''),p.info());k.click(1077,Y0+259);time.sleep(2);T.check('to look at them changes nothing',p.info()==('base',0,''),p.info());shot('echo-shown')
+    correct();T.until('its notes are there and can be corrected',lambda:p.undo()=='ReaPertino: Correct pitch' and len(p.notes())>8,p.info)
+    r.lua('reaper.SelectAllMediaItems(0,false) reaper.UpdateArrange()');time.sleep(1);r.lua('reaper.SetMediaItemSelected(reaper.GetMediaItem(0,0),true) reaper.UpdateArrange()');time.sleep(1.5);n=len(p.notes());correct();T.until('who has notes is not refused again',lambda:'correct=0' in p.info()[2] and len(p.notes())==n,p.info)
 def tabs(T,r):
     """another project comes to the front, in the middle of work too"""
     p=Panel(T,r);k=p.k;cmd=lambda c:(r.lua(f'reaper.Main_OnCommand({c},0)'),time.sleep(.8));tab=lambda i:(r.lua(f'local r=reaper r.SelectProjectInstance(r.EnumProjects({i},""))'),time.sleep(1.2))
@@ -111,5 +122,5 @@ if __name__=='__main__':
     if PART=='look':
         with installed(variant=VAR,ini={'dockheight':round(398*SCALE)},scale=SCALE if SCALE!=1 else None) as r: look(T,r)
         sys.exit(T.end())
-    with installed(ini={'dockheight':398}) as r: {'hands':hands,'keys':keys,'settings':settings,'regions':regions,'tabs':tabs}[PART](T,r)
+    with installed(ini={'dockheight':398}) as r: {'hands':hands,'keys':keys,'settings':settings,'regions':regions,'echo':echo,'tabs':tabs}[PART](T,r)
     sys.exit(T.end())

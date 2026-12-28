@@ -39,7 +39,9 @@ Time grid dt about 5 ms. Never octave errors that last; better no pitch than a w
 
 Measured on made-up phrases with known notes: 98.3 % of the notes found, 98.7 % of those found are right, no octave errors. None of 36 chords and mixes and 12 drum loops gave notes. Five minutes take about 17 s of computing. On 204 other phrases that are hard on purpose (rooms, hum, breath, wide vibrato, repeated notes) 5.4 % of the notes need a correction by hand.
 
-Known limits: speech in a room that rings is often refused as several notes at once (letting it pass also let notes through from mixes), long reverb, slow glides (the border comes 50 to 70 ms late), very short notes at the edge of a recording, two voices exactly an octave apart are heard as one, bass together with drums is not told as several.
+Known limits: speech in a room that rings is often refused as several notes at once (letting it pass also let notes through from mixes, so the user decides, see below), long reverb, slow glides (the border comes 50 to 70 ms late), very short notes at the edge of a recording, two voices exactly an octave apart are heard as one, bass together with drums is not told as several.
+
+`E.job(source, from, to, alone)`: alone = true means the user says it is one voice (the button in the panel, and every region whose notes are saved). What was judged as several then gets notes all the same and `job.forced` is true, for everything else nothing changes. Of 100 notes 30 (small room) to 60 (loud church) need a correction by hand, dry recordings of the same voices 0 to 7.
 
 The Time side uses this ear too, see F.mark in flex.md. Both sides share one copy, `T.voice()`, so nothing is listened to twice.
 

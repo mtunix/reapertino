@@ -251,7 +251,7 @@ Flex Pitch shows the notes of a singer, or of an instrument that plays one note 
 - **Time and Pitch** work on the same region, in any order.
 - **Transpose and Reverse** take the corrected notes and the scale along. When something else has changed the region, for example a script or the item properties of REAPER, the panel says so and offers `Update`.
 - **Functions > Create MIDI Track from Notes** writes the notes as a MIDI region on a new track, for example to double a voice with a synth.
-- Flex Pitch cannot separate chords. The panel says so.
+- Flex Pitch cannot separate chords. The panel says so. A voice in a room with much echo can sound like several notes too: click **It is one voice: show its notes**. Look over the notes then, echo hides some and joins others. The drier the recording, the better.
 - **Functions > Remove Flex Pitch** takes everything back. The sound is made by the effect `ReaPertino Voice` on the region. On a computer without ReaPertino that effect is missing and you hear the notes as they were sung, so bounce the region first: Item > Bounce Regions in Place.
 
 Not as in Logic: there is no slicing. The lines are in the panel, not on the tracks.

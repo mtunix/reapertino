@@ -28,6 +28,7 @@ local v0, pps, fit = 0, 100, true              -- the part of the time that is s
 local top, row, tall = 72, 14, nil             -- the pitch at the upper edge, the height of a semitone in pixels, tall: chosen by hand
 local serial, seen = 0, ""
 local jobs = {}                                -- [who a take is] = its job of the ear
+local alone = {}                               -- [who a take is] = true: the user says that it is one voice, whatever the ear thinks
 local soon                                     -- a command that waits until all is heard
 local percent = 0
 local G, D, A = {}, {}, {}
@@ -47,18 +48,20 @@ local function measure(b) return function(x, y) local q = ear.measure(b.track, x
 local function heard(b)                        -- the ear is done with it: the notes that are known, and those that are new
   b.track = R.track(b.doc, b.job.track); local l = {}; for i, n in ipairs(b.job.notes) do l[i] = {a = n.s0, b = n.s1, p = n.p + b.doc.tune} end
   b.notes = b.doc.notes and E.merge(b.doc.notes, l) or l; b.ready = true; b.tune, b.key = E.listen(b.notes)
-  if b.job.poly and not b.doc.notes then b.no = "Several notes sound at once here. Flex Pitch is for one voice or one instrument that plays single notes."
+  b.refused = b.job.poly and not b.doc.notes
+  if b.refused then b.no = "Several notes seem to sound at once here. Flex Pitch is for one voice or one instrument that plays single notes."
   elseif #b.notes == 0 then b.no = "No notes found here. Flex Pitch is for singing and for instruments that play single notes." end
   if not b.doc.text then local root, scale = R.key(); if root then b.doc.set.root, b.doc.set.scale = root, scale end end
   if not b.no then b.doc.changed = b.doc.text ~= nil and not R.same({strange = b.doc.strange, it = b.doc.it, tk = b.doc.tk, set = b.doc.set, notes = b.notes, now = b.doc.now, start = b.doc.start, from = b.doc.from, to = b.doc.to, rounds = b.doc.rounds, len = b.doc.len, rate = b.doc.rate}, curve(b), b.track) end
 end
 local function take_in(b)
-  b.due, b.no, b.ready, b.curve = nil, nil, false, nil; b.doc, b.no = R.read(b.it); if not b.doc then return end
+  b.due, b.no, b.ready, b.curve, b.refused = nil, nil, false, nil, nil; b.doc, b.no = R.read(b.it); if not b.doc then return end
   local id = R.who(b.doc); if b.id ~= id then b.id, b.job = id, nil end b.name, b.colour = R.name(b.doc), R.colour(b.doc); b.ink = U.track_ink(b.colour)
   local d = b.doc; local j = jobs[id]; if j and j.job.fault then j = nil end          -- it may work now
+  local one = alone[id] or d.notes ~= nil; if j and one and not j.alone and j.job.done and j.job.poly then j = nil end          -- who has notes already is not refused later
   if not j or not (j.a <= d.from and j.b >= d.to) then
     local a, z = d.from - 2, d.to + 2; if d.loop or a <= 0 and z >= d.size then a, z = 0, d.size end          -- a little more than the region, for trimming
-    j = {a = d.loop and -math.huge or a, b = d.loop and math.huge or z, job = d.loop and ear.job(d.src) or ear.job(d.src, max(0, a), min(d.size, z))}; if a <= 0 then j.a = -math.huge end if z >= d.size then j.b = math.huge end jobs[id] = j
+    j = {a = d.loop and -math.huge or a, b = d.loop and math.huge or z, alone = one, job = d.loop and ear.job(d.src, nil, nil, one) or ear.job(d.src, max(0, a), min(d.size, z), one)}; if a <= 0 then j.a = -math.huge end if z >= d.size then j.b = math.huge end jobs[id] = j
   end
   b.job = j.job; if b.job.done and not b.job.fault then heard(b) end
 end
@@ -150,6 +153,9 @@ function A.as_sung() once("Leave %s as sung", function(s, n) E.as_sung(n) end) e
 function A.reset() once("Reset %s", function(s, n) E.reset(n) end) end
 function A.reset_all() fresh(); if begin("Reset all notes") then preview(function(s, l) for _, n in ipairs(l) do E.reset(n) end end); commit() end end
 function A.flat() once("Take vibrato out of %s", function(s, n) E.change(n, "vib", 0) end) end
+function A.alone()                             -- the ear thinks these are several notes at once, the user knows better
+  for _, b in ipairs(all) do if b.refused then alone[b.id] = true; take_in(b) end end show(shown)
+end
 function A.select_all() sel = {}; if cur then for _, n in ipairs(cur.notes) do sel[n] = true end last = cur.notes[1] end U.dirty = true end
 function A.select_off() sel = {}; if cur then for _, n in ipairs(cur.notes) do if abs(E.beside(cur.doc.set, n, true)) > .2 then sel[n] = true end end end U.dirty = true end
 function A.same()                              -- every note on the pitch of the last one: A2, A2, A2 ...
@@ -356,7 +362,10 @@ local function outline(x, y, w, h, c, a) local t = max(1, px(1.25)); U.rect(x + 
 function D.main()
   local w = G.w; if w < px(60) then return end
   if not cur then U.rect(G.cw, G.y, U.w - G.cw, U.h - G.y, C.fx_back); local mid = G.y + (U.h - G.y) // 2; if U.h - G.y > px(110) then U.icon("fx_notes", G.cw, mid - px(46), U.w - G.cw, px(30), .16) end
-    local l = U.wrap(waiting() and "Listening … " .. percent .. " %" or why, 12, min(px(460), U.w - G.cw - px(24)), 3); for i, s in ipairs(l) do U.text(s, G.cw + px(12), mid - px(4) + (i - 1) * px(18), U.w - G.cw - px(24), px(20), 12, C.sq_dim, "c") end G.y = nil return end
+    local l = U.wrap(waiting() and "Listening … " .. percent .. " %" or why, 12, min(px(460), U.w - G.cw - px(24)), 3); for i, s in ipairs(l) do U.text(s, G.cw + px(12), mid - px(4) + (i - 1) * px(18), U.w - G.cw - px(24), px(20), 12, C.sq_dim, "c") end
+    local b = all[shown]; local y, wide = mid + px(6) + #l * px(18), px(190); if b and b.refused and not waiting() and y + px(24) < U.h and wide < U.w - G.cw then
+      T.group(G.cw + (U.w - G.cw - wide) // 2, y, px(20), {{id = "alone", text = "It is one voice: show its notes", w = wide, fn = A.alone, tip = "For a voice in a room with much echo, which sounds like several. Look over the notes then: echo hides some and joins others"}}) end
+    G.y = nil return end
   set_view(); local function paint() local key = table.concat({serial, v0, pps, top, row, w, G.h, U.k, tostring(see.numbers), tostring(see.ghosts), tostring(cur.ready), cur.id}, " "); if key ~= D.painted then D.paint(); D.painted = key end end
   paint(); local hover, handle = D.mouse(); set_view(); paint(); gfx.a, gfx.mode = 1, 0; gfx.blit(CANVAS, 1, 0, 0, 0, w, G.h, G.x, G.y, w, G.h); D.piano()
   local ox, oy = G.x, G.y; D.card_at = nil
