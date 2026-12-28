@@ -1,0 +1,28 @@
+; ReaPertino for REAPER 7, @look
+; Copyright (C) 2026 mtunix. License: GPL, see LICENSE in the project. https://github.com/mtunix/reapertino
+;
+; HOW THIS FILE IS ORGANISED
+;
+;	1  Settings		global switches of REAPER
+;	2  Look			colours and sizes that differ between "Classic" and "Dark 13"
+;	3  Helpers		small macros that all panels use
+;	4  Track icons	which picture a track has, and its colour
+;	5  Tracks		tcp.* and master.tcp.*
+;	6  Envelopes	envcp.*
+;	7  Mixer		mcp.* and master.mcp.*
+;	8  Transport	trans.*, the control bar and the menu row below it
+;	9  Layouts		calls the macros of 5 to 8 for 100, 150 and 200 %
+;
+; HOW TO READ IT
+;
+;	- Every panel is written once, as a macro. All sizes in it are for a screen at 100 %; "* scale [...]" makes them larger.
+;	- NAMES_IN_CAPITALS are fixed values from part 2 (def). Other names are variables, set shortly before they are used.
+;	- Variables called show... are 1 or 0. "?showPan{0} A B" means: A when the pan knob is shown, else B.
+;	- width100 and height100 are the size of the panel as it would be at 100 %, so "height100{0}<38" is true at the same look on every screen.
+;	- Parameters that start with lg (define_parameter) are written by the scripts of ReaPertino. A theme cannot ask REAPER whether
+;	  the metronome is on, so a script tells it. Without the scripts everything works, but those buttons never light up.
+;
+; HOW TO CHANGE IT
+;
+;	Unpack the .ReaperThemeZip, edit this file and load the theme again. To change it for good, edit the same text in theme/rtconfig/
+;	of the project: theme/build.py only joins those files and fills in the colours of theme/palettes/.

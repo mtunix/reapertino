@@ -1,0 +1,85 @@
+;================================================================ 6  ENVELOPES ===============================================================
+
+; The header of an automation lane: power switch and name, value, volume slider, arm, and the cross that hides the lane.
+; With little room the value goes first, then the arm button, then the power switch.
+
+; Where everything stands, in pixels of the screen. sliderRight is the right end of the slider, the same as in the track above.
+macro measureEnvelope
+	set tooLow			height100{0}<18 1 0
+	set showArm			width100{0}<170 0 1
+	set showLearn		envcp_type!=4 0 width100{0}<330 0 1			; type 4: a parameter of a plug-in
+	set learnWidth		?showLearn{0} * scale 42 0
+
+	set sliderRight		?showIcon{0} 37 ?showArm{0} 55 33
+	toPixels sliderRight
+	set sliderRight		- w sliderRight
+	set room			/ - sliderRight nameLeft scale
+	set valueWidth		room{0}<150 0 * scale 60
+
+	; The slider stands at the right of the name. When there is no room, it has a row of its own, if the lane is high enough.
+	set sliderWidth		- - - sliderRight nameLeft valueWidth * scale 96
+	set slider100		/ sliderWidth scale
+	set twoRows			slider100{0}<VOLUME_SHORTEST height100{0}<44 0 1 0
+	set sliderWidth		?twoRows{0} - sliderRight nameLeft .
+	set slider100		/ sliderWidth scale
+	pixels longest VOLUME_LONGEST
+	set sliderWidth		slider100{0}>VOLUME_LONGEST longest slider100{0}<VOLUME_SHORTEST 0 .
+	set slider100		/ sliderWidth scale
+	set sliderWidth		?twoRows{0} . envcp_type!=4 . slider100{0}>64 * scale 64 .		; the parameters of plug-ins have long names
+
+	set rowsHeight		?twoRows{0} 39 18
+	toPixels rowsHeight
+	half nameTop '- h rowsHeight'
+	set sliderTop		?twoRows{0} + nameTop * scale 20 nameTop
+	set sliderLeft		?twoRows{0} nameLeft - sliderRight sliderWidth
+	set valueLeft		- ?twoRows{0} sliderRight ?sliderWidth{0} - sliderLeft * scale 6 sliderRight valueWidth
+
+	set nameWidth		- - ?valueWidth{0} - valueLeft * scale 6 valueLeft nameLeft learnWidth
+	set name100			/ nameWidth scale
+	set powerWidth		name100{0}<60 0 * scale 18
+endmacro
+
+; Text in the colour of the envelope.
+macro envelopeText element fontNumber margin
+	textStyle element fontNumber 'TRACK_TEXT' 'margin'
+	set element##.color		envcp_type==0 [ENVELOPE_VOLUME] envcp_type==1 [ENVELOPE_PAN] .
+endmacro
+
+macro envelopePanel
+	clear envcp.*
+	set envcp.size		* scale [408 30 120 4]
+	measurePanel
+	measureStacks
+	measureEnvelope
+
+	boxSelectable envcp.custom.background '[0 0 w h]' env_selected 'TRACK_SELECTED' 'TRACK'
+	envelopeStacks
+	numberColumn envcp
+	box envcp.custom.line '+ [0 h w hairline] * [0 -1] hairline' 'TRACK_LINE'
+
+	set namePlace		?tooLow{0} [0] name100{0}<24 [0] + [nameLeft nameTop nameWidth] * scale [0 0 0 17]
+	picture envcp.custom.name reapertino_env_name namePlace
+	show envcp.label '!namePlace{2} [0] + + namePlace * scale [6 0 -10 0] * [1 0 -1] powerWidth'
+	envelopeText envcp.label 3 [0]
+	set label100		/ envcp.label{2} scale
+	picture envcp.custom.fade reapertino_fade_env 'label100{0}<32 [0] + + [envcp.label nameTop] [envcp.label{2}] * scale [-10 1 10 15]'		; the end of a long name
+	show envcp.bypass '?tooLow{0} [0] !namePlace{2} [0] !powerWidth{0} [0] + [nameLeft nameTop] * scale [0 0 18 17]'
+
+	set valuePlace		?tooLow{0} [0] !valueWidth{0} [0] + [valueLeft nameTop valueWidth] * scale [0 0 0 17]
+	picture envcp.custom.value reapertino_env_value valuePlace
+	show envcp.value valuePlace
+	envelopeText envcp.value 2 '+ * scale [2 0 2] [0 0 0 0 0.5]'
+
+	set sliderPlace		?tooLow{0} [0] !sliderWidth{0} [0] + [sliderLeft sliderTop sliderWidth] * scale [0 0 0 17]
+	picture envcp.custom.groove reapertino_pill_env sliderPlace
+	show envcp.fader '!sliderPlace{2} [0] + sliderPlace * scale [3 0 -6 0]'
+	set envcp.fader.fadermode	[-1]
+
+	show envcp.arm '?tooLow{0} [0] ?showArm{0} + [w nameTop] * scale [-29 0 18 17] [0]'
+	show envcp.learn '?tooLow{0} [0] ?showLearn{0} + + [nameLeft nameTop] [nameWidth] * scale [6 0 18 17] [0]'
+	show envcp.mod '?tooLow{0} [0] ?showLearn{0} + + [nameLeft nameTop] [nameWidth] * scale [24 0 18 17] [0]'
+
+	; The cross stands below the icon of the track, or at the right when there is no icon.
+	set hideTop			height100{0}<48 nameTop * scale 4
+	show envcp.hide '?tooLow{0} [0] ?showIcon{0} + [iconX hideTop] * scale [-9 0 18 17] ?showArm{0} + [w nameTop] * scale [-49 0 18 17] + [w nameTop] * scale [-27 0 18 17]'
+endmacro

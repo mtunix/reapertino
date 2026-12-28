@@ -1,0 +1,73 @@
+;================================================================ 3  HELPERS =================================================================
+
+; First line of every layout. scale: 1, 1.5 or 2. fontSet: see the fonts in part 1.
+macro useScale factor firstFont
+	set scale		factor
+	set fontSet		firstFont
+	pixels hairline 1						; the thinnest line: 1, 2 or 2 pixels
+endmacro
+
+; Size of the panel as it would be at 100 %.
+macro measurePanel
+	set width100	/ w scale
+	set height100	/ h scale
+endmacro
+
+; name = size in pixels of this screen, always whole. (Only 150 % needs care: 17 would become 25.5, so odd sizes get half a pixel more.)
+macro pixels name size
+	set name		* scale size
+	set name		scale{0}==1.5 size&1 + name 0.5 . .
+endmacro
+
+; The same for a variable that holds a size for 100 %.
+macro toPixels name
+	set sizeAt100	name
+	pixels name sizeAt100{0}
+endmacro
+
+; name = half of a value, rounded down. Without it everything in a track with an odd height would stand on half pixels.
+; (1000 is added and taken away again so that it also works below zero.)
+macro half name value
+	set name		+ 2000 value
+	set name		name{0}&1 - name 1 .
+	set name		- * name 0.5 1000
+endmacro
+
+; One of three values, for sizes that were measured on the screen and do not grow evenly.
+macro perScale name at100 at150 at200
+	set name		scale{0}==1 at100 scale{0}==2 at200 at150
+endmacro
+
+; ---- Elements. The one that is shown last lies on top.
+
+macro show element place
+	set element				place
+	front element
+endmacro
+
+; Text of an element: which font (see part 1), colour, and margin: left, top, right, bottom, alignment (0 left, 0.5 middle, 1 right).
+macro textStyle element fontNumber colour margin
+	set element##.font		+ [fontNumber] [fontSet]
+	set element##.color		[colour 0 0 0 0]
+	set element##.margin	margin
+endmacro
+
+; A plain rectangle.
+macro box element place colour
+	custom element '' 0 ''
+	show element 'place'
+	set element##.color		[0 0 0 0 colour]
+endmacro
+
+; A rectangle with another colour when something is selected (selected: track_selected or env_selected).
+macro boxSelectable element place selected colourSelected colour
+	custom element '' 0 ''
+	show element 'place'
+	set element##.color		?selected [0 0 0 0 colourSelected] [0 0 0 0 colour]
+endmacro
+
+; A picture without an action.
+macro picture element image place
+	custom element '' 0 '' 'image'
+	show element 'place'
+endmacro

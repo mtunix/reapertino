@@ -1,0 +1,43 @@
+;================================================================ 1  SETTINGS ================================================================
+
+version 7.0
+use_pngs 1
+use_overlays 1
+warnings all
+
+peaksedges 0
+tcp_showborders 0
+mcp_showborders 0
+trans_showborders 0
+no_meter_reclbl 1
+
+tcp_folderindent 0				; stacks are drawn in part 5, tracks are not moved to the right
+tcp_heights 1 24 44 66			; one row, two rows, three rows
+tcp_master_minheight 24
+envcp_min_height 24
+mcp_min_height 180 80
+
+tcp_vupeakwidth 2
+mcp_vupeakheight 1
+mcp_mastervupeakheight 1
+mcp_voltext_flags 5 5
+mcp_master_voltext_flags 5 5
+
+; no lines at the middle of faders and knobs, the pictures show it
+tcp_vol_zeroline 00000000
+tcp_pan_zeroline 00000000
+tcp_width_zeroline 00000000
+mcp_vol_zeroline 00000000
+mcp_master_vol_zeroline 00000000
+mcp_pan_zeroline 00000000
+item_volknobfg FFFFFFFF FFFFFFFF FFFFFFFF
+
+; which pictures are used from which screen scale on (percent)
+misc_dpi_translate 50 100
+misc_dpi_translate 134 150
+misc_dpi_translate 174 200
+
+; Fonts, set in the .ReaperTheme file:
+;	number	1	2	3	4	5
+;	pixels	9	10	11	12	14
+; 6 to 10 are the same for 150 %, 11 to 15 for 200 %. "+ [3] [fontSet]" takes font 3 in the right size.

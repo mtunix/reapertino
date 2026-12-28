@@ -1,0 +1,188 @@
+;================================================================ 2  LOOK: DARK 13 ================================================================
+
+; ---- Colours: red green blue opacity. The same colours are in the pictures, see theme/palettes/dark13.toml
+
+def NO_COLOUR				128 134 140 255			; tile and stripe of a track without a colour
+def COLOUR_MASTER_TILE		255 80 220 255			; icon of the master track
+
+def TRACK					@header 255
+def TRACK_SELECTED			@header_sel 255
+def TRACK_LINE				@track.line 255			; line below a track
+def TRACK_LINE_SELECTED		@header_sel 255
+def TRACK_NUMBER			@text 255
+def TRACK_EDGE				@track.edge 255			; line beside the number
+def TRACK_EDGE_SELECTED		@track.line2 255
+def STACK					@header_stack 255		; header of a stack, and the band beside its tracks
+def STACK_LINE				@track.line2 255		; between the bands of nested stacks
+def TRACK_TEXT				@text 255
+def TRACK_MASTER_STRIPE		176 0 138 255
+
+def ENVELOPE_VOLUME			247 227 48 255			; name and value of a volume envelope
+def ENVELOPE_PAN			40 232 76 255
+
+def STRIP					@mixer.strip 255
+def STRIP_SELECTED			@mixer.sel 255
+def STRIP_LINE				@mixer.sep 255
+def STRIP_TEXT				@mixer.text 255
+def STRIP_TEXT_DIM			@mixer.dim 255
+def STRIP_PEAK				@mixer.read 255			; peak number
+def STRIP_PEAK_CLIPPED		255 84 74 255
+def STRIP_NO_COLOUR			@mixer.name				; name bar of a track without a colour. Without opacity: the last pixels fade out
+def STRIP_MASTER			@mixer.master
+def STRIP_TICK				240 240 240 90			; lines beside the fader
+def STRIP_STACK_LINE		@mixer.text 110			; above the names of a stack
+def STRIP_TICK_0DB			246 246 246 255
+
+def BAR						@bar 255				; control bar
+def BAR_LINE				@bar_line 255
+def LCD						@lcd 255
+def LCD_TEXT				@lcd_text 255
+def LCD_TEXT_DIM			@lcd_dim 255
+def LCD_LINE				@lcd_line 255
+def MENU_ROW				@tb 255					; the row below the control bar
+def MENU_ROW_LINE			28 28 28 255
+def MENU_ROW_TEXT			224 224 224 255
+def MENU_ROW_TEXT_DIM		168 168 168 255
+def MENU_ROW_DIVIDER		80 80 80 255
+def MENU_ROW_ZOOM_DIVIDER	47 47 47 255
+
+; ---- Tracks and envelopes, sizes at 100 %
+
+def NUMBER_COLUMN			22						; width of the column with the track numbers
+def COLOUR_STRIPE_WIDTH		5						; the track colour, at the left of the number
+def NUMBER_LEFT				5
+def NUMBER_WIDTH			17
+def STACK_ARROW				29						; left edge of the frame around arrow and icon of a stack
+
+; Where icon and name stand. A project with stacks needs room for the arrows.
+def ICON_MIDDLE				45
+def ICON_MIDDLE_STACKS		52
+def NAME_LEFT				66
+def NAME_LEFT_STACKS		78
+def NAME_LEFT_NO_ICON		30						; in a narrow track list
+def NAME_LEFT_NO_ICON_STACKS 41
+
+; ---- Mixer, sizes at 100 %
+
+def MIXER_LEFT				4						; space at the left of buttons and fields
+def MIXER_BUTTON			18						; height of a button
+def MIXER_ROW				22						; a button and the space below it
+def FADER_CAP_WIDTH			17
+def FADER_CAP_HEIGHT		33
+macro findCapLine									; the line on the cap, from its upper edge
+	pixels capLine 15
+	set capLine			- capLine 1
+endmacro
+
+; From which height of the mixer on a row is shown. Each number is the height that all rows before it need.
+def SHOW_RECORD_ROW			206
+def SHOW_PAN				244
+def SHOW_FX					266
+def SHOW_OUTPUT				288
+def SHOW_AUTOMATION			310
+def SHOW_LISTS				345						; inserts and sends
+def SHOW_INPUT				402
+def SHOW_ICON				430
+
+; REAPER draws a meter above everything else and always opaque. So the number field is a part of its picture (theme/parts/mcp.py),
+; and these places, in pixels of the screen, must be those of the picture.
+; meterField: for a meter of this height, the upper and lower edge of the field and the lower edge of the digits, each for 100, 150 and 200 %.
+macro findMeterField
+	meterField 140		6 10 13		24 37 49	18 28 37
+	meterField 120		5 9 11		21 32 42	16 24 33
+	meterField 100		4 7 9		17 26 35	14 21 28
+	meterField 66		3 5 7		11 18 23	10 15 20
+endmacro
+
+; Widths of the strips. Two buttons beside each other are stripRow wide.
+macro stripSizesNormal
+	set stripWidth		77
+	set stripLeft		4
+	set stripRow		69
+	set stripButton		33
+	set fieldWidth		33
+	set faderLeft		11
+	set tickRight		18
+	set sendTextRight	3
+	perScale meterLeft	37 55 74
+	perScale meterWidth	39 59 77
+endmacro
+macro stripSizesNarrow
+	set stripWidth		49
+	set stripLeft		4
+	set stripRow		41
+	set stripButton		19
+	set fieldWidth		27
+	set faderLeft		8.5
+	set tickRight		15.5
+	set sendTextRight	3
+	perScale meterLeft	32 48 65
+	perScale meterWidth	15 23 29
+endmacro
+macro stripSizesWide
+	set stripWidth		105
+	set stripLeft		4
+	set stripRow		97
+	set stripButton		47
+	set fieldWidth		47
+	set faderLeft		22
+	set tickRight		29
+	set sendTextRight	12							; the knob of a send stands there
+	perScale meterLeft	51 76 102
+	perScale meterWidth	53 81 105
+endmacro
+; The master has a wider meter. Call it after one of the three above.
+macro stripSizesMaster
+	set stripLeft		stripWidth{0}==77 17 3
+	set stripWidth		104
+	set fieldWidth		30
+	perScale meterLeft	34 50 68
+	perScale meterWidth	68 104 138
+endmacro
+
+; Colours of the name bar: nameRed, nameGreen, nameBlue, and nameText. The name is always white here,
+; so a bright track colour gets darker until it can be read.
+macro readNameColour
+	set nameGain		nameBrightness{0}>154 / 154 nameBrightness 1
+	set nameRed			* nameGain trackcolor_r
+	set nameGreen		* nameGain trackcolor_g
+	set nameBlue		* nameGain trackcolor_b
+	set nameText		[255 255 255 255]
+endmacro
+
+; The pictures of the icons on a strip and on a selected strip.
+macro mixerIcons
+	trackSymbols mcp sym sym_m iconOnStrip
+	trackSymbols mcp sym_strip sym_strip_m iconOnStripSelected
+endmacro
+macro masterMixerIcons
+	picture master.mcp.custom.icon reapertino_sym_m_audio iconOnStrip
+	picture master.mcp.custom.icon_sel reapertino_sym_strip_m_audio iconOnStripSelected
+endmacro
+
+; ---- Control bar, sizes at 100 %
+
+def BAR_BUTTON				0 9 35 32				; left, top, width, height
+def BAR_BUTTON_WIDTH		35
+def PLACE_PENCIL			0						; order of the editor buttons
+def PLACE_SMART				1
+def PLACE_MIXER				2
+
+; Left edges of the groups. Transport and display belong together: "beside the display" is the space between them.
+def VIEWS_LEFT				7
+def EDITORS_LEFT			154
+def TRANSPORT_LONG			291						; from the left edge of the transport buttons to the display, with all 8 buttons
+def TRANSPORT_SHORT			221						; the same with 6 buttons
+def BESIDE_DISPLAY			11
+def CLICK_AFTER_MODES		113						; count-in and metronome move to the right by this when the modes are shown
+def WINDOWS_RIGHT			147						; from the left edge of the last group to the edge of the window
+
+; What needs how much room beside the display (all groups, without modes and editors, and that with the short transport).
+def ROOM_ALL				919
+def ROOM_LONG				694
+def ROOM_SHORT				624
+; Room at the left of the display in these three cases, and in a window where only the transport is left.
+def LEFT_ALL				564
+def LEFT_LONG				452
+def LEFT_SHORT				382
+def LEFT_LEAST				228

@@ -1,0 +1,283 @@
+; A track (tcp.*) and the master track (master.tcp.*) look alike. What they share is in small macros, each for one part of the header.
+; They are put together in trackPanel and masterTrackPanel at the end of this part.
+;
+;	height below 38		one row: buttons, name, volume
+;	38 to 65			two rows: the name, and below it M S R I, freeze, volume and pan
+;	from 66				a third row: automation, FX, routing, phase, input
+;	from 100			FX, sends and parameters below that, when they are switched on in REAPER
+;
+; The rows stand in the middle of the track.
+
+; Distances from the upper edge of the first row.
+def ICON_HALF			11				; half the height of the icon. It begins as far below the upper edge
+def BUTTONS_Y			22
+def THIRD_ROW_Y			46				; 49 in tracks from 72 on
+
+def STACK_LEVEL_WIDTH	11				; how far the tracks of a stack move to the right
+def FREEZE_WIDTH		24				; the button and the space beside it
+def VOLUME_LONGEST		111
+def VOLUME_SHORTEST		44				; with less room it is hidden
+
+; ---- Measures. They only set variables, in pixels of the screen.
+
+; Where icon and name stand. A project without stacks needs no room for them. Used by tracks and envelopes.
+macro measureStacks
+	set showIcon		width100{0}<240 0 1
+
+	; levels of stacks in the whole project (four at most, one in a narrow list), and the level of this track
+	set levels			maxfolderdepth>4 4 maxfolderdepth
+	set levels			width100{0}<210 levels{0}>1 1 . .
+	set level			folderdepth>levels{0} levels folderdepth<0 0 folderdepth
+	set level			folderstate==1 level{0}==levels{0} level{0}>0 - level 1 . . .			; one level is left for the tracks of this stack
+	set levelsBelow		folderstate<0 + folderdepth folderstate folderdepth						; levels that go on below this track
+	pixels levelWidth STACK_LEVEL_WIDTH
+
+	set iconX			* scale ICON_MIDDLE
+	set iconX			?levels{0} + * scale ICON_MIDDLE_STACKS * levels levelWidth .
+	set nameLeft		?levels{0} ?showIcon{0} NAME_LEFT_STACKS NAME_LEFT_NO_ICON_STACKS ?showIcon{0} NAME_LEFT NAME_LEFT_NO_ICON
+	toPixels nameLeft
+	set nameLeft		+ nameLeft * levels levelWidth
+endmacro
+
+; Which rows there are, and their upper edges.
+macro measureRows
+	set tooLow			height100{0}<17 1 0
+	set oneRow			height100{0}<38 1 0
+	set threeRows		height100{0}<66 0 1
+
+	set rowsHeight		?threeRows{0} height100{0}<72 68 71 44
+	toPixels rowsHeight
+	half rowsTop '- h rowsHeight'
+	set rowsTop			height100{0}<100 . !tcp_fxparms . * scale 2								; the slots need the room below
+	half middleY h
+
+	pixels halfIcon ICON_HALF
+	set iconY			?oneRow{0} middleY + rowsTop * 2 halfIcon			; middle of the icon
+	set iconTop			- iconY halfIcon
+
+	pixels buttonMiddle 9
+	set buttonsTop		?oneRow{0} - middleY buttonMiddle + rowsTop * scale BUTTONS_Y
+	set thirdRowTop		height100{0}<72 THIRD_ROW_Y + THIRD_ROW_Y 3
+	toPixels thirdRowTop
+	set thirdRowTop		+ rowsTop thirdRowTop
+endmacro
+
+; The volume takes the room that the buttons leave. When there is not enough, first the pan knob goes, then the volume.
+macro measureVolume
+	pixels buttonsAndPan 121
+	set volumeWidth		- - - w nameLeft freezeWidth buttonsAndPan
+	set volume100		/ volumeWidth scale
+	set showPan			?oneRow{0} 0 volume100{0}<VOLUME_SHORTEST 0 1
+	set volumeWidth		?showPan{0} volumeWidth + volumeWidth * scale 28								; the room of the knob
+	set volumeWidth		?oneRow{0} - volumeWidth * scale 76 .										; the name stands in the same row
+	set volume100		/ volumeWidth scale
+	pixels longest VOLUME_LONGEST
+	set volumeWidth		volume100{0}>VOLUME_LONGEST longest volume100{0}<VOLUME_SHORTEST 0 .
+	set volumeRight		?showPan{0} 37 9
+	toPixels volumeRight
+	set volumeLeft		- - w volumeRight volumeWidth
+endmacro
+
+; The FX and automation buttons stand in the third row, or in the second one when the track is low but wide.
+macro measureModes
+	set modesLeft		?threeRows{0} nameLeft + + nameLeft freezeWidth * scale 84
+	set modesTop		?threeRows{0} thirdRowTop buttonsTop
+	set roomRight		/ - w nameLeft scale
+	set roomBeside		/ - - - volumeLeft nameLeft freezeWidth * scale 78 scale
+	set showAutomation	?threeRows{0} roomRight{0}<64 0 1 ?oneRow{0} 0 roomBeside{0}>178 1 0
+	set showFx			?threeRows{0} roomRight{0}<108 0 1 ?oneRow{0} 0 roomBeside{0}>178 1 0
+	set showRouting		?threeRows{0} roomRight{0}<144 0 1 0
+	set showPhase		?threeRows{0} roomRight{0}<168 0 1 0
+	set showMono		?threeRows{0} roomRight{0}<184 0 1 0
+	set showInput		?threeRows{0} roomRight{0}<224 0 ?recarm 1 0 0
+endmacro
+
+; ---- Parts of a header
+
+macro background panel
+	boxSelectable panel##.custom.background '[0 0 w h]' track_selected 'TRACK_SELECTED' 'TRACK'
+	boxSelectable panel##.custom.line '+ [0 h w hairline] * [0 -1] hairline' track_selected 'TRACK_LINE_SELECTED' 'TRACK_LINE'
+endmacro
+
+macro colourStripe panel
+	custom panel##.custom.colourStripe '' 0 ''
+	show panel##.custom.colourStripe '+ [0 0 0 h] * scale [0 0 COLOUR_STRIPE_WIDTH 0]'
+	set panel##.custom.colourStripe.color	?trackcolor_valid [0 0 0 0 trackcolor_r trackcolor_g trackcolor_b 255] [0 0 0 0 NO_COLOUR]
+endmacro
+
+macro trackName panel
+	set nameRight		- ?oneRow{0} ?volumeWidth{0} volumeLeft w w * scale ?oneRow{0} 3 9
+	set namePlace		?oneRow{0} + + [nameLeft middleY] [freezeWidth] * scale [86 -8 0 16] + [nameLeft rowsTop] * scale [0 2 0 16]
+	set namePlace		+ namePlace - [0 0 nameRight] [0 0 namePlace{0}]
+	set nameWidth		/ namePlace{2} scale
+	show panel##.label '?tooLow{0} [0] namePlace'
+	textStyle panel##.label 4 'TRACK_TEXT' [0]
+	nameFades panel
+endmacro
+
+macro nameFade panel image when
+	picture panel##.custom.##image reapertino_##image '?tooLow{0} [0] nameWidth{0}<32 [0] when + [nameRight namePlace{1}] * scale [-10 0 10 16] [0]'
+endmacro
+
+macro volumeAndPan panel
+	set volumePlace		?tooLow{0} [0] !volumeWidth{0} [0] + [volumeLeft buttonsTop volumeWidth] * scale [0 0 0 17]
+	picture panel##.custom.volumeGroove reapertino_pill volumePlace
+
+	; The level is a line at the lower edge of the groove. In the middle it would cut the round thumb, because REAPER draws a meter above everything else.
+	; Its last pixel row is for the gain reduction, else that would take the place of the level.
+	set meterHeight		+ hairline * scale 2
+	set meterRise		- 0 meterHeight
+	show panel##.meter '!volumePlace{2} [0] + + volumePlace * scale [7 17 -14 -17] [0 meterRise 0 meterHeight]'
+	set panel##.meter.vu.div					[0 -2 0 hairline]
+	set panel##.meter.scale.color.lit.top		[0]
+	set panel##.meter.scale.color.lit.bottom	[0]
+	set panel##.meter.scale.color.unlit.top		[0]
+	set panel##.meter.scale.color.unlit.bottom	[0]
+	set panel##.meter.readout.color				[0]
+	set panel##.meter.rmsreadout.color			[0]
+
+	show panel##.volume '!volumePlace{2} [0] + volumePlace * scale [3 0 -6 0]'
+	set panel##.volume.fadermode	[-1]
+
+	; Pan knob. Stereo and dual pan have two small sliders instead.
+	pixels panLeft 31
+	perScale panRise 3 4 5
+	set panLeft			- w panLeft
+	set panTop			- buttonsTop panRise
+	show panel##.pan '?tooLow{0} [0] !showPan{0} [0] trackpanmode>4 + [w buttonsTop] * scale [-30 -12 20 20] + [panLeft panTop] * scale [0 0 22 22]'
+	show panel##.width '?tooLow{0} [0] !showPan{0} [0] trackpanmode>4 + [w buttonsTop] * scale [-30 6 20 20] [0]'
+	set panel##.pan.fadermode		[1]
+	set panel##.width.fadermode		[1]
+endmacro
+
+macro muteAndSolo panel
+	show panel##.mute '?tooLow{0} [0] + [nameLeft buttonsTop] * scale [0 0 18 17]'
+	show panel##.solo '?tooLow{0} [0] + [nameLeft buttonsTop] * scale [18 0 18 17]'
+endmacro
+
+macro recordButtons panel
+	show panel##.recarm '?tooLow{0} [0] + [nameLeft buttonsTop] * scale [42 0 18 17]'
+	show panel##.recmon '?tooLow{0} [0] + [nameLeft buttonsTop] * scale [60 0 18 17]'
+endmacro
+
+; Two pictures, and one area for the mouse on top. With two buttons a click would get lost when they change places under it.
+macro freezeButton panel
+	set freezePlace		?tooLow{0} [0] !freezeWidth{0} [0] + [nameLeft buttonsTop] * scale [84 0 18 17]
+	picture panel##.custom.freeze reapertino_freeze '?isFrozen{0} [0] freezePlace'
+	picture panel##.custom.freeze_on reapertino_freeze_on '?isFrozen{0} freezePlace [0]'
+	custom panel##.custom.freeze_do '' _RSREAPERTINO_FREEZE_CLICK 'Freeze: play the track from an audio file, to save processing power. Click again to get its regions and plug-ins back' 'reapertino_freeze_do'
+	show panel##.custom.freeze_do freezePlace
+endmacro
+
+macro modeButtons panel
+	show panel##.env '?showAutomation{0} + [modesLeft modesTop] * scale [0 0 60 17] [0]'
+	show panel##.fx '?showFx{0} + [modesLeft modesTop] * scale [66 0 22 17] [0]'
+	show panel##.fxbyp '?showFx{0} + [modesLeft modesTop] * scale [88 0 16 17] [0]'
+	show panel##.io '?showRouting{0} + [nameLeft thirdRowTop] * scale [110 0 28 17] [0]'
+endmacro
+
+macro slots panel
+	show panel##.fxparm 'height100{0}<100 [0] + [nameLeft 0 w h] - * scale [0 72 -9 -78] [0 0 nameLeft]'
+	set panel##.fxparm.font		+ [2] [fontSet]
+	set panel##.fxparm.font		+ panel##.fxparm.font * scale [0 28 70 130]			; height of a slot, and two smallest widths
+	set panel##.fxparm.margin	* scale [4 0 4 0 0 0 0 4]
+endmacro
+
+; Arrow and icon of a stack stand in a frame. It is never lower than the icon and does not reach the edge of the track.
+macro stackArrow panel
+	pixels frameLeft STACK_ARROW
+	set frameLeft		+ frameLeft * level levelWidth
+	set frameWidth		- - nameLeft frameLeft * scale 7
+	half halfFrame 'height100{0}<33 - h * scale 2 height100{0}<51 - h * scale 9 * scale 42'
+	set largestHalf		- iconY * scale 2
+	set halfFrame		height100{0}<51 . halfFrame{0}>largestHalf{0} largestHalf .
+	stackFrames panel
+
+	set arrowMiddle		?showIcon{0} * scale 9 * frameWidth 0.5
+	show panel##.foldercomp 'folderstate!=1 [0] ?tooLow{0} [0] + [frameLeft iconY] + [arrowMiddle] * scale [-9 -9 18 18]'
+endmacro
+
+macro stackFrame panel image when
+	picture panel##.custom.##image reapertino_##image 'folderstate!=1 [0] ?tooLow{0} [0] when + [frameLeft iconY frameWidth] * [0 -1 0 2] halfFrame [0]'
+endmacro
+
+; The tile in the track colour. The icons with their holes lie on top of it, at tilePlace.
+macro iconTile panel
+	set tilePlace		!showIcon{0} [0] height100{0}<22 [0] + [iconX iconTop] * scale [-14 0 28 22]
+	custom panel##.custom.tile '' 0 ''
+	show panel##.custom.tile tilePlace
+	set panel##.custom.tile.color	tileColour
+endmacro
+
+macro trackNumber panel
+	show panel##.trackidx '?tooLow{0} [0] + [0 middleY] * scale [NUMBER_LEFT -8 NUMBER_WIDTH 17]'
+	textStyle panel##.trackidx 3 'TRACK_NUMBER' '[0 0 0 0 0.5]'
+	set panel##.trackidx.font		+ [fontSet] trackidx<100 [3] [1]
+endmacro
+
+macro inputField panel
+	show panel##.recinput '?showInput{0} + [nameLeft thirdRowTop w] - * scale [168 0 -177 17] [0 0 nameLeft] [0]'
+	textStyle panel##.recinput 2 'TRACK_TEXT' '* scale [5 0 4 0]'
+	set panel##.meter.inputlabel.color		[0]
+	set panel##.meter.inputlabelbox.color	[0]
+endmacro
+
+; ---- The headers
+
+macro trackPanel
+	clear tcp.*
+	set tcp.size			* scale [408 44 120 4]
+	set tcp.dragdropinfo	* scale + [NUMBER_COLUMN NUMBER_COLUMN] [0 22]
+	measurePanel
+	measureStacks
+	measureRows
+	set freezeWidth			width100{0}<300 0 * scale FREEZE_WIDTH						; a narrow list has no freeze button
+	measureVolume
+	measureModes
+	readTrackIcon
+	readTileColour
+
+	background tcp
+	trackStacks tcp
+	slots tcp
+	trackName tcp
+	numberColumn tcp
+	volumeAndPan tcp
+	muteAndSolo tcp
+	recordButtons tcp
+	freezeButton tcp
+	modeButtons tcp
+	show tcp.phase '?showPhase{0} + [nameLeft thirdRowTop] * scale [144 0 18 17] [0]'
+	inputField tcp
+	stackArrow tcp
+	iconTile tcp
+	trackIcons tcp
+	show tcp.folder 'folderstate==1 [0] !track_selected [0] !threeRows{0} [0] + [iconX thirdRowTop] * scale [-9 0 18 16]'		; makes a stack
+	trackNumber tcp
+endmacro
+
+macro masterTrackPanel
+	clear master.tcp.*
+	set master.tcp.size		* scale [408 44 120 4]
+	measurePanel
+	measureStacks
+	measureRows
+	set freezeWidth			0
+	measureVolume
+	measureModes
+
+	background master.tcp
+	slots master.tcp
+	trackName master.tcp
+	numberColumn master.tcp
+	set master.tcp.custom.colourStripe.color	[0 0 0 0 TRACK_MASTER_STRIPE]
+	volumeAndPan master.tcp
+	muteAndSolo master.tcp
+	modeButtons master.tcp
+	show master.tcp.mono '?showMono{0} + [nameLeft thirdRowTop] * scale [144 0 34 17] [0]'
+
+	set tileColour			[0 0 0 0 COLOUR_MASTER_TILE]
+	iconTile master.tcp
+	picture master.tcp.custom.icon reapertino_sym_audio '?track_selected [0] tilePlace'
+	picture master.tcp.custom.icon_sel reapertino_sym_sel_audio '?track_selected tilePlace [0]'
+endmacro

@@ -1,0 +1,154 @@
+;================================================================ 4  TRACK ICONS ==============================================================
+
+; A theme cannot tint a picture. So each icon is a mask in the colour of the background with the drawing cut out,
+; and a tile in the track colour lies behind it.
+;
+; Which icon a track has is decided by scripts/reapertino_track_icons.lua. It packs three tracks into each parameter, 8 bits per track:
+;	bits 1-32	number of the icon, see trackSymbols below. 0 = none
+;	bit 64		the track is the first one in a stack
+;	bit 128		the track is frozen
+; So lgIcon0 holds the tracks 1 to 3, lgIcon1 the tracks 4 to 6, and lgIcon87 the tracks 262 to 264.
+
+macro iconParameters a b c d e f g i
+	define_parameter lgIcon##a 'Track icons, set by a script' 0 0 16777215
+	define_parameter lgIcon##b 'Track icons, set by a script' 0 0 16777215
+	define_parameter lgIcon##c 'Track icons, set by a script' 0 0 16777215
+	define_parameter lgIcon##d 'Track icons, set by a script' 0 0 16777215
+	define_parameter lgIcon##e 'Track icons, set by a script' 0 0 16777215
+	define_parameter lgIcon##f 'Track icons, set by a script' 0 0 16777215
+	define_parameter lgIcon##g 'Track icons, set by a script' 0 0 16777215
+	define_parameter lgIcon##i 'Track icons, set by a script' 0 0 16777215
+endmacro
+iconParameters 0 1 2 3 4 5 6 7
+iconParameters 8 9 10 11 12 13 14 15
+iconParameters 16 17 18 19 20 21 22 23
+iconParameters 24 25 26 27 28 29 30 31
+iconParameters 32 33 34 35 36 37 38 39
+iconParameters 40 41 42 43 44 45 46 47
+iconParameters 48 49 50 51 52 53 54 55
+iconParameters 56 57 58 59 60 61 62 63
+iconParameters 64 65 66 67 68 69 70 71
+iconParameters 72 73 74 75 76 77 78 79
+iconParameters 80 81 82 83 84 85 86 87
+
+; Eight parameters hold 24 tracks. When this track is one of them: remember the eight values, and its place among the 24 (from 0).
+macro findIconBlock firstTrack lastTrack a b c d e f g i
+	set iconBlock	trackidx>=firstTrack trackidx<=lastTrack [lgIcon##a lgIcon##b lgIcon##c lgIcon##d lgIcon##e lgIcon##f lgIcon##g lgIcon##i] . .
+	set iconIndex	trackidx>=firstTrack trackidx<=lastTrack - trackidx firstTrack . .
+endmacro
+
+; Three tracks share a value. When this track is one of the three: remember the value, and its place among them (0, 1 or 2).
+macro findIconValue index firstPlace
+	set iconValue	iconIndex{0}>=firstPlace iconBlock{index} .
+	set iconSlot	iconIndex{0}>=firstPlace - iconIndex firstPlace .
+endmacro
+
+; result = 1 when a bit is set. Three numbers, because the bit stands elsewhere for the first, second and third track of a value.
+macro readIconBit result first second third
+	set result		iconSlot{0}==0 iconValue{0}&first 1 0 iconSlot{0}==1 iconValue{0}&second 1 0 iconValue{0}&third 1 0
+endmacro
+
+; Sets trackIcon (number of the icon), firstInStack and isFrozen for this track.
+macro readTrackIcon
+	set iconBlock	[0]
+	set iconIndex	0
+	findIconBlock 1 24		0 1 2 3 4 5 6 7
+	findIconBlock 25 48		8 9 10 11 12 13 14 15
+	findIconBlock 49 72		16 17 18 19 20 21 22 23
+	findIconBlock 73 96		24 25 26 27 28 29 30 31
+	findIconBlock 97 120	32 33 34 35 36 37 38 39
+	findIconBlock 121 144	40 41 42 43 44 45 46 47
+	findIconBlock 145 168	48 49 50 51 52 53 54 55
+	findIconBlock 169 192	56 57 58 59 60 61 62 63
+	findIconBlock 193 216	64 65 66 67 68 69 70 71
+	findIconBlock 217 240	72 73 74 75 76 77 78 79
+	findIconBlock 241 264	80 81 82 83 84 85 86 87
+
+	findIconValue 0 0
+	findIconValue 1 3
+	findIconValue 2 6
+	findIconValue 3 9
+	findIconValue 4 12
+	findIconValue 5 15
+	findIconValue 6 18
+	findIconValue 7 21
+
+	readIconBit bit1		1 256 65536
+	readIconBit bit2		2 512 131072
+	readIconBit bit4		4 1024 262144
+	readIconBit bit8		8 2048 524288
+	readIconBit bit16		16 4096 1048576
+	readIconBit bit32		32 8192 2097152
+	readIconBit firstInStack	64 16384 4194304
+	readIconBit isFrozen		128 32768 8388608
+
+	set trackIcon	+ + + + + bit1 * 2 bit2 * 4 bit4 * 8 bit8 * 16 bit16 * 32 bit32
+	set trackIcon	?trackIcon{0} . folderstate==1 42 41		; no icon known: "stack" or "audio"
+endmacro
+
+; All icons on one kind of background. images: start of the picture names. place: a variable with the place of the icon, or [0] when this background is not used.
+; mixerImages: the same, for the three icons that have a larger tile in the mixer.
+macro trackSymbols panel images mixerImages place
+	trackSymbol panel images place	kick 1
+	trackSymbol panel images place	snare 2
+	trackSymbol panel images place	clap 3
+	trackSymbol panel images place	hihat 4
+	trackSymbol panel images place	cymbal 5
+	trackSymbol panel images place	tom 6
+	trackSymbol panel images place	drums 7
+	trackSymbol panel images place	percussion 8
+	trackSymbol panel images place	shaker 9
+	trackSymbol panel images place	tambourine 10
+	trackSymbol panel images place	loop 11
+	trackSymbol panel images place	bass 12
+	trackSymbol panel images place	upright_bass 13
+	trackSymbol panel images place	guitar 14
+	trackSymbol panel images place	acoustic_guitar 15
+	trackSymbol panel images place	piano 16
+	trackSymbol panel images place	keys 17
+	trackSymbol panel images place	organ 18
+	trackSymbol panel images place	bells 19
+	trackSymbol panel images place	synth 20
+	trackSymbol panel images place	pad 21
+	trackSymbol panel images place	arp 22
+	trackSymbol panel mixerImages place	midi 23
+	trackSymbol panel images place	strings 24
+	trackSymbol panel images place	violin 25
+	trackSymbol panel images place	cello 26
+	trackSymbol panel images place	harp 27
+	trackSymbol panel images place	brass 28
+	trackSymbol panel images place	sax 29
+	trackSymbol panel images place	flute 30
+	trackSymbol panel images place	vocal 31
+	trackSymbol panel images place	choir 32
+	trackSymbol panel images place	voice 33
+	trackSymbol panel images place	fx 34
+	trackSymbol panel images place	noise 35
+	trackSymbol panel images place	reverb 36
+	trackSymbol panel images place	delay 37
+	trackSymbol panel images place	bus 38
+	trackSymbol panel images place	click 39
+	trackSymbol panel images place	reference 40
+	trackSymbol panel mixerImages place	audio 41
+	trackSymbol panel mixerImages place	stack 42
+endmacro
+
+macro trackSymbol panel images place name number
+	picture panel##.custom.##images##_##name 'reapertino_##images##_##name' 'trackIcon{0}==number place [0]'
+endmacro
+
+; Sets tileColour. Dark track colours are made brighter, or the icon would be hard to see: first stronger (four times at most, and no channel above 255,
+; so the hue stays), then, if that is not enough, white is mixed in. 148 is the brightness that Logic's icons have.
+macro readTileColour
+	set brightness		+ + + * 0.299 trackcolor_r * 0.587 trackcolor_g * 0.114 trackcolor_b 0.01
+	set strongest		trackcolor_r>trackcolor_g trackcolor_r trackcolor_g
+	set strongest		strongest{0}>trackcolor_b + strongest 0.01 + trackcolor_b 0.01
+	set largestGain		/ 255 strongest
+	set gain			/ 148 brightness
+	set gain			gain{0}>largestGain{0} largestGain .
+	set gain			gain{0}>4 4 gain{0}<1 1 .
+	set brightness		* gain brightness
+	set white			brightness{0}<148 / - 148 brightness - 255 brightness 0
+	set tileColour		+ * - 1 white * gain [0 0 0 0 trackcolor_r trackcolor_g trackcolor_b] * white [0 0 0 0 255 255 255]
+	set tileColour		?trackcolor_valid + tileColour [0 0 0 0 0 0 0 255] [0 0 0 0 NO_COLOUR]
+endmacro
