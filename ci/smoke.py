@@ -133,6 +133,7 @@ def bounce(r):
     r.lua(c);time.sleep(3);shot('bounce');f=read(RES+'/faults.txt').decode('utf-8','replace');check('the window Bounce Regions in Place: no error',not f,f);r.lua(c);time.sleep(2)
     q=r.lua('local r=reaper local B=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_bounce.lua") local n=r.CountTracks(0) local ok,why=B.go(B.normal(),"Bounce ümlaut") local i=r.GetSelectedMediaItem(0,0) local s=r.GetMediaItemTake_Source(r.GetActiveTake(i)) return tostring(ok)..tostring(why or B.raw).."|"..(r.CountTracks(0)-n).."|"..("%.2f"):format(r.GetMediaSourceLength(s)).."|"..r.GetMediaSourceFileName(s,"")',90)
     check('Bounce Regions in Place makes the file',q.startswith('truenil|1|2.0') and q.endswith('Bounce ümlaut.wav'),q);p=q.split('|')[-1];b=read(p);f=b.find(b'fmt ');check('... it is a WAV file with 24 bits',b[:4]==b'RIFF' and f>0 and b[f+22:f+24]==b'\x18\0',(p,b[:64]))
+    import unicodedata;l=[unicodedata.normalize('NFC',os.path.basename(x)) for x in glob.glob(OUT+'/bounced/*') if x.lower().endswith('.wav')];check('... and nothing else is left in the folder',l==['Bounce ümlaut.wav'],l)
     r.lua('reaper.Undo_DoUndo2(0) reaper.DeleteTrack(reaper.GetTrack(0,reaper.CountTracks(0)-1)) return 1')
 def installer(*a): return subprocess.run([sys.executable,'-B',ROOT+'/install.py',*a,'--resource',RES],capture_output=True,text=True,encoding='utf-8',errors='replace')
 def main():
