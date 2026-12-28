@@ -1,22 +1,32 @@
-"""Track headers (track panel) and master track header.
+"""Pictures of the track list (track headers and master track). Where they stand and from which height a row is shown is written in
+theme/rtconfig/5-tracks.txt, the sizes in theme/rtconfig/2-look-*.txt. The colours are in the section [track] of the palettes.
 
-Rows, in 100% units:   h < 38     one row: buttons, name, volume pill (as Logic does with low tracks)
-                       h 38..65   name above, M S R I and pill below, pan knob at the right
-                       h >= 66    a third row: automation mode, FX, routing, phase, record input
-                       h >= 100   FX, send and parameter slots below that (when switched on in REAPER's options)
-The rows stand in the middle of the track. All sizes are measured in Apple's pictures. Stacks: Logic 13 paints the header of a stack and a band beside its tracks
-in the colour of the selection, which here has a colour of its own to tell them apart, Logic 11 a line beside them. Icon and name move to the right when the project has stacks, and stand in one line in all tracks.
+A track header has up to three rows: the name; M S R I, the volume and the pan knob; automation mode, FX, routing, phase and record
+input. Below them come the slots for plug-ins, sends and parameters. Everything was measured in Apple's pictures.
 
-Volume and level: in Logic the level runs through the middle of the pill, behind the round thumb. REAPER draws a meter after everything else and always opaque, so
-it would cut the thumb. That is why the level is a line at the lower edge inside the pill, and the thumb ends where the line begins."""
+Stacks: Logic 13 paints the header of a stack and a band beside its tracks in the colour of the selection, which here has a colour of
+its own to tell them apart. Logic 11 has a line beside them.
+
+Volume and level: in Logic the level runs through the middle of the volume groove, behind the round thumb. REAPER draws a meter after
+everything else and always opaque, so it would cut the thumb. That is why the level is a line at the lower edge inside the groove, and
+the thumb ends where the line begins.
+
+envcp.py (automation lanes) uses the buttons, the thumb and the knob from here."""
 
 import math
-from PIL import Image
-import kit
-from kit import mix, lighten, darken
-from parts import symbols
 
-CLEAR = (0, 0, 0, 0)
+import kit
+from kit import CLEAR, ROUND_LEFT, ROUND_RIGHT, WHITE, darken, lighten, mix, shade
+from parts import symbols
+from PIL import Image
+
+BUTTON_HEIGHT = 17  # also the height of the volume groove
+THUMB = 11  # the round thumb of the volume
+KNOB = 22  # the pan knob
+KNOB_STATES = 49  # an odd number, so that one of them is the middle
+KNOB_TURN = 143  # degrees from the middle to each end
+
+INK_ON_YELLOW = (24, 24, 24)  # S when it is on
 
 
 def look(c):
@@ -35,487 +45,587 @@ def look(c):
     return look
 
 
-# Logic's slider groove
-def pill(c):
-    return look(c)["well"]
+def build(c):
+    # buttons
+    mute_and_solo(c)
+    record_arm(c)
+    monitoring(c)
+    fx(c)
+    automation_mode(c)
+    routing(c)
+    freeze(c)
+    phase(c)
+    mono(c)
+    # volume, level, pan
+    volume(c)
+    level_meter(c)
+    pan_and_width(c)
+    # stacks
+    stack_arrow(c)
+    stack_role(c)
+    stack_frame(c)
+    # the rest of a header
+    track_icons(c)
+    end_of_name(c)
+    record_input(c)
+    master_divider(c)
+    icon_background(c)
+    slots(c)
+    unused(c)
 
 
-NOCOLOR = (128, 134, 140)  # stripe and tile of tracks without a colour, the same as in the mixer
+# ---------------- Buttons in general ----------------
 
 
-# ---------- images ----------
-def buttons(c, name, w, h, draw, ol=True):
-    """three states; the matching overlay of Default 7 is blanked"""
-    c.states(name + ".png", w, h, draw)
-    if ol:
-        c.states(name + "_ol.png", w, h, lambda d, u, i: None)
+def buttons(c, name, width, height, draw):
+    """Three states of a button. REAPER can lay a second picture over each button (_ol). Its own theme has shadows and texts there,
+    so ours is empty."""
+    c.states(name + ".png", width, height, draw)
+    c.empty(name + "_ol.png", width, height, 3)
 
 
-BH = 17  # height of buttons, pill and tile
+def plate(c, state, fill=None, lighter=0.14, darker=0.18):
+    """The colour of a button. Without fill (it is off) it is translucent white, so it fits the lighter header of a selected track, too."""
+    if fill is None:
+        return (*WHITE, look(c)["off"][state])
+    return shade(fill, state, lighter, darker)
 
 
-def key(
+def text_button(
     c,
     name,
     text,
-    w=18,
-    h=BH,
-    side="lr",
+    width=18,
+    corners=None,
     fill=None,
-    fg=None,
+    ink=None,
     size=10.5,
-    sep=False,
-    cut=False,
-    updown=False,
+    line=False,
+    struck=False,
+    menu=False,
 ):
-    """a flat Logic button; side: which ends are round. No fill = translucent, so it also fits the lighter selected header."""
+    """A button with a text.
+
+    corners     the round ones: ROUND_LEFT, ROUND_RIGHT, or None for all
+    fill, ink   colours of the button and of the text. Without them it is a button that is off
+    line        a line at the right edge, when the next button touches it
+    struck      a line through the text
+    menu        the two small arrows of a pop-up menu at the right"""
+    colours = look(c)
+    ink = ink or c.p["text"]
+    height = BUTTON_HEIGHT
+
+    def draw(pen, scale, state):
+        pen.rect(0, 0, width, height, plate(c, state, fill), r=4, corners=corners)
+        if line:
+            pen.rect(width - 1, 4, width, height - 4, colours["sep"])
+        pen.text(width / 2 - (5 if menu else 0), height / 2 + 0.3, text, size, ink)
+        if struck:
+            pen.line([(4, height / 2), (width - 4, height / 2)], ink, 1)
+        if menu:
+            menu_arrows(pen, width - 9, height / 2, mix(ink, fill or colours["well"], 0.45))
+
+    buttons(c, name, width, height, draw)
+
+
+def menu_arrows(pen, x, y, ink):
+    """the two small arrows of a pop-up menu, x, y: their middle"""
+    pen.line([(x - 2.4, y - 1.9), (x, y - 4.3), (x + 2.4, y - 1.9)], ink, 1.2)
+    pen.line([(x - 2.4, y + 1.9), (x, y + 4.3), (x + 2.4, y + 1.9)], ink, 1.2)
+
+
+def power_sign(pen, x, ink):
+    """x: its middle"""
+    pen.arc(x - 3.8, 4.7, x + 3.8, 12.3, -55, 235, ink, 1.2)
+    pen.rect(x - 0.6, 3.9, x + 0.6, 8.4, ink)
+
+
+# ---------------- M S R I ----------------
+
+
+def mute_and_solo(c):
     p = c.p
-    L = look(c)
-
-    def f(d, u, i):
-        if fill:
-            q = (lighten(fill, 0.14) if i == 1 else darken(fill, 0.18) if i == 2 else fill) + (255,)
-        else:
-            q = (255, 255, 255, L["off"][i])
-        co = ("l" in side, "r" in side, "r" in side, "l" in side)
-        d.rect(0, 0, w, h, q, r=4, corners=co)
-        if sep:
-            d.rect(w - 1, 4, w, h - 4, L["sep"])
-        if text:
-            d.text(w / 2 - (5 if updown else 0), h / 2 + 0.3, text, size, fg or p["text"])
-        if cut:
-            d.line([(4, h / 2), (w - 4, h / 2)], fg or p["text"], 1)
-        if updown:
-            chevrons(d, w - 9, h / 2, mix(fg or p["text"], fill or L["well"], 0.45))
-
-    buttons(c, name, w, h, f)
+    text_button(c, "track_mute_off", "M", corners=ROUND_LEFT, line=True)
+    text_button(c, "track_mute_on", "M", corners=ROUND_LEFT, fill=p["mute"], ink=WHITE)
+    text_button(c, "track_solo_off", "S", corners=ROUND_RIGHT)
+    text_button(c, "track_solo_on", "S", corners=ROUND_RIGHT, fill=p["solo"], ink=INK_ON_YELLOW)
+    # not muted when another track is solo
+    safe = mix(p["solo"], p["button"], 0.45)
+    text_button(c, "tcp_solodefeat_on", "S", corners=ROUND_RIGHT, fill=safe, ink=INK_ON_YELLOW)
 
 
-def chevrons(d, x, y, q):
-    """the two small arrows of a pop-up menu, their middle at x,y"""
-    for s in (-1, 1):
-        d.line([(x - 2.4, y + s * 1.9), (x, y + s * 4.3), (x + 2.4, y + s * 1.9)], q, 1.2)
+def record_arm(c):
+    """auto: armed as long as the track is selected. norec: armed, but only for monitoring"""
+    red = c.p["rec"]
+
+    def button(name, **colours):
+        text_button(c, "track_recarm_" + name, "R", corners=ROUND_LEFT, **colours)
+
+    button("off", line=True)
+    button("on", fill=red, ink=WHITE)
+    button("auto", line=True, ink=look(c)["red"])
+    button("auto_on", fill=red, ink=WHITE)
+    button("norec", fill=darken(red, 0.45), ink=(255, 170, 165))
+    button("auto_norec", line=True, ink=(200, 130, 126))
 
 
-T = 11  # round thumb of the pills
+def monitoring(c):
+    """When it is on, only the letter changes, as in Logic. It is 2 px wide, or the colour does not show."""
+    orange = look(c)["orange"]
+    text_button(c, "track_monitor_off", "I", corners=ROUND_RIGHT)
+    for name, ink in (("on", orange), ("auto", mix(orange, c.p["button"], 0.45))):
+
+        def draw(pen, scale, state):
+            pen.rect(0, 0, 18, BUTTON_HEIGHT, plate(c, state), r=4, corners=ROUND_RIGHT)
+            pen.rect(8, 5, 10, 13, ink)
+
+        buttons(c, "track_monitor_" + name, 18, BUTTON_HEIGHT, draw)
 
 
-def cap(c, d, u, h=BH):
-    """round slider thumb in the middle of a picture as high as the pill, on whole pixels: a lighter edge and a dark rim that sets it off from the groove"""
-    H, s = round(h * u), round(T * u)
-    y = (H - s) // 2 / u
-    s /= u
-    m = look(c)["thumb"]
-    d.oval(0, y, s, y + s, (0, 0, 0, 120))
-    d.oval(0.5, y + 0.5, s - 0.5, y + s - 0.5, lighten(m, 0.16))
-    d.oval(1.1, y + 1.3, s - 1.1, y + s - 1, m)
+# ---------------- The other buttons ----------------
 
 
-def images(c):
-    p = c.p
-    L = look(c)
-    txt = p["text"]
-    ink = (24, 24, 24)
-    W = (255, 255, 255)
+def fx(c):
     blue = c.track["fx"]
-    off = L["off"]
-    for s, n in (("off", None), ("on", p["mute"])):
-        key(c, f"track_mute_{s}", "M", side="l", sep=not n, fill=n, fg=n and W)
-    for s, n in (("off", None), ("on", p["solo"])):
-        key(c, f"track_solo_{s}", "S", side="r", fill=n, fg=n and ink)
-    key(c, "tcp_solodefeat_on", "S", side="r", fill=mix(p["solo"], p["button"], 0.45), fg=ink)
-    red = L["red"]
-    key(c, "track_recarm_off", "R", side="l", sep=True)
-    key(c, "track_recarm_on", "R", side="l", fill=p["rec"], fg=W)
-    key(c, "track_recarm_auto", "R", side="l", sep=True, fg=red)
-    key(c, "track_recarm_auto_on", "R", side="l", fill=p["rec"], fg=W)
-    key(c, "track_recarm_norec", "R", side="l", fill=darken(p["rec"], 0.45), fg=(255, 170, 165))
-    key(c, "track_recarm_auto_norec", "R", side="l", sep=True, fg=(200, 130, 126))
-    key(c, "track_monitor_off", "I", side="r")
-    # calm: only the letter changes, as in Logic (2 px wide, or the colour does not show)
-    for n, q in (("on", L["orange"]), ("auto", mix(L["orange"], p["button"], 0.45))):
-        buttons(
-            c,
-            "track_monitor_" + n,
-            18,
-            BH,
-            lambda d, u, i, q=q: (
-                d.rect(
-                    0, 0, 18, BH, (255, 255, 255, off[i]), r=4, corners=(False, True, True, False)
-                ),
-                d.rect(8, 5, 10, 13, q),
-            ),
-        )
-    # FX button with power switch, automation mode, routing, phase
-    key(c, "track_fx_norm", "FX", 22, BH, "l", blue, W, 9.5)
-    key(c, "track_fx_empty", "FX", 22, BH, "l", size=9.5, sep=True)
-    key(c, "track_fx_dis", "FX", 22, BH, "l", fg=p["text_dim"], size=9.5, sep=True, cut=True)
-    key(c, "track_fx_in_norm", "IN FX", 34, BH, "lr", blue, W, 9)
-    key(c, "track_fx_in_empty", "IN FX", 34, BH, "lr", size=9)
+    dim = c.p["text_dim"]
+    text_button(c, "track_fx_norm", "FX", 22, ROUND_LEFT, blue, WHITE, 9.5)
+    text_button(c, "track_fx_empty", "FX", 22, ROUND_LEFT, size=9.5, line=True)
+    text_button(c, "track_fx_dis", "FX", 22, ROUND_LEFT, ink=dim, size=9.5, line=True, struck=True)
+    # plug-ins of the input
+    text_button(c, "track_fx_in_norm", "IN FX", 34, fill=blue, ink=WHITE, size=9)
+    text_button(c, "track_fx_in_empty", "IN FX", 34, size=9)
 
-    def power(col, fill):
-        def f(d, u, i):
-            q = (
-                (
-                    (lighten(fill, 0.14) if i == 1 else darken(fill, 0.18) if i == 2 else fill)
-                    + (255,)
-                )
-                if fill
-                else (255, 255, 255, off[i])
-            )
-            d.rect(0, 0, 16, BH, q, r=4, corners=(False, True, True, False))
-            d.arc(4.2, 4.7, 11.8, 12.3, -55, 235, col, 1.2)
-            d.rect(7.4, 3.9, 8.6, 8.4, col)
+    # the power switch at the right of the FX button
+    def power(name, ink, fill=None):
+        def draw(pen, scale, state):
+            pen.rect(0, 0, 16, BUTTON_HEIGHT, plate(c, state, fill), r=4, corners=ROUND_RIGHT)
+            power_sign(pen, 8, ink)
 
-        return f
+        # REAPER has two names: for a switch beside the button, and for one below it
+        buttons(c, name + "_h", 16, BUTTON_HEIGHT, draw)
+        buttons(c, name + "_v", 16, BUTTON_HEIGHT, draw)
 
-    for o in "hv":
-        buttons(c, f"track_fxon_{o}", 16, BH, power(W, blue))
-        buttons(c, f"track_fxoff_{o}", 16, BH, power(p["text_dim"], None))
-        buttons(c, f"track_fxempty_{o}", 16, BH, power(p["text_dim"], None))
-    # automation modes: the same colours as in the mixer (mcp.py), taken from Apple's pictures
-    for n, t, q, g in (
-        ("", "Trim", None, None),
-        ("_read", "Read", None, L["read"]),
-        ("_touch", "Touch", L["touch"], W),
-        ("_latch", "Latch", L["latch"], W),
-        ("_preview", "Preview", mix(p["mute"], p["button"], 0.3), W),
-        ("_write", "Write", L["write"], W),
-    ):
-        key(c, "track_env" + n, t, 60, BH, "lr", q, g, 10, updown=True)
-    for a in ("", "_r", "_s", "_s_r"):
-        for dis in ("", "_dis"):
+    power("track_fxon", WHITE, blue)
+    power("track_fxoff", dim)
+    power("track_fxempty", dim)
 
-            def f(d, u, i, a=a, dis=dis):
-                d.rect(0, 0, 28, BH, (255, 255, 255, off[i]), r=4)
-                d.text(14, 8.8, "I/O", 9.5, p["text_dim"] if dis else txt)
-                if "_r" in a:
-                    d.oval(2.5, 2.5, 5.5, 5.5, p["play"])
-                if "_s" in a:
-                    d.oval(22.5, 2.5, 25.5, 5.5, p["accent"])
-                if dis:
-                    d.line([(6, 12.5), (22, 4.5)], (255, 120, 110), 1)
 
-            buttons(c, "track_io" + a + dis, 28, BH, f)
+def automation_mode(c):
+    """the same colours as in the mixer (mcp.py), taken from Apple's pictures"""
+    colours = look(c)
 
-    def phase(on):
-        def f(d, u, i):
-            q = ((lighten(p["input"], 0.14 * (i == 1))) + (255,)) if on else (255, 255, 255, off[i])
-            g = W if on else txt
-            d.rect(0, 0, 18, BH, q, r=4)
-            d.oval(5.2, 4.7, 12.8, 12.3, None, g, 1.1)
-            d.line([(4.6, 13), (13.4, 4)], g, 1.1)
+    def button(name, text, fill=None, ink=None):
+        text_button(c, "track_env" + name, text, 60, fill=fill, ink=ink, size=10, menu=True)
 
-        return f
+    button("", "Trim")
+    button("_read", "Read", ink=colours["read"])
+    button("_touch", "Touch", colours["touch"], WHITE)
+    button("_latch", "Latch", colours["latch"], WHITE)
+    button("_preview", "Preview", mix(c.p["mute"], c.p["button"], 0.3), WHITE)
+    button("_write", "Write", colours["write"], WHITE)
 
-    # freeze: Logic's snowflake, blue when the track is frozen with its plug-ins, as REAPER does it
-    def flake(on):
-        def f(d, u):
-            g = W if on else txt
-            d.rect(0, 0, 18, BH, blue if on else (255, 255, 255, off[0]), r=4)
-            x, y = 9, 8.5
-            for a in range(0, 360, 60):
-                p = lambda r, b=0: (
-                    x + r * math.sin(math.radians(a + b)),
-                    y - r * math.cos(math.radians(a + b)),
-                )
-                v, z = p(4)
-                d.line([(x, y), p(6.5)], g, 1)
-                [
-                    d.line(
-                        [
-                            (v, z),
-                            (
-                                v + 1.8 * math.sin(math.radians(a + b)),
-                                z - 1.8 * math.cos(math.radians(a + b)),
-                            ),
-                        ],
-                        g,
-                        0.7,
-                    )
-                    for b in (-60, 60)
-                ]
 
-        return f
+def routing(c):
+    """a dot at the left: the track receives something, at the right: it has sends. _dis: it does not go to the master"""
+    p = c.p
+    for dots in ("", "_r", "_s", "_s_r"):
+        for ending in ("", "_dis"):
 
-    # one state: pictures without an action
-    for n in (0, 1):
-        c.img("reapertino_freeze" + "_on" * n + ".png", 18, BH, flake(n))
-    # only shows the mouse
-    c.states(
-        "reapertino_freeze_do.png",
-        18,
-        BH,
-        lambda d, u, i: (
-            i and d.rect(0, 0, 18, BH, (255, 255, 255, 26) if i == 1 else (0, 0, 0, 60), r=4)
-        ),
-    )
-    buttons(c, "track_phase_norm", 18, BH, phase(0))
-    buttons(c, "track_phase_inv", 18, BH, phase(1))
-    key(c, "track_mono", "Mono", 34, BH, "lr", p["accent"], W, 9.5)
-    key(c, "track_stereo", "Mono", 34, BH, "lr", size=9.5)
-    # volume pill: groove, transparent slider background, round thumb
-    c.img(
-        "reapertino_pill.png",
-        24,
-        BH,
-        lambda d, u: d.rect(0, 0, 24, BH, L["well"], r=BH / 2),
-        (10, 8, 10, 8),
-    )
-    c.img("tcp_volbg.png", 24, BH, lambda d, u: None)
-    c.img("tcp_volthumb.png", T, BH, lambda d, u: cap(c, d, u))
-    # meter: strip of 8 bands (unlit, lit | unlit, lit second colour | record armed | clipped), drawn along the pill
-    g, y, r = L["meter_low"], L["meter_mid"], L["meter_high"]
+            def draw(pen, scale, state):
+                pen.rect(0, 0, 28, BUTTON_HEIGHT, plate(c, state), r=4)
+                pen.text(14, 8.8, "I/O", 9.5, p["text_dim"] if ending else p["text"])
+                if "_r" in dots:
+                    pen.oval(2.5, 2.5, 5.5, 5.5, p["play"])
+                if "_s" in dots:
+                    pen.oval(22.5, 2.5, 25.5, 5.5, p["accent"])
+                if ending:
+                    pen.line([(6, 12.5), (22, 4.5)], (255, 120, 110), 1)
 
-    def strip(d, u):
-        for b in range(8):
-            for x in range(128):
-                t = x / 127
-                q = (
-                    g
-                    if t < 0.66
-                    else mix(g, y, (t - 0.66) / 0.12)
-                    if t < 0.78
-                    else y
-                    if t < 0.92
-                    else r
-                )
-                d.rect(x, b * 4, x + 1, b * 4 + 4, q if b % 2 else CLEAR)  # unlit is clear
+            buttons(c, "track_io" + dots + ending, 28, BUTTON_HEIGHT, draw)
 
-    c.img("meter_strip_h.png", 128, 32, strip)
-    c.img("meter_strip_h_rms.png", 128, 32, strip)
+
+def freeze(c):
+    """Logic's snowflake, blue when the track is frozen with its plug-ins, as REAPER does it. REAPER has no such button: the layout
+    shows a picture without an action, and over it a button that only shows the mouse."""
+
+    def snowflake(pen, x, y, ink):
+        def at(distance, angle, from_x=x, from_y=y):
+            """the point in this direction, 0 is up"""
+            angle = math.radians(angle)
+            return from_x + distance * math.sin(angle), from_y - distance * math.cos(angle)
+
+        for angle in range(0, 360, 60):
+            pen.line([(x, y), at(6.5, angle)], ink, 1)
+            fork = at(4, angle)
+            for turn in (-60, 60):
+                pen.line([fork, at(1.8, angle + turn, *fork)], ink, 0.7)
+
+    def picture(name, fill, ink):
+        def draw(pen, scale):
+            pen.rect(0, 0, 18, BUTTON_HEIGHT, plate(c, 0, fill), r=4)
+            snowflake(pen, 9, 8.5, ink)
+
+        c.img(name, 18, BUTTON_HEIGHT, draw)
+
+    def draw_mouse(pen, scale, state):
+        if state:
+            veil = (255, 255, 255, 26) if state == 1 else (0, 0, 0, 60)
+            pen.rect(0, 0, 18, BUTTON_HEIGHT, veil, r=4)
+
+    picture("reapertino_freeze.png", None, c.p["text"])
+    picture("reapertino_freeze_on.png", c.track["fx"], WHITE)
+    c.states("reapertino_freeze_do.png", 18, BUTTON_HEIGHT, draw_mouse)
+
+
+def phase(c):
+    def button(name, fill, ink):
+        def draw(pen, scale, state):
+            pen.rect(0, 0, 18, BUTTON_HEIGHT, plate(c, state, fill, darker=0), r=4)
+            pen.oval(5.2, 4.7, 12.8, 12.3, None, ink, 1.1)
+            pen.line([(4.6, 13), (13.4, 4)], ink, 1.1)
+
+        buttons(c, name, 18, BUTTON_HEIGHT, draw)
+
+    button("track_phase_norm", None, c.p["text"])
+    button("track_phase_inv", c.p["input"], WHITE)
+
+
+def mono(c):
+    """of the master"""
+    text_button(c, "track_mono", "Mono", 34, fill=c.p["accent"], ink=WHITE, size=9.5)
+    text_button(c, "track_stereo", "Mono", 34, size=9.5)
+
+
+# ---------------- Volume, level, pan ----------------
+
+
+def volume(c):
+    """the groove is a picture of the layout, REAPER only moves the thumb"""
+    c.img("tcp_volthumb.png", THUMB, BUTTON_HEIGHT, lambda pen, scale: thumb(c, pen, scale))
+    c.empty("tcp_volbg.png", 24, BUTTON_HEIGHT)
+    groove(c, "reapertino_pill.png")
+
+
+def groove(c, name):
+    well = look(c)["well"]
+    radius = BUTTON_HEIGHT / 2
+
+    def draw(pen, scale):
+        pen.rect(0, 0, 24, BUTTON_HEIGHT, well, r=radius)
+
+    c.img(name, 24, BUTTON_HEIGHT, draw, nine=(10, 8, 10, 8))
+
+
+def thumb(c, pen, scale):
+    """The round thumb of a slider in the middle of a picture as high as the groove, on whole pixels of the screen: a lighter edge, and
+    a dark rim that sets it off from the groove."""
+    height = round(BUTTON_HEIGHT * scale)
+    size = round(THUMB * scale)
+    top = (height - size) // 2 / scale
+    size /= scale
+    colour = look(c)["thumb"]
+    pen.oval(0, top, size, top + size, (0, 0, 0, 120))
+    pen.oval(0.5, top + 0.5, size - 0.5, top + size - 0.5, lighten(colour, 0.16))
+    pen.oval(1.1, top + 1.3, size - 1.1, top + size - 1, colour)
+
+
+def level_meter(c):
+    """REAPER takes the level from a strip of eight bands, 4 px high each: unlit and lit, the same in a second colour, for an armed
+    track, and clipped. Unlit is clear, because the groove is below it."""
+    colours = look(c)
+    low, middle, high = colours["meter_low"], colours["meter_mid"], colours["meter_high"]
+    well = colours["well"]
+    length = 128
+
+    def colour_at(position):
+        """position: 0 is the left end of the meter, 1 the right one"""
+        if position < 0.66:
+            return low
+        if position < 0.78:
+            return mix(low, middle, (position - 0.66) / 0.12)
+        if position < 0.92:
+            return middle
+        return high
+
+    def draw(pen, scale):
+        for x in range(length):
+            colour = colour_at(x / (length - 1))
+            for band in (1, 3, 5, 7):
+                pen.rect(x, band * 4, x + 1, band * 4 + 4, colour)
+
+    c.img("meter_strip_h.png", length, 32, draw)
+    c.img("meter_strip_h_rms.png", length, 32, draw)
     # gain reduction: only in the mixer, as in Logic
-    c.img("meter_strip_h_gr.png", 128, 8, lambda d, u: d.rect(0, 0, 128, 8, L["well"]))
-    for n in ("meter_bg_h.png", "meter_bg_tcp.png"):
-        c.img(n, 8, 8, lambda d, u: d.rect(0, 0, 8, 8, L["well"]))
-    for n in ("meter_ol_h.png", "meter_ol_tcp.png"):
-        c.img(n, 8, 8, lambda d, u: None)
-    c.img("meter_clip_h.png", 8, 4, lambda d, u: d.rect(4, 0, 8, 4, (232, 70, 56)))
-    # REAPER would paint these unscaled over the mixer meter too
-    for n in ("mute", "foldermute", "automute", "unsolo", "solodim"):
-        c.img(f"meter_{n}.png", 16, 16, lambda d, u: None)
-    # pan knob: 49 frames, arc from the centre to the value
+    c.img("meter_strip_h_gr.png", length, 8, lambda pen, scale: pen.rect(0, 0, length, 8, well))
+    for name in ("meter_bg_h.png", "meter_bg_tcp.png"):
+        c.img(name, 8, 8, lambda pen, scale: pen.rect(0, 0, 8, 8, well))
+    for name in ("meter_ol_h.png", "meter_ol_tcp.png"):
+        c.empty(name, 8, 8)
+    c.img("meter_clip_h.png", 8, 4, lambda pen, scale: pen.rect(4, 0, 8, 4, (232, 70, 56)))
+    # signs for a muted track. REAPER would paint them over the meter of the mixer, too, and not scaled
+    for name in ("mute", "foldermute", "automute", "unsolo", "solodim"):
+        c.empty(f"meter_{name}.png", 16, 16)
+
+
+def pan_and_width(c):
     knob(c, "tcp_pan_knob_stack.png")
     knob(c, "tcp_wid_knob_stack.png")
-    for n in ("tcp_pan_knob_small.png", "tcp_width_knob_small.png"):
-        c.img(n, 24, 24, lambda d, u: None)
+    c.empty("tcp_pan_knob_small.png", 24, 24)
+    c.empty("tcp_width_knob_small.png", 24, 24)
 
-    # folders: disclosure triangle, folder role button, frame around a stack
-    def chev(kind):
-        def f(d, u, i):
-            q = (txt if i else mix(txt, p["text_dim"], 0.3)) + (255,)
-            if kind == "open":
-                d.line([(4.5, 6.5), (9, 11), (13.5, 6.5)], q, 1.6)
-            elif kind == "small":
-                d.line([(4.5, 5), (9, 9.5), (13.5, 5)], q, 1.6)
-                d.line([(5, 13), (13, 13)], q, 1.4)
-            else:
-                d.line([(7, 4.5), (11.5, 9), (7, 13.5)], q, 1.6)
 
-        return f
-
-    for n, q in (
-        ("track_fcomp_off", "open"),
-        ("track_fcomp_small", "small"),
-        ("track_fcomp_tiny", "closed"),
-    ):
-        c.states(n + ".png", 18, 18, chev(q))
-
-    def role(kind):
-        def f(d, u, i):
-            q = (txt if i else p["text_dim"]) + (255 if kind or i else 120,)
-            d.rect(3, 4, 8, 7, q, r=1)
-            d.rect(3, 5.5, 15, 13, q, r=1.5)
-            if kind == "last":
-                d.poly([(6, 7.5), (12, 7.5), (9, 11.5)], p["header"] + (255,))
-
-        return f
-
-    for n, q in (("off", ""), ("on", "on"), ("last", "last")):
-        c.states(f"track_folder_{n}.png", 18, 16, role(q))
-    for n, q in zip(("", "_sel"), L["frame"]):
-        c.img(
-            f"reapertino_frame{n}.png",
-            24,
-            24,
-            lambda d, u, q=q: d.rect(0, 0, 24, 24, q, r=6),
-            (7, 7, 7, 7),
-        )
-    # the first track of a stack has a round corner
-    if L["band"]:
-        c.img(
-            "reapertino_corner.png",
-            7,
-            7,
-            lambda d, u: (d.rect(0, 0, 7, 7, L["band"]), d.rect(0, 0, 14, 14, CLEAR, r=7)),
-        )
-    # icons, one set for each background: header, selected header, frame of a stack. The mixer uses
-    # the first two (mcp.py), or its own second one
-    for suf, bg in grounds(c) + ([("_strip", p["icon_strip"])] if "icon_strip" in p else []):
-        for n in symbols.ART:
-            for k in kit.SCALES:
-                c._put(f"reapertino_sym{suf}_{n}.png", k, symbols.picture(n, bg, k))
-        for n in symbols.MIXER if "_st" not in suf else ():
-            for k in kit.SCALES:
-                c._put(f"reapertino_sym{suf}_m_{n}.png", k, symbols.picture(n, bg, k, True))
-    fade(c, "reapertino_fade.png", p["header"])
-    fade(c, "reapertino_fade_sel.png", p["header_sel"])
-    if L["band"]:
-        fade(c, "reapertino_fade_band.png", L["band"])
-    c.img(
-        "tcp_recinput.png", 24, BH, lambda d, u: d.rect(0, 0, 24, BH, L["well"], r=4), (6, 6, 6, 6)
+def knob(c, name, value_colour=None, size=KNOB, margin=0):
+    """An open ring that shows the value from the middle on, and in it the knob with a pointer."""
+    colours = look(c)
+    value_colour = value_colour or colours["pan"]
+    middle = size / 2
+    ring_radius = middle - margin
+    zoom = (size - 2 * margin) / KNOB  # all other sizes were chosen for the large knob
+    ring_width = 3.3 * zoom
+    radius = 7.5 * zoom
+    ring = (
+        middle - ring_radius,
+        middle - ring_radius,
+        middle + ring_radius,
+        middle + ring_radius,
     )
-    for n in ("tcp_namebg", "tcp_main_namebg", "tcp_main_namebg_sel"):
-        c.img(n + ".png", 12, 12, lambda d, u: None)
 
-    # line between pinned tracks (master) and the rest, with a small grip centred under the pan
-    # knobs
-    def divider(more):
-        def f(d, i):
-            d.rect(0, 0, 44, 10, p["header_line"])
-            g = txt if i else p["text_dim"]
-            [d.rect(16, 3 + 3 * j, 28, 4 + 3 * j, g) for j in range(2)]
-            if more:
-                d.rect(0, 0, 44, 1, p["accent"])
+    def draw(pen, scale, state):
+        value = state / (KNOB_STATES - 1) * 2 - 1  # -1 to 1
+        turned = value * KNOB_TURN  # degrees, 0 is up
 
-        return f
+        pen.arc(*ring, 270 - KNOB_TURN, 270 + KNOB_TURN, colours["ring"], ring_width)
+        if abs(value) > 0.001:
+            pen.arc(*ring, min(-90, turned - 90), max(-90, turned - 90), value_colour, ring_width)
+        else:
+            pen.arc(*ring, -93, -87, value_colour, ring_width)
 
-    # only the part left of the grip stretches
-    for n, m in (("tcp_pinned_divider", 0), ("tcp_pinned_divider_overflow", 1)):
-        marked(c, n, 44, 10, divider(m), (2, 0, 32, 0))
-    # with the line between tracks
-    for n, q in (("tcp_iconbg", p["header"]), ("tcp_iconbgsel", p["header_sel"])):
-        c.img(
-            n + ".png",
-            6,
-            6,
-            lambda d, u, q=q: (d.rect(0, 0, 6, 6, q), d.rect(0, 5, 6, 6, p["header_line"])),
-            (1, 1, 1, 2),
+        pen.oval(
+            middle - radius,
+            middle - radius,
+            middle + radius,
+            middle + radius,
+            lighten(colours["knob"], 0.16),
         )
-    for n in ("toosmall_b.png", "toosmall_r.png"):
-        c.img(n, 8, 8, lambda d, u: None)
+        pen.oval(
+            middle - radius + 0.6,
+            middle - radius + 0.8,
+            middle + radius - 0.6,
+            middle + radius - 0.5,
+            colours["knob"],
+        )
+        angle = math.radians(turned - 90)
+        pointer = [
+            (middle + math.cos(angle) * r * zoom, middle + math.sin(angle) * r * zoom)
+            for r in (3.2, 7.2)
+        ]
+        pen.line(pointer, colours["point"], 1.3)
+
+    c.vstack(name, size, size, draw, KNOB_STATES)
+
+
+# ---------------- Stacks (folders) ----------------
+
+
+def stack_arrow(c):
+    """shows the tracks of a stack: all, small or none"""
+    p = c.p
+
+    def button(name, arrow, line=None):
+        def draw(pen, scale, state):
+            ink = p["text"] if state else mix(p["text"], p["text_dim"], 0.3)
+            pen.line(arrow, ink, 1.6)
+            if line:
+                pen.line(line, ink, 1.4)
+
+        c.states(name, 18, 18, draw)
+
+    button("track_fcomp_off.png", [(4.5, 6.5), (9, 11), (13.5, 6.5)])
+    button("track_fcomp_small.png", [(4.5, 5), (9, 9.5), (13.5, 5)], [(5, 13), (13, 13)])
+    button("track_fcomp_tiny.png", [(7, 4.5), (11.5, 9), (7, 13.5)])
+
+
+def stack_role(c):
+    """a small folder: the track is a normal one (off), a stack (on), or the last one in a stack"""
+    p = c.p
+    for name in ("off", "on", "last"):
+
+        def draw(pen, scale, state):
+            opacity = 120 if name == "off" and not state else 255
+            ink = (*(p["text"] if state else p["text_dim"]), opacity)
+            pen.rect(3, 4, 8, 7, ink, r=1)
+            pen.rect(3, 5.5, 15, 13, ink, r=1.5)
+            if name == "last":
+                pen.poly([(6, 7.5), (12, 7.5), (9, 11.5)], p["header"])
+
+        c.states(f"track_folder_{name}.png", 18, 16, draw)
+
+
+def stack_frame(c):
+    """the frame around the arrow, and the round corner where the band beside the tracks of a stack begins"""
+    colours = look(c)
+    for ending, colour in zip(("", "_sel"), colours["frame"]):
+
+        def draw(pen, scale):
+            pen.rect(0, 0, 24, 24, colour, r=6)
+
+        c.img(f"reapertino_frame{ending}.png", 24, 24, draw, nine=(7, 7, 7, 7))
+
+    band = colours["band"]
+    if band:
+
+        def draw_corner(pen, scale):
+            pen.rect(0, 0, 7, 7, band)
+            pen.rect(0, 0, 14, 14, CLEAR, r=7)
+
+        c.img("reapertino_corner.png", 7, 7, draw_corner)
+
+
+# ---------------- The rest of a header ----------------
 
 
 def grounds(c):
-    """(ending of the names, colour) of what icons stand on"""
+    """(ending of the names, colour) of what icons stand on: header, selected header, frame of a stack"""
+    grounds = [("", c.p["header"]), ("_sel", c.p["header_sel"])]
+    frames = look(c)["frame"]
+    grounds += zip(("_st", "_st_sel"), frames)
+    return grounds
+
+
+def track_icons(c):
+    """One set for each background, see symbols.py. The mixer uses the first two, or its own second one ("_strip"). Its larger tiles
+    ("_m_") are made for the first two only. TODO: the layout of Dark 13 also asks for reapertino_sym_strip_m_audio, _midi and _stack
+    (selected strips), so there is no picture."""
+    backgrounds = grounds(c)
+    if "icon_strip" in c.p:
+        backgrounds.append(("_strip", c.p["icon_strip"]))
+    for ending, background in backgrounds:
+        for scale in kit.SCALES:
+            for name in symbols.ART:
+                picture = symbols.picture(name, background, scale)
+                c._put(f"reapertino_sym{ending}_{name}.png", scale, picture)
+            if ending in ("", "_sel"):
+                for name in symbols.MIXER:
+                    picture = symbols.picture(name, background, scale, mixer=True)
+                    c._put(f"reapertino_sym{ending}_m_{name}.png", scale, picture)
+
+
+def end_of_name(c):
+    fade(c, "reapertino_fade.png", c.p["header"])
+    fade(c, "reapertino_fade_sel.png", c.p["header_sel"])
+    band = look(c)["band"]
+    if band:
+        fade(c, "reapertino_fade_band.png", band)
+
+
+def fade(c, name, background):
+    """The colour of the background, fading in from the left. It lies over the end of a name that is too long. Set pixel by pixel:
+    scaling down would shift the colour by a shade."""
+    for scale in kit.SCALES:
+        image = Image.new("RGBA", (round(10 * scale), round(16 * scale)))
+        for x in range(image.width):
+            opacity = round(255 * min(1, (x + 1) / (image.width - 1.5 * scale)))
+            image.paste((*background, opacity), (x, 0, x + 1, image.height))
+        c._put(name, scale, image)
+
+
+def record_input(c):
+    """the field with the name of the input"""
+    well = look(c)["well"]
+
+    def draw(pen, scale):
+        pen.rect(0, 0, 24, BUTTON_HEIGHT, well, r=4)
+
+    c.img("tcp_recinput.png", 24, BUTTON_HEIGHT, draw, nine=(6, 6, 6, 6))
+
+
+def master_divider(c):
+    """The line between pinned tracks (the master) and the rest, with a small grip centred under the pan knobs. overflow: there are more
+    pinned tracks than fit."""
     p = c.p
-    f = look(c)["frame"]
-    return [
-        ("", p["header"]),
-        ("_sel", p["header_sel"]),
-        ("_st", f[0]),
-        *(("_st_sel", q) for q in f[1:]),
-    ]
+    for name in ("tcp_pinned_divider", "tcp_pinned_divider_overflow"):
+
+        def draw(pen, scale, state):
+            pen.rect(0, 0, 44, 10, p["header_line"])
+            ink = p["text"] if state else p["text_dim"]
+            pen.rect(16, 3, 28, 4, ink)
+            pen.rect(16, 6, 28, 7, ink)
+            if name.endswith("overflow"):
+                pen.rect(0, 0, 44, 1, p["accent"])
+
+        # only the part left of the grip stretches
+        c.states(name + ".png", 44, 10, draw, nine=(2, 0, 32, 0))
 
 
-KNOB = 22
-
-
-def knob(c, name, arc=None, n=49, s=KNOB, pad=0):
-    """dark open ring, in it the value from the centre; the knob with a pointer"""
-    L = look(c)
-    arc = arc or L["pan"]
-    m = s / 2
-    z = (s - 2 * pad) / 22
-
-    def f(d, u, i):
-        t = i / (n - 1) * 2 - 1
-        a = t * 143
-        R = m - pad
-        b = 3.3 * z
-        r = 7.5 * z
-        box = (m - R, m - R, m + R, m + R)
-        d.arc(*box, 127, 413, L["ring"], b)
-        if abs(t) > 0.001:
-            x, y = sorted((-90, -90 + a))
-            d.arc(*box, x, y, arc, b)
-        else:
-            d.arc(*box, -93, -87, arc, b)
-        k = L["knob"]
-        d.oval(m - r, m - r, m + r, m + r, lighten(k, 0.16))
-        d.oval(m - r + 0.6, m - r + 0.8, m + r - 0.6, m + r - 0.5, k)
-        q = math.radians(a - 90)
-        d.line(
-            [
-                (m + math.cos(q) * 3.2 * z, m + math.sin(q) * 3.2 * z),
-                (m + math.cos(q) * 7.2 * z, m + math.sin(q) * 7.2 * z),
-            ],
-            L["point"],
-            1.3,
-        )
-
-    c.vstack(name, s, s, f, n)
-
-
-def marked(c, name, w, h, draw, nine, vertical=False):
-    """three button states with stretch marks, side by side or stacked"""
-    for k in kit.SCALES:
-        one = [c._render(w, h, k, lambda im, f, i=i: draw(kit.Pen(im, f), i)) for i in range(3)]
-        a, b = one[0].size
-        o = Image.new("RGBA", (a, b * 3) if vertical else (a * 3, b))
-        [o.paste(x, (0, b * i) if vertical else (a * i, 0)) for i, x in enumerate(one)]
-        c._put(name + ".png", k, kit.border(o, nine, k))
-
-
-# FX, send and parameter slots
-def slots(c, name, h, draw, nine):
-    marked(c, name, 40, h, draw, nine, True)
-
-
-def fade(c, name, bg):
-    """the background colour fading in from the left: lies over the end of a name that is too long"""
-    for k in kit.SCALES:  # set pixel by pixel: scaling down would shift the colour by a shade
-        im = Image.new("RGBA", (round(10 * k), round(16 * k)))
-        for x in range(im.width):
-            im.paste(
-                tuple(bg) + (round(255 * min(1, (x + 1) / (im.width - 1.5 * k))),),
-                (x, 0, x + 1, im.height),
-            )
-        c._put(name, k, im)
-
-
-def slot_images(c):
+def icon_background(c):
+    """where REAPER's own track icons stand, with the line between two tracks"""
     p = c.p
-    by = mix(p["button"], p["header"], 0.35)
-    off = mix(p["rec"], p["header"], 0.65)
+    for name, colour in (("tcp_iconbg", p["header"]), ("tcp_iconbgsel", p["header_sel"])):
 
-    def full(col, a=255):
-        def f(d, i):
-            d.rect(
-                0,
-                0,
-                40,
-                17,
-                (lighten(col, 0.12 * (i == 1)) if col else (255, 255, 255))
-                + (a if col else (14, 36, 52)[i],),
-                r=3,
-            )
+        def draw(pen, scale):
+            pen.rect(0, 0, 6, 6, colour)
+            pen.rect(0, 5, 6, 6, p["header_line"])
 
-        return f
-
-    for n, q in (("norm", c.track["fx"]), ("byp", by), ("off", off), ("empty", None)):
-        slots(c, "tcp_fxlist_" + n, 18, full(q), (4, 4, 4, 4))
-        slots(c, "tcp_fxparm_fx_" + n, 18, full(q), (4, 4, 4, 4))
-        slots(c, "tcp_fxparm_" + n, 18, full(q and mix(q, p["header"], 0.55)), (4, 4, 22, 4))
-    for t in ("", "2"):
-        for n, q in (
-            ("norm", c.track["fx"]),
-            ("mute", by),
-            ("midihw", mix(p["metronome"], p["header"], 0.2)),
-            ("empty", None),
-        ):
-            slots(c, f"tcp_sendlist_{n}{t}", 18, full(q), (4, 4, 22, 4))
-        c.img(f"tcp_sendlist_meter{t}.png", 8, 8, lambda d, u: None)
-        knob(c, f"tcp_send_knob_stack{t}.png", (255, 255, 255), 49, 18, 1.5)
-    knob(c, "tcp_fxparm_knob_stack.png", (255, 255, 255), 49, 18, 1.5)
-    c.img("tcp_fxlist_bg.png", 8, 8, lambda d, u: None)
-    c.img("tcp_fxparm_bg.png", 8, 8, lambda d, u: None)
+        c.img(name + ".png", 6, 6, draw, nine=(1, 1, 1, 2))
 
 
-# ---------- layout ----------
-PILL, DEEP = 111, 4  # longest pill; levels of nested stacks that move to the right
+def unused(c):
+    for name in ("tcp_namebg", "tcp_main_namebg", "tcp_main_namebg_sel"):
+        c.empty(name + ".png", 12, 12)
+    # signs for a track that is too low for its buttons
+    c.empty("toosmall_b.png", 8, 8)
+    c.empty("toosmall_r.png", 8, 8)
 
 
-def build(c):
-    images(c)
-    slot_images(c)
+# ---------------- Slots for plug-ins, sends and parameters ----------------
+
+
+def slots(c):
+    p = c.p
+    header = p["header"]
+    blue = c.track["fx"]
+    bypassed = mix(p["button"], header, 0.35)
+    offline = mix(p["rec"], header, 0.65)
+    midi_hardware = mix(p["metronome"], header, 0.2)
+    # so many pixels at the sides keep their size. At the right of sends and parameters stands a small knob
+    PLAIN = (4, 4, 4, 4)
+    WITH_KNOB = (4, 4, 22, 4)
+
+    def slot(name, colour, nine):
+        """three states, one below the other. An empty slot has no colour"""
+
+        def draw(pen, scale, state):
+            if colour:
+                fill = shade(colour, state, 0.12, 0)
+            else:
+                fill = (*WHITE, (14, 36, 52)[state])
+            pen.rect(0, 0, 40, 17, fill, r=3)
+
+        c.states(name + ".png", 40, 18, draw, vertical=True, nine=nine)
+
+    # plug-ins, and parameters of plug-ins
+    for name, colour in (
+        ("norm", blue),
+        ("byp", bypassed),
+        ("off", offline),
+        ("empty", None),
+    ):
+        slot("tcp_fxlist_" + name, colour, PLAIN)
+        slot("tcp_fxparm_fx_" + name, colour, PLAIN)
+        slot("tcp_fxparm_" + name, colour and mix(colour, header, 0.55), WITH_KNOB)
+    small_knob(c, "tcp_fxparm_knob_stack.png")
+    c.empty("tcp_fxlist_bg.png", 8, 8)
+    c.empty("tcp_fxparm_bg.png", 8, 8)
+
+    # sends. REAPER asks for a second set with a 2 at the end
+    for ending in ("", "2"):
+        slot(f"tcp_sendlist_norm{ending}", blue, WITH_KNOB)
+        slot(f"tcp_sendlist_mute{ending}", bypassed, WITH_KNOB)
+        slot(f"tcp_sendlist_midihw{ending}", midi_hardware, WITH_KNOB)
+        slot(f"tcp_sendlist_empty{ending}", None, WITH_KNOB)
+        small_knob(c, f"tcp_send_knob_stack{ending}.png")
+        c.empty(f"tcp_sendlist_meter{ending}.png", 8, 8)
+
+
+def small_knob(c, name):
+    knob(c, name, value_colour=WHITE, size=18, margin=1.5)

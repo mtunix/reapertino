@@ -49,7 +49,7 @@ What is in c (class Ctx)
     c.files["150/my_lamp.png"]                             the finished pictures
 
     c.color("col_cursor", (188, 188, 188))                 a colour of the .ReaperTheme file, REAPER draws with it
-    c.raw("playcursor_drawmode", number)                   any other number there, see draw_mode() in parts/arrange.py
+    c.raw("playcursor_drawmode", number)                   any other number there, see draw_mode()
     c.font("tl_font", 11)                                  a font there. user_font(n-1) is number n in theme/rtconfig, the sizes
                                                            are listed in theme/rtconfig/1-settings.txt"""
 
@@ -114,6 +114,18 @@ def shade(colour, state, lighter=0.14, darker=0.18):
     if state == 2:
         return darken(colour, darker)
     return colour
+
+
+# How REAPER mixes a colour with what is below it, the last number of draw_mode()
+ADD = 1
+MULTIPLY = 3
+OVERLAY = 4
+HUE_SATURATION_VALUE = 5  # the "colour" changes these three, 128 = as it is
+
+
+def draw_mode(opacity, blend=0):
+    """for the keys of the .ReaperTheme file that end with "mode" or "dm". opacity: 0 to 1"""
+    return 0x20000 | round(opacity * 256) << 8 | blend
 
 
 # ---------------- Palettes ----------------

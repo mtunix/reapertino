@@ -1,134 +1,141 @@
-"""Automation lane header, after Logic's: name and value in dark fields with coloured text, a white cross at the left that hides the lane. REAPER's lanes can do
-more, so there are also a power switch at the left end of the name, a slider under the volume of the track, arm under its pan knob, learn and modulation."""
+"""Pictures of the automation lanes below a track (envelope panels). Where they stand is written in theme/rtconfig/6-envelopes.txt.
+
+After Logic: name and value in dark fields with coloured text, and a white cross at the left that hides the lane. REAPER's lanes can do
+more, so there are also a power switch at the left end of the name, a slider under the volume of the track, a record button under its pan
+knob, and buttons for learning a controller and for modulation. Buttons, thumb and knob are those of the track headers (tcp.py)."""
 
 import math
-from kit import mix, lighten
+
+from kit import ROUND_LEFT, ROUND_RIGHT, WHITE, mix
 from parts.tcp import (
-    BH,
+    BUTTON_HEIGHT,
     KNOB,
+    THUMB,
     buttons,
-    cap,
     fade,
-    key,
+    groove,
     knob,
     look,
+    plate,
+    power_sign,
+    text_button,
+    thumb,
 )
 
 
-def images(c):
-    p = c.p
-    L = look(c)
-    txt = p["text"]
-    dim = p["text_dim"]
-    off = L["off"]
-    blue = c.track["fx"]
-    W = (255, 255, 255)
-
-    def power(on):
-        def f(d, u, i):
-            q = (lighten(blue, 0.12 * (i == 1)) + (255,)) if on else (255, 255, 255, off[i])
-            d.rect(0, 0, 18, BH, q, r=4, corners=(True, False, False, True))
-            g = W if on else dim
-            d.arc(5.2, 4.7, 12.8, 12.3, -55, 235, g, 1.2)
-            d.rect(8.4, 3.9, 9.6, 8.4, g)
-
-        return f
-
-    # "bypass off" = envelope active
-    buttons(c, "envcp_bypass_off", 18, BH, power(1))
-    buttons(c, "envcp_bypass_on", 18, BH, power(0))
-
-    def arm(on):
-        def f(d, u, i):
-            d.rect(
-                0,
-                0,
-                18,
-                BH,
-                (lighten(p["rec"], 0.12 * (i == 1)) + (255,)) if on else (255, 255, 255, off[i]),
-                r=4,
-            )
-            d.oval(5.5, 5, 12.5, 12, W if on else mix(p["rec"], W, 0.15))
-
-        return f
-
-    buttons(c, "envcp_arm_off", 18, BH, arm(0))
-    buttons(c, "envcp_arm_on", 18, BH, arm(1))
-    for n, q in (("envcp_learn", None), ("envcp_learn_on", p["accent"])):
-        key(c, n, "L", 18, BH, "l", q, sep=not q, size=10)
-
-    def mod(on):
-        def f(d, u, i):
-            d.rect(
-                0,
-                0,
-                18,
-                BH,
-                (p["accent"] + (255,)) if on else (255, 255, 255, off[i]),
-                r=4,
-                corners=(False, True, True, False),
-            )
-            d.line(
-                [
-                    (4 + j * 0.25, 8.5 - 3 * math.sin(j * 0.25 / 10 * 2 * math.pi))
-                    for j in range(41)
-                ],
-                txt,
-                1.2,
-            )
-
-        return f
-
-    buttons(c, "envcp_parammod", 18, BH, mod(0))
-    buttons(c, "envcp_parammod_on", 18, BH, mod(1))
-
-    def hide(d, u, i):
-        s = round(13 * u) / u
-        x = (18 - s) / 2
-        y = (BH - s) / 2
-        m = s / 2
-        g = p["header"]
-        d.oval(
-            x,
-            y,
-            x + s,
-            y + s,
-            (W, W, (190, 190, 190))[i] if i or c.variant == "dark13" else (225, 225, 225),
-        )
-        for a in (1, -1):
-            d.line([(x + m - 2.6, y + m - 2.6 * a), (x + m + 2.6, y + m + 2.6 * a)], g, 1.3)
-
-    buttons(c, "envcp_hide", 18, BH, hide)
-    c.img("envcp_faderbg.png", 24, BH, lambda d, u: None)
-    c.img("envcp_fader.png", 11, BH, lambda d, u: cap(c, d, u))
-    c.img(
-        "reapertino_pill_env.png",
-        24,
-        BH,
-        lambda d, u: d.rect(0, 0, 24, BH, L["well"], r=BH / 2),
-        (10, 8, 10, 8),
-    )
-    c.img(
-        "reapertino_env_name.png",
-        24,
-        BH,
-        lambda d, u: d.rect(0, 0, 24, BH, L["well"], r=4),
-        (6, 6, 6, 6),
-    )
-    c.img(
-        "reapertino_env_value.png",
-        24,
-        BH,
-        lambda d, u: d.rect(0, 0, 24, BH, L["well"], r=1),
-        (6, 6, 6, 6),
-    )
-    knob(c, "envcp_knob_stack.png")
-    c.img("envcp_knob_small.png", KNOB, KNOB, lambda d, u: None)
-    c.img("envcp_namebg.png", 12, 12, lambda d, u: None)
-    for n, q in (("envcp_bg.png", "header"), ("envcp_bgsel.png", "header_sel")):
-        c.img(n, 8, 8, lambda d, u, q=q: d.rect(0, 0, 8, 8, p[q]))
-    fade(c, "reapertino_fade_env.png", L["well"])
-
-
 def build(c):
-    images(c)
+    power(c)
+    arm(c)
+    learn(c)
+    modulation(c)
+    hide(c)
+    slider(c)
+    name_and_value(c)
+    knob(c, "envcp_knob_stack.png")
+    background(c)
+    c.empty("envcp_knob_small.png", KNOB, KNOB)
+    c.empty("envcp_namebg.png", 12, 12)
+
+
+# ---------------- Buttons ----------------
+
+
+def power(c):
+    """blue while the envelope works. REAPER calls that "bypass off" """
+
+    def button(name, fill, ink):
+        def draw(pen, scale, state):
+            colour = plate(c, state, fill, 0.12, 0)
+            pen.rect(0, 0, 18, BUTTON_HEIGHT, colour, r=4, corners=ROUND_LEFT)
+            power_sign(pen, 9, ink)
+
+        buttons(c, name, 18, BUTTON_HEIGHT, draw)
+
+    button("envcp_bypass_off", c.track["fx"], WHITE)
+    button("envcp_bypass_on", None, c.p["text_dim"])
+
+
+def arm(c):
+    """a dot: moves of the fader are written into this envelope"""
+    red = c.p["rec"]
+
+    def button(name, fill, ink):
+        def draw(pen, scale, state):
+            pen.rect(0, 0, 18, BUTTON_HEIGHT, plate(c, state, fill, 0.12, 0), r=4)
+            pen.oval(5.5, 5, 12.5, 12, ink)
+
+        buttons(c, name, 18, BUTTON_HEIGHT, draw)
+
+    button("envcp_arm_off", None, mix(red, WHITE, 0.15))
+    button("envcp_arm_on", red, WHITE)
+
+
+def learn(c):
+    text_button(c, "envcp_learn", "L", corners=ROUND_LEFT, size=10, line=True)
+    text_button(c, "envcp_learn_on", "L", corners=ROUND_LEFT, fill=c.p["accent"], size=10)
+
+
+def modulation(c):
+    """a wave"""
+    wave = []
+    for i in range(41):
+        x = i * 0.25
+        wave.append((4 + x, 8.5 - 3 * math.sin(x / 10 * 2 * math.pi)))
+
+    def button(name, fill):
+        def draw(pen, scale, state):
+            colour = plate(c, state, fill, 0, 0)
+            pen.rect(0, 0, 18, BUTTON_HEIGHT, colour, r=4, corners=ROUND_RIGHT)
+            pen.line(wave, c.p["text"], 1.2)
+
+        buttons(c, name, 18, BUTTON_HEIGHT, draw)
+
+    button("envcp_parammod", None)
+    button("envcp_parammod_on", c.p["accent"])
+
+
+def hide(c):
+    """a round button with a cross, on whole pixels of the screen"""
+    normal = WHITE if c.variant == "dark13" else (225, 225, 225)
+    colours = (normal, WHITE, (190, 190, 190))
+
+    def draw(pen, scale, state):
+        size = round(13 * scale) / scale
+        left = (18 - size) / 2
+        top = (BUTTON_HEIGHT - size) / 2
+        pen.oval(left, top, left + size, top + size, colours[state])
+        x = left + size / 2
+        y = top + size / 2
+        pen.line([(x - 2.6, y - 2.6), (x + 2.6, y + 2.6)], c.p["header"], 1.3)
+        pen.line([(x - 2.6, y + 2.6), (x + 2.6, y - 2.6)], c.p["header"], 1.3)
+
+    buttons(c, "envcp_hide", 18, BUTTON_HEIGHT, draw)
+
+
+# ---------------- Slider and fields ----------------
+
+
+def slider(c):
+    """as the volume of a track: the groove is a picture of the layout"""
+    c.img("envcp_fader.png", THUMB, BUTTON_HEIGHT, lambda pen, scale: thumb(c, pen, scale))
+    c.empty("envcp_faderbg.png", 24, BUTTON_HEIGHT)
+    groove(c, "reapertino_pill_env.png")
+
+
+def name_and_value(c):
+    well = look(c)["well"]
+
+    def field(name, radius):
+        def draw(pen, scale):
+            pen.rect(0, 0, 24, BUTTON_HEIGHT, well, r=radius)
+
+        c.img(name, 24, BUTTON_HEIGHT, draw, nine=(6, 6, 6, 6))
+
+    field("reapertino_env_name.png", 4)
+    field("reapertino_env_value.png", 1)
+    fade(c, "reapertino_fade_env.png", well)
+
+
+def background(c):
+    c.img("envcp_bg.png", 8, 8, lambda pen, scale: pen.rect(0, 0, 8, 8, c.p["header"]))
+    c.img("envcp_bgsel.png", 8, 8, lambda pen, scale: pen.rect(0, 0, 8, 8, c.p["header_sel"]))
