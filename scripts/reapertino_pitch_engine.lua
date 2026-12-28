@@ -47,9 +47,10 @@ function E.defaults() return {on = true, correct = 0, steady = 0, tune = 0, root
 
 -- notes -----------------------------------------------------------------------------------------------------------------
 -- {a, b, p = the centre as sung, to = where the hand put it, t0, t1 = how much the beginning and the end are bent, vib = factor of the vibrato, gain = dB, form = semitones of the
--- formants, own = its edges were made by hand}. What nobody changed is nil
-local EDITS = {"to", "t0", "t1", "vib", "gain", "form"}
+-- formants, steady = percent, instead of what the settings say for all, own = its edges were made by hand}. What nobody changed is nil
+local EDITS = {"to", "t0", "t1", "vib", "gain", "form", "steady"}
 function E.touched(n) for _, k in ipairs(EDITS) do if n[k] then return true end end return false end
+function E.steady(set, n) return n.steady or set.steady end
 function E.goal(set, n) if n.to then return n.to end if set.correct <= 0 then return n.p end return n.p + (E.nearest(set, n.p - (set.tune or 0) / 100) - n.p) * set.correct / 100 end          -- where its centre is going
 function E.meant(set, n) return E.nearest(set, n.p - (set.tune or 0) / 100) end          -- the note that was sung
 -- where the hand put a note, which note is that? With a tuning a place between the sung pitch and the note that was meant still means that one: a note left as sung does not become another
@@ -58,7 +59,7 @@ local function aim(set, n) return still(set, n) or E.nearest(set, n.to) end
 function E.named(set, n) if set.on and n.to then return still(set, n) or floor(n.to + .5) end if set.on and set.correct > 0 then return E.meant(set, n) end return floor(n.p - (set.tune or 0) / 100 + .5) end          -- the name it has everywhere
 function E.target(set, n) return n.to and aim(set, n) or E.meant(set, n) end          -- the perfect note for it
 function E.beside(set, n, now) if now and set.on and n.to then return n.to - aim(set, n) end return (now and set.on and E.goal(set, n) or n.p) - E.meant(set, n) end          -- how far it is from that, in semitones; now: after the correction
-local function clean(n) for _, k in ipairs(EDITS) do local v = n[k]; if v and (k == "vib" and abs(v - 1) < 1e-6 or k ~= "vib" and k ~= "to" and abs(v) < 1e-6) then n[k] = nil end end return n end
+local function clean(n) for _, k in ipairs(EDITS) do local v = n[k]; if v and (k == "vib" and abs(v - 1) < 1e-6 or k ~= "vib" and k ~= "to" and k ~= "steady" and abs(v) < 1e-6) then n[k] = nil end end return n end
 local function held(k, v) local q = E.RANGE[k]; return max(q[1], min(q[2], v)) end
 function E.copy(notes) local o = {}; for i, n in ipairs(notes) do local c = {}; for k, v in pairs(n) do if k ~= "body" then c[k] = v end end o[i] = c end return o end
 
@@ -154,11 +155,11 @@ end
 -- the correction of all notes, frame by frame: {t0, dt, n, shift, gain, form = {[frame] = value}, first, last}. Frames without a value belong to no note. to be drawn and to be written
 function E.curve(tr, notes, set)
   local out = {t0 = tr.t0, dt = tr.dt, n = tr.n, shift = {}, gain = {}, form = {}, owner = {}, back = {}}; if not set.on then return out end
-  local S, G, O, W = out.shift, out.gain, out.form, out.owner; local soft, keep = SETTLE / tr.dt, 1 - set.steady / 100; local from, to = {}, {}
+  local S, G, O, W = out.shift, out.gain, out.form, out.owner; local soft = SETTLE / tr.dt; local from, to = {}, {}
   local function calm(i, j) for k = i, j do local v = S[k]; if v and v ~= 0 and abs(v) < TINY then S[k] = 0 end end end          -- nothing is exactly nothing: there the effect lets the sound pass
   for x, n in ipairs(notes) do local o = notes[x + 1]; if o and o.a - n.b < LEGATO then from[x], to[x] = glide(tr, n, body(tr, n), o, body(tr, o)) end end
   for x, n in ipairs(notes) do
-    local q = body(tr, n); local m, i0 = q.m, q.i - 1; local by, vib, gain, form = E.goal(set, n) - n.p, n.vib or 1, n.gain or 0, n.form or 0; if abs(by) < TINY then by = 0 end
+    local q = body(tr, n); local m, i0 = q.m, q.i - 1; local by, vib, gain, form = E.goal(set, n) - n.p, n.vib or 1, n.gain or 0, n.form or 0; local keep = 1 - E.steady(set, n) / 100; if abs(by) < TINY then by = 0 end
     for i = q.i, q.j do S[i], G[i], O[i], W[i] = by, gain, form, x end
     if keep < 1 or vib ~= 1 then                 -- in a glide both stay as they were sung
       local u, v = to[x - 1] and max(1, ceil(to[x - 1]) - i0) or 1, from[x] and min(m, floor(from[x]) - i0) or m
@@ -183,7 +184,7 @@ function E.curve(tr, notes, set)
   end
   -- Where a changed note goes over into one that stays as it was: {first frame, the frame where the way to 0 begins, the one where it ends}. Before that way the shift stands still
   for x, a in pairs(from) do local n, o = notes[x], notes[x + 1]; local z, first = ceil(to[x]), max(n.body.i, ceil(to[x - 1] or 1))
-    if keep == 1 and not (o.vib or o.t0 or o.t1 or o.form) and abs(E.goal(set, o) - o.p) < TINY then
+    if E.steady(set, o) <= 0 and not (o.vib or o.t0 or o.t1 or o.form) and abs(E.goal(set, o) - o.p) < TINY then
       if abs(S[max(n.body.i, floor(a))] or 0) < TINY then z = floor(a); while z > first and (S[z - 1] or 0) == 0 do z = z - 1 end a = z - soft end          -- only its vibrato or its end were changed
       local k = max(n.body.i, ceil(a)); local v, low = S[k], max(first, ceil(a - BACK / tr.dt)); while k > low and S[k - 1] and abs(S[k - 1] - v) < .5 do k = k - 1 end
       if z > k + 1 and z > first and (S[z - 1] or 0) ~= 0 then out.back[#out.back + 1] = {k, max(k, a), z} end
@@ -191,11 +192,8 @@ function E.curve(tr, notes, set)
   end
   return out
 end
-function E.idle(notes, set)                      -- would nothing change the sound?
-  if not set.on then return true end
-  for _, n in ipairs(notes) do if abs(E.goal(set, n) - n.p) > TINY or n.t0 or n.t1 or n.vib or n.gain or n.form then return false end end
-  return set.steady <= 0
-end
+function E.busy(set, n) return set.on and (abs(E.goal(set, n) - n.p) > TINY or n.t0 or n.t1 or n.vib or n.gain or n.form or E.steady(set, n) > 0) and true or false end          -- is the sound of this note changed?
+function E.idle(notes, set) for _, n in ipairs(notes) do if E.busy(set, n) then return false end end return true end
 
 -- a row of values as few points as possible, at most tol beside it: {{x, v}, ...}, x = i. What stands still is met exactly. Each line goes as far as one can that starts where the last
 -- one ended and passes all values in between: the slopes that do so get fewer with each value, until none is left
@@ -221,7 +219,7 @@ end
 -- what the hand does. Each works on a list of notes that belongs to the caller and says whether something changed ---------------------------------
 function E.put(n, p) p = max(0, min(127, p)); if n.to and abs(n.to - p) < 1e-9 then return false end n.to = p; return true end
 function E.perfect(set, n) return E.put(n, E.target(set, n)) end
-function E.as_sung(n) return E.put(n, n.p) end   -- stays there, whatever the slider does
+function E.as_sung(n) local was = n.steady; n.steady = 0; return E.put(n, n.p) or was ~= 0 end          -- stays there, whatever the sliders do
 function E.change(n, k, v) local was = n[k]; n[k] = held(k == "t0" and "tilt" or k == "t1" and "tilt" or k, v); clean(n); return n[k] ~= was end
 function E.reset(n) local was = E.touched(n); for _, k in ipairs(EDITS) do n[k] = nil end return was end
 function E.at(notes, t)                          -- the number of the note at a time
@@ -239,7 +237,7 @@ function E.split(notes, i, t, measure)
 end
 function E.join(notes, i, measure)               -- a note with the next one. The settings of the longer one count
   local n, o = notes[i], notes[i + 1]; if not n or not o or o.a - n.b > .25 then return false end
-  local long = n.b - n.a >= o.b - o.a and n or o; local by = long.to and long.to - long.p; local m = {a = n.a, b = o.b, own = true, vib = long.vib, gain = long.gain, form = long.form}
+  local long = n.b - n.a >= o.b - o.a and n or o; local by = long.to and long.to - long.p; local m = {a = n.a, b = o.b, own = true, vib = long.vib, gain = long.gain, form = long.form, steady = long.steady}
   m.p = measure(m.a, m.b) or long.p; m.to = by and m.p + by; notes[i] = m; table.remove(notes, i + 1); return true
 end
 
@@ -283,14 +281,14 @@ function E.off(set, notes, now)                  -- how far the notes are from t
 end
 
 -- the text in the take ---------------------------------------------------------------------------------------------------------------------------------------
--- 1|on=yes;correct=50;...|a:b:p:to:t0:t1:vib:gain:form:own,...   times in 10 millionths of a second since the end of the one before, pitches in 10 thousandths
+-- 1|on=yes;correct=50;...|a:b:p:to:t0:t1:vib:gain:form:own:steady,...   times in 10 millionths of a second since the end of the one before, pitches in 10 thousandths
 local ORDER = {"on", "correct", "steady", "tune", "root", "scale"}
 local function int(v) return ("%d"):format(floor(v + .5)) end
 function E.text(set, notes)
   local s, o, last = {}, {}, 0; for i, k in ipairs(ORDER) do local v = set[k]; s[i] = k .. "=" .. (v == true and "yes" or v == false and "no" or type(v) == "number" and ("%.10g"):format(v) or v) end
   for i, n in ipairs(notes) do
     local a, b = floor(n.a * 1e7 + .5), floor(n.b * 1e7 + .5); local q = {int(a - last), int(b - a), int(n.p * 1e4)}; last = b
-    for _, k in ipairs(EDITS) do q[#q + 1] = n[k] and int(n[k] * 1e4) or "" end q[#q + 1] = n.own and "1" or ""
+    for k = 1, 6 do local v = n[EDITS[k]]; q[#q + 1] = v and int(v * 1e4) or "" end q[#q + 1] = n.own and "1" or ""; q[#q + 1] = n.steady and int(n.steady * 1e4) or ""
     o[i] = (table.concat(q, ":"):gsub(":+$", ""))
   end
   return "1|" .. table.concat(s, ";") .. "|" .. table.concat(o, ",")
@@ -305,7 +303,7 @@ function E.parse(text)                           -- settings and notes; nil when
     local q = {}; for x in (one .. ":"):gmatch("([^:]*):") do q[#q + 1] = tonumber(x) or false end
     if not (q[1] and q[2] and q[3]) then return nil end
     local a = last + q[1]; last = a + q[2]; local n = {a = a / 1e7, b = last / 1e7, p = q[3] / 1e4}
-    for i, k in ipairs(EDITS) do n[k] = q[3 + i] and q[3 + i] / 1e4 or nil end n.own = q[10] and true or nil; notes[#notes + 1] = n
+    for i = 1, 6 do n[EDITS[i]] = q[3 + i] and q[3 + i] / 1e4 or nil end n.own = q[10] and true or nil; n.steady = q[11] and held("steady", q[11] / 1e4) or nil; notes[#notes + 1] = n
   end
   return {set = set, notes = notes}
 end

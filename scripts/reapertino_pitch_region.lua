@@ -140,7 +140,7 @@ local function way_back(d, curve)
   return o
 end
 local function busy(set, notes)                -- the notes with something to do
-  local o = {}; if set.on then for i, n in ipairs(notes) do o[i] = E.touched(n) or set.steady > 0 or abs(E.goal(set, n) - n.p) > 1e-6 end end return o
+  local o = {}; if set.on then for i, n in ipairs(notes) do o[i] = E.busy(set, n) end end return o
 end
 local function put(e, list, rest)
   r.DeleteEnvelopePointRange(e, -1e9, 1e9); local n = r.CountEnvelopePoints(e)          -- one point always stays

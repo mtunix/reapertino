@@ -229,7 +229,7 @@ Flex Pitch shows the notes of a singer, or of an instrument that plays one note 
 
 1. Select the region. Each note is a bar beside the piano. The white line is the pitch as it was sung, with its vibrato and glides. The number below a note says how many cents (hundredths of a semitone) it is off: `+20` is sharp, `-20` is flat.
 2. Choose a **Scale**. When the notes have a clear key, the panel offers it: `Sounds like A minor: use it`.
-3. Click **Correct** (`Q`), or drag the slider to the left for less. Vibrato, glides and breath stay as they were sung. Compare with **the power button** (`Super+F`).
+3. Click **Correct** (`Q`), or drag the slider to the left for less. The click also sets **Steady** to 30 %, which calms the notes a little. Vibrato, glides and breath stay as they were sung. Compare with **the power button** (`Super+F`).
 4. Change single notes by hand. Where a note was sung stays visible as a shadow.
 
 | To | Do this |
@@ -237,15 +237,16 @@ Flex Pitch shows the notes of a singer, or of an instrument that plays one note 
 | move a note | drag it up or down, or select it and press Up or Down. With Shift, 10 cents; with Alt, 1 cent |
 | fine-tune it | drag the point above its middle. Hold Shift for smaller steps |
 | bend its beginning or end | drag the point above its left or right end |
+| calm one note more or less than the others | select it and drag **Steady** below `Note`. Alt-click: as all others again |
 | change its vibrato | drag the point below its middle. All the way down there is none left |
 | change its loudness, or make the voice bigger or smaller (formants) | drag the point below its left or right end |
 | select several | Shift-click, or drag a frame around them. Click beside the notes to deselect |
 | take back what you did to a note | double-click it, or press Delete |
-| keep a note exactly as it was sung, also with Correct | right-click it > Leave as Sung |
+| keep a note exactly as it was sung, also with Correct and Steady | right-click it > Leave as Sung |
 | cut a note in two, or join two | right-click it |
 
 - **All 39 cents flat: allow for it** appears when a whole line lies beside the pitch. Click it, and each note goes to the one that was meant, not to the one that happens to be nearest. `Sounds like A minor: use it` does this too. The Scale menu switches it on and off.
-- **Steady** calms a note: it takes out how it wanders, wavers, or goes too far at its beginning. A regular vibrato stays, from about two full swings on. **Correct** alone moves each note as a whole. For notes that are right on pitch from beginning to end, turn up both.
+- **Steady** calms a note: it takes out how it wanders, wavers, or goes too far at its beginning. A regular vibrato stays, from about two full swings on. **Correct** alone moves each note as a whole. The upper slider is for all notes, the one below `Note` for those you selected. 30 to 50 % sounds natural, 100 % is flat as a ruler and sounds robotic.
 - Notes you moved by hand stay where you put them, whatever the Correct slider does.
 - **Several regions** selected: the settings change all of them, as one undo step.
 - **Time and Pitch** work on the same region, in any order.

@@ -29,7 +29,7 @@ class Panel:
         t=s.info()[2]
         if not t: return []
         o=[]
-        for x in t.split('|')[-1].split(','): q=x.split(':');o.append({k:(int(q[i])/1e4 if len(q)>i and q[i] else None) for i,k in enumerate(('p','to','t0','t1','vib','gain','form'),2)})
+        for x in t.split('|')[-1].split(','): q=x.split(':');o.append({k:(int(q[i])/1e4 if len(q)>i and q[i] else None) for i,k in enumerate(('p','to','t0','t1','vib','gain','form'),2)}|{'steady':int(q[10])/1e4 if len(q)>10 and q[10] else None})
         return o
     def set(s): return dict(x.split('=') for x in s.info()[2].split('|')[-2].split(';')) if s.info()[2] else {}
     def x(s,t): return int(X0+SIDE+KEYS+EDGE+t*(1920-X0-SIDE-KEYS-2*EDGE)/s.len)
@@ -62,13 +62,20 @@ def keys(T,r):
     k.press('escape');k.press('space');time.sleep(.5);T.check('Space plays',r.lua('return reaper.GetPlayState()')=='1');k.press('space')
 def settings(T,r):
     p=Panel(T,r);k=p.k;p.region();p.open();sx,sw=X0+12+74+5,250-24-74-46-10;h=24;y=Y0+36+8+25+12
-    def slide(n,v,mods=()): k.drag(sx,y+n*h,sx+round(sw*v),y+n*h,mods);k.seen()
-    slide(1,.5);T.until('Correct',lambda:47<=float(p.set().get('correct',0))<=53,p.info);T.check('one step',p.undo()=='ReaPertino: Correct pitch',p.undo())
+    def slide(n,v,mods=()): k.drag(sx,round(y+n*h),sx+round(sw*v),round(y+n*h),mods);k.seen()
+    slide(1,.5);T.until('Correct',lambda:47<=float(p.set().get('correct',0))<=53,p.info);T.check('one step',p.undo()=='ReaPertino: Correct pitch',p.undo());T.check('the slider leaves Steady alone',p.set().get('steady')=='0',p.info())
     slide(2,.6);T.until('Steady',lambda:57<=float(p.set().get('steady',0))<=63,p.info)
     k.click(sx+sw//2,y+h,('alt',));T.until('Alt-click: back to 0',lambda:p.set().get('correct')=='0',p.info)
     k.click(X0+663-235,Y0+18);T.until('the button',lambda:float(p.set().get('correct',0))>40,p.info)
     k.click(X0+604-235,Y0+18);T.until('Flex Pitch off: no effect, all is remembered',lambda:p.info()[1]==0 and p.set().get('on')=='no',p.info);k.click(X0+604-235,Y0+18);T.until('and on',lambda:p.info()[1]==1 and p.set().get('on')=='yes',p.info)
     k.click(*p.at(3));panel_double(k,X0+12+226-20,y+4*h+6);k.press('5');k.press('0');k.press('enter');T.until('vibrato typed',lambda:close(p.notes()[3]['vib'],.5),p.notes);T.check('Enter did not reach REAPER',r.lua('return reaper.GetPlayState()')=='0')
+    # Steady for the selected note only, 0 too, and back to what all others have
+    was=p.set().get('steady');slide(5.25,.8);T.until('Steady of one note',lambda:75<=(p.notes()[3].get('steady') or 0)<=85,p.notes);T.check('one step, the others stay',p.undo()=='ReaPertino: Steady notes' and all(n.get('steady') is None for i,n in enumerate(p.notes()) if i!=3) and p.set().get('steady')==was,(p.undo(),p.notes()))
+    slide(5.25,0);T.until('0 for one note counts',lambda:p.notes()[3].get('steady')==0,p.notes);k.click(sx+sw//2,y+5*h+6,('alt',));T.until('Alt-click: as all others',lambda:p.notes()[3].get('steady') is None,p.notes)
+    if OUT: k.click(*p.at(3));k.move(5,5);time.sleep(.6);picture(r).save(OUT+'/steady-note.png')
+    # Correct brings a little Steady along, and takes it away again
+    p.region();time.sleep(1);b=lambda:k.click(X0+663-235,Y0+18);b();T.until('Correct comes with Steady 30',lambda:(p.set().get('correct'),p.set().get('steady'))==('100','30'),p.info);b();T.until('off: both',lambda:(p.set().get('correct'),p.set().get('steady'))==('0','0'),p.info);b();T.until('on again',lambda:(p.set().get('correct'),p.set().get('steady'))==('100','30'),p.info)
+    k.click(sx+sw//2,y+2*h,('alt',));T.until('Steady at 0 by hand',lambda:p.set().get('steady')=='0',p.info);b();T.until('off',lambda:p.set().get('correct')=='0',p.info);b();T.until('stays at 0',lambda:(p.set().get('correct'),p.set().get('steady'))==('100','0'),p.info)
 def regions(T,r):
     p=Panel(T,r);k=p.k;p.region(n=2);p.open();time.sleep(1);k.press('q') if k.move(*p.at(1)) else k.click(X0+663-235,Y0+18)
     both='local r=reaper local o={} for i=0,1 do o[#o+1]=select(2,r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(r.GetMediaItem(0,i)),"P_EXT:reapertino_pitch","",false)):match("correct=(%d+)") or "-" end return table.concat(o," ")'

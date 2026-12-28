@@ -144,9 +144,10 @@ function A.power()
   fresh(); if later("power", on and "Flex Pitch off" or "Flex Pitch on", A.power) then return end
   if begin(on and "Flex Pitch off" or "Flex Pitch on", true) then local fn = function(s) s.on = not on end; preview(fn); cur.doc.set.on = not on; refresh(); commit() end
 end
+local CALM = 30                                -- so much Steady comes with Correct, unless another amount was chosen: enough to calm a note, and it still sounds sung
 function A.correct()                           -- the button and Q: all notes to their notes, and back
   if not cur then return end local on = cur.doc.set.on and cur.doc.set.correct > 0; local v = cur.amount or 100
-  every("correct", on and "Pitch correction off" or "Correct pitch", function(s) s.correct = on and 0 or max(1, v) end)
+  every("correct", on and "Pitch correction off" or "Correct pitch", function(s) s.correct = on and 0 or max(1, v); if on then cur.calm = cur.calm or s == cur.doc.set and s.steady or nil; s.steady = 0 elseif s.steady <= 0 then s.steady = cur.calm or CALM end end)
 end
 function A.perfect() once("Set %s to perfect pitch", function(s, n) E.perfect(s, n) end) end
 function A.as_sung() once("Leave %s as sung", function(s, n) E.as_sung(n) end) end
@@ -301,11 +302,11 @@ local function box_at(x, y, wide)              -- the note under the mouse; wide
   local best, d; for _, b in ipairs(G.boxes or {}) do local e = wide and px(12) or px(1); if x >= b[3] - px(3) and x < b[3] + b[5] + px(3) and y >= b[4] - e and y < b[4] + b[6] + e then
     local q = abs(y - b[4] - b[6] / 2) + (x < b[3] and b[3] - x or x > b[3] + b[5] and x - b[3] - b[5] or 0) * 2; if not d or q < d then best, d = b, q end end end return best
 end
-local SHOW = {gain = function(v) return ("%+.1f dB"):format(v or 0) end, vib = function(v) return ("%d %%"):format(round((v or 1) * 100)) end, form = function(v) return ("%+.1f st"):format(v or 0) end, t0 = function(v) return ("%+d ct"):format(round((v or 0) * 100)) end}; SHOW.t1 = SHOW.t0
+local SHOW = {gain = function(v) return ("%+.1f dB"):format(v or 0) end, vib = function(v) return ("%d %%"):format(round((v or 1) * 100)) end, form = function(v) return ("%+.1f st"):format(v or 0) end, steady = function(v) return ("%d %%"):format(round(v or 0)) end, t0 = function(v) return ("%+d ct"):format(round((v or 0) * 100)) end}; SHOW.t1 = SHOW.t0
 function D.card(b)                             -- the exact numbers of a note, beside it
   local n, set = b[1], cur.doc.set; local g = set.on and E.goal(set, n) or n.p; local l = {}
   if abs(g - n.p) > .005 then l[1] = {"Sung", E.name(n.p, true)} end l[#l + 1] = {abs(g - n.p) > .005 and "Now" or "Pitch", E.name(g, true), heat(E.beside(set, n, true) * 100)}
-  for _, q in ipairs {{"t0", "Beginning"}, {"t1", "End"}, {"vib", "Vibrato"}, {"gain", "Loudness"}, {"form", "Formants"}} do if n[q[1]] or S and S.kind == q[1] then l[#l + 1] = {q[2], SHOW[q[1]](n[q[1]])} end end
+  for _, q in ipairs {{"t0", "Beginning"}, {"t1", "End"}, {"vib", "Vibrato"}, {"steady", "Steady"}, {"gain", "Loudness"}, {"form", "Formants"}} do if n[q[1]] or S and S.kind == q[1] then l[#l + 1] = {q[2], SHOW[q[1]](n[q[1]])} end end
   local lw, w = px(56), 0; for _, q in ipairs(l) do w = max(w, U.width(q[2], 11)) end w = w + lw + px(24); local h = #l * px(16) + px(8)
   local x, y = G.x + b[3] + b[5] + px(12), G.y + b[4] + b[6] // 2 - h // 2          -- beside the note, or below or above it where there is no room beside it
   if x + w > U.w - px(4) then x = G.x + b[3] - px(12) - w; if x < G.x + px(2) then x = max(G.x + px(2), min(U.w - w - px(4), M.x - w // 2)); y = G.y + b[4] + b[6] + px(18); if y + h > G.bottom - px(4) then y = G.y + b[4] - px(18) - h end end end
@@ -418,7 +419,7 @@ function D.bar()
   if W >= 520 then x = T.group(x, y, h, {{id = "side", pic = "sq_settings", w = px(27), on = see.side and C.sq_blue, tip = "Settings", fn = function() T.switch("side") end}}) + px(16) end
   x = T.modes(x, y, h, W) + px(8); local on = cur and cur.doc.set.on
   x = T.group(x, y, h, {{id = "power", pic = "power", w = px(27), on = on and C.sq_blue, off = not cur, tip = on and "Flex Pitch off: hear the region as it was sung" or "Flex Pitch on", fn = A.power}}) + px(12)
-  local q, qw = on and cur.doc.set.correct > 0 or soon and soon.id == "correct", px(66); if x + qw <= U.w - px(4) then x = T.group(x, y, h, {{id = "correct", text = "Correct", w = qw, on = q and C.sq_blue, off = not cur, tip = "Move all notes to the scale (Q)", fn = A.correct}}) + px(16) end
+  local q, qw = on and cur.doc.set.correct > 0 or soon and soon.id == "correct", px(66); if x + qw <= U.w - px(4) then x = T.group(x, y, h, {{id = "correct", text = "Correct", w = qw, on = q and C.sq_blue, off = not cur, tip = "Move all notes to the scale and calm them a little (Q)", fn = A.correct}}) + px(16) end
   if W >= 700 then local w = U.width("Snap:", 11); U.text("Snap:", x, y, w + px(2), h, 11, C.sq_dim); x = x + w + px(6) end
   if W >= 520 then x = T.group(x, y, h, {{id = "snap", pic = W >= 700 and "power" or nil, text = W < 700 and "Snap" or nil, w = px(W >= 700 and 27 or 42), on = see.snap and C.sq_blue, tip = "A note you drag jumps from note to note. Hold Ctrl for the opposite", fn = function() T.switch("snap") end}}) + px(12) end
   if #all > 1 and W >= 940 then x = D.which(x, y, h) end
@@ -466,13 +467,14 @@ function D.side()
   local h, s = G.row, cur.doc.set; local lw = px(74); local fx, fw = x + lw + px(3), w - lw - px(3); local fh = min(h - px(3), px(20)); local fy = (h - fh) // 2
   U.text("Scale", x, y, lw, h, 11, C.sq_text); T.pop("scale", fx, y + fy, fw, fh, scale_name(s), scale_menu, "The notes that are allowed", not cur.ready or waiting(), C.sq_side_box); y = y + h
   value("correct", "Correct", "How far all notes go to their pitch. Notes you moved by hand stay. Alt-click: 0 %", x, y, w, h, 0, 100, 0, function() return s.correct end, "Correct pitch", true, function(q, _, v) q.correct = v; if v > 0 and q == cur.doc.set then cur.amount = v end end, pct); s = cur.doc.set; y = y + h
-  value("steady", "Steady", "Takes out how a note wanders and wavers. A regular vibrato stays. Alt-click: 0 %", x, y, w, h, 0, 100, 0, function() return cur.doc.set.steady end, "Steady pitch", true, function(q, _, v) q.steady = v end, pct); y = y + h
+  value("steady", "Steady", "Takes out how all notes wander and waver. A regular vibrato stays. The more, the more robotic. Alt-click: 0 %", x, y, w, h, 0, 100, 0, function() return cur.doc.set.steady end, "Steady pitch", true, function(q, _, v) q.steady = v; if q == cur.doc.set then cur.calm = v end end, pct); y = y + h
   -- the selected notes
   local l = chosen(); local n = l[1] and cur.notes[l[1]]; local off = not n and "off" or nil; U.rect(x, y + px(3), w, 1, C.sq_side_edge); y = y + px(6)
   local g = n and (s.on and E.goal(s, n) or n.p); U.text(#l == 0 and "No note selected" or #l == 1 and "Note" or #l .. " notes", x, y, w // 2, h, 11, C.sq_text, nil, n and 1 or .6); if #l == 1 then U.text(E.name(g, true), x + w // 2, y, w - w // 2 - px(2), h, 11, C.sq_text, "r") end y = y + h
   local function each(k, v) return function(_, notes, z) for i in pairs(work.pick) do E.change(notes[i], k, v(z)) end end end
   local function of(k, d, m) return function() local q = cur.notes and cur.notes[chosen()[1] or 0]; return ((q and q[k]) or d) * m end end
   value("vib", "Vibrato", "More or less of the vibrato. Alt-click: as sung", x, y, w, h, 0, 200, 100, of("vib", 1, 100), "Vibrato", false, each("vib", function(z) return z / 100 end), pct, off); y = y + h
+  value("calm", "Steady", "How much these notes are calmed. Alt-click: as all others", x, y, w, h, 0, 100, -1, function() local q = cur.notes and cur.notes[chosen()[1] or 0]; return q and E.steady(cur.doc.set, q) or cur.doc.set.steady end, "Steady notes", false, function(_, notes, v) for i in pairs(work.pick) do if v < 0 then notes[i].steady = nil else E.change(notes[i], "steady", v) end end end, pct, off); y = y + h
   value("gain", "Loudness", "Alt-click: as sung", x, y, w, h, -24, 12, 0, of("gain", 0, 1), "Loudness", false, each("gain", function(z) return z end), function(v) return ("%.3g dB"):format(v) end, off); y = y + h
   if R.FORMANTS then value("form", "Formants", "A bigger or a smaller voice, on the same note. Alt-click: as sung", x, y, w, h, -12, 12, 0, of("form", 0, 1), "Formants", false, each("form", function(z) return z end), function(v) return ("%.3g st"):format(v) end, off); y = y + h end
   y = y + px(6); local room = U.h - y - px(9); local pic = G.pic and min(px(150), G.hint and room - px(24) or room) or 0; if G.pic then D.picture(x, y, w, pic) end if G.hint then D.hint(x, y + pic + (G.pic and px(4) or 0), w, px(20)) end
@@ -483,7 +485,7 @@ local function banner()
 end
 local function layout()
   local W = U.w / U.k; G.note, G.answer, G.fn = banner(); G.cw = cur and see.side and W >= 520 and px(W >= 760 and 250 or 220) or 0
-  local rows, n = U.h - px(36 + 8 + 25 + 12), R.FORMANTS and 7 or 6; G.row = max(px(19), min(px(24), (rows - px(90)) // n)); local left = rows - n * G.row - px(6); G.pic = left >= px(62); G.hint = left >= px(86) or not G.pic and left >= px(22)
+  local rows, n = U.h - px(36 + 8 + 25 + 12), R.FORMANTS and 8 or 7; G.row = max(px(19), min(px(24), (rows - px(90)) // n)); local left = rows - n * G.row - px(6); G.pic = left >= px(62); G.hint = left >= px(86) or not G.pic and left >= px(22)
   G.kw = cur and px(34) or 0; G.x, G.w = G.cw + G.kw, U.w - G.cw - G.kw; G.y = px(36) + (G.note and px(26) or 0); G.h = max(px(40), U.h - G.y); G.ruler, G.fh = px(22), see.numbers and px(17) or 0; G.lanes = G.ruler; G.foot = G.h - G.fh; G.lh = max(1, G.foot - G.lanes)
 end
 

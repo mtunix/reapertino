@@ -107,6 +107,8 @@ def through(T,r):
             q=[lag(d,a+.1+.01*i,p) for i in range(int((b-a-.2)/.01))];off.append(max(abs(y-x) for x,y in zip(q,q[1:])))
         T.check(f'a shift that {name}: no jump of the pitch',max(off)<.3,[round(v,2) for v in off])
 def itself(T,r):
+    # Steady for one note: the one bound to it, and one left as sung, stay the sound itself
+    new(r);_,x=render(r,'');new(r);_,y=render(r,'local d=load(1) d.set.steady=30 for i,n in ipairs(d.notes) do if i==1 then n.steady=80 n.to=n.p+.4 else E.as_sung(n) end end write(d)');u,v=x[44100:int(3.95*44100)],y[44100:int(3.95*44100)];d=max(abs(p-q) for p,q in zip(u,v));T.check('left as sung with Steady for all: sample for sample',d<=1,d)
     """what is not changed is the sound itself, sample for sample: also behind a changed note that is bound to it"""
     new(r);_,x=render(r,'');new(r);_,y=render(r,'local d=load(1) d.notes[1].to=d.notes[1].p+.5 write(d)')
     for a,b in((1.0,1.7),(1.95,3.95)): u,v=x[int(a*44100):int(b*44100)],y[int(a*44100):int(b*44100)];d=max(abs(p-q) for p,q in zip(u,v));T.check(f'{a} to {b} s: nothing changed there, sample for sample',d<=1,d)
