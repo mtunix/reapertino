@@ -47,7 +47,8 @@ local function there(source) return source and r.ValidatePtr2(0, source, "PCM_so
 -- REAPER's peaks. A file that has none yet, or only those of what it was before, gets them here, a little with each call. To begin with that also makes REAPER read a changed file anew:
 -- without it even the samples may be the old ones. Tells whether they are there
 local peaked, many = {}, 0             -- which sources were asked, false while their peaks are being made
-local function name_here(source, len, ch) return ("%s %s %.9f %d"):format(tostring(source), r.GetMediaSourceFileName(source, ""), len, ch) end
+-- which part and which way round belongs to it: after Reverse the new source may stand where the old one stood
+local function name_here(source, len, ch) local _, from, _, back = r.PCM_Source_GetSectionInfo(source); return ("%s %s %.9f %d %.9f %s"):format(tostring(source), r.GetMediaSourceFileName(source, ""), len, ch, from or 0, back) end
 local function peaks_there(source, name, seconds)
   local done = peaked[name]
   if done == nil then if many > 500 then peaked, many = {}, 0 end done = r.PCM_Source_BuildPeaks(source, 0) == 0; many = many + 1 end
