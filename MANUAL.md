@@ -127,6 +127,7 @@ In Dark 13 it is the Browser of Logic 13, in Classic the Library of Logic 11.
 - **Two blue buttons at the top** (Dark 13): with Link to Selection an audio track shows the effects, an instrument track the instruments. With Replace Mode a click loads the sound. Without it a click only chooses, and a double click makes a new track with the sound.
 - **Below the list** (Dark 13) are the track and its sound. The arrow loads the sound again, without your changes to it. The other button keeps the track's plug-ins as your own setting. In Classic they are called Revert and Save... For the sound before, use Undo.
 - **The three dots** hold the rest: one list instead of columns, plug-in names, sorting, more sound folders (Add Location...), and a list of the views at the side.
+- **A large folder** takes a while the first time. REAPER goes on working, and a line at the bottom of the Library counts the files. **Stop** ends the search: what it has found stays in the list, and so does everything from before. "Search for Sounds Again" and "Search for Loops Again" in the three dots look for the rest, as does opening the Library again. Loops that have been read already are not read again.
 - Tracks with audio regions refuse sounds, because an instrument would silence the audio. Right-click the sound and choose New Track with Patch. Frozen tracks refuse sounds and effects.
 - Decent Sampler presets with key switches ("KS") are left out, they crash the plug-in.
 - Favourites and folders are in `~/.config/REAPER/Data/ReaPertino`. They stay after an uninstall.
