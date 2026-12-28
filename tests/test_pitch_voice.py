@@ -3,6 +3,7 @@
   python3 tests/test_pitch_voice.py pass       nothing to do: the sound sample for sample, also at its first one, in mono and stereo, at three sample rates; gain
   python3 tests/test_pitch_voice.py pitch      a sung vowel moved by up to an octave: the pitch, the formants and the noise against the same voice made at that pitch
   python3 tests/test_pitch_voice.py notes      one note of three moved: the others and the consonants stay as they are, and where it goes over nothing clicks
+  python3 tests/test_pitch_voice.py clear      a voice with small irregularities: no more noise between its harmonics than when it is sung at the new pitch, and no period of a wrong length
   python3 tests/test_pitch_voice.py vibrato    a vibrato taken out and one put in
   python3 tests/test_pitch_voice.py formants   formants moved without the pitch, and with it
   python3 tests/test_pitch_voice.py rates      44.1 and 96 kHz, a slower region, one that begins and ends inside a note, a render that begins in the middle
@@ -139,6 +140,23 @@ def notes(T):
                 if b<.4: T.check('  the s stays the same',apart(dry[round(.315*48000):19200],o[round(.315*48000):19200])==None,apart(dry[14400:19200],o[14400:19200]))
                 j=lambda z:max(abs(z[i+1]-2*z[i]+z[i-1]) for r in(range(200,14300),range(19300,47800)) for i in r);T.check('  no clicks',j(o)<1.6*j(dry),(j(o),j(dry)))
         o=v.heard(x,shift=lambda t:2 if t<.3 else -2 if t<.7 else 1,pitch=p)[0];T.check('all three, each its own way',max(abs(cents(o,48000,m,round(t*48000))) for t,m in((.15,59),(.55,57),(.85,62)))<5,[cents(o,48000,m,round(t*48000)) for t,m in((.15,59),(.55,57),(.85,62))])
+        # a long note: what is left of its first period must not come back when the rings of the effect have gone round
+        w=[sum(math.cos(PI2*k*i/200+k*k)/k for k in range(1,30))*.05 for i in range(200)];x=[0.]*4800+[w[i%200] for i in range(96000)];o=v.heard(x,shift=12,pitch=lambda t:69+12*math.log2(240/440) if t>=.1 else 0)[0];d=[abs(o[i+100]-o[i]) for i in range(9600,96000)];k=max(d)/max(map(abs,o[9600:96000]))
+        T.check('a long steady note stays steady',k<.01,(k,(d.index(max(d))+9600)/48000))
+def alike(x,sr,m,at):
+    """a period against the next one, over two and a half of them around the sample at: how much repeats against what does not (dB), and how far its length is from the pitch m (cents)"""
+    t=sr/hz(m);n=round(2.5*t);lo=round(t*.94)-1;hi=round(t*1.06)+1;a=at-(n+round(t))//2;u=x[a:a+n];e=sum(v*v for v in u);c=[]
+    for d in range(lo,hi+1): w=x[a+d:a+d+n];c.append(sum(p*q for p,q in zip(u,w))/math.sqrt(e*sum(v*v for v in w)))
+    k=max(range(1,len(c)-1),key=lambda i:c[i]);p,q,r=c[k-1:k+2];b=min(.99999,q+(p-r)**2/8/max(1e-12,2*q-p-r));return 10*math.log10(b/(1-b)),1200*math.log2(t/(lo+k+.5*(p-r)/(p-2*q+r)))
+def clear(T):
+    with Voice(T) as v:
+        for m,much,breath,s,least in((66,.05,.0005,-5,6.8),(57,.03,.001,2,2),(57,.03,.001,5,4.6)):
+            r=random.Random(7);q=[0,0];w=[]
+            for i in range(161): q=[.8*q[0]+r.gauss(0,1),q[0]];w.append(m+much*q[0]+.25*math.sin(PI2*5.5*i*.005))
+            x=voice(w,breath=breath);at=range(6000,32000,1300);mid=lambda z:sorted(alike(z,48000,w[a//240]+s,a)[0] for a in at)[len(at)//2]
+            o=v.heard(x,shift=s,pitch=lambda t:w[min(160,int(t/.005+.5))])[0];a,b=mid(o),mid(voice([p+s for p in w],breath=breath));T.check(f'{m} by {s}: as clear as sung there',a>b-least,f'{a:.1f} instead of {b:.1f} dB')
+        # now and then a period of another length: when others are left out it must not count for them too
+        r=random.Random(2);x=voice([57+(r.choice((-1,1))*.8 if i%16==0 else 0) for i in range(161)]);o=v.heard(x,shift=-7,pitch=57)[0];d=max(abs(alike(o,48000,50,a)[1]-alike(x,48000,57,a)[1]) for a in range(6000,32000,700));T.check('one period of another length stays one',d<25,d)
 def vibrato(T):
     with Voice(T) as v:
         wave=lambda t:.6*math.sin(PI2*5.5*t);n=round(.8/.005)+1;x=voice([60+wave(i*.005) for i in range(n)]);at=range(6000,34000,1500)
@@ -180,5 +198,5 @@ def play(T):
         o=recorded(0,1.5);n=min(len(o),60000);T.check(f'played: the same as rendered, {n/48000:.2f} s',n>48000 and apart(o[:n],whole[:n],1e-6)==None,(len(o),apart(o[:n],whole[:n],1e-6)))
         o=recorded(.45,.95,True);T.check('in a loop: goes on without a gap',len(o)>40000 and min(rms(o[i:i+960]) for i in range(0,min(len(o),52000)-960,960))>.03,(len(o),[round(rms(o[i:i+960]),3) for i in range(0,min(len(o),52000)-960,960)]))
 def main():
-    T=Report('pitch voice '+PART);{'pass':pass_,'pitch':pitch,'notes':notes,'vibrato':vibrato,'formants':formants,'rates':rates,'odd':odd,'play':play}[PART](T);return T.end()
+    T=Report('pitch voice '+PART);{'pass':pass_,'pitch':pitch,'notes':notes,'clear':clear,'vibrato':vibrato,'formants':formants,'rates':rates,'odd':odd,'play':play}[PART](T);return T.end()
 if __name__=='__main__': sys.exit(main())
