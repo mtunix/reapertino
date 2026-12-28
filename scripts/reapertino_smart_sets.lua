@@ -1,28 +1,93 @@
--- The prepared layouts of the Smart Controls: the knobs that matter most of each plug-in, in
--- groups. Read by reapertino_smart_engine.lua.
+-- The prepared layouts of the Smart Controls: the knobs that matter most of each plug-in, in groups.
+-- Read by reapertino_smart_engine_prepared.lua.
 --
--- An entry: {label, ident, name of the parameter, its normal value (as the plug-in starts), more}.
--- ident is what the plug-in itself calls the parameter and stays the
--- same when a new version adds others; the name is for the same plug-in in another format, nth:
--- which one of this name. kind: "switch" or "menu", else a knob.
--- curve: 2 or 3 gives a finer hold of the low values. live: the plug-in names it itself (macros,
--- effects), the label is that name without these words in front, and
--- the control is left out while there is nothing behind it. more: {{ident, name, value}}, switches
--- that a knob turns on with it when they are off, because it is not heard without them.
--- needs: {{reason, {ident of another parameter, ">", "<" or "~" (not equal), value}, ...}}: not
--- heard as long as none of these is true; the control is dim then and says
--- why. All lines must be true. {"awake"}: Surge XT has put this filter to sleep, choosing a type wakes it.
--- Taken from the parameter lists of the installed plug-ins (December 2026); tests/test_smart.py
--- turns every one of them.
-local FILTER = { "the filter is off. Choose a filter type first", { "1537728286", ">", 0.006 } }
-local AWAKE = { "the filter is off. Choose a filter type first", { "awake" } }
-local function above(id, v, why)
-  return { why, { id, ">", v } }
+-- ---------------- Adding a layout for another plug-in ----------------
+--
+-- 1. Put the plug-in on a track, first in its FX chain, select the track and run this as a new
+--    script in REAPER. It lists all parameters: ident, name, value now.
+--
+--      local track = reaper.GetSelectedTrack(0, 0)
+--      for param = 0, reaper.TrackFX_GetNumParams(track, 0) - 1 do
+--        local _, ident = reaper.TrackFX_GetParamIdent(track, 0, param)
+--        local _, name = reaper.TrackFX_GetParamName(track, 0, param)
+--        local value = reaper.TrackFX_GetParamNormalized(track, 0, param)
+--        reaper.ShowConsoleMsg(ident .. "   " .. name .. "   " .. value .. "\n")
+--      end
+--
+-- 2. Add a layout to the list below:
+--
+--      {
+--        name = "My Synth",
+--        keys = "mysynth",
+--        groups = {
+--          {
+--            "Filter",
+--            { "Cutoff", "1945359057", "Filter 1 Cutoff", 0.48 },
+--            { "Type", "1537728286", "Filter 1 Type", 0, kind = "menu" },
+--          },
+--        },
+--      },
+--
+--    keys is the name of the plug-in in small letters without spaces and signs, without its format and
+--    maker: "VST3i: TAL U-No-LX-V2 (TAL-Togu Audio Line)" is "talunolxv2". A plug-in with several
+--    names has several keys with a space between them.
+--    A group begins with its title, then come its controls.
+--
+-- 3. Close the Smart Controls and open them again. python3 tests/test_smart.py plugins "My Synth"
+--    turns every control of the layout in the real plug-in.
+--
+-- ---------------- A control ----------------
+--
+--   { label, ident, name of the parameter, its normal value, ... }
+--
+-- label         stands above the knob
+-- ident         what the plug-in itself calls the parameter, without the number and the colon in
+--               front ("319:1945359057" is "1945359057"). It stays the same when a new version adds
+--               other parameters
+-- name          for the same plug-in in another format, where the ident is a different one
+-- normal value  from 0 to 1, as the plug-in starts. Alt-click goes there
+--
+-- And if it needs them:
+--
+-- nth = 2          the second parameter with this name
+-- kind = "menu"    or "switch". Without it: a knob
+-- curve = 2        or 3: a finer hold of the low values
+-- live = "M1:"     the plug-in names the parameter itself (macros, effects). The label is that name
+--                  without these words in front, and the control is left out while there is nothing
+--                  behind it
+-- more = { { ident, name, value }, ... }
+--                  switches that the knob turns on when they are off, because it is not heard
+--                  without them
+-- needs = { { reason, { ident, ">", value }, ... }, ... }
+--                  the control is not heard as long as the condition is not true: another parameter
+--                  above (">") a value, below ("<") it or not equal ("~") to it. Then the control is
+--                  dim and says the reason. Of several conditions behind one reason one is enough;
+--                  with several reasons all must be true. The helpers above() and below() write the
+--                  usual case
+-- wake = "a_filter1_type"
+--                  only for Surge XT: choosing a type wakes this filter. The condition { "awake" }
+--                  is true when no filter is asleep
+--
+-- The values were taken from the parameter lists of the installed plug-ins (December 2026).
+
+-- ---------------- Reasons why a control is not heard ----------------
+
+local function above(ident, value, reason)
+  return { reason, { ident, ">", value } }
 end
-local function below(id, v, why)
-  return { why, { id, "<", v } }
+local function below(ident, value, reason)
+  return { reason, { ident, "<", value } }
 end
-local FULL = "Sustain is full, so there is nothing to fall to"
+local SUSTAIN_IS_FULL = "Sustain is full, so there is nothing to fall to"
+
+-- Surge XT
+local FILTER_IS_OFF = "the filter is off. Choose a filter type first"
+local SURGE_FILTER_ON = above("1537728286", 0.006, FILTER_IS_OFF)
+local SURGE_FILTER_AWAKE = { FILTER_IS_OFF, { "awake" } }
+local SURGE_FILTER_ENVELOPE = { "Env Amount of the filter is 0", { "1996210649", "~", 0.5 } }
+
+-- ---------------- The layouts ----------------
+
 return {
   {
     name = "Surge XT",
@@ -51,9 +116,27 @@ return {
       {
         "Filter",
         { "Type", "1537728286", "A Filter 1 Type", 0.005, kind = "menu", wake = "a_filter1_type" },
-        { "Cutoff", "1945359057", "A Filter 1 Cutoff", 0.4846, needs = { FILTER, AWAKE } },
-        { "Resonance", "8095466", "A Filter 1 Resonance", 0, needs = { FILTER, AWAKE } },
-        { "Env Amount", "1996210649", "A Filter 1 FEG Mod Amount", 0.5, needs = { FILTER, AWAKE } },
+        {
+          "Cutoff",
+          "1945359057",
+          "A Filter 1 Cutoff",
+          0.4846,
+          needs = { SURGE_FILTER_ON, SURGE_FILTER_AWAKE },
+        },
+        {
+          "Resonance",
+          "8095466",
+          "A Filter 1 Resonance",
+          0,
+          needs = { SURGE_FILTER_ON, SURGE_FILTER_AWAKE },
+        },
+        {
+          "Env Amount",
+          "1996210649",
+          "A Filter 1 FEG Mod Amount",
+          0.5,
+          needs = { SURGE_FILTER_ON, SURGE_FILTER_AWAKE },
+        },
       },
       {
         "Filter Envelope",
@@ -62,7 +145,7 @@ return {
           "1601163268",
           "A Filter EG Attack",
           0,
-          needs = { FILTER, AWAKE, { "Env Amount of the filter is 0", { "1996210649", "~", 0.5 } } },
+          needs = { SURGE_FILTER_ON, SURGE_FILTER_AWAKE, SURGE_FILTER_ENVELOPE },
         },
         {
           "Decay",
@@ -70,10 +153,10 @@ return {
           "A Filter EG Decay",
           0.4615,
           needs = {
-            FILTER,
-            AWAKE,
-            { "Env Amount of the filter is 0", { "1996210649", "~", 0.5 } },
-            below("1214887911", 1, FULL),
+            SURGE_FILTER_ON,
+            SURGE_FILTER_AWAKE,
+            SURGE_FILTER_ENVELOPE,
+            below("1214887911", 1, SUSTAIN_IS_FULL),
           },
         },
         {
@@ -81,13 +164,19 @@ return {
           "1214887911",
           "A Filter EG Sustain",
           1,
-          needs = { FILTER, AWAKE, { "Env Amount of the filter is 0", { "1996210649", "~", 0.5 } } },
+          needs = { SURGE_FILTER_ON, SURGE_FILTER_AWAKE, SURGE_FILTER_ENVELOPE },
         },
       },
       {
         "Envelope",
         { "Attack", "2005836581", "A Amp EG Attack", 0 },
-        { "Decay", "1798853437", "A Amp EG Decay", 0.4615, needs = { below("874858726", 1, FULL) } },
+        {
+          "Decay",
+          "1798853437",
+          "A Amp EG Decay",
+          0.4615,
+          needs = { below("874858726", 1, SUSTAIN_IS_FULL) },
+        },
         { "Sustain", "874858726", "A Amp EG Sustain", 1 },
         { "Release", "1669861066", "A Amp EG Release", 0.2308 },
       },
@@ -223,7 +312,11 @@ return {
           "Lfo Rate",
           0.3535,
           needs = {
-            { "Pitch and Volume of the LFO are 0", { "1925382865", ">", 0 }, { "413850804", ">", 0 } },
+            {
+              "Pitch and Volume of the LFO are 0",
+              { "1925382865", ">", 0 },
+              { "413850804", ">", 0 },
+            },
           },
         },
         { "Pitch", "1925382865", "Lfo Pm Depth", 0 },
@@ -251,7 +344,11 @@ return {
           0,
           kind = "menu",
           needs = {
-            { "Pitch and Volume of the LFO are 0", { "1925382865", ">", 0 }, { "413850804", ">", 0 } },
+            {
+              "Pitch and Volume of the LFO are 0",
+              { "1925382865", ">", 0 },
+              { "413850804", ">", 0 },
+            },
           },
         },
       },
@@ -314,12 +411,24 @@ return {
           0.5,
           needs = { above("48660", 0.5, "Filter 1 is off") },
         },
-        { "Drive", "48630", "Filter 1 Drive", 0, needs = { above("48660", 0.5, "Filter 1 is off") } },
+        {
+          "Drive",
+          "48630",
+          "Filter 1 Drive",
+          0,
+          needs = { above("48660", 0.5, "Filter 1 is off") },
+        },
       },
       {
         "Envelope",
         { "Attack", "1668", "Envelope 1 Attack", 0.0629 },
-        { "Decay", "1691", "Envelope 1 Decay", 0.4204, needs = { below("1695", 1, FULL) } },
+        {
+          "Decay",
+          "1691",
+          "Envelope 1 Decay",
+          0.4204,
+          needs = { below("1695", 1, SUSTAIN_IS_FULL) },
+        },
         { "Sustain", "1695", "Envelope 1 Sustain", 1 },
         { "Release", "1693", "Envelope 1 Release", 0.2302 },
       },
@@ -404,7 +513,11 @@ return {
           "filter env",
           0,
           needs = {
-            { "the filter is wide open. Turn down Cutoff first", { "10", "<", 1 }, { "12", "<", 0.5 } },
+            {
+              "the filter is wide open. Turn down Cutoff first",
+              { "10", "<", 1 },
+              { "12", "<", 0.5 },
+            },
           },
         },
         {
@@ -442,7 +555,7 @@ return {
               { "19", ">", 0.5 },
               { "13", ">", 0 },
             },
-            below("22", 1, FULL),
+            below("22", 1, SUSTAIN_IS_FULL),
           },
         },
         {
@@ -494,7 +607,13 @@ return {
         "Output",
         { "Chorus I", "30", "chorus 1", 0, kind = "switch" },
         { "Chorus II", "31", "chorus 2", 0, kind = "switch" },
-        { "Portamento", "43", "portamento intensity", 0, more = { { "42", "portamento mode", 1 } } },
+        {
+          "Portamento",
+          "43",
+          "portamento intensity",
+          0,
+          more = { { "42", "portamento mode", 1 } },
+        },
         { "Volume", "16", "master volume", 0.5 },
       },
     },
@@ -699,7 +818,14 @@ return {
       {
         "Envelope",
         { "Attack", "_Attack", "Attack", 0.0006, curve = 2 },
-        { "Decay", "_Decay", "Decay", 0.0666, curve = 2, needs = { { FULL, { "_Sustain", "~", 0.5 } } } },
+        {
+          "Decay",
+          "_Decay",
+          "Decay",
+          0.0666,
+          curve = 2,
+          needs = { { SUSTAIN_IS_FULL, { "_Sustain", "~", 0.5 } } },
+        },
         { "Sustain", "_Sustain", "Sustain", 0.5 },
         { "Release", "_Release", "Release", 0.0016, curve = 2 },
       },
