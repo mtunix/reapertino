@@ -1,7 +1,7 @@
 -- The engine of Flex Pitch: which note goes where, and the curve that takes the sound there. No window here (reapertino_panel_pitch.lua), and nothing about how a
 -- region is written (reapertino_pitch_region.lua); what was sung comes from reapertino_pitch_ear.lua. docs/development/pitch.md has the rules and the words.
 --
--- A note is taken apart into three layers: its centre (one number), the drift (how the centre wanders: scoops, sagging ends) and the vibrato (what swings around it).
+-- A note is taken apart into three layers: its centre (one number), the drift (how the centre wanders: scoops, sagging ends) and what swings around it: a vibrato, or a mere waver.
 -- Each of them is changed alone and the others stay as they were sung. So nothing is ever replaced by a drawn line, and a note nobody changed gets a correction of
 -- exactly 0. Times are seconds in the source, pitches are MIDI numbers with a fraction (69 = A4 = 440 Hz), corrections are semitones.
 local E = {}
@@ -12,6 +12,7 @@ local SOFT = .05                                 -- seconds a correction takes a
 local FAR = .3                                   -- what lies so much further from the centre than the middle of the note does is a scoop or a fall
 local SETTLE = .02                               -- so long after a glide a change of drift or vibrato takes to begin, and so long before one to end
 local SWING = .20                                -- the window that tells drift from vibrato, about one swing of a slow vibrato
+local ALIKE = {len = 1.7, far = 2.2, least = 4}  -- a vibrato: so many half swings in a row, each at most so many times as long and as far as the one before it
 local BACK = .3                                  -- so long before the glide into a note that stays as it was sung the effect may begin to find its way back
 local TINY = 1e-4                                -- a hundredth of a cent: nothing
 E.RANGE = {tune = {-50, 50}, correct = {0, 100}, steady = {0, 100}, gain = {-24, 12}, form = {-12, 12}, vib = {0, 3}, tilt = {-3, 3}}
@@ -82,6 +83,30 @@ local function swings(x, slow, n, from, step, w)
   if count < 3 or top < .1 then return end local p = floor(2 * (last - first) / (count - 1) + .5)
   if p > w and p < n and abs(x[from] - x[from + p * step]) < .7 * top then return p end
 end
+-- Which of the frames u to v swing as a vibrato: several half swings in a row that are alike, 3 to 11 in a second. What swings only once or twice is no vibrato: a voice that goes too far
+-- and comes back, or that wavers. The borders lie where the swing passes 0, so there is no step between the two
+local function vibrato(x, u, v, dt)
+  local on, half = {}, {}; local from, side, zero, top = u, 0, u, 0
+  for k = u, v do local y = x[k]
+    if k > u and y * x[k - 1] <= 0 then zero = k end
+    if abs(y) > .03 and (y > 0 and 1 or -1) ~= side then if side ~= 0 then half[#half + 1] = {from, zero - 1, top}; from = zero end side, top = y > 0 and 1 or -1, 0 end
+    top = max(top, abs(y))
+  end
+  half[#half + 1] = {from, v, top}; local n = #half; local lo, hi = .045 / dt, .165 / dt
+  local function long(h) return h[2] - h[1] + 1 end
+  local function whole(i) local h = half[i]; return h and h[3] > .05 and long(h) >= lo and long(h) <= hi end
+  local function alike(a, b, cut) local f, l = b[3] / a[3], long(b) / long(a); return l < ALIKE.len and f < ALIKE.far and (cut or l > 1 / ALIKE.len and f > 1 / ALIKE.far) end
+  local i = 1; while i <= n do
+    if not whole(i) then i = i + 1 else
+      local z = i; while whole(z + 1) and alike(half[z], half[z + 1]) do z = z + 1 end
+      -- the note may begin and end in the middle of a swing
+      if z - i + 1 >= ALIKE.least then local a, b = i, z; if a == 2 and alike(half[2], half[1], true) then a = 1 end if b == n - 1 and alike(half[b], half[n], true) then b = n end
+        for k = half[a][1], half[b][2] do on[k] = true end end
+      i = z + 1
+    end
+  end
+  return on
+end
 -- the layers of a note, kept with it as long as its edges stay
 local function body(tr, n)
   local q = n.body; if q and q.tr == tr and q.a == n.a and q.b == n.b then return q end
@@ -110,6 +135,7 @@ local function layers(tr, n, q, u, v)
     local s, w = slow[k - a + 1], 1; if a > u then w = ease((k - a) / soft) end if z < v then w = min(w, ease((z - k) / soft)) end
     if w < 1 then local f = near[k - u + 1]; s = s and f + (s - f) * w or f end q.slow[k], q.swing[k] = s, (x[k] - s) * w
   end
+  q.vibrato = vibrato(q.swing, u, v, tr.dt)
 end
 -- where the voice goes from note n (its body: A) to the next one: first and last frame, with fractions. The way counts from a tenth of it on up to nine tenths
 local function glide(tr, n, A, o, B)
@@ -138,7 +164,7 @@ function E.curve(tr, notes, set)
       local u, v = to[x - 1] and max(1, ceil(to[x - 1]) - i0) or 1, from[x] and min(m, floor(from[x]) - i0) or m
       if v - u > 2 then layers(tr, n, q, u, v); for k = u, v do
         local w = 1; if to[x - 1] then w = ease((k - u) / soft) end if from[x] then w = min(w, ease((v - k) / soft)) end
-        S[i0 + k] = by + ((q.slow[k] - n.p) * (keep - 1) + q.swing[k] * (vib - 1)) * w
+        S[i0 + k] = by + ((q.slow[k] - n.p) * (keep - 1) + q.swing[k] * ((q.vibrato[k] and 1 or keep) * vib - 1)) * w
       end end
     end
     if n.t0 or n.t1 then for k = 1, m do local u = m > 1 and (k - 1) / (m - 1) or .5; S[i0 + k] = S[i0 + k] + (n.t0 or 0) * (1 - ease(u * 2)) + (n.t1 or 0) * ease(u * 2 - 1) end end

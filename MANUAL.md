@@ -245,7 +245,7 @@ Flex Pitch shows the notes of a singer, or of an instrument that plays one note 
 | cut a note in two, or join two | right-click it |
 
 - **All 39 cents flat: allow for it** appears when a whole line lies beside the pitch. Click it, and each note goes to the one that was meant, not to the one that happens to be nearest. `Sounds like A minor: use it` does this too. The Scale menu switches it on and off.
-- **Steady** takes out how a long note wanders up or down. It leaves the vibrato alone.
+- **Steady** calms a note: it takes out how it wanders, wavers, or goes too far at its beginning. A regular vibrato stays, from about two full swings on. **Correct** alone moves each note as a whole. For notes that are right on pitch from beginning to end, turn up both.
 - Notes you moved by hand stay where you put them, whatever the Correct slider does.
 - **Several regions** selected: the settings change all of them, as one undo step.
 - **Time and Pitch** work on the same region, in any order.

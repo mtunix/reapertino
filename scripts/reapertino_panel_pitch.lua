@@ -466,7 +466,7 @@ function D.side()
   local h, s = G.row, cur.doc.set; local lw = px(74); local fx, fw = x + lw + px(3), w - lw - px(3); local fh = min(h - px(3), px(20)); local fy = (h - fh) // 2
   U.text("Scale", x, y, lw, h, 11, C.sq_text); T.pop("scale", fx, y + fy, fw, fh, scale_name(s), scale_menu, "The notes that are allowed", not cur.ready or waiting(), C.sq_side_box); y = y + h
   value("correct", "Correct", "How far all notes go to their pitch. Notes you moved by hand stay. Alt-click: 0 %", x, y, w, h, 0, 100, 0, function() return s.correct end, "Correct pitch", true, function(q, _, v) q.correct = v; if v > 0 and q == cur.doc.set then cur.amount = v end end, pct); s = cur.doc.set; y = y + h
-  value("steady", "Steady", "Takes out how a note wanders, not its vibrato. Alt-click: 0 %", x, y, w, h, 0, 100, 0, function() return cur.doc.set.steady end, "Steady pitch", true, function(q, _, v) q.steady = v end, pct); y = y + h
+  value("steady", "Steady", "Takes out how a note wanders and wavers. A regular vibrato stays. Alt-click: 0 %", x, y, w, h, 0, 100, 0, function() return cur.doc.set.steady end, "Steady pitch", true, function(q, _, v) q.steady = v end, pct); y = y + h
   -- the selected notes
   local l = chosen(); local n = l[1] and cur.notes[l[1]]; local off = not n and "off" or nil; U.rect(x, y + px(3), w, 1, C.sq_side_edge); y = y + px(6)
   local g = n and (s.on and E.goal(s, n) or n.p); U.text(#l == 0 and "No note selected" or #l == 1 and "Note" or #l .. " notes", x, y, w // 2, h, 11, C.sq_text, nil, n and 1 or .6); if #l == 1 then U.text(E.name(g, true), x + w // 2, y, w - w // 2 - px(2), h, 11, C.sq_text, "r") end y = y + h
