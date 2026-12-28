@@ -37,7 +37,8 @@ OFF = [20, -15, 4, 0, 30, -25, 8, -12, 18, -6, 24, -32, 3, 14, -20]
 HITS = [0.25 * (i + 1) + o / 1000 for i, o in enumerate(OFF)]  # seconds in the file
 # ms: a hit this close to its line stays
 ENGINE = open(ROOT + "/scripts/reapertino_flex_engine.lua").read()
-LEAVE = int(re.search(r"function F.defaults\(\).*?leave = (\d+)", ENGINE, re.S)[1])
+SETTINGS = open(ROOT + "/scripts/reapertino_flex_memory.lua").read()
+LEAVE = int(re.search(r"function memory.defaults\(\).*?leave = (\d+)", SETTINGS, re.S)[1])
 
 
 def clicks(path, times, dur, sr=48000, ch=1, amp=0.8):

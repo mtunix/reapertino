@@ -190,16 +190,13 @@ local function who(tk)
     end
     s = up
   end
-  return table.concat(
-    {
-      tostring(tk),
-      tostring(src),
-      select(2, r.GetSetMediaItemTakeInfo_String(tk, "GUID", "", false)),
-      s and r.GetMediaSourceFileName(s, "") or "",
-      src and r.GetMediaSourceLength(src) or 0,
-    },
-    " "
-  )
+  return table.concat({
+    tostring(tk),
+    tostring(src),
+    select(2, r.GetSetMediaItemTakeInfo_String(tk, "GUID", "", false)),
+    s and r.GetMediaSourceFileName(s, "") or "",
+    src and r.GetMediaSourceLength(src) or 0,
+  }, " ")
 end
 -- a text with all that is shown of these regions. Their markers are read only when the project has
 -- changed, and now and then
@@ -339,7 +336,7 @@ local function take_in(b)
     local z = jobs[id] or { id = id }
     jobs[id], b.lanes[i] = z, z
     z.name = name_of(m)
-    z.long = m.loop and m.size > 0.01 and m.size or nil
+    z.long = m.loop and m.source_length > 0.01 and m.source_length or nil
     local p, q = F.src(m, m.pos), F.src(m, m.pos + m.len)
     if p ~= z.from or q ~= z.to then
       z.from, z.to, z.gain = p, q, nil
@@ -750,7 +747,7 @@ local function text_of(set, hand)
 end
 local function untouched(d)
   for _, m in ipairs(d.members) do
-    if m.mem then
+    if m.memory then
       return false
     end
   end
@@ -1147,7 +1144,7 @@ local function shift(d, l, by)
   end
   for _, i in ipairs(l) do
     local p = work.plan.points[i]
-    local e = p.e
+    local e = p.entry
     if not e then
       e = { t = p.t0 - d.pos }
       d.hand[#d.hand + 1] = e
@@ -1225,7 +1222,7 @@ function A.delete()
   local moved = false
   for _, i in ipairs(l) do
     local p = plan.points[i]
-    if p.e and p.e.to and not p.own then
+    if p.entry and p.entry.to and not p.own then
       moved = true
     end
   end
@@ -1732,7 +1729,8 @@ local function columns(z, m, a, b)
     end
   end
   if not z.long then -- silence before and behind the file
-    local k1, k2 = max(0, min(n, ceil(-from * res))), max(0, min(n, floor((m.size - from) * res)))
+    local k1, k2 =
+      max(0, min(n, ceil(-from * res))), max(0, min(n, floor((m.source_length - from) * res)))
     for k = 1, n do
       if k <= k1 or k > k2 then
         hi[k], lo[k] = 0, 0
@@ -1757,7 +1755,7 @@ local function loudness(z, m) -- a quiet recording is drawn larger
   if z.gain then
     return z.gain
   end
-  local a, b = max(0, z.from), min(m.size, z.to)
+  local a, b = max(0, z.from), min(m.source_length, z.to)
   if z.long then
     a, b = 0, z.long
   end
@@ -2352,29 +2350,25 @@ end
 local function edit_menu(x, y)
   flush()
   local none = off() or #chosen() == 0
-  U.menu(
+  U.menu({
+    { "Select All Hits", A.select_all, off = off() },
+    { "Select Hits That Are Off", A.select_off, off = off() },
     {
-      { "Select All Hits", A.select_all, off = off() },
-      { "Select Hits That Are Off", A.select_off, off = off() },
-      {
-        "Deselect All",
-        function()
-          sel = {}
-        end,
-        off = none,
-      },
-      { "-" },
-      { "Quantize Selected Hits", A.to_grid, off = none },
-      { "Leave Selected Hits Alone", A.leave, off = none },
-      { "-" },
-      { "Reset Selected Hits", A.reset, off = none },
-      { "Remove Selected Points", A.remove, off = none },
-      { "-" },
-      { "Reset All Hits", A.reset_all, off = off() or #doc.hand == 0 },
+      "Deselect All",
+      function()
+        sel = {}
+      end,
+      off = none,
     },
-    x,
-    y
-  )
+    { "-" },
+    { "Quantize Selected Hits", A.to_grid, off = none },
+    { "Leave Selected Hits Alone", A.leave, off = none },
+    { "-" },
+    { "Reset Selected Hits", A.reset, off = none },
+    { "Remove Selected Points", A.remove, off = none },
+    { "-" },
+    { "Reset All Hits", A.reset_all, off = off() or #doc.hand == 0 },
+  }, x, y)
 end
 local function functions_menu(x, y)
   flush()
@@ -2410,34 +2404,30 @@ local function view_menu(x, y)
       on = see[name],
     }
   end
-  U.menu(
+  U.menu({
+    tick("Settings", "side"),
+    { "-" },
+    tick("How Far Hits Are Off", "numbers"),
+    tick("Where Hits Were", "ghosts"),
+    { "-" },
+    tick("Catch Playhead", "catch"),
+    { "Zoom to Fit", zoom_fit, on = fit, off = not doc },
+    { "-" },
     {
-      tick("Settings", "side"),
-      { "-" },
-      tick("How Far Hits Are Off", "numbers"),
-      tick("Where Hits Were", "ghosts"),
-      { "-" },
-      tick("Catch Playhead", "catch"),
-      { "Zoom to Fit", zoom_fit, on = fit, off = not doc },
-      { "-" },
-      {
-        "Show Next Selected",
-        function()
-          A.next(1)
-        end,
-        off = #all < 2,
-      },
-      {
-        "Show Previous Selected",
-        function()
-          A.next(-1)
-        end,
-        off = #all < 2,
-      },
+      "Show Next Selected",
+      function()
+        A.next(1)
+      end,
+      off = #all < 2,
     },
-    x,
-    y
-  )
+    {
+      "Show Previous Selected",
+      function()
+        A.next(-1)
+      end,
+      off = #all < 2,
+    },
+  }, x, y)
 end
 function D.bar()
   local y, h, x = px(7), px(22), px(9)
@@ -2445,35 +2435,25 @@ function D.bar()
   U.rect(0, px(36) - 1, U.w, 1, C.sq_line)
   local W, o = U.w / U.k, off()
   local s = doc and doc.set or {}
-  x = D.group(
-    x,
-    y,
-    h,
-    {
-      { id = "m_edit", text = "Edit", menu = true, w = px(54), press = edit_menu },
-      { id = "m_fn", text = "Functions", menu = true, w = px(86), press = functions_menu },
-      { id = "m_view", text = "View", menu = true, w = px(56), press = view_menu },
-    }
-  ) + px(8)
+  x = D.group(x, y, h, {
+    { id = "m_edit", text = "Edit", menu = true, w = px(54), press = edit_menu },
+    { id = "m_fn", text = "Functions", menu = true, w = px(86), press = functions_menu },
+    { id = "m_view", text = "View", menu = true, w = px(56), press = view_menu },
+  }) + px(8)
   -- in a narrower window there is no room for them
   if W >= 520 then
-    x = D.group(
-      x,
-      y,
-      h,
+    x = D.group(x, y, h, {
       {
-        {
-          id = "side",
-          pic = "sq_settings",
-          w = px(27),
-          on = see.side and C.sq_blue,
-          tip = "Settings",
-          fn = function()
-            switch("side")
-          end,
-        },
-      }
-    ) + px(16)
+        id = "side",
+        pic = "sq_settings",
+        w = px(27),
+        on = see.side and C.sq_blue,
+        tip = "Settings",
+        fn = function()
+          switch("side")
+        end,
+      },
+    }) + px(16)
   end
   local function label(t, need)
     if W < need then
@@ -2484,61 +2464,46 @@ function D.bar()
     x = x + w + px(6)
   end
   label("Flex:", 560)
-  x = D.group(
-    x,
-    y,
-    h,
+  x = D.group(x, y, h, {
     {
-      {
-        id = "power",
-        pic = "power",
-        w = px(27),
-        on = (on_all("on") or soon and soon.id == "power") and C.sq_blue,
-        off = not doc,
-        tip = on_all("on") and "Flex off: hear the region as it was" or "Flex on",
-        fn = A.power,
-      },
-    }
-  ) + px(12)
+      id = "power",
+      pic = "power",
+      w = px(27),
+      on = (on_all("on") or soon and soon.id == "power") and C.sq_blue,
+      off = not doc,
+      tip = on_all("on") and "Flex off: hear the region as it was" or "Flex on",
+      fn = A.power,
+    },
+  }) + px(12)
   local q, qw = on_all("quantize") or soon and soon.id == "quantize", px(W < 760 and 29 or 70)
   if x + qw <= U.w - px(4) then
-    x = D.group(
-      x,
-      y,
-      h,
+    x = D.group(x, y, h, {
       {
-        {
-          id = "quantize",
-          pic = W < 760 and "fx_quantize" or nil,
-          text = "Quantize",
-          w = qw,
-          on = q and C.sq_blue,
-          off = not doc,
-          tip = "Move all hits to the grid (Q)",
-          fn = A.quantize,
-        },
-      }
-    ) + px(16)
+        id = "quantize",
+        pic = W < 760 and "fx_quantize" or nil,
+        text = "Quantize",
+        w = qw,
+        on = q and C.sq_blue,
+        off = not doc,
+        tip = "Move all hits to the grid (Q)",
+        fn = A.quantize,
+      },
+    }) + px(16)
   end
   if W >= 480 then
     label("Snap:", 700)
-    x = D.group(
-      x,
-      y,
-      h,
+    x = D.group(x, y, h, {
       {
-        {
-          id = "snap",
-          pic = "power",
-          w = px(27),
-          on = see.snap and C.sq_blue,
-          tip = "A line you drag jumps to the grid. Hold Ctrl for the opposite",
-          fn = function()
-            switch("snap")
-          end,
-        },
-      }
-    ) + px(2)
+        id = "snap",
+        pic = "power",
+        w = px(27),
+        on = see.snap and C.sq_blue,
+        tip = "A line you drag jumps to the grid. Hold Ctrl for the opposite",
+        fn = function()
+          switch("snap")
+        end,
+      },
+    }) + px(2)
     if W >= 620 then
       local w = px(W >= 860 and 128 or 96)
       D.pop(
@@ -2602,32 +2567,27 @@ function D.bar()
     rx = rx - px(18)
   end
   if rx - px(58) > x then
-    D.group(
-      rx - px(58),
-      y,
-      h,
+    D.group(rx - px(58), y, h, {
       {
-        {
-          id = "fit",
-          pic = "fx_fit",
-          w = px(29),
-          on = fit and doc and C.sq_blue,
-          off = not doc,
-          tip = "Show the whole region",
-          fn = zoom_fit,
-        },
-        {
-          id = "catch",
-          pic = "fx_catch",
-          w = px(29),
-          on = see.catch and C.sq_blue,
-          tip = "Catch playhead: the view follows it",
-          fn = function()
-            switch("catch")
-          end,
-        },
-      }
-    )
+        id = "fit",
+        pic = "fx_fit",
+        w = px(29),
+        on = fit and doc and C.sq_blue,
+        off = not doc,
+        tip = "Show the whole region",
+        fn = zoom_fit,
+      },
+      {
+        id = "catch",
+        pic = "fx_catch",
+        w = px(29),
+        on = see.catch and C.sq_blue,
+        tip = "Catch playhead: the view follows it",
+        fn = function()
+          switch("catch")
+        end,
+      },
+    })
   end
 end
 -- several are selected: which one is shown, and the way to the others
@@ -2664,32 +2624,27 @@ function D.which(x, y, h, short)
       break
     end
   end
-  return D.group(
-    x,
-    y,
-    h,
+  return D.group(x, y, h, {
     {
-      {
-        id = "before",
-        pic = "fx_before",
-        w = px(20),
-        tip = "Show the one before",
-        fn = function()
-          A.next(-1)
-        end,
-      },
-      { id = "which", text = t, w = tw + px(7), tip = tip, still = true },
-      {
-        id = "next",
-        pic = "fx_next",
-        w = px(20),
-        tip = "Show the next one",
-        fn = function()
-          A.next(1)
-        end,
-      },
-    }
-  )
+      id = "before",
+      pic = "fx_before",
+      w = px(20),
+      tip = "Show the one before",
+      fn = function()
+        A.next(-1)
+      end,
+    },
+    { id = "which", text = t, w = tw + px(7), tip = tip, still = true },
+    {
+      id = "next",
+      pic = "fx_next",
+      w = px(20),
+      tip = "Show the next one",
+      fn = function()
+        A.next(1)
+      end,
+    },
+  })
 end
 function D.slider(x, y, w, h, v, dim)
   local my, t = y + h // 2, max(2, px(3))
@@ -3150,25 +3105,19 @@ function D.side()
   )
   y = y + h
   U.text("Keep the feel", x, y, lw + px(4), h, 11, C.sq_text, nil, q and 1 or 0.6)
-  D.group(
-    fx,
-    y + fy,
-    fh,
+  D.group(fx, y + fy, fh, {
     {
-      {
-        id = "feel",
-        text = s.feel and "On" or "Off",
-        w = px(42),
-        on = s.feel and C.sq_blue,
-        off = o,
-        tip = "Beats that are always a little late or early stay so. Quantize only takes away what is loose",
-        fn = function()
-          set("feel", not s.feel, "Flex feel")
-        end,
-      },
+      id = "feel",
+      text = s.feel and "On" or "Off",
+      w = px(42),
+      on = s.feel and C.sq_blue,
+      off = o,
+      tip = "Beats that are always a little late or early stay so. Quantize only takes away what is loose",
+      fn = function()
+        set("feel", not s.feel, "Flex feel")
+      end,
     },
-    C.sq_side_box
-  )
+  }, C.sq_side_box)
   if D.feel then
     local _, says = D.feeling()
     U.text(
@@ -3637,23 +3586,20 @@ function D.main()
   set_view()
   local hover = D.mouse()
   set_view()
-  local key = table.concat(
-    {
-      serial,
-      v0,
-      pps,
-      w,
-      G.h,
-      U.k,
-      #doc.members,
-      tostring(see.numbers),
-      tostring(see.ghosts),
-      known,
-      seen or "",
-      G.count,
-    },
-    " "
-  )
+  local key = table.concat({
+    serial,
+    v0,
+    pps,
+    w,
+    G.h,
+    U.k,
+    #doc.members,
+    tostring(see.numbers),
+    tostring(see.ghosts),
+    known,
+    seen or "",
+    G.count,
+  }, " ")
   if key ~= D.painted then
     D.paint()
     D.painted = key
