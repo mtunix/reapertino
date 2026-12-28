@@ -1,133 +1,152 @@
-"""Pictures and colours of the Flex panel, see features() in panels/build.py. Bars and buttons are those of the Step Sequencer (parts/steps.py)"""
+"""Pictures and colours of the Flex panel, see features() in panels/build.py. Bars and buttons are
+those of the Step Sequencer (parts/steps.py)."""
 
-from parts import icons
+from kit import rgb
+from parts.icons import head, ln
 
-PRE = "fx_"
-W = (255, 255, 255)
-ln, dot, frame, head = icons.ln, icons.dot, icons.frame, icons.head
-
-
-def fit(d):
-    d.rect(0, 1, 1, 10, W, 0.5)
-    d.rect(16, 1, 17, 10, W, 0.5)
-    ln(d, [(4, 5.5), (13, 5.5)], W, 1.1)
-    head(d, 2.4, 5.5, 180, W, 2.7)
-    head(d, 14.6, 5.5, 0, W, 2.7)
+PRE = "fx_"  # in front of the names
+WHITE = (255, 255, 255)
+EDGE = (12, 12, 12)
+PULLED = (160, 214, 198)
+SQUEEZED = (96, 168, 250)
 
 
-def catch(d):
-    d.rect(6.5, 2.6, 7.5, 13, W, 0.5)
-    d.poly([(4.2, 0), (9.8, 0), (9.8, 1.6), (7, 4.6), (4.2, 1.6)], W)
-    ln(d, [(10.2, 8.6), (14, 8.6)], W, 1.1)
-    head(d, 15.6, 8.6, 0, W, 2.5)
-    ln(d, [(0.8, 8.6), (3.8, 8.6)], W, 1.1)
+# ---------------- Pictures ----------------
 
 
-def quantize(d):
+def fit(pen):
+    pen.rect(0, 1, 1, 10, WHITE, 0.5)
+    pen.rect(16, 1, 17, 10, WHITE, 0.5)
+    ln(pen, [(4, 5.5), (13, 5.5)], WHITE, 1.1)
+    head(pen, 2.4, 5.5, 180, WHITE, 2.7)
+    head(pen, 14.6, 5.5, 0, WHITE, 2.7)
+
+
+def catch(pen):
+    pen.rect(6.5, 2.6, 7.5, 13, WHITE, 0.5)
+    pen.poly([(4.2, 0), (9.8, 0), (9.8, 1.6), (7, 4.6), (4.2, 1.6)], WHITE)
+    ln(pen, [(10.2, 8.6), (14, 8.6)], WHITE, 1.1)
+    head(pen, 15.6, 8.6, 0, WHITE, 2.5)
+    ln(pen, [(0.8, 8.6), (3.8, 8.6)], WHITE, 1.1)
+
+
+def quantize(pen):
     """hits that jump to their line"""
-    d.rect(3, 0, 4, 13, W, 0.5)
-    d.rect(13, 0, 14, 13, W, 0.5)
-    ln(d, [(10, 3.5), (7.4, 3.5)], W, 1.1)
-    head(d, 5.4, 3.5, 180, W, 2.4)
-    ln(d, [(7, 9.5), (9.6, 9.5)], W, 1.1)
-    head(d, 11.6, 9.5, 0, W, 2.4)
+    pen.rect(3, 0, 4, 13, WHITE, 0.5)
+    pen.rect(13, 0, 14, 13, WHITE, 0.5)
+    ln(pen, [(10, 3.5), (7.4, 3.5)], WHITE, 1.1)
+    head(pen, 5.4, 3.5, 180, WHITE, 2.4)
+    ln(pen, [(7, 9.5), (9.6, 9.5)], WHITE, 1.1)
+    head(pen, 11.6, 9.5, 0, WHITE, 2.4)
 
 
-def small(d):
-    [
-        d.rect(2 * i, 4.5 - h, 2 * i + 1, 4.5 + h, W, 0.5)
-        for i, h in enumerate((1.5, 3.4, 2, 4, 1.4))
-    ]
+def small(pen):
+    for i, h in enumerate((1.5, 3.4, 2, 4, 1.4)):
+        pen.rect(2 * i, 4.5 - h, 2 * i + 1, 4.5 + h, WHITE, 0.5)
 
 
-def large(d):
-    [d.rect(4 * i, 4.5 - h, 4 * i + 1.4, 4.5 + h, W, 0.5) for i, h in enumerate((2, 4.5, 3))]
+def large(pen):
+    for i, h in enumerate((2, 4.5, 3)):
+        pen.rect(4 * i, 4.5 - h, 4 * i + 1.4, 4.5 + h, WHITE, 0.5)
 
 
-def _grip(d, c, edge):
-    d.poly([(0, 1.2), (1.2, 0), (7.8, 0), (9, 1.2), (9, 5.6), (4.5, 10), (0, 5.6)], edge)
-    d.poly([(1, 1.6), (1.6, 1), (7.4, 1), (8, 1.6), (8, 5.2), (4.5, 8.6), (1, 5.2)], c)
+def _grip(pen, colour, edge):
+    """the handle of a marker"""
+    pen.poly([(0, 1.2), (1.2, 0), (7.8, 0), (9, 1.2), (9, 5.6), (4.5, 10), (0, 5.6)], edge)
+    pen.poly([(1, 1.6), (1.6, 1), (7.4, 1), (8, 1.6), (8, 5.2), (4.5, 8.6), (1, 5.2)], colour)
 
 
-def grip(d):
-    _grip(d, (172, 172, 174), (12, 12, 12))
+def grip(pen):
+    _grip(pen, (172, 172, 174), EDGE)
 
 
-def grip_hand(d):
-    _grip(d, (255, 176, 32), (12, 12, 12))
+def grip_hand(pen):
+    _grip(pen, (255, 176, 32), EDGE)
 
 
-def grip_on(d):
-    _grip(d, (255, 255, 255), (0, 122, 214))
+def grip_on(pen):
+    _grip(pen, WHITE, (0, 122, 214))
 
 
-def wave(d):
-    [
-        d.rect(4 * i, 15 - h, 4 * i + 2, 15 + h, W, 1)
-        for i, h in enumerate((2, 5, 11, 7, 14, 9, 4, 8, 3, 1.6))
-    ]
+def wave(pen):
+    for i, h in enumerate((2, 5, 11, 7, 14, 9, 4, 8, 3, 1.6)):
+        pen.rect(4 * i, 15 - h, 4 * i + 2, 15 + h, WHITE, 1)
 
 
-def pulled(d):
-    ln(d, [(3, 3.5), (5.4, 3.5)], (160, 214, 198), 1.2)
-    ln(d, [(9.6, 3.5), (12, 3.5)], (160, 214, 198), 1.2)
-    head(d, 1, 3.5, 180, (160, 214, 198), 2.6)
-    head(d, 14, 3.5, 0, (160, 214, 198), 2.6)
+def pulled(pen):
+    ln(pen, [(3, 3.5), (5.4, 3.5)], PULLED, 1.2)
+    ln(pen, [(9.6, 3.5), (12, 3.5)], PULLED, 1.2)
+    head(pen, 1, 3.5, 180, PULLED, 2.6)
+    head(pen, 14, 3.5, 0, PULLED, 2.6)
 
 
-def squeezed(d):
-    ln(d, [(0, 3.5), (3.4, 3.5)], (96, 168, 250), 1.2)
-    ln(d, [(11.6, 3.5), (15, 3.5)], (96, 168, 250), 1.2)
-    head(d, 5.8, 3.5, 0, (96, 168, 250), 2.6)
-    head(d, 9.2, 3.5, 180, (96, 168, 250), 2.6)
+def squeezed(pen):
+    ln(pen, [(0, 3.5), (3.4, 3.5)], SQUEEZED, 1.2)
+    ln(pen, [(11.6, 3.5), (15, 3.5)], SQUEEZED, 1.2)
+    head(pen, 5.8, 3.5, 0, SQUEEZED, 2.6)
+    head(pen, 9.2, 3.5, 180, SQUEEZED, 2.6)
 
 
-def before(d):
-    ln(d, [(5, 1), (1.5, 5), (5, 9)], W, 1.4)
+def before(pen):
+    ln(pen, [(5, 1), (1.5, 5), (5, 9)], WHITE, 1.4)
 
 
-def after(d):
-    ln(d, [(1, 1), (4.5, 5), (1, 9)], W, 1.4)
+def after(pen):
+    ln(pen, [(1, 1), (4.5, 5), (1, 9)], WHITE, 1.4)
 
 
-PICTURES = dict(
-    before=(6, 10, before),
-    next=(6, 10, after),
-    pulled=(15, 7, pulled),
-    squeezed=(15, 7, squeezed),
-    fit=(17, 11, fit),
-    catch=(16, 13, catch),
-    quantize=(17, 13, quantize),
-    small=(9, 9, small),
-    large=(10, 9, large),
-    grip=(9, 10, grip),
-    grip_hand=(9, 10, grip_hand),
-    grip_on=(9, 10, grip_on),
-    wave=(38, 30, wave),
-)
+# name: (width, height, drawing)
+PICTURES = {
+    "before": (6, 10, before),
+    "next": (6, 10, after),
+    "pulled": (15, 7, pulled),
+    "squeezed": (15, 7, squeezed),
+    "fit": (17, 11, fit),
+    "catch": (16, 13, catch),
+    "quantize": (17, 13, quantize),
+    "small": (9, 9, small),
+    "large": (10, 9, large),
+    "grip": (9, 10, grip),
+    "grip_hand": (9, 10, grip_hand),
+    "grip_on": (9, 10, grip_on),
+    "wave": (38, 30, wave),
+}
+
+# ---------------- Colours ----------------
+
+# name: (Dark 13, Classic), see panels/colours.py
+COLOURS = {
+    "back": ("#141414", "#222222"),
+    "lane": ("#1E1E1F", "#303030"),
+    "ruler": ("#262626", "#3E3E3E"),
+    "rail": ("#19191A", "#2A2A2A"),
+    "foot": ("#19191A", "#2A2A2A"),
+    "edge": ("#080808", "#161616"),
+    # Lines of the grid: bar, beat, division
+    "bar": ("#68686A", "#7C7C7C"),
+    "beat": ("#464648", "#5A5A5A"),
+    "div": ("#2F2F30", "#424242"),
+    "number": ("#B2B2B4", "#CECECE"),
+    # How far a hit is off: good, off, bad. hand: moved by hand
+    "good": ("#969699", "#B8B8B8"),
+    "off": "#FFB82E",
+    "bad": "#FF5C48",
+    "hand": "#FFB020",
+    # A part that is pulled or squeezed: not the colours of the numbers, and different for
+    # colour-blind eyes too
+    "slow": "#A0D6C6",
+    "quick": "#348CF0",
+    # The rest
+    "line": "#E2E2E4",
+    "ghost": "#96969B",
+    "pic": ("#1A1A1B", "#343434"),
+    "pic_line": ("#5C5C5E", "#767676"),
+}
 
 
-def colours(dark, L, p):
-    """good, off, bad: how far a hit is off. slow, quick: a part that is pulled or squeezed, not the colours of the numbers, and different for colour-blind eyes too. hand: moved by hand"""
-    return dict(
-        back=(20, 20, 20) if dark else (34, 34, 34),
-        lane=(30, 30, 31) if dark else (48, 48, 48),
-        ruler=(38, 38, 38) if dark else (62, 62, 62),
-        rail=(25, 25, 26) if dark else (42, 42, 42),
-        foot=(25, 25, 26) if dark else (42, 42, 42),
-        edge=(8, 8, 8) if dark else (22, 22, 22),
-        bar=(104, 104, 106) if dark else (124, 124, 124),
-        beat=(70, 70, 72) if dark else (90, 90, 90),
-        div=(47, 47, 48) if dark else (66, 66, 66),
-        number=(178, 178, 180) if dark else (206, 206, 206),
-        good=(150, 150, 153) if dark else (184, 184, 184),
-        off=(255, 184, 46),
-        bad=(255, 92, 72),
-        hand=(255, 176, 32),
-        slow=(160, 214, 198),
-        quick=(52, 140, 240),
-        line=(226, 226, 228),
-        ghost=(150, 150, 155),
-        pic=(26, 26, 27) if dark else (52, 52, 52),
-        pic_line=(92, 92, 94) if dark else (118, 118, 118),
-    )
+def colours(dark, *_):
+    """{name: (r, g, b)}, for tests/test_flex_panel.py"""
+    pairs = {n: c if isinstance(c, tuple) else (c, c) for n, c in COLOURS.items()}
+    return {
+        name: rgb(in_dark if dark else in_classic) for name, (in_dark, in_classic) in pairs.items()
+    }

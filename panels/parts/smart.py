@@ -1,251 +1,306 @@
 """Pictures and colours of the Smart Controls, see features() in panels/build.py
 
-knob_l, knob_m, knob_s   the knob in three sizes, one picture per place of the pointer. The light comes from above and stays there while the knob turns
-ticks_* / lit_*          the scale around it, dark and lit; the panel copies single lines out of the lit one (sc_tick in reapertino_panel_smart.lua counts the same way)"""
+  knob_l, knob_m, knob_s   the knob in three sizes, one picture for each place of the pointer. The
+                           light comes from above and stays there while the knob turns
+  ticks_..., lit_...       the scale around it, dark and lit; the panel copies single lines out of
+                           the lit one (sc_tick in reapertino_panel_smart.lua counts the same way)
+  shadow_..., glow_...     below the knob, and around the control that is chosen
+
+A sheet to look at (theme/ must be found):  PYTHONPATH=theme python3 panels/parts/smart.py out.png
+"""
 
 import math
+import sys
+
+from parts.icons import frame, ln
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-PRE = "sc_"
-SIZES = dict(l=(66, 121), m=(48, 91), s=(34, 61))  # diameter, number of pictures
+PRE = "sc_"  # in front of the names
+WHITE = (255, 255, 255)
+HOLE = (0, 0, 0, 0)  # takes away what is there
+
+SIZES = {"l": (66, 121), "m": (48, 91), "s": (34, 61)}  # diameter, number of pictures
+LARGEST = 66
 TURN = 150  # degrees to both sides of the top
 TICKS = 21
-SS = 3
+BIG_TICK = 5  # each 5th one is longer
+SMOOTH = 3  # the knob is drawn so many times larger
+GLOW = (92, 170, 255)
+
+# Colours of the knob, (at the top, at the bottom) where there are two
+DARK_KNOB = {
+    "rim": ((96, 97, 99), (10, 10, 11)),
+    "body": ((52, 53, 55), (20, 20, 21)),
+    "grip": ((66, 67, 70), (34, 34, 36)),
+    "groove": (9, 9, 10),
+    "light": (150, 152, 156),
+}
+CLASSIC_KNOB = {
+    "rim": ((150, 150, 150), (40, 40, 40)),
+    "body": ((78, 78, 79), (36, 36, 37)),
+    "grip": ((104, 104, 105), (58, 58, 59)),
+    "groove": (24, 24, 25),
+    "light": (190, 190, 190),
+}
+POINTER = (244, 245, 247, 255)
 
 
-# width of the picture with the scale
-def ring(size):
-    return size + 2 * round(size * 0.17 + 2)
+# ---------------- The knob ----------------
+
+
+class KnobCanvas:
+    """scale: pixels of the canvas for one of the panel at 100 %. angle: of the pointer, in degrees
+    from the top, clockwise"""
+
+    def __init__(self, size, k, angle):
+        self.pixels = round(size * k)
+        self.side = self.pixels * SMOOTH
+        self.scale = self.side / size
+        self.centre = self.side / 2
+        self.radius = self.side / 2 - 1.2 * self.scale
+        t = math.radians(angle)
+        self.dx, self.dy = math.sin(t), -math.cos(t)
+        self.image = Image.new("RGBA", (self.side, self.side), (0, 0, 0, 0))
+
+    def at(self, along, across):
+        """a point, measured from the centre along the pointer and to its side"""
+        x = self.centre + self.dx * along - self.dy * across
+        y = self.centre + self.dy * along + self.dx * across
+        return x, y
+
+    def empty_mask(self):
+        return Image.new("L", (self.side, self.side), 0)
+
+    def disc(self, radius):
+        """a mask"""
+        mask = self.empty_mask()
+        a, b = self.centre - radius, self.centre + radius
+        ImageDraw.Draw(mask).ellipse((a, a, b, b), fill=255)
+        return mask
+
+    def across_knob(self, start, end, strength=255):
+        """a mask: a stripe beside the pointer, from one side of the knob to the other"""
+        mask = self.empty_mask()
+        far = 2 * self.radius
+        corners = [self.at(-far, start), self.at(far, start), self.at(far, end), self.at(-far, end)]
+        ImageDraw.Draw(mask).polygon(corners, fill=strength)
+        return ImageChops.multiply(mask, self.disc(self.radius - 1 * self.scale))
+
+    def gradient(self, top, bottom, start=0, end=1):
+        """start, end: parts of the height"""
+        column = Image.new("RGB", (1, self.side))
+        for y in range(self.side):
+            part = min(1, max(0, (y / self.side - start) / (end - start)))
+            colour = tuple(round(a + (b - a) * part) for a, b in zip(top, bottom))
+            column.putpixel((0, y), colour)
+        return column.resize((self.side, self.side))
+
+    def plain(self, colour):
+        return Image.new("RGB", (self.side, self.side), colour)
+
+    def paste(self, picture, mask):
+        self.image.paste(picture, (0, 0), mask)
 
 
 def knob(size, k, dark, angle):
-    """one picture; angle in degrees from the top, clockwise"""
-    n = round(size * k)
-    N = n * SS
-    f = N / size
-    c = N / 2
-    R = N / 2 - 1.2 * f
+    """one picture. k: the scale of the screen"""
+    colours = DARK_KNOB if dark else CLASSIC_KNOB
+    canvas = KnobCanvas(size, k, angle)
+    radius, scale = canvas.radius, canvas.scale
+    canvas.paste(canvas.gradient(*colours["rim"]), canvas.disc(radius))
+    canvas.paste(canvas.gradient(*colours["body"], 0.05, 0.95), canvas.disc(radius - 1 * scale))
 
-    def disc(r):
-        m = Image.new("L", (N, N), 0)
-        ImageDraw.Draw(m).ellipse((c - r, c - r, c + r, c + r), fill=255)
-        return m
-
-    def fade(top, bottom, h0=0, h1=1):
-        g = Image.new("RGB", (1, N))
-        [
-            g.putpixel(
-                (0, y),
-                tuple(
-                    round(a + (b - a) * min(1, max(0, (y / N - h0) / (h1 - h0))))
-                    for a, b in zip(top, bottom)
-                ),
-            )
-            for y in range(N)
-        ]
-        return g.resize((N, N))
-
-    # where the pointer looks
-    a = math.radians(angle)
-    dx, dy = math.sin(a), -math.cos(a)
-    im = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-    rim = ((96, 97, 99), (10, 10, 11)) if dark else ((150, 150, 150), (40, 40, 40))
-    body = ((52, 53, 55), (20, 20, 21)) if dark else ((78, 78, 79), (36, 36, 37))
-    im.paste(fade(*rim), (0, 0), disc(R))
-    im.paste(fade(*body, 0.05, 0.95), (0, 0), disc(R - 1 * f))
     # the grip: a bar across the knob with rounded flanks
-    w = R * 0.40
-    q = lambda s, t: (c + dx * s - dy * t, c + dy * s + dx * t)
-
-    def bar(half):
-        m = Image.new("L", (N, N), 0)
-        ImageDraw.Draw(m).polygon(
-            [q(-2 * R, -half), q(2 * R, -half), q(2 * R, half), q(-2 * R, half)], fill=255
-        )
-        return ImageChops.multiply(m, disc(R - 1 * f))
-
-    groove = Image.new("RGB", (N, N), (9, 9, 10) if dark else (24, 24, 25))
-    # the flank that looks up catches light, the other one lies in shadow
+    half = radius * 0.40
+    flank = 3.0 * scale * size / LARGEST
+    # the flank that looks up catches light, the other one lies in shadow. The outer normal of a
+    # flank is (-dy, dx) * side; it looks up when dx * side < 0
     for side in (-1, 1):
-        # its outer normal is (-dy,dx)*side; up means dx*side<0
-        lit = max(0, dx * side)
-        m = Image.new("L", (N, N), 0)
-        ImageDraw.Draw(m).polygon(
-            [
-                q(-2 * R, side * w * 0.92),
-                q(2 * R, side * w * 0.92),
-                q(2 * R, side * (w + 3.0 * f * size / 66)),
-                q(-2 * R, side * (w + 3.0 * f * size / 66)),
-            ],
-            fill=round(120 + 135 * lit),
+        shadow_here = max(0, canvas.dx * side)
+        mask = canvas.across_knob(
+            side * half * 0.92, side * (half + flank), round(120 + 135 * shadow_here)
         )
-        im.paste(groove, (0, 0), ImageChops.multiply(m, disc(R - 1 * f)))
-    top = ((66, 67, 70), (34, 34, 36)) if dark else ((104, 104, 105), (58, 58, 59))
-    im.paste(fade(*top, 0.0, 1), (0, 0), bar(w))
+        canvas.paste(canvas.plain(colours["groove"]), mask)
+    canvas.paste(canvas.gradient(*colours["grip"], 0.0, 1), canvas.across_knob(-half, half))
     for side in (-1, 1):
-        up = max(0, -dx * side)
-        if up > 0.05:
-            m = Image.new("L", (N, N), 0)
-            ImageDraw.Draw(m).line(
-                [q(-2 * R, side * (w - 0.5 * f)), q(2 * R, side * (w - 0.5 * f))],
-                fill=round(110 * up),
-                width=max(1, round(1 * f)),
-            )
-            im.paste(
-                Image.new("RGB", (N, N), (150, 152, 156) if dark else (190, 190, 190)),
-                (0, 0),
-                ImageChops.multiply(m, disc(R - 1.6 * f)),
-            )
-    lw = max(1.6, size / 66 * 2.4) * f
-    L = ImageDraw.Draw(im)
-    s0, s1 = R * 0.44, R * 0.93
-    L.line([q(s0, 0), q(s1, 0)], fill=(244, 245, 247, 255), width=round(lw))
-    for s in (s0, s1):
-        x, y = q(s, 0)
-        L.ellipse((x - lw / 2, y - lw / 2, x + lw / 2, y + lw / 2), fill=(244, 245, 247, 255))
-    return im.resize((n, n), Image.BOX)
+        light = max(0, -canvas.dx * side)
+        if light > 0.05:
+            draw_edge(canvas, side * (half - 0.5 * scale), light, colours["light"])
+    draw_pointer(canvas, max(1.6, size / LARGEST * 2.4) * scale)
+    return canvas.image.resize((canvas.pixels, canvas.pixels), Image.BOX)
+
+
+def draw_edge(canvas, across, light, colour):
+    """the light on an edge of the grip"""
+    mask = canvas.empty_mask()
+    far = 2 * canvas.radius
+    ends = [canvas.at(-far, across), canvas.at(far, across)]
+    width = max(1, round(1 * canvas.scale))
+    ImageDraw.Draw(mask).line(ends, fill=round(110 * light), width=width)
+    inside = canvas.disc(canvas.radius - 1.6 * canvas.scale)
+    canvas.paste(canvas.plain(colour), ImageChops.multiply(mask, inside))
+
+
+def draw_pointer(canvas, width):
+    draw = ImageDraw.Draw(canvas.image)
+    ends = [canvas.at(canvas.radius * 0.44, 0), canvas.at(canvas.radius * 0.93, 0)]
+    draw.line(ends, fill=POINTER, width=round(width))
+    for x, y in ends:
+        box = (x - width / 2, y - width / 2, x + width / 2, y + width / 2)
+        draw.ellipse(box, fill=POINTER)
+
+
+# ---------------- Around the knob ----------------
+
+
+def ring(size):
+    """width of the pictures around the knob"""
+    return size + 2 * round(size * 0.17 + 2)
 
 
 def ticks(size, k, color, dim):
-    W = round(ring(size) * k)
-    N = W * 4
-    f = N / (ring(size))
-    c = N / 2
-    im = Image.new("RGBA", (N, N), color + (0,))
-    d = ImageDraw.Draw(im)
+    """the scale. dim: how strong it is, 0 to 1"""
+    width = round(ring(size) * k)
+    side = width * 4
+    scale = side / (ring(size))
+    centre = side / 2
+    image = Image.new("RGBA", (side, side), color + (0,))
+    draw = ImageDraw.Draw(image)
     for i in range(TICKS):
-        a = math.radians(-TURN + 2 * TURN * i / (TICKS - 1))
-        big = i % 5 == 0
-        r0 = size / 2 + max(2.2, size * 0.05)
-        r1 = r0 + size * (0.105 if big else 0.075)
-        w = 2 if big and k == 1 else (1.5 if big else 1.2) * max(0.85, size / 66)
+        angle = math.radians(-TURN + 2 * TURN * i / (TICKS - 1))
+        x, y = math.sin(angle), -math.cos(angle)
+        big = i % BIG_TICK == 0
+        inner = size / 2 + max(2.2, size * 0.05)
+        outer = inner + size * (0.105 if big else 0.075)
         # at 100% two whole pixels, or the one at the top falls between them
-        x, y = math.sin(a), -math.cos(a)
-        d.line(
-            [(c + x * r0 * f, c + y * r0 * f), (c + x * r1 * f, c + y * r1 * f)],
+        if big and k == 1:
+            thick = 2
+        else:
+            thick = (1.5 if big else 1.2) * max(0.85, size / LARGEST)
+        draw.line(
+            [(centre + x * r * scale, centre + y * r * scale) for r in (inner, outer)],
             fill=color + (round(255 * dim),),
-            width=round(w * f),
+            width=round(thick * scale),
         )
-    return im.resize((W, W), Image.BOX)
+    return image.resize((width, width), Image.BOX)
+
+
+def blurred(width, box, strength, radius, colour):
+    """a soft ellipse. box: at double size"""
+    mask = Image.new("L", (width * 2, width * 2), 0)
+    ImageDraw.Draw(mask).ellipse(box, fill=strength)
+    mask = mask.filter(ImageFilter.GaussianBlur(radius)).resize((width, width), Image.BOX)
+    result = Image.new("RGBA", (width, width), colour + (0,))
+    result.putalpha(mask)
+    return result
 
 
 def shadow(size, k):
-    W = round(ring(size) * k)
-    im = Image.new("L", (W * 2, W * 2), 0)
-    r = size * k
-    c = W
-    ImageDraw.Draw(im).ellipse(
-        (c - r, c - r + size * 0.12 * k * 1.4, c + r, c + r + size * 0.12 * k * 1.4), fill=190
-    )
-    im = im.filter(ImageFilter.GaussianBlur(size * 0.05 * k * 2)).resize((W, W), Image.BOX)
-    o = Image.new("RGBA", (W, W), (0, 0, 0, 0))
-    o.putalpha(im)
-    return o
+    width = round(ring(size) * k)
+    radius = size * k
+    lower = size * 0.12 * k * 1.4
+    box = (width - radius, width - radius + lower, width + radius, width + radius + lower)
+    return blurred(width, box, 190, size * 0.05 * k * 2, (0, 0, 0))
 
 
-def glow(size, k, color=(92, 170, 255)):  # around the control that is chosen
-    W = round(ring(size) * k)
-    im = Image.new("L", (W * 2, W * 2), 0)
-    r = (size / 2 + 2.2) * k * 2
-    c = W
-    ImageDraw.Draw(im).ellipse((c - r, c - r, c + r, c + r), fill=255)
-    a = im.filter(ImageFilter.GaussianBlur(size * 0.045 * k * 2)).resize((W, W), Image.BOX)
-    o = Image.new("RGBA", (W, W), color + (0,))
-    o.putalpha(a)
-    return o
+def glow(size, k, color=GLOW):
+    width = round(ring(size) * k)
+    radius = (size / 2 + 2.2) * k * 2
+    box = (width - radius, width - radius, width + radius, width + radius)
+    return blurred(width, box, 255, size * 0.045 * k * 2, color)
 
 
-def more(c, k):
-    dark = c.variant == "dark13"
-    o = {}
-    for n, (size, count) in SIZES.items():
-        o["knob_" + n] = [
-            knob(size, k, dark, -TURN + 2 * TURN * i / (count - 1)) for i in range(count)
-        ]
-        o["ticks_" + n] = [ticks(size, k, (255, 255, 255), 0.34 if dark else 0.42)]
-        o["lit_" + n] = [ticks(size, k, (255, 255, 255), 1)]
-        o["shadow_" + n] = [shadow(size, k)]
-        o["glow_" + n] = [glow(size, k)]
-    return o
+def other_pictures(context, k):
+    """{name: [frames]}, all pictures of the knob for this scale"""
+    dark = context.variant == "dark13"
+    result = {}
+    for name, (size, count) in SIZES.items():
+        angles = [-TURN + 2 * TURN * i / (count - 1) for i in range(count)]
+        result["knob_" + name] = [knob(size, k, dark, angle) for angle in angles]
+        result["ticks_" + name] = [ticks(size, k, WHITE, 0.34 if dark else 0.42)]
+        result["lit_" + name] = [ticks(size, k, WHITE, 1)]
+        result["shadow_" + name] = [shadow(size, k)]
+        result["glow_" + name] = [glow(size, k)]
+    return result
 
 
-W = (255, 255, 255)
-HOLE = (0, 0, 0, 0)
+# ---------------- Icons ----------------
 
 
-def line(d, q, w=1.1):
-    from parts import icons
-
-    icons.ln(d, q, W, w)
-
-
-def inspector(d):  # two switches, one off, one on
-    from parts import icons
-
-    icons.frame(d, 0.6, 0.6, 13.4, 5.4, W, 1.1, 2.4)
-    d.oval(1.7, 1.7, 4.3, 4.3, W)
-    d.rect(0, 7, 14, 13, W, 3)
-    d.oval(8.9, 8.2, 12.5, 11.8, HOLE)
+def inspector(pen):
+    """two switches, one off, one on"""
+    frame(pen, 0.6, 0.6, 13.4, 5.4, WHITE, 1.1, 2.4)
+    pen.oval(1.7, 1.7, 4.3, 4.3, WHITE)
+    pen.rect(0, 7, 14, 13, WHITE, 3)
+    pen.oval(8.9, 8.2, 12.5, 11.8, HOLE)
 
 
-def window(d):  # three sliders: the plug-in's window
+def window(pen):
+    """three sliders: the plug-in's window"""
     for y, x in ((1.5, 8.5), (5.5, 3.5), (9.5, 7)):
-        line(d, [(0.6, y), (11.4, y)], 1)
-        d.oval(x - 1.5, y - 1.5, x + 1.5, y + 1.5, W)
+        ln(pen, [(0.6, y), (11.4, y)], WHITE, 1)
+        pen.oval(x - 1.5, y - 1.5, x + 1.5, y + 1.5, WHITE)
 
 
-def chain(d):  # slots below each other
-    [d.rect(0, y, 12, y + 2.6, W, 1.2) for y in (0, 4.2, 8.4)]
+def chain(pen):
+    """slots below each other"""
+    for y in (0, 4.2, 8.4):
+        pen.rect(0, y, 12, y + 2.6, WHITE, 1.2)
 
 
-# an automation line
-def line_sign(d):
-    line(d, [(0.7, 6.3), (3, 2), (5.4, 4.6), (8.3, 0.9)], 1.2)
+def automation_line(pen):
+    ln(pen, [(0.7, 6.3), (3, 2), (5.4, 4.6), (8.3, 0.9)], WHITE, 1.2)
 
 
-PICTURES = dict(
-    inspector=(14, 13, inspector),
-    window=(12, 11, window),
-    chain=(12, 11, chain),
-    line=(9, 7, line_sign),
-)
+# name: (width, height, drawing)
+PICTURES = {
+    "inspector": (14, 13, inspector),
+    "window": (12, 11, window),
+    "chain": (12, 11, chain),
+    "line": (9, 7, automation_line),
+}
+
+# ---------------- Colours ----------------
+
+# name: (Dark 13, Classic), see panels/colours.py
+COLOURS = {
+    # behind the knobs, from the top to the bottom, when the track has no colour
+    "back1": ("#3E6288", "#5C7086"),
+    "back2": ("#1B2C3F", "#343F4C"),
+    # around a group
+    "frame": "#E8EEF4",
+    "label": "#F0F3F6",
+    "value": ("#C4CED8", "#D6DCE2"),
+    "title": "#DEE6EE",
+    "well": ("#13161A", "#282B2F"),
+    # the control that is chosen
+    "glow": "#5CAAFF",
+}
 
 
-def colours(dark, L, p):
-    # back1, back2: behind the knobs, from the top to the bottom, when the track has no colour.
-    # frame: around a group. glow: the control that is chosen
-    return dict(
-        back1=(62, 98, 136) if dark else (92, 112, 134),
-        back2=(27, 44, 63) if dark else (52, 63, 76),
-        frame=(232, 238, 244),
-        label=(240, 243, 246),
-        value=(196, 206, 216) if dark else (214, 220, 226),
-        title=(222, 230, 238),
-        well=(19, 22, 26) if dark else (40, 43, 47),
-        glow=(92, 170, 255),
-    )
+# ---------------- A sheet to look at ----------------
 
 
-if __name__ == "__main__":  # a sheet to look at:  python3 smart.py out.png
-    import sys
-
-    o = Image.new("RGBA", (980, 620), (30, 31, 33, 255))
+def sheet(path):
+    result = Image.new("RGBA", (980, 620), (30, 31, 33, 255))
     y = 10
-    for k in (1, 2):
+    for k, places, height in ((1, (0, 0.33, 0.5, 0.8), 105), (2, (0.2, 0.7), 195)):
         for dark in (True, False):
-            x = 10
             if not dark:
-                o.paste((74, 74, 74, 255), (0, y - 5, 980, y + (100 if k == 1 else 190)))
-            for n, (size, count) in SIZES.items():
-                for v in (0, 0.33, 0.5, 0.8) if k == 1 else (0.2, 0.7):
-                    t = ticks(size, k, (255, 255, 255), 0.34)
-                    b = ticks(size, k, (255, 255, 255), 1)
-                    W = t.size[0]
-                    s = shadow(size, k)
-                    o.alpha_composite(s, (x, y))
-                    o.alpha_composite(t, (x, y))
-                    e = (W - round(size * k)) // 2
-                    o.alpha_composite(knob(size, k, dark, -TURN + 2 * TURN * v), (x + e, y + e))
-                    x += W + 16
-            y += 105 if k == 1 else 195
-    o.save(sys.argv[1])
+                result.paste((74, 74, 74, 255), (0, y - 5, 980, y + height - 5))
+            x = 10
+            for size, _ in SIZES.values():
+                for place in places:
+                    lines = ticks(size, k, WHITE, 0.34)
+                    result.alpha_composite(shadow(size, k), (x, y))
+                    result.alpha_composite(lines, (x, y))
+                    edge = (lines.width - round(size * k)) // 2
+                    picture = knob(size, k, dark, -TURN + 2 * TURN * place)
+                    result.alpha_composite(picture, (x + edge, y + edge))
+                    x += lines.width + 16
+            y += height
+    result.save(path)
+
+
+if __name__ == "__main__":
+    sheet(sys.argv[1])
