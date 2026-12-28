@@ -1,61 +1,128 @@
 #!/usr/bin/env python3
-"""Isolated REAPER for tests. Never touches ~/.config/REAPER and never uses your real display.
+"""A separate REAPER for tests. Never touches ~/.config/REAPER and never uses your real display.
 
   from lab import Lab
-  with Lab(display=120, size=(1920,1080)) as r:
-      r.install_theme('dist/ColorThemes/ReaPertinoClassic.ReaperThemeZip')   # copy + load
-      r.scene()                       # demo project (tracks, folder, items, FX, sends, envelope, markers)
-      print(r.lua('return reaper.GetAppVersion()'))
-      r.keys('ctrl+m'); r.shot('/tmp/x.png')
+  with Lab(display=120, size=(1920, 1080)) as r:
+      r.install_theme("dist/ColorThemes/ReaPertinoClassic.ReaperThemeZip")  # copies and loads it
+      r.scene()  # demo project (tracks, folder, regions, FX, sends, envelope, markers)
+      print(r.lua("return reaper.GetAppVersion()"))
+      r.keys("ctrl+m")
+      r.shot("/tmp/x.png")
 
-Each Lab has its own temporary resource folder, Xvfb display and REAPER process. stop() ends only those.
-Use a display number that nobody else uses (each agent gets its own range).
+Each Lab has its own temporary resource folder, Xvfb display and REAPER process. stop() ends only
+those. Use a display number that nobody else uses.
 """
 
-import atexit, os, shutil, subprocess, sys, tempfile, threading, time
+import atexit
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REAPER = os.path.expanduser(os.environ.get("REAPER_DIR") or "~/.local/opt/REAPER") + "/reaper"
-MODE = int(os.environ.get("LAB_AUDIO", "2"))
+SWS = os.path.expanduser("~/.config/REAPER/UserPlugins/reaper_sws-x86_64.so")
+AUDIO_MODE = int(os.environ.get("LAB_AUDIO", "2"))  # REAPER's number for the audio system
+SHOW_MIXER = 40078
+
+# Runs inside REAPER as its start script: does what stands in cmd.lua and writes the answer into
+# res.txt. ci/smoke.py and tests/coverage.py use this text too
 BRIDGE = r"""
-local out=os.getenv("RP_OUT")
+local out = os.getenv("RP_OUT")
+local function answer(ok, result)
+  local file = io.open(out .. "/res.tmp", "w")
+  file:write(ok and "OK\n" or "ERR\n", tostring(result))
+  file:close()
+  os.rename(out .. "/res.tmp", out .. "/res.txt")
+end
 local function loop()
-  local f=io.open(out.."/cmd.lua")
-  if f then local src=f:read("a"); f:close(); os.remove(out.."/cmd.lua")
-    local fn,err=load(src,"cmd"); local ok,res
-    if fn then ok,res=xpcall(fn,debug.traceback) else ok,res=false,err end
-    local g=io.open(out.."/res.tmp","w"); g:write(ok and "OK\n" or "ERR\n",tostring(res)); g:close(); os.rename(out.."/res.tmp",out.."/res.txt")
+  local file = io.open(out .. "/cmd.lua")
+  if file then
+    local code = file:read("a")
+    file:close()
+    os.remove(out .. "/cmd.lua")
+    local run, message = load(code, "cmd")
+    if run then
+      answer(xpcall(run, debug.traceback))
+    else
+      answer(false, message)
+    end
   end
   reaper.defer(loop)
 end
 loop()
 """
-# script errors that the panels caught and nobody saw, of all labs of this program. Report.end()
-# counts them
+# The environment of REAPER. No sound: tests must never reach the real audio server
+NO_SOUND = {
+    "PULSE_SERVER": "unix:/nonexistent",
+    "PIPEWIRE_REMOTE": "nonexistent",
+    "PIPEWIRE_RUNTIME_DIR": "/nonexistent",
+    "JACK_NO_START_SERVER": "1",
+    "JACK_DEFAULT_SERVER": "nonexistent",
+    "ALSA_CONFIG_PATH": "/dev/null",
+}
+PLUGIN_PATHS = ("VST_PATH", "VST3_PATH", "LV2_PATH", "CLAP_PATH", "LADSPA_PATH")
+NOT_FROM_USER = ("WAYLAND_DISPLAY", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME")
+
+# Script errors that the panels caught and nobody saw, of all labs of this program. Report.end() in
+# tests/common.py counts them
 FAULTS = []
+# All labs of this program
 LABS = []
 
 
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def write(path, text):
+    with open(path, "w") as f:
+        f.write(text)
+
+
 class Lab:
+    """d: the display, ":120". dir: the resource folder. env: the environment of REAPER. p, x: the
+    processes of REAPER and of Xvfb.
+    over: [(copy in the lab's folder, real folder)] for a plug-in that needs its files there"""
+
     def __init__(
-        s, display, size=(1920, 1080), ini=None, files=None, keep=False, sws=False, scale=None
+        self, display, size=(1920, 1080), ini=None, files=None, keep=False, sws=False, scale=None
     ):
-        """ini: extra [reaper] keys. files: {relative path in the resource folder: source path or bytes}, copied BEFORE start
-        (reaper-kb.ini, reaper-menu.ini, libSwell-user.colortheme ...). sws: also load the SWS extension. scale: SWELL ui_scale."""
-        s.d = f":{display}"
-        s.size = size
-        s.keep = keep
-        s.scale = scale or 1
-        s.dir = tempfile.mkdtemp(prefix="reaperlab-")
-        s.over = []
-        s.x = s.p = None
-        LABS.append(s)
+        """ini: more keys for [reaper]. files: {path in the resource folder: source path or bytes},
+        copied before the start (reaper-kb.ini, reaper-menu.ini, libSwell-user.colortheme ...).
+        keep: the folder stays. sws: also load the SWS extension. scale: ui_scale of SWELL"""
+        self.d = f":{display}"
+        self.size = size
+        self.keep = keep
+        self.scale = scale or 1
+        self.dir = tempfile.mkdtemp(prefix="reaperlab-")
+        self.over = []
+        self.x = self.p = None
+        LABS.append(self)
         # also a lab that was only filled and never started leaves no folder behind
         if not keep:
-            atexit.register(s.stop)
-        k = {
+            atexit.register(self.stop)
+        os.makedirs(self.dir + "/novst")
+        write(self.dir + "/reaper.ini", self._settings(ini or {}, scale))
+        os.makedirs(self.dir + "/Scripts")
+        write(self.dir + "/Scripts/__startup.lua", BRIDGE)
+        if sws:
+            os.makedirs(self.dir + "/UserPlugins")
+            shutil.copy(SWS, self.dir + "/UserPlugins/")
+        for rel, source in (files or {}).items():
+            self.put(rel, source)
+
+    def _settings(self, ini, scale):
+        """the text of reaper.ini"""
+        no_plugins = self.dir + "/novst"
+        width, height = self.size
+        settings = {
             "audioconfig": 0,
-            "linux_audio_mode": MODE,
+            "linux_audio_mode": AUDIO_MODE,
             "loadlastproj": 19,
             "newprojdo": 0,
             "splash": 0,
@@ -65,242 +132,230 @@ class Lab:
             "transport_vis": 1,
             "wnd_x": 0,
             "wnd_y": 0,
-            "wnd_w": size[0],
-            "wnd_h": size[1],
+            "wnd_w": width,
+            "wnd_h": height,
             "wnd_state": 0,
             "verchk": 0,
+            "vstpath": no_plugins,
+            "vstpath64": no_plugins,
+            "lv2path_linux": no_plugins,
+            "clap_path_linux-x86_64": no_plugins,
+            **ini,
         }
-        empty = s.dir + "/novst"
-        os.makedirs(empty)
-        for v in ("vstpath", "vstpath64", "lv2path_linux", "clap_path_linux-x86_64"):
-            k[v] = empty
-        k.update(ini or {})
-        t = ""
-        if scale:
-            t += f"[.swell]\nui_scale={scale}\nui_scale_auto=0\n\n"
-        t += (
-            "[reaper]\n"
-            + "".join(f"{a}={b}\n" for a, b in k.items())
-            + f"\n[verchk]\nlastt={int(time.time())}\n"
-        )
-        open(s.dir + "/reaper.ini", "w").write(t)
-        os.makedirs(s.dir + "/Scripts")
-        open(s.dir + "/Scripts/__startup.lua", "w").write(BRIDGE)
-        if sws:
-            os.makedirs(s.dir + "/UserPlugins")
-            shutil.copy(
-                os.path.expanduser("~/.config/REAPER/UserPlugins/reaper_sws-x86_64.so"),
-                s.dir + "/UserPlugins/",
-            )
-        for rel, src in (files or {}).items():
-            s.put(rel, src)
+        swell = f"[.swell]\nui_scale={scale}\nui_scale_auto=0\n\n" if scale else ""
+        rows = "".join(f"{key}={value}\n" for key, value in settings.items())
+        return f"{swell}[reaper]\n{rows}\n[verchk]\nlastt={int(time.time())}\n"
 
-    def put(s, rel, src):
-        dst = os.path.join(s.dir, rel)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        if isinstance(src, bytes):
-            open(dst, "wb").write(src)
-        elif os.path.isdir(src):
-            shutil.copytree(src, dst, dirs_exist_ok=True)
+    def put(self, rel, source):
+        """a file, a folder or bytes into the resource folder. Returns the path"""
+        path = os.path.join(self.dir, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if isinstance(source, bytes):
+            with open(path, "wb") as f:
+                f.write(source)
+        elif os.path.isdir(source):
+            shutil.copytree(source, path, dirs_exist_ok=True)
         else:
-            shutil.copy(src, dst)
-        return dst
+            shutil.copy(source, path)
+        return path
 
-    def start(s):
-        n = s.d[1:]
-        if os.path.exists(f"/tmp/.X11-unix/X{n}"):
-            raise RuntimeError(f"display {s.d} is in use, pick another")
-        w, h = s.size
-        s.x = subprocess.Popen(
-            s.mortal("TERM") + ["Xvfb", s.d, "-screen", "0", f"{w}x{h}x24", "-nolisten", "tcp"],
+    # ---------------- Start and end ----------------
+
+    def start(self):
+        self._start_screen()
+        self.env = self._environment()
+        self.p = subprocess.Popen(
+            [
+                *self.wall(),
+                *self.mortal(),
+                *[REAPER, "-newinst", "-cfgfile", self.dir + "/reaper.ini", "-nosplash"],
+            ],
+            cwd=self.dir,
+            env=self.env,
+            stdout=open(self.dir + "/log.txt", "w"),
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        self.lua("return 1", timeout=25)
+        time.sleep(0.3)
+        return self
+
+    def _start_screen(self):
+        socket = f"/tmp/.X11-unix/X{self.d[1:]}"
+        if os.path.exists(socket):
+            raise RuntimeError(f"display {self.d} is in use, pick another")
+        width, height = self.size
+        screen = ["-screen", "0", f"{width}x{height}x24"]
+        self.x = subprocess.Popen(
+            [*self.mortal("TERM"), "Xvfb", self.d, *screen, "-nolisten", "tcp"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
         for _ in range(50):
-            if os.path.exists(f"/tmp/.X11-unix/X{n}"):
+            if os.path.exists(socket):
                 break
             time.sleep(0.1)
-        s.env = dict(os.environ, DISPLAY=s.d, RP_OUT=s.dir, REAPERTINO_FAULTS=s.dir + "/faults.txt")
-        for v in ("VST_PATH", "VST3_PATH", "LV2_PATH", "CLAP_PATH", "LADSPA_PATH"):
-            s.env[v] = s.dir + "/novst"
-        s.env.pop("WAYLAND_DISPLAY", None)
-        # own empty HOME: no scan of ~/.vst3 (yabridge would start Wine), nothing written to the real home
-        s.env["HOME"] = s.dir + "/home"
-        os.makedirs(s.dir + "/home", exist_ok=True)
-        for v in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
-            s.env.pop(v, None)
-        # no sound: tests must never reach the real audio server
-        s.env.update(
-            PULSE_SERVER="unix:/nonexistent",
-            PIPEWIRE_REMOTE="nonexistent",
-            PIPEWIRE_RUNTIME_DIR="/nonexistent",
-            JACK_NO_START_SERVER="1",
-            JACK_DEFAULT_SERVER="nonexistent",
-            ALSA_CONFIG_PATH="/dev/null",
-        )
-        s.env["TMPDIR"] = s.dir + "/tmp"
-        os.makedirs(s.dir + "/tmp", exist_ok=True)
-        s.p = subprocess.Popen(
-            s.wall()
-            + s.mortal()
-            + [REAPER, "-newinst", "-cfgfile", s.dir + "/reaper.ini", "-nosplash"],
-            cwd=s.dir,
-            env=s.env,
-            stdout=open(s.dir + "/log.txt", "w"),
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
-        s.lua("return 1", timeout=25)
-        time.sleep(0.3)
-        return s
 
-    def mortal(s, sig="KILL"):
-        """ends with the program that started it, also when that is killed: else a REAPER goes on for hours without a display and takes a whole core"""
-        return (
-            ["setpriv", "--pdeathsig", sig]
-            if shutil.which("setpriv") and threading.current_thread() is threading.main_thread()
-            else []
+    def _environment(self):
+        """an own empty HOME: no scan of ~/.vst3 (yabridge would start Wine), and nothing is written
+        to the real home"""
+        for folder in ("home", "tmp"):
+            os.makedirs(f"{self.dir}/{folder}", exist_ok=True)
+        env = {name: value for name, value in os.environ.items() if name not in NOT_FROM_USER}
+        env.update({name: self.dir + "/novst" for name in PLUGIN_PATHS})
+        env.update(NO_SOUND)
+        env.update(
+            DISPLAY=self.d,
+            RP_OUT=self.dir,
+            REAPERTINO_FAULTS=self.dir + "/faults.txt",
+            HOME=self.dir + "/home",
+            TMPDIR=self.dir + "/tmp",
         )
+        return env
 
-    def wall(s):
-        """some plug-ins ask the system for the home folder instead of looking at HOME, and write there. So the real one is read-only for this REAPER, except the lab's own folder.
-        s.over: [(copy in the lab's folder, real folder)] for a plug-in that needs its files there"""
-        h = os.path.realpath(os.path.expanduser("~"))
-        d = os.path.realpath(s.dir)
-        return (
-            [
-                "bwrap",
-                "--dev-bind",
-                "/",
-                "/",
-                "--ro-bind",
-                h,
-                h,
-                "--bind",
-                d,
-                d,
-                *[x for a, b in s.over for x in ("--bind", a, b)],
-                "--die-with-parent",
-                "--",
-            ]
-            if shutil.which("bwrap")
-            else []
-        )
+    def mortal(self, sig="KILL"):
+        """the begin of a command that ends with the program that started it, also when that is
+        killed: else a REAPER goes on for hours without a display and takes a whole core"""
+        if shutil.which("setpriv") and threading.current_thread() is threading.main_thread():
+            return ["setpriv", "--pdeathsig", sig]
+        return []
+
+    def wall(self):
+        """the begin of a command for which the real home folder is read-only, except the lab's own
+        folder: some plug-ins ask the system for the home folder instead of looking at HOME, and
+        write there"""
+        if not shutil.which("bwrap"):
+            return []
+        home = os.path.realpath(os.path.expanduser("~"))
+        own = os.path.realpath(self.dir)
+        command = ["bwrap", "--dev-bind", "/", "/", "--ro-bind", home, home, "--bind", own, own]
+        for copy, real_folder in self.over:
+            command += ["--bind", copy, real_folder]
+        return [*command, "--die-with-parent", "--"]
 
     @property
-    def pid(s):
+    def pid(self):
         """of REAPER itself, bwrap may stand before it"""
-        p = s.p.pid
-        while open(f"/proc/{p}/comm").read().strip() == "bwrap":
-            c = open(f"/proc/{p}/task/{p}/children").read().split()
-            if not c:
+        pid = self.p.pid
+        while read(f"/proc/{pid}/comm").strip() == "bwrap":
+            children = read(f"/proc/{pid}/task/{pid}/children").split()
+            if children:
+                pid = int(children[0])
+            else:
                 time.sleep(0.05)
-                continue
-            p = int(c[0])
-        return p
+        return pid
 
-    def lua(s, code, timeout=20):
-        """Run Lua inside REAPER, return the string it returns. Raises on a Lua error."""
-        r = s.dir + "/res.txt"
-        if os.path.exists(r):
-            os.remove(r)
-        open(s.dir + "/cmd.tmp", "w").write(code)
-        os.rename(s.dir + "/cmd.tmp", s.dir + "/cmd.lua")
-        end = time.time() + timeout
-        while time.time() < end:
-            if os.path.exists(r):
-                a, b = open(r).read().split("\n", 1)
-                if a != "OK":
-                    raise RuntimeError(b)
-                return b
-            if s.p.poll() is not None:
-                raise RuntimeError("REAPER ended: " + open(s.dir + "/log.txt").read()[-800:])
-            time.sleep(0.05)
-        raise TimeoutError("no answer from REAPER (a modal window open?) " + str(s.windows()))
+    def faults(self):
+        """collects the script errors in FAULTS"""
+        path = self.dir + "/faults.txt"
+        if os.path.exists(path):
+            with open(path, errors="replace") as f:
+                FAULTS.extend(f.read().splitlines())
+            os.remove(path)
 
-    def xkey(s, *a):
-        return subprocess.run(
-            [sys.executable, HERE + "/xkey.py", *a], env=s.env, capture_output=True, text=True
-        ).stdout.strip()
-
-    def windows(s):
-        return s.xkey("list")
-
-    def keys(s, *a):
-        return s.xkey("focus:REAPER v7", *a)
-
-    def shot(s, path, crop=None, zoom=None):
-        """crop: 'WxH+X+Y', zoom: percent (nearest pixel)."""
-        time.sleep(0.35)
-        subprocess.run(["import", "-window", "root", path], env=s.env, check=True)
-        if crop or zoom:
-            subprocess.run(
-                ["magick", path]
-                + (["-crop", crop, "+repage"] if crop else [])
-                + (["-scale", f"{zoom}%"] if zoom else [])
-                + [path],
-                check=True,
-            )
-        return path
-
-    def install_theme(s, path):
-        """A .ReaperThemeZip, or an unpacked X.ReaperTheme (its folder of the same name is copied too when ui_img names it)."""
-        dst = s.put("ColorThemes/" + os.path.basename(path), path)
-        if path.endswith(".ReaperTheme"):
-            for l in open(path, errors="replace"):
-                if l.startswith("ui_img="):
-                    n = l.split("=", 1)[1].strip()
-                    q = os.path.join(os.path.dirname(path), n)
-                    if os.path.isdir(q):
-                        s.put("ColorThemes/" + n, q)
-        s.lua(f"reaper.OpenColorThemeFile([[{dst}]]); reaper.ThemeLayout_RefreshAll()")
-        time.sleep(1)
-        return s.lua("return reaper.GetLastColorThemeFile()")
-
-    def scene(s, mixer=True):
-        r = s.lua(open(HERE + "/scene.lua").read())
-        if not mixer:
-            s.lua(
-                "if reaper.GetToggleCommandState(40078)==1 then reaper.Main_OnCommand(40078,0) end"
-            )
-        s.close_about()
-        time.sleep(0.4)
-        return r
-
-    def close_about(s):
-        """wait for the evaluation notice of the fresh test profile and press its button"""
-        for _ in range(30):
-            if "About REAPER" not in s.windows():
-                return True
-            s.xkey("focus:About REAPER", f"click:{round(488 * s.scale)},{round(395 * s.scale)}")
-            time.sleep(0.3)
-        return False
-
-    def faults(s):
-        f = s.dir + "/faults.txt"
-        if os.path.exists(f):
-            FAULTS.extend(open(f, errors="replace").read().splitlines())
-            os.remove(f)
-
-    def stop(s):
-        for p in (s.p, s.x):
-            if p and p.poll() is None:
-                p.terminate()
+    def stop(self):
+        for process in (self.p, self.x):
+            if process and process.poll() is None:
+                process.terminate()
                 try:
-                    p.wait(5)
+                    process.wait(5)
                 except subprocess.TimeoutExpired:
-                    p.kill()
-                    p.wait()
-        s.faults()
-        if not s.keep and s.dir.startswith(tempfile.gettempdir() + "/reaperlab-"):
-            shutil.rmtree(s.dir, ignore_errors=True)
+                    process.kill()
+                    process.wait()
+        self.faults()
+        if not self.keep and self.dir.startswith(tempfile.gettempdir() + "/reaperlab-"):
+            shutil.rmtree(self.dir, ignore_errors=True)
 
-    def __enter__(s):
+    def __enter__(self):
         try:
-            return s.start()
+            return self.start()
         except BaseException:
-            s.stop()
+            self.stop()
             raise
 
-    def __exit__(s, *a):
-        s.stop()
+    def __exit__(self, *_):
+        self.stop()
+
+    # ---------------- Working with it ----------------
+
+    def lua(self, code, timeout=20):
+        """runs Lua inside REAPER and returns the string that it returns. An error of Lua is raised
+        here"""
+        result = self.dir + "/res.txt"
+        if os.path.exists(result):
+            os.remove(result)
+        write(self.dir + "/cmd.tmp", code)
+        os.rename(self.dir + "/cmd.tmp", self.dir + "/cmd.lua")
+        end = time.time() + timeout
+        while time.time() < end:
+            if os.path.exists(result):
+                status, answer = read(result).split("\n", 1)
+                if status != "OK":
+                    raise RuntimeError(answer)
+                return answer
+            if self.p.poll() is not None:
+                raise RuntimeError("REAPER ended: " + read(self.dir + "/log.txt")[-800:])
+            time.sleep(0.05)
+        raise TimeoutError(f"no answer from REAPER (a modal window open?) {self.windows()}")
+
+    def xkey(self, *arguments):
+        """see xkey.py"""
+        command = [sys.executable, HERE + "/xkey.py", *arguments]
+        return subprocess.run(command, env=self.env, capture_output=True, text=True).stdout.strip()
+
+    def windows(self):
+        return self.xkey("list")
+
+    def keys(self, *chords):
+        """key presses for the main window: "ctrl+m" """
+        return self.xkey("focus:REAPER v7", *chords)
+
+    def shot(self, path, crop=None, zoom=None):
+        """a picture of the screen. crop: "WxH+X+Y". zoom: percent (nearest pixel)"""
+        time.sleep(0.35)
+        subprocess.run(["import", "-window", "root", path], env=self.env, check=True)
+        changes = []
+        if crop:
+            changes += ["-crop", crop, "+repage"]
+        if zoom:
+            changes += ["-scale", f"{zoom}%"]
+        if changes:
+            subprocess.run(["magick", path, *changes, path], check=True)
+        return path
+
+    def install_theme(self, path):
+        """a .ReaperThemeZip, or an unpacked X.ReaperTheme (its folder with the pictures is copied
+        too when ui_img names it)"""
+        copy = self.put("ColorThemes/" + os.path.basename(path), path)
+        if path.endswith(".ReaperTheme"):
+            with open(path, errors="replace") as f:
+                names = [line.split("=", 1)[1].strip() for line in f if line.startswith("ui_img=")]
+            for name in names:
+                pictures = os.path.join(os.path.dirname(path), name)
+                if os.path.isdir(pictures):
+                    self.put("ColorThemes/" + name, pictures)
+        self.lua(f"reaper.OpenColorThemeFile([[{copy}]]); reaper.ThemeLayout_RefreshAll()")
+        time.sleep(1)
+        return self.lua("return reaper.GetLastColorThemeFile()")
+
+    def scene(self, mixer=True):
+        """makes the demo project of scene.lua"""
+        result = self.lua(read(HERE + "/scene.lua"))
+        if not mixer:
+            self.lua(
+                f"if reaper.GetToggleCommandState({SHOW_MIXER})==1 then "
+                f"reaper.Main_OnCommand({SHOW_MIXER},0) end"
+            )
+        self.close_about()
+        time.sleep(0.4)
+        return result
+
+    def close_about(self):
+        """waits for the evaluation notice of the fresh test profile and presses its button"""
+        button = f"{round(488 * self.scale)},{round(395 * self.scale)}"
+        for _ in range(30):
+            if "About REAPER" not in self.windows():
+                return True
+            self.xkey("focus:About REAPER", "click:" + button)
+            time.sleep(0.3)
+        return False
