@@ -41,6 +41,8 @@ panel.edit = dofile(HERE .. "reapertino_pattern_edit.lua")(panel.engine)
 panel.factory = dofile(HERE .. "reapertino_pattern_factory.lua")
 panel.track_names = dofile(HERE .. "reapertino_track_names.lua")
 
+-- In this order: colours come before the parts that draw, keys last, because their list holds the
+-- commands themselves
 local PARTS = {
   "settings",
   "state",
