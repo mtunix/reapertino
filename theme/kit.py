@@ -425,14 +425,3 @@ class Ctx:
         self.states(
             name, width, height, lambda pen, scale, state: None, count, nine=nine, folder=folder
         )
-
-
-# until all parts use the new names
-font = font_file
-Pen.im = property(lambda self: self.image)
-Pen.f = property(lambda self: self.factor)
-Pen.ox = property(lambda self: self.left)
-Pen.oy = property(lambda self: self.top)
-Pen.d = property(lambda self: self.canvas)
-Pen.q = lambda self, x, y: self._point(x, y)
-Scale.f = property(lambda self: self.factor)
