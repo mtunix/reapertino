@@ -31,13 +31,10 @@ local function has_looked_for_loops()
   return Loops.version > 0 or Loops.scanning()
 end
 
--- KNOWN FAULT, left as it was: "look_for_loops" is no name of this file. When loops were searched
--- for before, the call below fails: the panel catches it, but the new folder is not searched for
--- loops and what stands behind the call is not done. Library.look_for_loops() is meant.
 local function search_folders_again()
   Sounds.scan()
   if has_looked_for_loops() then
-    look_for_loops()
+    Library.look_for_loops()
   end
 end
 

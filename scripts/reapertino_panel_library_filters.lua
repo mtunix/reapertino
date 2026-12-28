@@ -406,10 +406,7 @@ local function draw_chips(draw_chip)
     if parent then
       draw("up", Library.category_title(parent), colors.t_kind, "category", category)
     end
-    -- KNOWN FAULT, left as it was: a click on the sign above has just taken the filter away, then
-    -- filters.category is nil here and this drawing ends with an error. The panel catches it and
-    -- draws again.
-    local title = Library.category_title(filters.category)
+    local title = Library.category_title(category)
     local color = category:sub(1, 3) == "fx:" and colors.t_fx or colors.t_kind
     -- without the kind below, the one above it stays
     draw("cat", title, color, "category", parent or category)
