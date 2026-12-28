@@ -6,6 +6,8 @@ pan knob, the level inside the pill, nothing cut off at any height, stacks, the 
 from common import *
 from PIL import Image
 
+import re
+
 sys.path.insert(0, ROOT + "/theme")
 from kit import Ctx
 from parts import symbols, tcp
@@ -14,7 +16,14 @@ VAR = (sys.argv + ["dark13"])[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else None
 C = Ctx(VAR)
 L = tcp.look(C)
-S = L["S"]
+with open(f"{ROOT}/theme/rtconfig/2-look-{VAR}.txt") as f:
+    SIZES = {name: int(size) for name, size in re.findall(r"(?m)^def (\w+)\s+(\d+)$", f.read())}
+S = SIZES["NUMBER_COLUMN"]
+# seen from the number column: middle of the icon, the same in a project with stacks, left edge of the name, the same with stacks
+ICON = [
+    SIZES[name] - S
+    for name in ("ICON_MIDDLE_FLAT", "ICON_MIDDLE_STACKS", "NAME_LEFT_FLAT", "NAME_LEFT_STACKS")
+]
 HEAD, SEL, DARK = C.p["header"], C.p["header_sel"], VAR == "dark13"
 W = 408  # width of the track list
 HEIGHTS = (24, 26, 30, 34, 37, 38, 41, 44, 50, 58, 65, 66, 71, 72, 80, 99, 100, 130, 200)
@@ -116,7 +125,7 @@ def main():
         def common(n, y, h, bg, m, name=True):
             """what is the same in all tracks that have two rows: m = levels of stacks in the project"""
             by = y + (h - 44) // 2 + 22
-            xb = x0 + S + (L["icon"][2] if not m else L["icon"][3] + 11 * m)
+            xb = x0 + S + (ICON[2] if not m else ICON[3] + 11 * m)
             ok = 1
             q = ink(
                 (x0 + (6 if DARK else 1), y + 2, x0 + S - 1, y + h - 2),
@@ -205,7 +214,7 @@ def main():
                 px[x0 + W - 3, y + 4],
             )
             f = bg[0] if i not in stack else L["frame"][0]
-            cx = x0 + S + L["icon"][1] + 22
+            cx = x0 + S + ICON[1] + 22
             q = ink((cx - 14, y + 8, cx + 14, y + h - 8), f, 50)
             ic.append(mid(q, 0) if q else 0)
             ck(
@@ -312,20 +321,20 @@ def main():
                     continue
                 if 38 <= h < 66:
                     common(f"{h} px", y, h, (HEAD, HEAD), 0)
-                q = ink((x0 + S + 2, y, x0 + S + L["icon"][2] - 3, y + h - 1), HEAD, 50)
+                q = ink((x0 + S + 2, y, x0 + S + ICON[2] - 3, y + h - 1), HEAD, 50)
                 ck(
                     f"{h} px: the icon is whole",
                     q and q[1] >= y and q[3] <= y + h - 1 and q[3] - q[1] >= 19,
                     (q, y),
                 )
-                q = ink((x0 + S + L["icon"][2], y, x0 + W - 150, y + h - 1), HEAD, 60)
+                q = ink((x0 + S + ICON[2], y, x0 + W - 150, y + h - 1), HEAD, 60)
                 ck(
                     f"{h} px: nothing touches the edges",
                     q and q[1] >= y + 2 and q[3] <= y + h - 3,
                     (q, y, h),
                 )
                 if h < 38:
-                    xb = x0 + S + L["icon"][2]
+                    xb = x0 + S + ICON[2]
                     q = [
                         ink((xb + a, y + h // 2 - 7, xb + b, y + h // 2 + 6), f, 110)
                         for a, b, f in ((86, 94, HEAD), (4, 15, px[xb + 3, y + h // 2]))
@@ -348,7 +357,7 @@ def main():
             ).split()
             y = y0 + rows()[0][0] - y0 + int(float(v[0]))
             h = int(float(v[1]))
-            xb = x0 + S + L["icon"][2]
+            xb = x0 + S + ICON[2]
             top = next((z for z in range(y, y + h) if near(px[xb + 30, z], L["well"], 2)), 0)
             ck(
                 f"{n}: the name field is in the middle of the lane, 17 px high",
@@ -360,9 +369,7 @@ def main():
             q = ink((x0 + S + 2, y + 1, xb - 6, y + h - 2), HEAD, 60)
             ck(
                 f"{n}: the cross stands in the column of the icons",
-                q
-                and abs(mid(q, 0) - x0 - S - L["icon"][0]) <= 1
-                and abs(mid(q, 1) - top - 8.5) <= 1,
+                q and abs(mid(q, 0) - x0 - S - ICON[0]) <= 1 and abs(mid(q, 1) - top - 8.5) <= 1,
                 q,
             )
             q = ink((xb + 20, top + 2, xb + 80, top + 15), L["well"], 90)
