@@ -291,7 +291,7 @@ def lab_(menu=False):
     if menu:
         f = r.dir + "/" + SCR_DIR + "/reapertino_ui.lua"
         t = open(f).read()
-        line = "  local tw = U.width(s, size); font(size); set(c, alpha)\n"
+        line = "  local tw = U.width(s, size)\n  font(size)\n  set(c, alpha)\n"
         assert t.count("gfx.showmenu(s)") == 1 and t.count(line) == 1
         # for Panel.words()
         t = t.replace(
