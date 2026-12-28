@@ -1,17 +1,27 @@
 -- The patterns that come with the step sequencer. All drawn up by hand for this project, drums with
--- the notes of General MIDI.
+-- the notes of General MIDI. New ones are welcome: add an entry to a group below, that is all.
 --
--- One letter is one step:  - nothing   o soft (55)   x normal (100)   X loud (122)   2 to 9 so many
--- repeats   ~ the step before goes on (tied)
--- row: {note, steps, and what differs: notes = the pitch of each step, counted from the note of the
--- row; rep, chance, gate, off ... = {[step] = value}; a, b, mode, rate, name}
-local F = {}
-local list = {
+-- pattern: {name, drums, swing, mode, legato, len and rate as in reapertino_pattern.lua, then its
+-- rows from top to bottom}. len: 16 steps when nothing is said, rate: 240 = a sixteenth.
+-- row: {note, steps, and what differs}
+--   steps    one letter is one step:
+--              -        nothing
+--              o x X    soft (55), normal (100), loud (122)
+--              2 to 9   so many repeats
+--              ~        the step before goes on (tied)
+--   notes    the pitch of each step, counted from the note of the row
+--   vel      the velocity of the normal steps
+--   gate, chance, off, ramp    one value for all steps, or {[step] = value}
+--   b        loop end
+--   mute, melodic
+local factory = {}
+
+factory.groups = {
   {
-    "Drums",
-    {
+    title = "Drums",
+    patterns = {
       {
-        "Four on the Floor",
+        name = "Four on the Floor",
         drums = true,
         { 36, "X---X---X---X---" },
         { 39, "----x-------x---" },
@@ -20,7 +30,7 @@ local list = {
         { 70, "xoxoxoxoxoxoxoxo", vel = 70 },
       },
       {
-        "Boom Bap",
+        name = "Boom Bap",
         drums = true,
         swing = 60,
         { 36, "X------x--X-----" },
@@ -29,7 +39,7 @@ local list = {
         { 46, "--------------x-", mute = true },
       },
       {
-        "Classic Break",
+        name = "Classic Break",
         drums = true,
         len = 64,
         { 36, "X-x-------xx----X-x-------xx----X-x-------x-------xx------x-----" },
@@ -38,7 +48,7 @@ local list = {
         { 49, "----------------------------------------------------------X-----" },
       },
       {
-        "Trap Hats",
+        name = "Trap Hats",
         drums = true,
         len = 32,
         { 36, "X-----x---x-----X--x------x-----" },
@@ -52,7 +62,7 @@ local list = {
         { 46, "----------x---------------x-----", mute = true },
       },
       {
-        "Drum and Bass",
+        name = "Drum and Bass",
         drums = true,
         len = 32,
         { 36, "X---------x-----X-----x---x-----" },
@@ -61,7 +71,7 @@ local list = {
         { 51, "--x---x---x---x---x---x---x---x-", mute = true },
       },
       {
-        "Techno Polymeter",
+        name = "Techno Polymeter",
         drums = true,
         { 36, "X---X---X---X---" },
         { 46, "--x---x---x---x-" },
@@ -71,7 +81,7 @@ local list = {
         { 64, "x---x--x-----x--", b = 14, vel = 80, chance = 85 },
       },
       {
-        "Dembow",
+        name = "Dembow",
         drums = true,
         { 36, "X---X---X---X---" },
         { 38, "---x--x----x--x-" },
@@ -79,14 +89,14 @@ local list = {
         { 39, "---------------o", chance = 50 },
       },
       {
-        "Bossa Nova",
+        name = "Bossa Nova",
         drums = true,
         { 36, "x--xx--xx--xx--x" },
         { 37, "x--x--x---x--x--" },
         { 42, "XoxoXoxoXoxoXoxo", vel = 78 },
       },
       {
-        "Slow Blues 12/8",
+        name = "Slow Blues 12/8",
         drums = true,
         len = 12,
         rate = 320,
@@ -98,10 +108,10 @@ local list = {
     },
   },
   {
-    "Bass",
-    {
+    title = "Bass",
+    patterns = {
       {
-        "Acid Line",
+        name = "Acid Line",
         legato = true,
         {
           36,
@@ -111,7 +121,7 @@ local list = {
         },
       },
       {
-        "Offbeat House Bass",
+        name = "Offbeat House Bass",
         {
           33,
           "--x---x---x--xx-",
@@ -119,57 +129,28 @@ local list = {
           gate = 80,
         },
       },
-      { "Rolling Bass", { 33, "-xXx-xXx-xXx-xXx", gate = 65 } },
+      { name = "Rolling Bass", { 33, "-xXx-xXx-xXx-xXx", gate = 65 } },
       {
-        "Synthwave Octaves",
+        name = "Synthwave Octaves",
         len = 32,
         {
           33,
           "x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-",
           gate = 100,
+          -- stylua: ignore
           notes = {
-            0,
-            0,
-            12,
-            0,
-            0,
-            0,
-            12,
-            0,
-            0,
-            0,
-            12,
-            0,
-            0,
-            0,
-            12,
-            0,
-            -4,
-            0,
-            8,
-            0,
-            -4,
-            0,
-            8,
-            0,
-            -2,
-            0,
-            10,
-            0,
-            -2,
-            0,
-            10,
-            0,
+            0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0,
+            -4, 0, 8, 0, -4, 0, 8, 0, -2, 0, 10, 0, -2, 0, 10, 0,
           },
         },
       },
     },
   },
   {
-    "Melodic",
-    {
+    title = "Melodic",
+    patterns = {
       {
-        "Minor Arpeggio",
+        name = "Minor Arpeggio",
         {
           57,
           "XxxxxxxxXxxxxxxx",
@@ -178,19 +159,19 @@ local list = {
         },
       },
       {
-        "Up and Down",
+        name = "Up and Down",
         mode = "pend",
         { 57, "Xxxxxxxx", b = 8, notes = { 0, 3, 7, 10, 12, 15, 19, 22 }, gate = 60 },
       },
       {
-        "Dub Chords",
+        name = "Dub Chords",
         swing = 54,
         { 64, "---x--x-----x---", gate = 40 },
         { 60, "---x--x-----x---", gate = 40 },
         { 57, "---x--x-----x---", gate = 40 },
       },
       {
-        "String Ostinato 3+3+2",
+        name = "String Ostinato 3+3+2",
         {
           62,
           "XooXooXoXooXooXo",
@@ -202,17 +183,17 @@ local list = {
     },
   },
   {
-    "Experimental",
-    {
+    title = "Experimental",
+    patterns = {
       {
-        "Five Against Seven",
+        name = "Five Against Seven",
         { 69, "x----", b = 5, gate = 80 },
         { 64, "x------", b = 7, gate = 80 },
         { 60, "x---x----", b = 9, gate = 80 },
-        { 57, "X---------------~", gate = 100, rep = 1 },
+        { 57, "X---------------~", gate = 100 },
       },
       {
-        "Random Walk",
+        name = "Random Walk",
         mode = "wander",
         {
           57,
@@ -225,10 +206,10 @@ local list = {
     },
   },
   {
-    "Templates",
-    {
+    title = "Templates",
+    patterns = {
       {
-        "Drum Kit",
+        name = "Drum Kit",
         drums = true,
         { 36, "" },
         { 38, "" },
@@ -240,7 +221,7 @@ local list = {
         { 49, "" },
       },
       {
-        "16 Pads",
+        name = "16 Pads",
         drums = true,
         { 36, "" },
         { 37, "" },
@@ -259,9 +240,9 @@ local list = {
         { 50, "" },
         { 51, "" },
       },
-      { "One Melodic Row", { 60, "", melodic = true } },
+      { name = "One Melodic Row", { 60, "", melodic = true } },
       {
-        "C Minor Scale",
+        name = "C Minor Scale",
         { 72, "" },
         { 70, "" },
         { 68, "" },
@@ -272,7 +253,7 @@ local list = {
         { 60, "" },
       },
       {
-        "C Major Scale",
+        name = "C Major Scale",
         { 72, "" },
         { 71, "" },
         { 69, "" },
@@ -285,50 +266,78 @@ local list = {
     },
   },
 }
-local LEVEL = { o = 55, x = 100, X = 122 }
-function F.build(E, d) -- d: one of the entries above -> a pattern
-  local P = E.new(d.len, d.rate)
-  P.swing, P.mode, P.legato, P.drums =
-    d.swing or 50, d.mode or "fwd", d.legato or false, d.drums or nil
-  for _, q in ipairs(d) do
-    if type(q) == "table" then
-      local row = E.add(P, "note", q[1])
-      row.b, row.a, row.mode, row.name, row.mute = q.b, q.a, q.row_mode, q.name, q.mute
-      if q.notes or q.melodic then
-        row.melodic = true
-      end
-      for i = 1, math.min(#q[2], P.len) do
-        local c = q[2]:sub(i, i)
-        if c == "~" then
-          E.put(row, i - 1, "tie", true)
-        elseif c ~= "-" then
-          E.put(row, i, "on", true)
-          E.put(
-            row,
-            i,
-            "vel",
-            tonumber(c) and 92 or c == "x" and type(q.vel) == "number" and q.vel or LEVEL[c]
-          )
-          if tonumber(c) then
-            E.put(row, i, "rep", tonumber(c))
-          end
-          if q.notes and q.notes[i] then
-            E.put(row, i, "note", q.notes[i])
-          end
-          for _, k in ipairs({ "gate", "chance", "off", "ramp" }) do
-            local v = q[k]
-            if type(v) == "table" then
-              v = v[i]
-            end
-            if v then
-              E.put(row, i, k, v)
-            end
-          end
-        end
+-- a pattern of the groups by its name
+local function find(name)
+  for _, group in ipairs(factory.groups) do
+    for _, entry in ipairs(group.patterns) do
+      if entry.name == name then
+        return entry
       end
     end
   end
-  return P
 end
-F.list = list
-return F
+-- what a new region begins with, until the user stores a template of his own
+factory.default_drums = find("Drum Kit")
+factory.default_melodic = find("C Major Scale")
+
+-- the user's own templates are listed in this group too
+factory.TEMPLATES = "Templates"
+
+local VELOCITY = { o = 55, x = 100, X = 122 }
+local VELOCITY_REPEATED = 92
+local STEP_VALUES = { "gate", "chance", "off", "ramp" }
+
+local function set_step(engine, row, i, letter, entry)
+  local repeats = tonumber(letter)
+  local velocity = VELOCITY[letter]
+  if repeats then
+    velocity = VELOCITY_REPEATED
+  elseif letter == "x" and entry.vel then
+    velocity = entry.vel
+  end
+  engine.put(row, i, "on", true)
+  engine.put(row, i, "vel", velocity)
+  if repeats then
+    engine.put(row, i, "rep", repeats)
+  end
+  if entry.notes then
+    engine.put(row, i, "note", entry.notes[i])
+  end
+  for _, name in ipairs(STEP_VALUES) do
+    local value = entry[name]
+    if type(value) == "table" then
+      value = value[i]
+    end
+    if value then
+      engine.put(row, i, name, value)
+    end
+  end
+end
+
+-- entry: one of the patterns above. -> a pattern
+function factory.build(engine, entry)
+  local pattern = engine.new_pattern(entry.len, entry.rate)
+  pattern.swing = entry.swing or 50
+  pattern.mode = entry.mode or "fwd"
+  pattern.legato = entry.legato or false
+  pattern.drums = entry.drums
+  for _, row_entry in ipairs(entry) do
+    local note, steps = row_entry[1], row_entry[2]
+    local row = engine.add_row(pattern, "note", note)
+    row.b, row.mute = row_entry.b, row_entry.mute
+    if row_entry.notes or row_entry.melodic then
+      row.melodic = true
+    end
+    for i = 1, math.min(#steps, pattern.len) do
+      local letter = steps:sub(i, i)
+      if letter == "~" then
+        engine.put(row, i - 1, "tie", true)
+      elseif letter ~= "-" then
+        set_step(engine, row, i, letter, row_entry)
+      end
+    end
+  end
+  return pattern
+end
+
+return factory

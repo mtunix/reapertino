@@ -1,250 +1,333 @@
--- What the step sequencer does to a pattern: values of steps, rows, pages, copying, chance rolls,
--- the user's own patterns. No window and no region here:
--- everything works on the table of reapertino_pattern.lua, so a test can check it without a mouse.
--- Functions return true when something is new.
+-- What the step sequencer does to a pattern: values of steps, rows, the length, copying, dice, the
+-- user's own patterns, the preview as a MIDI file. No window and no region here: everything works on
+-- the table of a pattern (described in reapertino_pattern.lua), so a test can check it without a
+-- mouse. The window is reapertino_panel_steps.lua.
+--
+-- Use: local edit = dofile("reapertino_pattern_edit.lua")(engine)
+-- Functions that change something return true when something is new.
 local r = reaper
-local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
-return function(E)
-  local X = {}
-  local floor, max, min = math.floor, math.max, math.min
-  -- edit modes: name, title, also for automation rows, title there
-  X.MODES = {
-    { "on", "On/Off", true },
-    { "vel", "Velocity", true, "Value" },
-    { "gate", "Gate" },
-    { "tie", "Tie", true },
-    { "note", "Note" },
-    { "oct", "Octave" },
-    { "loop", "Loop", true },
-    { "rep", "Repeat" },
-    { "chance", "Chance", true },
-    { "off", "Offset", true },
-    { "rate", "Step Rate", true },
-    { "skip", "Skip", true },
+local floor, max, min = math.floor, math.max, math.min
+
+return function(engine)
+  local edit = {}
+  local MOST_STEPS = engine.MOST_STEPS
+
+  -- ---------------- Edit modes ----------------
+  --
+  -- What a line of the grid shows and changes. Most of them are a value of a step of the same name
+
+  -- automation: also for rows that write controllers; automation_title: what it is called there
+  edit.MODES = {
+    { id = "on", title = "On/Off", automation = true },
+    { id = "vel", title = "Velocity", automation = true, automation_title = "Value" },
+    { id = "gate", title = "Gate" },
+    { id = "tie", title = "Tie", automation = true },
+    { id = "note", title = "Note" },
+    { id = "oct", title = "Octave" },
+    { id = "loop", title = "Loop", automation = true },
+    { id = "rep", title = "Repeat" },
+    { id = "chance", title = "Chance", automation = true },
+    { id = "off", title = "Offset", automation = true },
+    { id = "rate", title = "Step Rate", automation = true },
+    { id = "skip", title = "Skip", automation = true },
   }
-  X.MODE = {}
-  for _, m in ipairs(X.MODES) do
-    X.MODE[m[1]] = m
+  edit.MODE = {} -- [id] = its entry in MODES
+  for _, mode in ipairs(edit.MODES) do
+    edit.MODE[mode.id] = mode
   end
-  X.SWITCH = { on = true, tie = true, skip = true } -- two states, no value
-  -- opened first under a row
-  X.SUBS = { note = { "vel", "gate", "note", "rep" }, auto = { "vel", "chance", "off" } }
-  local AXIS = {}
-  for _, q in ipairs(E.RATES) do
-    AXIS[#AXIS + 1] = q[2]
+
+  -- modes with two states instead of a value
+  edit.IS_SWITCH = { on = true, tie = true, skip = true }
+
+  -- the subrows that open first under a row
+  edit.FIRST_SUBROWS = {
+    note = { "vel", "gate", "note", "rep" },
+    automation = { "vel", "chance", "off" },
+  }
+
+  -- all step rates in ticks, the slowest first. The value of the mode "rate" is a place in this list
+  edit.RATE_SCALE = {}
+  for _, rate in ipairs(engine.RATES) do
+    table.insert(edit.RATE_SCALE, rate.ticks)
   end
-  table.sort(AXIS, function(a, b)
+  table.sort(edit.RATE_SCALE, function(a, b)
     return a > b
   end)
-  X.AXIS = AXIS
-  local PLACE = {}
-  for i, t in ipairs(AXIS) do
-    PLACE[t] = i
+  local PLACE_OF_RATE = {}
+  for place, ticks in ipairs(edit.RATE_SCALE) do
+    PLACE_OF_RATE[ticks] = place
   end
-  function X.fits(row, mode)
-    return row.kind == "note" or X.MODE[mode][3] or false
+
+  function edit.has_mode(row, mode)
+    return row.kind == "note" or edit.MODE[mode].automation or false
   end
-  function X.title(row, mode)
-    local m = X.MODE[mode]
-    return row and row.kind ~= "note" and m[4] or m[2]
+
+  function edit.mode_title(row, mode)
+    local entry = edit.MODE[mode]
+    if row and row.kind ~= "note" and entry.automation_title then
+      return entry.automation_title
+    end
+    return entry.title
   end
-  local function field(row, mode)
-    return mode == "vel" and row.kind ~= "note" and "val" or mode
+
+  -- the value of a step that a mode changes: automation has "val" where notes have a velocity
+  local function field_of(row, mode)
+    if mode == "vel" and row.kind ~= "note" then
+      return "val"
+    end
+    return mode
   end
-  X.field = field
-  -- values: a number for every mode, 0 or 1 for switches, the place in AXIS for a step rate
-  function X.get(P, row, mode, i)
-    if X.SWITCH[mode] then
-      return E.get(row, i, mode) and 1 or 0
+  edit.field_of = field_of
+
+  -- ---------------- Values of a step ----------------
+  --
+  -- A number for every mode: 0 or 1 for switches, the place in RATE_SCALE for a step rate
+
+  function edit.get_value(pattern, row, mode, i)
+    if edit.IS_SWITCH[mode] then
+      return engine.get(row, i, mode) and 1 or 0
     end
     if mode == "rate" then
-      return PLACE[E.get(row, i, "rate") or E.rate(P, row)]
+      return PLACE_OF_RATE[engine.get(row, i, "rate") or engine.row_rate(pattern, row)]
     end
-    return E.get(row, i, field(row, mode))
+    return engine.get(row, i, field_of(row, mode))
   end
-  function X.range(row, mode)
-    if X.SWITCH[mode] then
+
+  -- -> lowest, highest value. Notes stay on the keyboard
+  function edit.value_range(row, mode)
+    if edit.IS_SWITCH[mode] then
       return 0, 1
     elseif mode == "rate" then
-      return 1, #AXIS
-    end
-    local f = E.F[field(row, mode)]
-    if mode == "note" then
+      return 1, #edit.RATE_SCALE
+    elseif mode == "note" then
       return max(-24, -row.num), min(24, 127 - row.num)
-    end
-    if mode == "oct" then
+    elseif mode == "oct" then
       return max(-4, -(row.num // 12)), min(4, (127 - row.num) // 12)
     end
-    return f.low, f.high
+    local field = engine.FIELD[field_of(row, mode)]
+    return field.low, field.high
   end
-  function X.set(P, row, mode, i, v)
-    local a, b = X.range(row, mode)
-    v = max(a, min(b, floor(v + 0.5)))
-    if X.SWITCH[mode] then
-      return E.put(row, i, mode, v == 1)
+
+  function edit.set_value(pattern, row, mode, i, value)
+    local low, high = edit.value_range(row, mode)
+    value = max(low, min(high, floor(value + 0.5)))
+    if edit.IS_SWITCH[mode] then
+      return engine.put(row, i, mode, value == 1)
     end
     if mode == "rate" then
-      local t = AXIS[v]
-      return E.put(row, i, "rate", t ~= E.rate(P, row) and t or nil)
+      local ticks = edit.RATE_SCALE[value]
+      if ticks == engine.row_rate(pattern, row) then
+        ticks = nil
+      end
+      return engine.put(row, i, "rate", ticks)
     end
-    local new = E.put(row, i, field(row, mode), v)
-    if new and (mode == "note" or mode == "oct") and v ~= 0 then
+    local new = engine.put(row, i, field_of(row, mode), value)
+    if new and (mode == "note" or mode == "oct") and value ~= 0 then
       row.melodic = true
     end
     return new
   end
-  function X.pitch(row, i)
-    local p = row.num + E.get(row, i, "note") + 12 * E.get(row, i, "oct")
-    while p > 127 do
-      p = p - 12
-    end
-    while p < 0 do
-      p = p + 12
-    end
-    return p
+
+  -- the pitch that a step plays
+  function edit.step_pitch(row, i)
+    local up = engine.get(row, i, "note") + 12 * engine.get(row, i, "oct")
+    return engine.fold_pitch(row.num + up)
   end
-  function X.show(P, row, mode, i) -- as it is written on a step
+
+  -- a value as it is written on a step
+  function edit.value_text(pattern, row, mode, i)
     if mode == "rate" then
-      return E.RATE_NAME[E.get(row, i, "rate") or E.rate(P, row)]
+      return engine.RATE_NAME[engine.get(row, i, "rate") or engine.row_rate(pattern, row)]
     end
     if mode == "note" then
-      return E.pitch_name(X.pitch(row, i))
+      return engine.pitch_name(edit.step_pitch(row, i))
     end
-    local v = X.get(P, row, mode, i)
-    if mode == "off" or mode == "oct" then
-      return v > 0 and "+" .. v or tostring(v)
+    local value = edit.get_value(pattern, row, mode, i)
+    if (mode == "off" or mode == "oct") and value > 0 then
+      return "+" .. value
     end
-    return tostring(v)
+    return tostring(value)
   end
-  function X.unit(mode)
+
+  function edit.value_unit(mode)
     return (mode == "gate" or mode == "chance" or mode == "off") and "%" or ""
   end
-  -- the first step of the long step that i belongs to, its last one
-  function X.group(P, row, i)
-    local a, b = i, i
-    while a > 1 and row.steps[a - 1] and row.steps[a - 1].tie and a ~= E.first(row) do
-      a = a - 1
+
+  -- the long step (tied steps) that step i belongs to. -> its first and its last step
+  function edit.long_step(pattern, row, i)
+    local steps, loop_start = row.steps, engine.first_step(row)
+    local loop_end = engine.last_step(pattern, row)
+    local first, last = i, i
+    while first > 1 and first ~= loop_start and steps[first - 1] and steps[first - 1].tie do
+      first = first - 1
     end
-    while b < P.len and row.steps[b] and row.steps[b].tie and b ~= E.last(P, row) do
-      b = b + 1
+    while last < pattern.len and last ~= loop_end and steps[last] and steps[last].tie do
+      last = last + 1
     end
-    return a, b
+    return first, last
   end
-  -- all steps of a row, in the loop: the buttons of the headers
-  -- -----------------------------------------------------------------------------
-  -- one more or less for each. Switches: all on or all off
-  function X.bump(P, row, mode, by)
-    if not X.fits(row, mode) then
+
+  -- ---------------- All steps of a row ----------------
+  --
+  -- What the buttons of the row headers do. They work on the steps in the loop of the row
+
+  -- one more or one less (by = 1 or -1) for each step. Switches: all on or all off
+  function edit.nudge_row(pattern, row, mode, by)
+    if not edit.has_mode(row, mode) then
       return false
     end
+    local first, last = engine.first_step(row), engine.last_step(pattern, row)
     if mode == "loop" then
-      return X.loop(P, row, nil, E.last(P, row) + by)
+      return edit.set_loop(pattern, row, nil, last + by)
     end
-    local new = false
-    local a, b = E.first(row), E.last(P, row)
     if mode == "tie" then
-      for i = a, b - 1 do
-        if E.put(row, i, "tie", by > 0) then
-          new = true
-        end
-      end
-      return new
+      last = last - 1 -- there is nothing behind the last one
     end
-    for i = a, b do
-      if X.SWITCH[mode] then
-        if E.put(row, i, mode, by > 0) then
-          new = true
-        end
+    local new = false
+    for i = first, last do
+      local changed
+      if edit.IS_SWITCH[mode] then
+        changed = engine.put(row, i, mode, by > 0)
       else
-        local v = X.get(P, row, mode, i)
-        if X.set(P, row, mode, i, v + by) then
-          new = true
-        end
+        local value = edit.get_value(pattern, row, mode, i)
+        changed = edit.set_value(pattern, row, mode, i, value + by)
       end
+      new = new or changed
     end
     return new
   end
+
   -- a drag: all from where they were at its beginning. starts: {[i] = value}
-  function X.shift(P, row, starts, mode, by)
+  function edit.shift_values(pattern, row, starts, mode, by)
     local new = false
-    for i, v in pairs(starts) do
-      if X.set(P, row, mode, i, v + by) then
+    for i, value in pairs(starts) do
+      if edit.set_value(pattern, row, mode, i, value + by) then
         new = true
       end
     end
     return new
   end
-  function X.clear(P, row, mode) -- mode nil: everything
+
+  -- mode nil: everything
+  function edit.clear_row(row, mode)
     if not mode then
-      if next(row.steps) then
-        row.steps = {}
-        return true
+      if not next(row.steps) then
+        return false
       end
-      return false
+      row.steps = {}
+      return true
     end
     if mode == "loop" then
-      if row.a or row.b then
-        row.a, row.b = nil, nil
-        return true
+      if not row.a and not row.b then
+        return false
       end
-      return false
+      row.a, row.b = nil, nil
+      return true
     end
-    if not X.fits(row, mode) then
+    if not edit.has_mode(row, mode) then
       return false
     end
     local new = false
-    for i in pairs(E.copy(row.steps)) do
-      if E.put(row, i, field(row, mode), nil) then
+    for i in pairs(engine.copy(row.steps)) do
+      if engine.put(row, i, field_of(row, mode), nil) then
         new = true
       end
     end
     return new
   end
-  function X.dirty(P, row, mode) -- is there something to clear?
+
+  -- is there something to clear?
+  function edit.has_values(row, mode)
     if mode == "loop" then
       return row.a ~= nil or row.b ~= nil
     end
-    local k = field(row, mode)
-    for _, s in pairs(row.steps) do
-      if s[k] then
+    local field = field_of(row, mode)
+    for _, step in pairs(row.steps) do
+      if step[field] then
         return true
       end
     end
     return false
   end
-  function X.rotate(P, row, by, mode) -- in the loop; mode nil: whole steps
+
+  -- mode nil: whole steps
+  function edit.rotate_row(pattern, row, by, mode)
     if mode == "tie" or mode == "loop" then
       return false
     end
-    local a, b = E.first(row), E.last(P, row)
-    local n = b - a + 1
-    if n < 2 then
+    local first, last = engine.first_step(row), engine.last_step(pattern, row)
+    local count = last - first + 1
+    if count < 2 then
       return false
     end
-    local was, k = E.copy(row.steps), mode and field(row, mode)
+    local before = engine.copy(row.steps)
     local new = false
-    for i = a, b do
-      local s = was[a + (i - a - by) % n]
-      if not k then
-        if (s and true) ~= (was[i] and true) or s then
+    for i = first, last do
+      local step = before[first + (i - first - by) % count]
+      if mode then
+        local field = field_of(row, mode)
+        if engine.put(row, i, field, step and step[field] or nil) then
           new = true
         end
-        row.steps[i] = s and E.copy(s) or nil
-      elseif E.put(row, i, k, s and s[k] or nil) then
-        new = true
+      else
+        if step or before[i] then
+          new = true
+        end
+        row.steps[i] = step and engine.copy(step) or nil
       end
     end
     return new
   end
-  -- what the dice do, for each edit mode: how = "chance" (on or off), "range" (between two values)
-  -- or "near" (around the value it has, in percent of it)
-  X.dice = {}
-  for _, m in ipairs(X.MODES) do
-    local s = X.SWITCH[m[1]]
-    X.dice[m[1]] =
-      { how = s and "chance" or "range", chance = m[1] == "on" and 50 or 25, near = 25 }
+
+  -- The steps that a row plays; nil: as it is
+  function edit.set_loop(pattern, row, first, last)
+    first = max(1, min(pattern.len, first or engine.first_step(row)))
+    last = max(1, min(pattern.len, last or engine.last_step(pattern, row)))
+    if first > last then
+      first, last = last, first
+    end
+    -- the ends of the pattern are left out, so the loop grows with it
+    local a, b = nil, nil
+    if first > 1 then
+      a = first
+    end
+    if last < pattern.len then
+      b = last
+    end
+    if row.a == a and row.b == b then
+      return false
+    end
+    row.a, row.b = a, b
+    return true
   end
-  local LIMITS = {
+
+  -- a mono pattern has one step at a time in a column: step i of this row silences the other rows
+  function edit.silence_other_rows(pattern, row, i)
+    if not pattern.mono then
+      return
+    end
+    for _, other in ipairs(pattern.rows) do
+      if other ~= row and other.kind == "note" then
+        engine.put(other, i, "on", false)
+      end
+    end
+  end
+
+  -- ---------------- Dice ----------------
+
+  -- What the dice do in each edit mode; the user changes it in the window of the dice. how:
+  --   "chance"   for switches: on in so many percent of the steps
+  --   "range"    between two values, low and high
+  --   "near"     around the value it has, by so many percent of it
+  edit.dice = {}
+  for _, mode in ipairs(edit.MODES) do
+    edit.dice[mode.id] = {
+      how = edit.IS_SWITCH[mode.id] and "chance" or "range",
+      chance = mode.id == "on" and 50 or 25,
+      near = 25,
+    }
+  end
+  local DICE_RANGES = {
     vel = { 40, 127 },
     gate = { 25, 100 },
     note = { -12, 12 },
@@ -252,115 +335,93 @@ return function(E)
     rep = { 1, 4 },
     chance = { 25, 100 },
     off = { -25, 25 },
-    rate = { PLACE[480], PLACE[120] },
+    rate = { PLACE_OF_RATE[480], PLACE_OF_RATE[120] },
   }
-  for k, q in pairs(LIMITS) do
-    X.dice[k].low, X.dice[k].high = q[1], q[2]
+  for mode, range in pairs(DICE_RANGES) do
+    edit.dice[mode].low, edit.dice[mode].high = range[1], range[2]
   end
-  function X.random(P, row, mode, only, rnd) -- only: {[i] = true}
-    rnd = rnd or math.random
-    if not X.fits(row, mode) then
+
+  local function rolled_value(pattern, row, mode, i)
+    local dice = edit.dice[mode]
+    local low, high = edit.value_range(row, mode)
+    if dice.how == "near" then
+      local value = edit.get_value(pattern, row, mode, i)
+      local whole = mode == "vel" and value or high - low
+      local reach = max(1, floor(whole * dice.near / 100 + 0.5))
+      return math.random(max(low, value - reach), min(high, value + reach))
+    end
+    local from = max(low, min(high, dice.low))
+    local to = max(low, min(high, dice.high))
+    return math.random(min(from, to), max(from, to))
+  end
+
+  -- only: {[i] = true}, nil: all steps in the loop of the row
+  function edit.randomize_row(pattern, row, mode, only)
+    if not edit.has_mode(row, mode) then
       return false
     end
-    local d, new, a, b = X.dice[mode], false, E.first(row), E.last(P, row)
     if mode == "loop" then
-      local x, y = rnd(1, P.len), rnd(1, P.len)
-      return X.loop(P, row, min(x, y), max(x, y))
+      local a, b = math.random(1, pattern.len), math.random(1, pattern.len)
+      return edit.set_loop(pattern, row, min(a, b), max(a, b))
     end
-    for i = only and 1 or a, only and P.len or b do
+    local loop_end = engine.last_step(pattern, row)
+    local first, last = engine.first_step(row), loop_end
+    if only then
+      first, last = 1, pattern.len
+    end
+    local new = false
+    for i = first, last do
       if not only or only[i] then
-        if X.SWITCH[mode] then
-          if not (mode == "tie" and i == b) and E.put(row, i, mode, rnd(1, 100) <= d.chance) then
-            new = true
-          end
-        else
-          local v = X.get(P, row, mode, i)
-          local low, high = X.range(row, mode)
-          if d.how == "near" then
-            local w = max(1, floor((mode == "vel" and v or high - low) * d.near / 100 + 0.5))
-            v = rnd(max(low, v - w), min(high, v + w))
-          else
-            local x, y = max(low, min(high, d.low)), max(low, min(high, d.high))
-            v = rnd(min(x, y), max(x, y))
-          end
-          if X.set(P, row, mode, i, v) then
-            new = true
-          end
+        local changed = false
+        if not edit.IS_SWITCH[mode] then
+          local value = rolled_value(pattern, row, mode, i)
+          changed = edit.set_value(pattern, row, mode, i, value)
+        elseif mode ~= "tie" or i ~= loop_end then
+          changed = engine.put(row, i, mode, math.random(1, 100) <= edit.dice[mode].chance)
         end
+        new = new or changed
       end
     end
     return new
   end
-  -- the steps of this row silence those of the other rows of notes
-  function X.mono(P, row)
-    if row.kind == "note" then
-      for i, s in pairs(row.steps) do
-        if s.on then
-          for _, q in ipairs(P.rows) do
-            if q ~= row and q.kind == "note" then
-              E.put(q, i, "on", false)
-            end
-          end
-        end
-      end
-    end
-  end
-  function X.loop(P, row, a, b) -- the steps that a row plays
-    a, b = max(1, min(P.len, a or E.first(row))), max(1, min(P.len, b or E.last(P, row)))
-    if a > b then
-      a, b = b, a
-    end
-    local x, y = a > 1 and a or nil, b < P.len and b or nil
-    if row.a == x and row.b == y then
+
+  -- ---------------- The rows of a pattern ----------------
+
+  -- Longer: its steps come again, unless something waits there from before
+  function edit.set_length(pattern, length)
+    if length == pattern.len or length < 1 or length > MOST_STEPS then
       return false
     end
-    row.a, row.b = x, y
-    return true
-  end
-  -- a click moves the closer end
-  function X.loop_near(P, row, i)
-    local a, b = E.first(row), E.last(P, row)
-    if math.abs(i - a) < math.abs(i - b) then
-      return X.loop(P, row, i, b)
-    end
-    return X.loop(P, row, a, i)
-  end
-  -- the pattern
-  -- --------------------------------------------------------------------------------------------------------------------------------
-  -- longer: its steps come again, unless something waits there from before
-  function X.length(P, n)
-    if n == P.len or n < 1 or n > 64 then
-      return false
-    end
-    local old, waits = P.len, false
-    for _, row in ipairs(P.rows) do
+    local before, something_waits = pattern.len, false
+    for _, row in ipairs(pattern.rows) do
       for i in pairs(row.steps) do
-        if i > old then
-          waits = true
+        if i > before then
+          something_waits = true
         end
       end
     end
-    P.len = n
-    for _, row in ipairs(P.rows) do
-      if n > old and not waits then
-        for i = old + 1, n do
-          local s = row.steps[(i - 1) % old + 1]
-          row.steps[i] = s and E.copy(s) or nil
+    pattern.len = length
+    for _, row in ipairs(pattern.rows) do
+      if length > before and not something_waits then
+        for i = before + 1, length do
+          local step = row.steps[(i - 1) % before + 1]
+          row.steps[i] = step and engine.copy(step) or nil
         end
       end
-      if row.b and row.b >= n then
+      if row.b and row.b >= length then
         row.b = nil
       end
-      if row.a and row.a > n then
+      if row.a and row.a > length then
         row.a = nil
       end
     end
     return true
   end
-  -- rows of notes, false when one of them would leave the keyboard
-  function X.transpose(P, rows, by)
+
+  -- all rows of notes. false and nothing changed when one of them would leave the keyboard
+  function edit.transpose(pattern, by)
     local any = false
-    for _, row in ipairs(rows) do
+    for _, row in ipairs(pattern.rows) do
       if row.kind == "note" then
         if row.num + by < 0 or row.num + by > 127 then
           return false
@@ -368,62 +429,71 @@ return function(E)
         any = true
       end
     end
-    for _, row in ipairs(rows) do
+    for _, row in ipairs(pattern.rows) do
       if row.kind == "note" then
-        row.num, row.name, row.icon = row.num + by, nil, nil
+        row.num = row.num + by
+        -- they were about the old note
+        row.name, row.icon = nil, nil
       end
     end
     return any
   end
-  function X.unused(P)
-    local o = {}
-    for i, row in ipairs(P.rows) do
-      local on = false
-      for _, s in pairs(row.steps) do
-        on = on or s.on
+
+  -- -> {[id] = true} of the rows without a step that is on, and whether there are any
+  function edit.unused_rows(pattern)
+    local ids, any = {}, false
+    for _, row in ipairs(pattern.rows) do
+      local used = false
+      for _, step in pairs(row.steps) do
+        used = used or step.on
       end
-      if not on then
-        o[#o + 1] = i
+      if not used then
+        ids[row.id] = true
+        any = true
       end
     end
-    return o
+    return ids, any
   end
-  function X.find(P, id)
-    for i, row in ipairs(P.rows) do
+
+  -- -> place, row
+  function edit.find_row(pattern, id)
+    for i, row in ipairs(pattern.rows) do
       if row.id == id then
         return i, row
       end
     end
   end
-  function X.remove(P, ids)
-    local new = false
-    for i = #P.rows, 1, -1 do
-      if ids[P.rows[i].id] then
-        table.remove(P.rows, i)
-        new = true
+
+  -- ids: {[id] = true}
+  function edit.remove_rows(pattern, ids)
+    for i = #pattern.rows, 1, -1 do
+      if ids[pattern.rows[i].id] then
+        table.remove(pattern.rows, i)
       end
     end
-    return new
   end
-  function X.move(P, from, to)
-    if from == to or not P.rows[from] or to < 1 or to > #P.rows then
+
+  function edit.move_row(pattern, from, to)
+    if from == to or not pattern.rows[from] or to < 1 or to > #pattern.rows then
       return false
     end
-    table.insert(P.rows, to, table.remove(P.rows, from))
+    table.insert(pattern.rows, to, table.remove(pattern.rows, from))
     return true
   end
-  function X.sort(P, how) -- "up", "down": by pitch; "name"
-    local was = {}
-    for i, row in ipairs(P.rows) do
-      was[i] = row
-      row.o = i
+
+  -- how: "up" or "down" = by pitch, or "name". Automation comes last; equal ones keep their order
+  function edit.sort_rows(pattern, how)
+    local place = {}
+    for i, row in ipairs(pattern.rows) do
+      place[row] = i
     end
-    table.sort(P.rows, function(x, y)
+    table.sort(pattern.rows, function(x, y)
       if (x.kind == "note") ~= (y.kind == "note") then
         return x.kind == "note"
       end
       if how == "name" then
-        local a, b = (X.name(P, x)):lower(), (X.name(P, y)):lower()
+        local a = edit.row_name(pattern, x):lower()
+        local b = edit.row_name(pattern, y):lower()
         if a ~= b then
           return a < b
         end
@@ -433,202 +503,249 @@ return function(E)
         end
         return x.num > y.num
       end
-      return x.o < y.o
+      return place[x] < place[y]
     end)
-    local new = false
-    for i, row in ipairs(P.rows) do
-      row.o = nil
-      if was[i] ~= row then
-        new = true
-      end
-    end
-    return new
   end
-  -- names. names: function(pitch, channel) -> name that the track gives to this note, or nil
-  function X.name(P, row, names)
+
+  -- note_name: function(pitch, channel from 0) -> the name that the track gives to this note, or nil
+  function edit.row_name(pattern, row, note_name)
     if row.name and row.name ~= "" then
       return row.name
     end
     if row.kind == "cc" then
-      return E.CCS[row.num] or "CC " .. row.num
+      return engine.CONTROLLER_NAMES[row.num] or "CC " .. row.num
     elseif row.kind == "bend" then
       return "Pitch Bend"
     elseif row.kind == "press" then
       return "Channel Pressure"
     end
     if row.melodic then
-      return "Melodic: " .. E.pitch_name(row.num)
+      return "Melodic: " .. engine.pitch_name(row.num)
     end
-    return X.note(P, row.num, names, E.ch(P, row) - 1)
-  end
-  function X.note(P, p, names, ch)
-    local n = names and names(p, ch or 0)
-    return n or P.drums and E.DRUMS[p] or E.pitch_name(p)
-  end
-  function X.taken(P)
-    local o = {}
-    for _, row in ipairs(P.rows) do
-      o[row.kind == "note" and row.num or row.kind .. (row.kind == "cc" and row.num or "")] = row
+    local name = note_name and note_name(row.num, engine.channel(pattern, row) - 1)
+    if not name and pattern.drums then
+      name = engine.DRUM_NAMES[row.num]
     end
-    return o
+    return name or engine.pitch_name(row.num)
   end
-  function X.next_note(P, p) -- the next one that has no row yet
-    local t = X.taken(P)
-    for i = p + 1, 127 do
-      if not t[i] and (not P.drums or E.DRUMS[i]) then
-        return i
+
+  -- which notes and controllers have a row. -> {[pitch, "cc" and number, "bend" or "press"] = row}
+  function edit.assigned_rows(pattern)
+    local rows = {}
+    for _, row in ipairs(pattern.rows) do
+      if row.kind == "note" then
+        rows[row.num] = row
+      elseif row.kind == "cc" then
+        rows["cc" .. row.num] = row
+      else
+        rows[row.kind] = row
       end
     end
-    for i = p - 1, 0, -1 do
-      if not t[i] and (not P.drums or E.DRUMS[i]) then
-        return i
-      end
-    end
+    return rows
   end
-  -- copying
-  -- ------------------------------------------------------------------------------------------------------------------------------------
-  function X.cut_steps(P, r1, r2, i1, i2) -- a block of steps, without its place
-    local o = { steps = {}, note = {}, w = i2 - i1 + 1, h = r2 - r1 + 1 }
-    for k = r1, r2 do
-      local row = P.rows[k]
-      o.note[k - r1 + 1] = row.kind == "note"
-      o.steps[k - r1 + 1] = {}
-      for i = i1, i2 do
-        o.steps[k - r1 + 1][i - i1 + 1] = E.copy(row.steps[i]) or false
+
+  -- ---------------- Copying ----------------
+
+  -- a block of steps, without its place: rows from..to, steps first..last
+  function edit.copy_steps(pattern, from, to, first, last)
+    local block = { rows = {}, height = to - from + 1, width = last - first + 1 }
+    for k = from, to do
+      local row = pattern.rows[k]
+      local copied = { is_note = row.kind == "note", steps = {} }
+      for i = first, last do
+        copied.steps[i - first + 1] = engine.copy(row.steps[i]) or false
       end
+      block.rows[k - from + 1] = copied
     end
-    return o
+    return block
   end
-  function X.paste_steps(P, b, r1, i1)
-    local new = false
-    for k = 1, b.h do
-      local row = P.rows[r1 + k - 1]
-      if row and (row.kind == "note") == b.note[k] then
-        for i = 1, b.w do
-          local at = i1 + i - 1
-          if at <= P.len then
+
+  -- row, first: where its upper left corner goes. Notes only go into rows of notes, automation only
+  -- into automation
+  function edit.paste_steps(pattern, block, row, first)
+    for k = 1, block.height do
+      local target, copied = pattern.rows[row + k - 1], block.rows[k]
+      if target and (target.kind == "note") == copied.is_note then
+        for i = 1, block.width do
+          local place = first + i - 1
+          if place <= pattern.len then
+            local step = copied.steps[i] and engine.copy(copied.steps[i]) or nil
+            local before = target.steps[place]
             -- without a rate of its own a step takes the one of its place
-            local s, was = b.steps[k][i] and E.copy(b.steps[k][i]) or nil, row.steps[at]
-            if s and not s.rate and was then
-              s.rate = was.rate
+            if step and not step.rate and before then
+              step.rate = before.rate
             end
-            row.steps[at] = s
-            if s or was then
-              new = true
-            end
-            if s and (s.note or s.oct) then
-              row.melodic = true
+            target.steps[place] = step
+            if step and (step.note or step.oct) then
+              target.melodic = true
             end
           end
         end
       end
     end
-    return new
   end
-  local SETTINGS = { "rate", "mode", "a", "b", "ch", "slide" }
-  function X.paste_row(P, row, from, only) -- only: its settings, not its steps
-    if (row.kind == "note") ~= (from.kind == "note") then
-      return false
+
+  function edit.clear_steps(pattern, from, to, first, last)
+    for k = from, to do
+      for i = first, last do
+        pattern.rows[k].steps[i] = nil
+      end
     end
-    for _, k in ipairs(SETTINGS) do
-      row[k] = from[k]
+  end
+
+  local ROW_SETTINGS = { "rate", "mode", "a", "b", "ch", "slide" }
+  -- copied: another row; settings_only: not its steps
+  function edit.paste_row(pattern, row, copied, settings_only)
+    if (row.kind == "note") ~= (copied.kind == "note") then
+      return
     end
-    if row.b and row.b >= P.len then
+    for _, name in ipairs(ROW_SETTINGS) do
+      row[name] = copied[name]
+    end
+    if row.b and row.b >= pattern.len then
       row.b = nil
     end
-    if row.a and row.a > P.len then
+    if row.a and row.a > pattern.len then
       row.a = nil
     end
-    if only then
-      return true
+    if settings_only then
+      return
     end
-    row.steps = E.copy(from.steps)
-    if from.melodic then
+    row.steps = engine.copy(copied.steps)
+    if copied.melodic then
       row.melodic = true
     elseif not row.melodic then
-      for i in pairs(E.copy(row.steps)) do
-        E.put(row, i, "note", 0)
-        E.put(row, i, "oct", 0)
+      for i in pairs(engine.copy(row.steps)) do
+        engine.put(row, i, "note", 0)
+        engine.put(row, i, "oct", 0)
       end
     end
-    return true
   end
-  function X.new_row(P, from, at)
-    P.ids = P.ids + 1
-    local row = E.copy(from)
-    row.id = P.ids
-    if row.b and row.b >= P.len then
+
+  -- a copy of a row as a new one at this place
+  function edit.insert_copy(pattern, copied, place)
+    pattern.ids = pattern.ids + 1
+    local row = engine.copy(copied)
+    row.id = pattern.ids
+    if row.b and row.b >= pattern.len then
       row.b = nil
     end
-    table.insert(P.rows, at or #P.rows + 1, row)
+    table.insert(pattern.rows, place, row)
     return row
   end
-  function X.duplicate(P, k) -- on the next note
-    local row = P.rows[k]
-    local q = X.new_row(P, row, k + 1)
-    q.name, q.icon, q.color = nil, nil, nil
-    if row.kind == "note" then
-      local p = X.next_note(P, row.num)
-      if not p then
-        table.remove(P.rows, k + 1)
-        return nil
+
+  -- the closest note that has no row yet, upwards first; in a drum pattern only those with a name
+  local function next_free_note(pattern, pitch)
+    local assigned = edit.assigned_rows(pattern)
+    local function is_free(p)
+      return not assigned[p] and (not pattern.drums or engine.DRUM_NAMES[p])
+    end
+    for p = pitch + 1, 127 do
+      if is_free(p) then
+        return p
       end
-      q.num = p
-    elseif row.kind == "cc" then
-      local t = X.taken(P)
-      local n = row.num
-      repeat
-        n = n % 119 + 1
-      until not t["cc" .. n] or n == row.num
-      q.num = n
-    else
-      table.remove(P.rows, k + 1)
+    end
+    for p = pitch - 1, 0, -1 do
+      if is_free(p) then
+        return p
+      end
+    end
+  end
+
+  local function next_free_controller(pattern, number)
+    local assigned = edit.assigned_rows(pattern)
+    local next_one = number
+    repeat
+      next_one = next_one % 119 + 1
+    until not assigned["cc" .. next_one] or next_one == number
+    return next_one
+  end
+
+  -- The same row below, on the next note or controller. -> the new row, nil when there is no other
+  function edit.duplicate_row(pattern, place)
+    local original = pattern.rows[place]
+    local row = edit.insert_copy(pattern, original, place + 1)
+    row.name, row.icon, row.color = nil, nil, nil
+    local number
+    if original.kind == "note" then
+      number = next_free_note(pattern, original.num)
+    elseif original.kind == "cc" then
+      number = next_free_controller(pattern, original.num)
+    end
+    if not number then
+      table.remove(pattern.rows, place + 1)
       return nil
     end
-    return q
+    row.num = number
+    return row
   end
-  function X.clear_steps(P, r1, r2, i1, i2)
-    local new = false
-    for k = r1, r2 do
-      for i = i1, i2 do
-        if P.rows[k].steps[i] then
-          P.rows[k].steps[i] = nil
-          new = true
-        end
+
+  -- ---------------- The user's own patterns ----------------
+  --
+  -- Data/ReaPertino/patterns.tsv, one in a line: "pattern" or "template", name, text
+
+  local FOLDER = r.GetResourcePath() .. "/Data/ReaPertino"
+  local FILE = FOLDER .. "/patterns.tsv"
+
+  -- Every line of the file as {line, and for a pattern kind, name, text}. Also those this program
+  -- cannot read: a newer one may have written them, they are written back as they are
+  local function read_file()
+    local entries, file = {}, io.open(FILE, "rb")
+    if not file then
+      return entries
+    end
+    for line in file:lines() do
+      local entry = { line = line }
+      local kind, name, text = line:match("^(%a+)\t([^\t]+)\t([^\r]+)")
+      if (kind == "pattern" or kind == "template") and engine.decode(text) then
+        entry.kind, entry.name, entry.text = kind, name, text
+      end
+      entries[#entries + 1] = entry
+    end
+    file:close()
+    return entries
+  end
+
+  -- Into a new file first, so a crash never leaves half of it. -> true, or false and why
+  local function write_file(entries)
+    r.RecursiveCreateDirectory(FOLDER, 0)
+    local new_file = FILE .. ".tmp"
+    local file, why = io.open(new_file, "wb")
+    if not file then
+      return false, why
+    end
+    local ok = true
+    for _, entry in ipairs(entries) do
+      local line = entry.line or entry.kind .. "\t" .. entry.name .. "\t" .. entry.text
+      ok = ok and file:write(line, "\n")
+    end
+    ok = file:close() and ok
+    if not ok then
+      os.remove(new_file)
+      return false, "the disk may be full"
+    end
+    return os.rename(new_file, FILE)
+  end
+
+  local function all_but(kind, name)
+    local entries = {}
+    for _, entry in ipairs(read_file()) do
+      if entry.kind ~= kind or entry.name ~= name then
+        entries[#entries + 1] = entry
       end
     end
-    return new
+    return entries
   end
-  -- the user's own patterns
-  -- ----------------------------------------------------------------------------------------------------------------------
-  -- Data/ReaPertino/patterns.tsv, one in a line: "pattern" or "template", name, text. Written into
-  -- a new file first, so a crash never leaves half of it
-  local FILE = r.GetResourcePath() .. "/Data/ReaPertino/patterns.tsv"
-  X.FILE = FILE
-  -- every line, also those this program cannot read: a newer one may have written them
-  local function lines()
-    local o, f = {}, io.open(FILE, "rb")
-    if not f then
-      return o
-    end
-    for l in f:lines() do
-      local kind, name, text = l:match("^(%a+)\t([^\t]+)\t([^\r]+)")
-      o[#o + 1] = { line = l }
-      if (kind == "pattern" or kind == "template") and E.decode(text) then
-        o[#o].kind, o[#o].name, o[#o].text = kind, name, text
+
+  -- all patterns and templates in order: {kind, name, text}
+  function edit.load_all()
+    local entries = {}
+    for _, entry in ipairs(read_file()) do
+      if entry.kind then
+        entries[#entries + 1] = entry
       end
     end
-    f:close()
-    return o
-  end
-  function X.load_all()
-    local o = {}
-    for _, q in ipairs(lines()) do
-      if q.kind then
-        o[#o + 1] = q
-      end
-    end
-    table.sort(o, function(a, b)
+    table.sort(entries, function(a, b)
       if a.kind ~= b.kind then
         return a.kind < b.kind
       end
@@ -638,129 +755,134 @@ return function(E)
       end
       return a.name < b.name
     end)
-    return o
+    return entries
   end
-  local function write(l)
-    r.RecursiveCreateDirectory(r.GetResourcePath() .. "/Data/ReaPertino", 0)
-    local f, why = io.open(FILE .. ".tmp", "wb")
-    if not f then
-      return false, why
-    end
-    local ok = true
-    for _, q in ipairs(l) do
-      ok = ok and f:write(q.line or q.kind .. "\t" .. q.name .. "\t" .. q.text, "\n")
-    end
-    ok = f:close() and ok
-    if not ok then
-      os.remove(FILE .. ".tmp")
-      return false, "the disk may be full"
-    end
-    return os.rename(FILE .. ".tmp", FILE)
-  end
-  function X.clean(name)
+
+  -- without control characters and spaces at the ends, nil when nothing is left
+  function edit.clean_name(name)
     name = name:gsub("[%c]", " "):gsub("^%s+", ""):gsub("%s+$", "")
     return name ~= "" and name or nil
   end
-  function X.save(kind, name, P) -- replaces one of the same name
-    name = X.clean(name)
+
+  -- kind: "pattern", or "template" (rows without steps). Replaces one of the same name. -> true, or
+  -- false and why
+  function edit.save(kind, name, pattern)
+    name = edit.clean_name(name)
     if not name then
       return false, "it needs a name"
     end
-    local Q = E.copy(P)
-    Q.w = nil
+    pattern = engine.copy(pattern)
+    pattern.w = nil
     if kind == "template" then
-      for _, row in ipairs(Q.rows) do
+      for _, row in ipairs(pattern.rows) do
         row.steps = {}
       end
     end
-    local l, o = lines(), {}
-    for _, q in ipairs(l) do
-      if q.kind ~= kind or q.name ~= name then
-        o[#o + 1] = q
-      end
-    end
-    o[#o + 1] = { kind = kind, name = name, text = E.encode(Q, true) }
-    return write(o)
+    local entries = all_but(kind, name)
+    entries[#entries + 1] = { kind = kind, name = name, text = engine.encode(pattern, true) }
+    return write_file(entries)
   end
-  function X.delete(kind, name)
-    local o = {}
-    for _, q in ipairs(lines()) do
-      if q.kind ~= kind or q.name ~= name then
-        o[#o + 1] = q
-      end
-    end
-    return write(o)
+
+  function edit.delete(kind, name)
+    return write_file(all_but(kind, name))
   end
-  -- a pattern as a .mid file: what the preview plays
-  -- --------------------------------------------------------------------------------------------------
-  function X.midi(notes, others, len, bpm) -- 960 ticks in a quarter
-    local function var(n)
-      local o = string.char(n & 127)
-      n = n >> 7
-      while n > 0 do
-        o = string.char(n & 127 | 128) .. o
-        n = n >> 7
+
+  -- ---------------- The preview: a pattern as a .mid file ----------------
+
+  -- a number as MIDI files write it: 7 bits in a byte, the highest bit says that more follow
+  local function variable_length(number)
+    local bytes = string.char(number & 127)
+    number = number >> 7
+    while number > 0 do
+      bytes = string.char(number & 127 | 128) .. bytes
+      number = number >> 7
+    end
+    return bytes
+  end
+
+  -- notes, controllers: as engine.make() gives them; length in ticks. -> the bytes of the file
+  function edit.midi_file(notes, controllers, length, bpm)
+    -- at the same tick: ends, controllers, begins
+    local ENDS, CONTROLLER, BEGINS = 0, 1, 2
+    local events = {}
+    local function add(time, kind, place, message)
+      events[#events + 1] = { time = time, kind = kind, place = place, message = message }
+    end
+    for i, event in ipairs(controllers) do
+      add(event.t, CONTROLLER, i, event.m)
+    end
+    for i, note in ipairs(notes) do
+      add(note.a, BEGINS, i, string.char(0x90 | note.c, note.p, note.v))
+      add(note.b, ENDS, i, string.char(0x80 | note.c, note.p, 0))
+    end
+    table.sort(events, function(x, y)
+      if x.time ~= y.time then
+        return x.time < y.time
       end
-      return o
-    end
-    local l = {}
-    for i, e in ipairs(others or {}) do
-      l[#l + 1] = { e.t, 1, i, e.m }
-    end
-    for i, n in ipairs(notes) do
-      l[#l + 1] = { n.a, 2, i, string.char(0x90 | n.c, n.p, n.v) }
-      l[#l + 1] = { n.b, 0, i, string.char(0x80 | n.c, n.p, 0) }
-    end
-    table.sort(l, function(x, y)
-      for k = 1, 3 do
-        if x[k] ~= y[k] then
-          return x[k] < y[k]
-        end
+      if x.kind ~= y.kind then
+        return x.kind < y.kind
       end
-      return false
+      return x.place < y.place
     end)
-    local o, t =
-      { "\0\255\81\3" .. string.pack(">I3", max(1, min(0xFFFFFF, floor(60000000 / bpm + 0.5)))) }, 0
-    for _, e in ipairs(l) do
-      o[#o + 1] = var(e[1] - t) .. e[4]
-      t = e[1]
+
+    local microseconds = max(1, min(0xFFFFFF, floor(60000000 / bpm + 0.5))) -- of a quarter
+    local track = { "\0\255\81\3" .. string.pack(">I3", microseconds) }
+    local before = 0
+    for _, event in ipairs(events) do
+      track[#track + 1] = variable_length(event.time - before) .. event.message
+      before = event.time
     end
-    o[#o + 1] = var(max(0, len - t)) .. "\255\47\0"
-    local s = table.concat(o)
-    return "MThd" .. string.pack(">I4I2I2I2", 6, 0, 1, 960) .. "MTrk" .. string.pack(">I4", #s) .. s
+    track[#track + 1] = variable_length(max(0, length - before)) .. "\255\47\0"
+    local data = table.concat(track)
+    -- a file of type 0 with one track
+    local head = "MThd" .. string.pack(">I4I2I2I2", 6, 0, 1, engine.TICKS_PER_QUARTER)
+    return head .. "MTrk" .. string.pack(">I4", #data) .. data
   end
-  -- what a conversion does to the notes, in words. -> text, true when nothing is lost
-  function X.report(t, foreign)
-    local o = {}
-    local function add(n, one, many)
-      if n > 0 then
-        o[#o + 1] = n == 1 and one or many:format(n)
+
+  -- ---------------- What a conversion does to the notes, in words ----------------
+
+  -- result: from engine.from_region(); foreign: how many controllers of the user are replaced. ->
+  -- text, true when nothing is lost
+  function edit.conversion_report(result, foreign)
+    local changes = {}
+    local function add(count, one, many)
+      if count == 1 then
+        changes[#changes + 1] = one
+      elseif count > 1 then
+        changes[#changes + 1] = many:format(count)
       end
     end
-    add(t.lost, "1 note does not fit and is lost", "%d notes do not fit and are lost")
-    add(t.extra, "1 note is added", "%d notes are added")
+    local far = floor(result.far + 0.5)
+    add(result.lost, "1 note does not fit and is lost", "%d notes do not fit and are lost")
+    add(result.extra, "1 note is added", "%d notes are added")
     add(
-      t.moved,
-      ("1 note changes a little (up to %d ticks)"):format(floor(t.far + 0.5)),
-      "%d notes change a little (up to " .. floor(t.far + 0.5) .. " ticks)"
+      result.moved,
+      "1 note changes a little (up to " .. far .. " ticks)",
+      "%d notes change a little (up to " .. far .. " ticks)"
     )
-    add(foreign or 0, "1 controller event is replaced", "%d controller events are replaced")
-    add(t.muted or 0, "1 muted note is left out", "%d muted notes are left out")
-    add(t.cc or 0, "1 controller event changes", "%d controller events change")
+    add(foreign, "1 controller event is replaced", "%d controller events are replaced")
+    add(result.muted or 0, "1 muted note is left out", "%d muted notes are left out")
+    add(result.cc or 0, "1 controller event changes", "%d controller events change")
     add(
-      t.hidden or 0,
+      result.hidden or 0,
       "1 step that is not heard here is removed",
       "%d steps that are not heard here are removed"
     )
-    if t.fixed then
-      o[#o + 1] = "swing, chance, loops and the like become plain steps"
+    if result.fixed then
+      changes[#changes + 1] = "swing, chance, loops and the like become plain steps"
     end
-    if #o == 0 then
-      return t.exact == 1 and "1 note fits exactly." or t.exact .. " notes fit exactly.", true
+    if #changes == 0 then
+      return result.exact == 1 and "1 note fits exactly." or result.exact .. " notes fit exactly.",
+        true
     end
-    -- 5 ticks are 3 ms: nobody hears that
-    return (t.exact > 0 and t.exact .. " fit exactly. " or "") .. table.concat(o, ", ") .. ".",
-      #o == 1 and t.moved > 0 and t.far <= 5 and (t.loud or 0) == 0
+    local text = table.concat(changes, ", ") .. "."
+    if result.exact > 0 then
+      text = result.exact .. " fit exactly. " .. text
+    end
+    local only_moved = #changes == 1 and result.moved > 0
+    local nobody_hears_it = result.far <= engine.INAUDIBLE_TICKS and (result.loud or 0) == 0
+    return text, only_moved and nobody_hears_it
   end
-  return X
+
+  return edit
 end
