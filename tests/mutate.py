@@ -283,6 +283,7 @@ def fingerprint():
             "lab",
             "tests",
             "install.py",
+            "installer",
         ],
         cwd=V.ROOT,
         capture_output=True,

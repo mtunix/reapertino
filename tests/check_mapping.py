@@ -126,7 +126,9 @@ def main():
         | {x.lower() for x in re.findall(r'"_RSREAPERTINO_(\w+)",\s*"', core)}
         | {
             x.lower()
-            for x in re.findall(r"=_RSREAPERTINO_(\w+)", open(ROOT + "/install.py").read())
+            for x in re.findall(
+                r"=_RSREAPERTINO_(\w+)", open(ROOT + "/installer/older_reaper.py").read()
+            )
         }
     )
     T("every script is used", set(S) == used, set(S) ^ used)

@@ -1,72 +1,104 @@
 #!/usr/bin/env python3
 """Compares two builds:  python3 ci/same.py dist other-dist
-Same files, same texts (line ends aside), pictures of the same size that look the same: on Linux Pillow spaces letters with another library (raqm) than on macOS and Windows, so a letter may be shifted by up to 1/20 of the height."""
 
-import io, os, sys, zipfile
+They are the same when they have the same files, the same texts (line ends aside), and pictures of
+the same size that look the same. On Linux Pillow spaces letters with another library (raqm) than on
+macOS and Windows, so a letter may be shifted by up to 1/20 of the height.
+"""
+
+import io
+import os
+import sys
+import zipfile
+
 from PIL import Image, ImageChops, ImageFilter
 
+# Two values of a colour channel (0 to 255) are clearly different from here on
+CLEARLY_DIFFERENT = 64
+# So many clearly different pixels do not matter: a part of the picture, but at least 2
+DIFFERENT_PART = 0.01
+# A letter may be shifted by the height of the picture divided by this
+HEIGHT_PER_SHIFT = 20
+MOST_FAULTS_SHOWN = 40
 
-def tree(d):
-    o = {}
-    for p, _, fs in os.walk(d):
-        for f in fs:
-            q = os.path.join(p, f)
-            n = os.path.relpath(q, d).replace(os.sep, "/")
-            if f.endswith(".ReaperThemeZip"):
-                z = zipfile.ZipFile(q)
-                o.update({f"{n}/{k}": z.read(k) for k in z.namelist()})
+
+def read_build(root):
+    """{path: content} of all files; a theme counts as a folder with files"""
+    files = {}
+    for folder, _, names in os.walk(root):
+        for name in names:
+            path = os.path.join(folder, name)
+            rel = os.path.relpath(path, root).replace(os.sep, "/")
+            if name.endswith(".ReaperThemeZip"):
+                with zipfile.ZipFile(path) as theme:
+                    files.update({f"{rel}/{n}": theme.read(n) for n in theme.namelist()})
             else:
-                with open(q, "rb") as h:
-                    o[n] = h.read()
-    return o
+                with open(path, "rb") as f:
+                    files[rel] = f.read()
+    return files
 
 
-def missing(x, y, r):
-    """how many pixels of x are clearly different from everything within r pixels of the same place in y"""
-    lo, hi = (
-        (y.filter(f(2 * r + 1)) for f in (ImageFilter.MinFilter, ImageFilter.MaxFilter))
-        if r
-        else (y, y)
-    )
-    h = ImageChops.add(ImageChops.subtract(lo, x), ImageChops.subtract(x, hi)).histogram()
-    return max(sum(h[256 * c + 64 : 256 * c + 256]) for c in range(4))
+def count_missing(picture, other, radius):
+    """how many pixels of a picture are clearly different from everything in the other one that is
+    within this radius of the same place"""
+    darkest = lightest = other
+    if radius:
+        size = 2 * radius + 1
+        darkest = other.filter(ImageFilter.MinFilter(size))
+        lightest = other.filter(ImageFilter.MaxFilter(size))
+    too_dark = ImageChops.subtract(darkest, picture)
+    too_light = ImageChops.subtract(picture, lightest)
+    histogram = ImageChops.add(too_dark, too_light).histogram()
+    channels = [histogram[256 * n : 256 * (n + 1)] for n in range(4)]
+    return max(sum(channel[CLEARLY_DIFFERENT:]) for channel in channels)
 
 
-def main(a, b):
-    a, b = tree(a), tree(b)
-    bad = [f"only in one of them: {k}" for k in sorted(a.keys() ^ b.keys())]
-    pixels = 0
-    for k in sorted(a.keys() & b.keys()):
-        if a[k] == b[k]:
+def compare_pictures(name, content, other_content):
+    """(whether they differ at all, a message when they look different)"""
+    picture, other = (Image.open(io.BytesIO(c)) for c in (content, other_content))
+    if picture.size != other.size:
+        return False, f"another size: {name} {picture.size} {other.size}"
+    picture, other = picture.convert("RGBA"), other.convert("RGBA")
+    if picture.tobytes() == other.tobytes():
+        return False, None
+    pixels = picture.width * picture.height
+    allowed = max(2, DIFFERENT_PART * pixels)
+    if count_missing(picture, other, 0) <= allowed:
+        return True, None
+    # slow, so only where something is different
+    radius = max(1, round(other.height / HEIGHT_PER_SHIFT))
+    missing = max(count_missing(picture, other, radius), count_missing(other, picture, radius))
+    if missing <= allowed:
+        return True, None
+    return True, f"looks different: {name}, {missing} of {pixels} pixels"
+
+
+def with_plain_line_ends(content):
+    return content.replace(b"\r\n", b"\n")
+
+
+def main(root, other_root):
+    build, other = read_build(root), read_build(other_root)
+    faults = [f"only in one of them: {name}" for name in sorted(build.keys() ^ other.keys())]
+    changed_pictures = 0
+    for name in sorted(build.keys() & other.keys()):
+        content, other_content = build[name], other[name]
+        if content == other_content:
             continue
-        if not k.endswith(".png"):
-            bad += [f"another text: {k}"] * (
-                a[k].replace(b"\r\n", b"\n") != b[k].replace(b"\r\n", b"\n")
-            )
-            continue
-        x, y = (Image.open(io.BytesIO(q[k])) for q in (a, b))
-        if x.size != y.size:
-            bad.append(f"another size: {k} {x.size} {y.size}")
-            continue
-        x, y = x.convert("RGBA"), y.convert("RGBA")
-        n = x.width * x.height
-        if x.tobytes() == y.tobytes():
-            continue
-        pixels += 1
-        most = max(2, 0.01 * n)
-        if missing(x, y, 0) <= most:
-            continue
-        # slow, so only where something is different
-        r = max(1, round(y.height / 20))
-        off = max(missing(x, y, r), missing(y, x, r))
-        if off > most:
-            bad.append(f"looks different: {k}, {off} of {n} pixels")
+        if name.endswith(".png"):
+            changed, fault = compare_pictures(name, content, other_content)
+            changed_pictures += changed
+            if fault:
+                faults.append(fault)
+        elif with_plain_line_ends(content) != with_plain_line_ends(other_content):
+            faults.append(f"another text: {name}")
     print(
-        f"{len(a)} and {len(b)} files, {pixels} pictures with small differences, {len(bad)} faults"
+        f"{len(build)} and {len(other)} files, "
+        f"{changed_pictures} pictures with small differences, {len(faults)} faults"
     )
-    for x in bad[:40]:
-        print("FAIL " + x)
-    return bool(bad)
+    for fault in faults[:MOST_FAULTS_SHOWN]:
+        print("FAIL " + fault)
+    return bool(faults)
 
 
 if __name__ == "__main__":

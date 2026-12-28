@@ -1,680 +1,821 @@
 #!/usr/bin/env python3
-"""The setup window of ReaPertino:  python3 setup/window.py      installs, changes and removes the theme without a terminal.
-All the work is done by install.py. ci/setup_app.py makes a program out of this that needs no Python.
+"""The setup window of ReaPertino: installs, changes and removes the theme without a terminal.
 
-  --resource DIR   REAPER's resource folder        --reaper PATH    REAPER, or the folder it is in, for the button "Start REAPER"
-  --ready FILE     is written as soon as the window can be seen: setup/reapertino_setup.lua waits for it before it closes REAPER
-  --check FILE     for the tests: installs into an empty folder and out again, opens the window for a moment, writes the result to FILE
+  python3 setup/window.py
+
+All the work is done by install.py. ci/setup_app.py makes a program out of this that needs no
+Python.
+
+  --resource DIR   REAPER's resource folder
+  --reaper PATH    REAPER, or the folder it is in, for the button "Start REAPER"
+  --ready FILE     is written as soon as the window can be seen: setup/reapertino_setup.lua waits for
+                   it before it closes REAPER
+  --check FILE     for the tests: installs into an empty folder and out again, opens the window for a
+                   moment, writes the result to FILE
 """
 
-import argparse, contextlib, glob, io, os, queue, re, subprocess, sys, tempfile, threading, time, traceback, webbrowser
+import argparse
+import contextlib
+import glob
+import io
+import os
+import queue
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import traceback
+import webbrowser
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-import install as I
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import install as I  # noqa: E402
 
 PICTURES = os.path.join(I.HERE, "setup")
 SITE = "https://github.com/mtunix/reapertino"
-NAMES = {
+SWS_SITE = "https://www.sws-extension.org"
+
+LOOKS = {
     "dark13": ("Dark 13", "Colours and keys of Logic 13"),
     "classic": ("Classic", "After Logic 11 and 12"),
 }
-BG, CARD, LINE, TEXT, SOFT, BLUE, RED = (
-    "#1b1b1e",
-    "#26262a",
-    "#3a3a40",
-    "#f2f2f4",
-    "#a0a0a8",
-    "#3e7ce8",
-    "#ff8a80",
+
+# Colours
+BACKGROUND = "#1b1b1e"
+CARD = "#26262a"
+LINE = "#3a3a40"
+TEXT = "#f2f2f4"
+SOFT_TEXT = "#a0a0a8"
+DISABLED_TEXT = "#6c6c74"
+WHITE = "#ffffff"
+BLUE = "#3e7ce8"
+RED = "#ff8a80"
+BUTTON_UNDER_MOUSE = "#4a4a52"
+BLUE_BUTTON_UNDER_MOUSE = "#5b92f0"
+
+# Sizes in points. Window.px() makes pixels of them
+PAGE_WIDTH = 700
+ICON_SIZE = 44
+ICON_FILE_SIZE = 512
+
+# How long the window stands in front of all others after it opened, and how often it looks for news
+# from the thread that installs; milliseconds
+IN_FRONT_MS = 1500
+POLL_MS = 100
+
+# What install.py says for the terminal -> what it means in this window
+IN_PLAIN_WORDS = (
+    (', or "install.py uninstall" to go back', ", or remove ReaPertino to go back"),
+    ("run the same command again", "try again"),
+    (", or name the folder with --resource", ', or choose the folder with "Change..."'),
+    (
+        ", or name the right folder with --resource",
+        ', or choose the right folder with "Change..."',
+    ),
+    ('When REAPER is closed, look at "install.py status"', "Close REAPER"),
+    (" and install again if it names changes.", " and install once more."),
+    ('"install.py uninstall --without-backup"', '"Remove without the backup"'),
+    ("run install or uninstall again", "install or remove it again"),
 )
+
+
+# ---------------- install.py ----------------
+
+
+def call(*arguments):
+    """runs install.py with these words: (0 when all is well, what it said)"""
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+        code = I.main(list(arguments))
+    return code, output.getvalue().strip()
+
+
+def plain(message):
+    """the messages of install.py speak of commands, here there are buttons"""
+    for command, button in IN_PLAIN_WORDS:
+        message = message.replace(command, button)
+    return message
+
+
+def notes(output):
+    """the lines under "Please note:" """
+    _, title, rest = output.partition("Please note:\n")
+    if not title:
+        return []
+    return re.findall(r"(?m)^  - (.+)$", rest.split("\nDone.")[0])
+
+
+def state(root):
+    """what is installed there: (manifest or None, its options, a problem or '')"""
+    if not os.path.isfile(os.path.join(root, "reaper.ini")):
+        problem = (
+            "There are no REAPER settings in this folder. Start REAPER once, then open this window "
+            "again. Or choose another folder."
+        )
+        return None, I.options(None), problem
+    try:
+        manifests, _ = I.installation(root)
+    except I.Stop as e:
+        return None, I.options(None), plain(str(e))
+    manifest = manifests[0] if manifests else None
+    return manifest, I.options(manifest), ""
+
+
+# ---------------- The system ----------------
+
+
+def version():
+    """the version of the packed program, '' when it runs from the source"""
+    try:
+        with open(os.path.join(PICTURES, "version.txt"), encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
 
 
 def own_environment():
     """the packed program brings its own libraries, and REAPER or the browser must not get them"""
     if not getattr(sys, "frozen", False):
         return
-    for k in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
-        old = os.environ.pop(k + "_ORIG", None)
-        os.environ.pop(k, None)
-        if old:
-            os.environ[k] = old
+    for name in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+        original = os.environ.pop(name + "_ORIG", None)
+        os.environ.pop(name, None)
+        if original:
+            os.environ[name] = original
     if sys.platform == "win32":
         import ctypes
 
         ctypes.windll.kernel32.SetDllDirectoryW(None)
 
 
-def version():
-    try:
-        return open(os.path.join(PICTURES, "version.txt"), encoding="utf-8").read().strip()
-    except OSError:
-        return ""
-
-
-def call(*a):
-    """install.py with these words: (0 when all is well, what it said)"""
-    o = io.StringIO()
-    with contextlib.redirect_stdout(o), contextlib.redirect_stderr(o):
-        c = I.main(list(a))
-    return c, o.getvalue().strip()
-
-
-def plain(t):
-    """the messages of install.py speak of commands, here there are buttons"""
-    for a, b in (
-        (', or "install.py uninstall" to go back', ", or remove ReaPertino to go back"),
-        ("run the same command again", "try again"),
-        (", or name the folder with --resource", ', or choose the folder with "Change..."'),
-        (
-            ", or name the right folder with --resource",
-            ', or choose the right folder with "Change..."',
-        ),
-        ('When REAPER is closed, look at "install.py status"', "Close REAPER"),
-        (" and install again if it names changes.", " and install once more."),
-        ('"install.py uninstall --without-backup"', '"Remove without the backup"'),
-        ("run install or uninstall again", "install or remove it again"),
-    ):
-        t = t.replace(a, b)
-    return t
-
-
-def notes(t):
-    """the lines under "Please note:" """
-    return (
-        re.findall(r"(?m)^  - (.+)$", t.split("Please note:\n", 1)[1].split("\nDone.")[0])
-        if "Please note:\n" in t
-        else []
-    )
-
-
-def state(root):
-    """what is installed there: (manifest or None, its options, a problem or '')"""
-    if not os.path.isfile(os.path.join(root, "reaper.ini")):
-        return (
-            None,
-            I.options(None),
-            "There are no REAPER settings in this folder. Start REAPER once, then open this window again. Or choose another folder.",
-        )
-    try:
-        m = (I.installation(root)[0] or [None])[0]
-    except I.Stop as e:
-        return None, I.options(None), plain(str(e))
-    return m, I.options(m), ""
+def usual_programs():
+    """(name of REAPER's program, the folders where it usually is)"""
+    if sys.platform == "darwin":
+        return "REAPER*.app", ["/Applications", "~/Applications"]
+    if sys.platform == "win32":
+        folders = []
+        for variable in ("ProgramW6432", "ProgramFiles"):
+            programs = os.environ.get(variable) or "C:\\"
+            for name in ("REAPER (x64)", "REAPER (arm64ec)", "REAPER"):
+                folders.append(os.path.join(programs, name))
+        return "reaper.exe", folders
+    return "reaper", [
+        "/opt/REAPER",
+        "~/opt/REAPER",
+        "~/.local/opt/REAPER",
+        "/usr/lib/REAPER",
+        "/usr/local/bin",
+        "~/.local/bin",
+        "/usr/bin",
+    ]
 
 
 def find_reaper(hint=""):
-    """REAPER's program, or on a Mac the app"""
-    if sys.platform == "darwin":
-        inside, usual = "REAPER*.app", ["/Applications", "~/Applications"]
-    elif sys.platform == "win32":
-        inside, usual = (
-            "reaper.exe",
-            [
-                os.path.join(os.environ.get(k) or "C:\\", n)
-                for k in ("ProgramW6432", "ProgramFiles")
-                for n in ("REAPER (x64)", "REAPER (arm64ec)", "REAPER")
-            ],
-        )
-    else:
-        inside, usual = (
-            "reaper",
-            [
-                "/opt/REAPER",
-                "~/opt/REAPER",
-                "~/.local/opt/REAPER",
-                "/usr/lib/REAPER",
-                "/usr/local/bin",
-                "~/.local/bin",
-                "/usr/bin",
-            ],
-        )
+    """REAPER's program, or on a Mac the app. None when it is not found.
+    hint: the program or the folder it is in"""
+    name, folders = usual_programs()
     if ".app/" in hint + "/":
         return (hint + "/").split(".app/")[0] + ".app"
     if os.path.isfile(hint):
         return hint
-    for d in [hint] * bool(hint) + usual:
-        l = sorted(glob.glob(os.path.join(glob.escape(os.path.expanduser(d)), inside)))
-        if l:
-            return l[0]
+    if hint:
+        folders = [hint, *folders]
+    for folder in folders:
+        found = glob.glob(os.path.join(glob.escape(os.path.expanduser(folder)), name))
+        if found:
+            return sorted(found)[0]
+    return None
 
 
-def start_reaper(exe, root):
-    a = []
-    beside = os.path.dirname(exe)
-    if os.path.realpath(root) not in map(os.path.realpath, (os.path.expanduser(I.usual()), beside)):
-        a = ["-cfgfile", os.path.join(root, "reaper.ini")]
+def start_reaper(program, root):
+    """root: the resource folder that REAPER has to use"""
+    own_folders = (os.path.expanduser(I.usual()), os.path.dirname(program))
+    arguments = []
+    if os.path.realpath(root) not in map(os.path.realpath, own_folders):
+        arguments = ["-cfgfile", os.path.join(root, "reaper.ini")]
     if sys.platform == "darwin":
-        c = ["open", "-a", exe] + (["--args", *a] if a else [])
+        command = ["open", "-a", program]
+        if arguments:
+            command += ["--args", *arguments]
     else:
-        c = [exe, *a]
+        command = [program, *arguments]
     # it must live on when this window closes
-    k = {"creationflags": 0x208} if sys.platform == "win32" else {"start_new_session": True}
+    if sys.platform == "win32":
+        # DETACHED_PROCESS and CREATE_NEW_PROCESS_GROUP
+        detached = {"creationflags": 0x208}
+    else:
+        detached = {"start_new_session": True}
     subprocess.Popen(
-        c,
+        command,
         cwd=os.path.expanduser("~"),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        **k,
+        **detached,
+    )
+
+
+# ---------------- The window ----------------
+
+
+def set_style(style, fonts, px):
+    """how the widgets look. style: a ttk.Style"""
+    style.theme_use("clam")
+    style.configure(
+        ".",
+        background=BACKGROUND,
+        foreground=TEXT,
+        font=fonts["text"],
+        bordercolor=LINE,
+        focuscolor=BLUE,
+    )
+    style.configure("Soft.TLabel", foreground=SOFT_TEXT)
+    style.configure("Red.TLabel", foreground=RED)
+    style.configure("Small.TLabel", foreground=SOFT_TEXT, font=fonts["small"])
+    style.configure("Big.TLabel", font=fonts["big"])
+    style.configure("Bold.TLabel", font=fonts["bold"])
+
+    for name, colour, under_mouse in (
+        ("TButton", LINE, BUTTON_UNDER_MOUSE),
+        ("Go.TButton", BLUE, BLUE_BUTTON_UNDER_MOUSE),
+    ):
+        style.configure(
+            name,
+            background=colour,
+            foreground=WHITE,
+            borderwidth=0,
+            relief="flat",
+            padding=(px(16), px(8)),
+            lightcolor=colour,
+            darkcolor=colour,
+            bordercolor=colour,
+        )
+        style.map(
+            name,
+            background=[("disabled", CARD), ("active", under_mouse)],
+            foreground=[("disabled", DISABLED_TEXT)],
+            lightcolor=[("focus", WHITE)],
+            darkcolor=[("focus", WHITE)],
+            bordercolor=[("focus", WHITE)],
+        )
+    for name in ("TRadiobutton", "TCheckbutton"):
+        style.configure(
+            name,
+            background=BACKGROUND,
+            foreground=TEXT,
+            indicatorbackground=CARD,
+            indicatorforeground=WHITE,
+            indicatorsize=px(14),
+            padding=px(3),
+        )
+        style.map(
+            name,
+            background=[("active", BACKGROUND)],
+            foreground=[("disabled", DISABLED_TEXT)],
+            indicatorbackground=[("selected", BLUE)],
+        )
+    style.configure(
+        "TScrollbar",
+        background=LINE,
+        troughcolor=CARD,
+        bordercolor=CARD,
+        arrowcolor=TEXT,
+        lightcolor=LINE,
+        darkcolor=LINE,
+    )
+    style.map("TScrollbar", background=[("active", BUTTON_UNDER_MOUSE)])
+    style.configure(
+        "TProgressbar",
+        background=BLUE,
+        troughcolor=CARD,
+        bordercolor=CARD,
+        lightcolor=BLUE,
+        darkcolor=BLUE,
     )
 
 
 class Window:
-    def __init__(s, resource, reaper="", ready=""):
-        import tkinter as tk
-        from tkinter import ttk, font
+    """Three pages: main() with the choices, work() while install.py works, result() at the end"""
 
-        s.tk, s.ttk = tk, ttk
-        if sys.platform == "win32":
-            import ctypes
+    def __init__(self, resource, reaper="", ready=""):
+        # only here: without Tk the rest of this file should still work, see main()
+        import tkinter
+        from tkinter import ttk
 
-            try:
-                ctypes.windll.shcore.SetProcessDpiAwareness(1)
-            except (AttributeError, OSError):
-                pass
-        s.resource = resource
-        s.reaper = reaper
-        s.ready = ready
-        s.events = queue.Queue()
-        s.stop = threading.Event()
-        s.busy = False
-        s.page = None
-        w = s.w = tk.Tk(className="ReaPertino Setup")
-        w.withdraw()
-        w.title("ReaPertino Setup")
-        w.configure(bg=BG)
-        w.resizable(False, False)
-        s.zoom = 1 if sys.platform == "darwin" else min(3, max(1, w.winfo_fpixels("1i") / 96))
-        s.images = {
-            n: tk.PhotoImage(file=os.path.join(PICTURES, n + ".png"))
-            for n in ("dark13", "classic", "icon")
+        self.tk, self.ttk = tkinter, ttk
+        self.resource = resource
+        self.reaper = reaper
+        self.ready = ready
+        self.page = None
+        self.found = None  # the manifest of what is installed
+        self.busy = False  # install.py works, or waits for REAPER to close
+        self.news = queue.Queue()  # from the thread that installs, see poll()
+        self.stop = threading.Event()  # tells that thread not to begin
+
+        self.sharp_on_windows()
+        self.w = tkinter.Tk(className="ReaPertino Setup")
+        self.w.withdraw()
+        self.w.title("ReaPertino Setup")
+        self.w.configure(bg=BACKGROUND)
+        self.w.resizable(False, False)
+        self.zoom = 1  # macOS scales windows itself
+        if sys.platform != "darwin":
+            self.zoom = min(3, max(1, self.w.winfo_fpixels("1i") / 96))
+        self.load_images()
+        self.choose_fonts()
+        set_style(ttk.Style(self.w), self.fonts, self.px)
+        self.w.protocol("WM_DELETE_WINDOW", self.close)
+        self.variant = tkinter.StringVar(self.w)
+        self.keys = tkinter.BooleanVar(self.w)
+        self.mouse = tkinter.BooleanVar(self.w)
+        self.main()
+        self.open_in_front()
+        self.poll()
+
+    @staticmethod
+    def sharp_on_windows():
+        """without this Windows draws the window small and enlarges the picture of it"""
+        if sys.platform != "win32":
+            return
+        import ctypes
+
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except (AttributeError, OSError):
+            pass
+
+    def px(self, points):
+        return round(points * self.zoom)
+
+    def load_images(self):
+        self.images = {
+            name: self.tk.PhotoImage(file=os.path.join(PICTURES, name + ".png"))
+            for name in ("dark13", "classic", "icon")
         }
-        w.iconphoto(True, s.images["icon"])
-        half = 2 if s.zoom < 1.5 else 1
-        for n in NAMES:
-            s.images[n] = s.images[n].subsample(half)
-        s.images["icon"] = s.images["icon"].subsample(max(1, round(512 / s.px(44))))
-        f = s.font = font.nametofont("TkDefaultFont").actual()["family"]
-        z = 13 if sys.platform == "darwin" else 10
-        s.fonts = {
-            "text": (f, z),
-            "bold": (f, z, "bold"),
-            "big": (f, z + 9, "bold"),
-            "small": (f, z - 1),
+        self.w.iconphoto(True, self.images["icon"])
+        # the pictures are made for a zoom of 2
+        smaller = 2 if self.zoom < 1.5 else 1
+        for name in LOOKS:
+            self.images[name] = self.images[name].subsample(smaller)
+        smaller = max(1, round(ICON_FILE_SIZE / self.px(ICON_SIZE)))
+        self.images["icon"] = self.images["icon"].subsample(smaller)
+
+    def choose_fonts(self):
+        from tkinter import font
+
+        family = font.nametofont("TkDefaultFont").actual()["family"]
+        size = 13 if sys.platform == "darwin" else 10
+        self.fonts = {
+            "text": (family, size),
+            "bold": (family, size, "bold"),
+            "big": (family, size + 9, "bold"),
+            "small": (family, size - 1),
         }
-        s.style(ttk.Style(w))
-        w.protocol("WM_DELETE_WINDOW", s.close)
-        s.variant, s.keys, s.mouse = tk.StringVar(w), tk.BooleanVar(w), tk.BooleanVar(w)
-        s.main()
+
+    def open_in_front(self):
+        w = self.w
         w.update_idletasks()
-        x, y = (
-            (w.winfo_screenwidth() - w.winfo_reqwidth()) // 2,
-            (w.winfo_screenheight() - w.winfo_reqheight()) // 3,
-        )
+        x = (w.winfo_screenwidth() - w.winfo_reqwidth()) // 2
+        y = (w.winfo_screenheight() - w.winfo_reqheight()) // 3
         w.geometry(f"+{max(0, x)}+{max(0, y)}")
         w.deiconify()
         w.lift()
         w.focus_force()
         # opened from REAPER it would stand behind it
         w.attributes("-topmost", True)
-        w.after(1500, lambda: w.attributes("-topmost", False))
-        if ready:
-            w.after(200, s.tell)
-        s.poll()
+        w.after(IN_FRONT_MS, lambda: w.attributes("-topmost", False))
+        if self.ready:
+            w.after(200, self.tell_ready)
 
-    def px(s, n):
-        return round(n * s.zoom)
-
-    def tell(s):
-        with contextlib.suppress(OSError), open(s.ready, "w") as f:
+    def tell_ready(self):
+        with contextlib.suppress(OSError), open(self.ready, "w") as f:
             f.write("ready")
 
-    def style(s, t):
-        t.theme_use("clam")
-        p = s.px
-        t.configure(
-            ".",
-            background=BG,
-            foreground=TEXT,
-            font=s.fonts["text"],
-            bordercolor=LINE,
-            focuscolor=BLUE,
-        )
-        for n, o in {
-            "TLabel": {},
-            "Soft.TLabel": {"foreground": SOFT},
-            "Red.TLabel": {"foreground": RED},
-            "Small.TLabel": {"foreground": SOFT, "font": s.fonts["small"]},
-            "Big.TLabel": {"font": s.fonts["big"]},
-            "Bold.TLabel": {"font": s.fonts["bold"]},
-        }.items():
-            t.configure(n, **o)
-        for n, b, h in (("TButton", LINE, "#4a4a52"), ("Go.TButton", BLUE, "#5b92f0")):
-            t.configure(
-                n,
-                background=b,
-                foreground="#ffffff",
-                borderwidth=0,
-                relief="flat",
-                padding=(p(16), p(8)),
-                lightcolor=b,
-                darkcolor=b,
-                bordercolor=b,
-            )
-            t.map(
-                n,
-                background=[("disabled", CARD), ("active", h)],
-                foreground=[("disabled", "#6c6c74")],
-                lightcolor=[("focus", "#ffffff")],
-                darkcolor=[("focus", "#ffffff")],
-                bordercolor=[("focus", "#ffffff")],
-            )
-        for n in ("TRadiobutton", "TCheckbutton"):
-            t.configure(
-                n,
-                background=BG,
-                foreground=TEXT,
-                indicatorbackground=CARD,
-                indicatorforeground="#ffffff",
-                indicatorsize=p(14),
-                padding=p(3),
-            )
-            t.map(
-                n,
-                background=[("active", BG)],
-                foreground=[("disabled", "#6c6c74")],
-                indicatorbackground=[("selected", BLUE)],
-            )
-        t.configure(
-            "TScrollbar",
-            background=LINE,
-            troughcolor=CARD,
-            bordercolor=CARD,
-            arrowcolor=TEXT,
-            lightcolor=LINE,
-            darkcolor=LINE,
-        )
-        t.map("TScrollbar", background=[("active", "#4a4a52")])
-        t.configure(
-            "TProgressbar",
-            background=BLUE,
-            troughcolor=CARD,
-            bordercolor=CARD,
-            lightcolor=BLUE,
-            darkcolor=BLUE,
-        )
+    # ---------------- Pieces of a page ----------------
 
-    def show(s):
-        """an empty page"""
-        if s.page:
-            s.page.destroy()
-        s.page = s.ttk.Frame(s.w, padding=s.px(24))
-        s.page.pack(fill="both", expand=True)
-        s.w.unbind("<Return>")
-        return s.page
+    def new_page(self):
+        if self.page:
+            self.page.destroy()
+        self.page = self.ttk.Frame(self.w, padding=self.px(24))
+        self.page.pack(fill="both", expand=True)
+        self.w.unbind("<Return>")
+        return self.page
 
-    def label(s, on, text, style="TLabel", width=700, **k):
-        l = s.ttk.Label(on, text=text, style=style, wraplength=s.px(width), justify="left")
-        l.pack(anchor="w", **k)
-        return l
+    def row(self, on, **pack):
+        frame = self.ttk.Frame(on)
+        frame.pack(fill="x", **pack)
+        return frame
 
-    def button(s, on, text, do, style="TButton", **k):
-        b = s.ttk.Button(on, text=text, command=do, style=style, takefocus=True)
-        b.pack(**{"side": "right", "padx": (s.px(10), 0), **k})
-        b.bind("<Return>", lambda e: (b.invoke(), "break")[1])
-        return b
-
-    # ---- the first page
-    def main(s):
-        p, ttk, tk = s.show(), s.ttk, s.tk
-        m, o, problem = state(s.resource)
-        s.found = m
-        s.variant.set(o["variant"] if m else "dark13")
-        s.keys.set(o["keys"])
-        s.mouse.set(o["mouse"])
-        h = ttk.Frame(p)
-        h.pack(fill="x")
-        ttk.Label(h, image=s.images["icon"]).pack(side="left", padx=(0, s.px(14)))
-        q = ttk.Frame(h)
-        q.pack(side="left")
-        s.label(q, "ReaPertino" + (" " + version() if version() else ""), "Big.TLabel")
-        s.label(
-            q,
-            "Makes REAPER look and work in the style of Logic Pro. You can remove it again at any time.",
-            "Soft.TLabel",
+    def label(self, on, text, style="TLabel", width=PAGE_WIDTH, **pack):
+        label = self.ttk.Label(
+            on, text=text, style=style, wraplength=self.px(width), justify="left"
         )
-        c = ttk.Frame(p)
-        c.pack(fill="x", pady=(s.px(20), s.px(12)))
-        s.cards = {}
-        for i, (n, (name, what)) in enumerate(NAMES.items()):
-            f = tk.Frame(c, bg=CARD, highlightthickness=s.px(2))
-            f.grid(row=0, column=i, padx=(0, s.px(16)) if not i else 0)
-            s.cards[n] = f
-            l = tk.Label(f, image=s.images[n], bg=CARD, bd=0)
-            l.pack()
-            l.bind("<Button-1>", lambda e, n=n: s.variant.set(n))
-            r = ttk.Radiobutton(
-                f, text=f"{name}:  {what}", variable=s.variant, value=n, style="TRadiobutton"
-            )
-            r.pack(anchor="w", fill="x")
-        for t in s.variant.trace_info():
-            s.variant.trace_remove(*t)
-        s.variant.trace_add("write", lambda *_: s.mark())
-        s.mark()
-        ttk.Checkbutton(
-            p,
-            text="Key commands of Logic. Your own keys come back when you remove ReaPertino",
-            variable=s.keys,
-        ).pack(anchor="w")
-        ttk.Checkbutton(p, text="Mouse actions of Logic", variable=s.mouse).pack(anchor="w")
-        r = ttk.Frame(p)
-        r.pack(fill="x", pady=(s.px(12), 0))
-        s.label(r, f"REAPER settings:  {s.short(s.resource)}", "Small.TLabel", 560, side="left")
-        b = ttk.Button(r, text="Change...", command=s.folder, padding=(s.px(8), s.px(3)))
-        b.pack(side="right")
+        label.pack(anchor="w", **pack)
+        return label
+
+    def button(self, on, text, action, style="TButton", **pack):
+        """at the right end, more buttons follow to the left"""
+        button = self.ttk.Button(on, text=text, command=action, style=style, takefocus=True)
+        button.pack(**{"side": "right", "padx": (self.px(10), 0), **pack})
+
+        def press(event):
+            button.invoke()
+            return "break"
+
+        button.bind("<Return>", press)
+        return button
+
+    def left_button(self, on, text, action):
+        return self.button(on, text, action, side="left", padx=0)
+
+    # ---------------- The first page ----------------
+
+    def main(self):
+        page = self.new_page()
+        self.found, options, problem = state(self.resource)
+        self.variant.set(options["variant"] if self.found else "dark13")
+        self.keys.set(options["keys"])
+        self.mouse.set(options["mouse"])
+        self.add_title(page)
+        self.add_looks(page)
+        for text, choice in (
+            (
+                "Key commands of Logic. Your own keys come back when you remove ReaPertino",
+                self.keys,
+            ),
+            ("Mouse actions of Logic", self.mouse),
+        ):
+            self.ttk.Checkbutton(page, text=text, variable=choice).pack(anchor="w")
+        self.add_folder(page)
         if problem:
-            s.label(p, problem, "Red.TLabel", pady=(s.px(12), 0))
-        elif m:
-            s.label(
-                p,
-                f"{NAMES.get(m['variant'], (m['variant'],))[0]} is installed, since {m['time'][:16]}.",
-                "Soft.TLabel",
-                pady=(s.px(12), 0),
-            )
-        if not problem and (t := I.advice(s.resource)):
-            s.label(p, t, "Soft.TLabel", pady=(s.px(12), 0))
-        l = ttk.Frame(p)
-        l.pack(fill="x", pady=(s.px(20), 0))
-        lost = '"Remove without the backup"' in problem
-        go = s.button(l, "Install again or change" if m else "Install", s.install, "Go.TButton")
-        s.button(l, "Close", s.close)
-        if m:
-            s.button(l, "Remove ReaPertino", s.remove, side="left", padx=0)
-        if lost:
-            s.button(l, "Remove without the backup", lambda: s.remove(True), side="left", padx=0)
+            self.label(page, problem, "Red.TLabel", pady=(self.px(12), 0))
+        elif self.found:
+            look = LOOKS.get(self.found["variant"], (self.found["variant"],))[0]
+            text = f"{look} is installed, since {self.found['time'][:16]}."
+            self.label(page, text, "Soft.TLabel", pady=(self.px(12), 0))
+        advice = "" if problem else I.advice(self.resource)
+        if advice:
+            self.label(page, advice, "Soft.TLabel", pady=(self.px(12), 0))
+        self.add_main_buttons(page, problem)
+
+    def add_title(self, page):
+        head = self.row(page)
+        icon = self.ttk.Label(head, image=self.images["icon"])
+        icon.pack(side="left", padx=(0, self.px(14)))
+        texts = self.ttk.Frame(head)
+        texts.pack(side="left")
+        self.label(texts, f"ReaPertino {version()}".strip(), "Big.TLabel")
+        text = (
+            "Makes REAPER look and work in the style of Logic Pro. "
+            "You can remove it again at any time."
+        )
+        self.label(texts, text, "Soft.TLabel")
+
+    def add_looks(self, page):
+        """a picture and a radio button for each look"""
+        row = self.row(page, pady=(self.px(20), self.px(12)))
+        self.cards = {}
+        for column, (look, (name, description)) in enumerate(LOOKS.items()):
+            card = self.tk.Frame(row, bg=CARD, highlightthickness=self.px(2))
+            card.grid(row=0, column=column, padx=0 if column else (0, self.px(16)))
+            self.cards[look] = card
+            picture = self.tk.Label(card, image=self.images[look], bg=CARD, bd=0)
+            picture.pack()
+            picture.bind("<Button-1>", lambda event, look=look: self.variant.set(look))
+            self.ttk.Radiobutton(
+                card,
+                text=f"{name}:  {description}",
+                variable=self.variant,
+                value=look,
+                style="TRadiobutton",
+            ).pack(anchor="w", fill="x")
+        # the page may be built again: only one trace
+        for trace in self.variant.trace_info():
+            self.variant.trace_remove(*trace)
+        self.variant.trace_add("write", lambda *_: self.mark_look())
+        self.mark_look()
+
+    def mark_look(self):
+        """a blue frame around the chosen one"""
+        for look, card in self.cards.items():
+            if card.winfo_exists():
+                colour = BLUE if look == self.variant.get() else CARD
+                card.configure(highlightbackground=colour, highlightcolor=colour)
+
+    def add_folder(self, page):
+        row = self.row(page, pady=(self.px(12), 0))
+        folder = self.resource
+        home = os.path.expanduser("~")
+        if folder.startswith(home + os.sep):
+            folder = "~" + folder[len(home) :]
+        self.label(row, f"REAPER settings:  {folder}", "Small.TLabel", 560, side="left")
+        padding = (self.px(8), self.px(3))
+        change = self.ttk.Button(row, text="Change...", command=self.choose_folder, padding=padding)
+        change.pack(side="right")
+
+    def choose_folder(self):
+        from tkinter import filedialog
+
+        start = self.resource if os.path.isdir(self.resource) else os.path.expanduser("~")
+        folder = filedialog.askdirectory(
+            parent=self.w,
+            initialdir=start,
+            title="REAPER's settings folder (in REAPER: Options, Show REAPER resource path)",
+            mustexist=True,
+        )
+        if folder:
+            self.resource = os.path.abspath(folder)
+            self.main()
+
+    def add_main_buttons(self, page, problem):
+        row = self.row(page, pady=(self.px(20), 0))
+        text = "Install again or change" if self.found else "Install"
+        go = self.button(row, text, self.install, "Go.TButton")
+        self.button(row, "Close", self.close)
+        if self.found:
+            self.left_button(row, "Remove ReaPertino", self.remove)
+        if '"Remove without the backup"' in problem:
+            self.left_button(row, "Remove without the backup", self.remove_without_backup)
         if problem:
             go.state(["disabled"])
         else:
             go.focus_set()
 
-    def short(s, d):
-        h = os.path.expanduser("~")
-        return "~" + d[len(h) :] if d.startswith(h + os.sep) else d
+    # ---------------- The work, in a thread of its own ----------------
 
-    def mark(s):
-        for n, f in s.cards.items():
-            if f.winfo_exists():
-                c = BLUE if n == s.variant.get() else CARD
-                f.configure(highlightbackground=c, highlightcolor=c)
+    def install(self):
+        arguments = ["install", "--variant", self.variant.get()]
+        arguments.append("--keys" if self.keys.get() else "--no-keys")
+        arguments.append("--mouse" if self.mouse.get() else "--no-mouse")
+        self.work(arguments, "Installing ...")
 
-    def folder(s):
-        from tkinter import filedialog
+    def remove(self):
+        if self.ask("Remove ReaPertino and bring your old REAPER back?", "question"):
+            self.work(["uninstall"], "Removing ...")
 
-        d = filedialog.askdirectory(
-            parent=s.w,
-            initialdir=s.resource if os.path.isdir(s.resource) else os.path.expanduser("~"),
-            title="REAPER's settings folder (in REAPER: Options, Show REAPER resource path)",
-            mustexist=True,
+    def remove_without_backup(self):
+        question = (
+            "Your keys, menus and settings from before ReaPertino can NOT come back, because their "
+            "backup is missing or damaged. Remove it anyway?"
         )
-        if d:
-            s.resource = os.path.abspath(d)
-            s.main()
+        if self.ask(question, "warning"):
+            self.work(["uninstall", "--without-backup"], "Removing ...")
 
-    # ---- the work, in a thread of its own
-    def install(s):
-        a = ["install", "--variant", s.variant.get()]
-        for n, v in (("keys", s.keys), ("mouse", s.mouse)):
-            a.append(("--" if v.get() else "--no-") + n)
-        s.work(a, "Installing ...")
-
-    def remove(s, lost=False):
+    def ask(self, question, icon):
         from tkinter import messagebox
 
-        if messagebox.askokcancel(
-            "Remove ReaPertino",
-            "Your keys, menus and settings from before ReaPertino can NOT come back, because their backup is missing or damaged. Remove it anyway?"
-            if lost
-            else "Remove ReaPertino and bring your old REAPER back?",
-            parent=s.w,
-            icon="warning" if lost else "question",
-        ):
-            s.work(["uninstall"] + ["--without-backup"] * lost, "Removing ...")
+        return messagebox.askokcancel("Remove ReaPertino", question, parent=self.w, icon=icon)
 
-    def work(s, a, title):
-        p = s.show()
-        s.stop.clear()
-        s.busy = True
-        s.head = s.label(p, title, "Big.TLabel")
-        s.text = s.label(p, "This takes a few seconds.", "Soft.TLabel", pady=(s.px(8), s.px(20)))
-        b = s.ttk.Progressbar(p, mode="indeterminate", length=s.px(700))
-        b.pack()
-        b.start(15)
-        l = s.ttk.Frame(p)
-        l.pack(fill="x", pady=(s.px(24), 0))
-        s.cancel = s.button(l, "Cancel", s.back)
-        s.title = title
-        a = [*a, "--resource", s.resource]
-        threading.Thread(target=s.run, args=(a,), daemon=True).start()
+    def work(self, arguments, title):
+        """the page with the moving bar. arguments: for install.py"""
+        page = self.new_page()
+        self.stop.clear()
+        self.busy = True
+        self.title = title
+        self.head = self.label(page, title, "Big.TLabel")
+        self.text = self.label(
+            page, "This takes a few seconds.", "Soft.TLabel", pady=(self.px(8), self.px(20))
+        )
+        bar = self.ttk.Progressbar(page, mode="indeterminate", length=self.px(PAGE_WIDTH))
+        bar.pack()
+        bar.start(15)
+        self.cancel = self.button(self.row(page, pady=(self.px(24), 0)), "Cancel", self.back)
+        arguments = [*arguments, "--resource", self.resource]
+        threading.Thread(target=self.run, args=(arguments,), daemon=True).start()
 
-    def run(s, a):
-        """waits until REAPER is closed, then calls install.py. Between the two REAPER can be started again: then once more"""
+    # Only the first thread may touch the window. The other one puts its news into a queue:
+    # ("wait",)   REAPER is open           ("go",)     install.py begins
+    # ("back",)   the user cancelled       ("done", arguments, exit code, what install.py said)
+
+    def run(self, arguments):
+        """waits until REAPER is closed, then calls install.py"""
         try:
             while True:
-                told = False
-                while I.users(a[-1]):
-                    if not told:
-                        s.events.put(("wait",))
-                        told = True
-                    if s.stop.wait(1):
-                        s.events.put(("back",))
-                        return
-                if s.stop.is_set():
-                    s.events.put(("back",))
+                if not self.wait_for_reaper(arguments[-1]):
+                    self.news.put(("back",))
                     return
-                s.events.put(("go",))
-                c, t = call(*a)
-                if (
-                    c == 2
-                    and "REAPER is running with this folder" in t
-                    and not "stopped in the middle" in t
-                ):
-                    continue
-                s.events.put(("done", a, c, t))
-                return
-        except Exception:
-            s.events.put(
-                (
-                    "done",
-                    a,
-                    2,
-                    "A mistake in the setup window, please report it:\n" + traceback.format_exc(),
+                self.news.put(("go",))
+                code, said = call(*arguments)
+                started_again = (
+                    code == 2
+                    and "REAPER is running with this folder" in said
+                    and "stopped in the middle" not in said
                 )
-            )
+                if not started_again:
+                    self.news.put(("done", arguments, code, said))
+                    return
+        except Exception:
+            said = "A mistake in the setup window, please report it:\n" + traceback.format_exc()
+            self.news.put(("done", arguments, 2, said))
 
-    def poll(s):
+    def wait_for_reaper(self, resource):
+        """returns False when the user cancelled"""
+        told = False
+        while I.users(resource):
+            if not told:
+                self.news.put(("wait",))
+                told = True
+            if self.stop.wait(1):
+                return False
+        return not self.stop.is_set()
+
+    def poll(self):
+        """shows the news of the other thread"""
         with contextlib.suppress(queue.Empty):
             while True:
-                e = s.events.get_nowait()
-                if e[0] == "wait":
-                    s.head.configure(text="Please close REAPER")
-                    s.text.configure(
-                        text="REAPER is still open, and it would overwrite the new settings. Save your project and close it. Then it goes on here by itself."
+                kind, *details = self.news.get_nowait()
+                if kind == "wait":
+                    self.head.configure(text="Please close REAPER")
+                    self.text.configure(
+                        text="REAPER is still open, and it would overwrite the new settings. Save "
+                        "your project and close it. Then it goes on here by itself."
                     )
-                elif e[0] == "go":
-                    s.head.configure(text=s.title)
-                    s.text.configure(text="This takes a few seconds.")
-                    s.cancel.state(["disabled"])
-                elif e[0] == "back":
-                    s.busy = False
-                    s.main()
+                elif kind == "go":
+                    self.head.configure(text=self.title)
+                    self.text.configure(text="This takes a few seconds.")
+                    self.cancel.state(["disabled"])
+                elif kind == "back":
+                    self.busy = False
+                    self.main()
                 else:
-                    s.busy = False
-                    s.result(*e[1:])
-        s.w.after(100, s.poll)
+                    self.busy = False
+                    self.result(*details)
+        self.w.after(POLL_MS, self.poll)
 
-    def back(s):
-        s.stop.set()
-        s.cancel.state(["disabled"])
+    def back(self):
+        self.stop.set()
+        self.cancel.state(["disabled"])
 
-    def close(s):
+    def close(self):
         """not in the middle of the work"""
-        if s.busy and s.cancel.instate(["disabled"]):
+        if self.busy and self.cancel.instate(["disabled"]):
             return
-        s.stop.set()
-        s.w.destroy()
+        self.stop.set()
+        self.w.destroy()
 
-    # ---- the last page
-    def result(s, a, code, said):
-        p = s.show()
-        inst = a[0] == "install"
-        l = notes(said)
+    # ---------------- The last page ----------------
+
+    def result(self, arguments, code, said):
+        page = self.new_page()
         good = code == 0
-        s.label(
-            p,
-            ("ReaPertino is ready" if inst else "ReaPertino is removed")
-            if good
-            else "That did not work",
-            "Big.TLabel",
-        )
-        if good:
-            s.label(
-                p,
-                "Start REAPER and press Shift+/ for the list of all keys. To change or remove ReaPertino, open this window again."
-                if inst and "--keys" in a
-                else "Start REAPER. To change or remove ReaPertino, open this window again."
-                if inst
-                else "REAPER looks and works as before.",
-                "Soft.TLabel",
-                pady=(s.px(8), 0),
-            )
+        messages = notes(said) if good else []
+        if not good:
+            self.label(page, "That did not work", "Big.TLabel")
+            self.label(page, plain(said), "Red.TLabel", pady=(self.px(8), 0))
+        elif arguments[0] == "install":
+            self.label(page, "ReaPertino is ready", "Big.TLabel")
+            what_next = "Start REAPER. To change or remove ReaPertino, open this window again."
+            if "--keys" in arguments:
+                what_next = (
+                    "Start REAPER and press Shift+/ for the list of all keys. "
+                    "To change or remove ReaPertino, open this window again."
+                )
+            self.label(page, what_next, "Soft.TLabel", pady=(self.px(8), 0))
+            if "The SWS extension is missing" in said:
+                self.add_sws(page)
         else:
-            s.label(p, plain(said), "Red.TLabel", pady=(s.px(8), 0))
-        if good and inst and "The SWS extension is missing" in said:
-            r = s.ttk.Frame(p)
-            r.pack(fill="x", pady=(s.px(16), 0))
-            s.label(
-                r,
-                "One thing is missing: a few keys need the free SWS extension for REAPER.",
-                "TLabel",
-                500,
-                side="left",
-            )
-            s.button(r, "Get SWS", lambda: webbrowser.open("https://www.sws-extension.org"))
-        if good and l:
-            s.label(p, "Good to know", "Bold.TLabel", pady=(s.px(16), s.px(6)))
-            f = s.ttk.Frame(p)
-            f.pack(fill="both")
-            t = s.tk.Text(
-                f,
-                height=min(9, 2 * len(l)),
-                width=1,
-                wrap="word",
-                bg=CARD,
-                fg=TEXT,
-                font=s.fonts["small"],
-                bd=0,
-                highlightthickness=0,
-                padx=s.px(12),
-                pady=s.px(8),
-                spacing3=s.px(4),
-            )
-            b = s.ttk.Scrollbar(f, command=t.yview)
-            t.configure(yscrollcommand=b.set)
-            t.pack(side="left", fill="both", expand=True)
-            t.insert("1.0", "\n".join(plain(x) for x in l))
-            t.configure(state="disabled")
-        s.tk.Frame(p, bg=BG, width=s.px(700), height=1).pack()
-        if good and l:
-            s.w.update_idletasks()
-            if t.yview() != (0.0, 1.0):
-                b.pack(side="right", fill="y", before=t)
-        r = s.ttk.Frame(p)
-        r.pack(fill="x", pady=(s.px(24), 0))
-        exe = find_reaper(s.reaper)
-        if good and exe:
-            b = s.button(r, "Start REAPER", lambda: s.launch(exe), "Go.TButton")
-        elif not good:
-            b = s.button(r, "Back", s.main, "Go.TButton")
-            s.button(
-                r,
-                "Report a problem",
-                lambda: webbrowser.open(SITE + "/issues"),
-                side="left",
-                padx=0,
-            )
-        else:
-            b = None
-        c = s.button(r, "Close", s.close)
-        (b or c).focus_set()
+            self.label(page, "ReaPertino is removed", "Big.TLabel")
+            text = "REAPER looks and works as before."
+            self.label(page, text, "Soft.TLabel", pady=(self.px(8), 0))
+        if messages:
+            box, bar = self.add_messages(page, messages)
+        # keeps the page as wide as the others
+        self.tk.Frame(page, bg=BACKGROUND, width=self.px(PAGE_WIDTH), height=1).pack()
+        if messages:
+            # only now it is known how many lines the messages need
+            self.w.update_idletasks()
+            if box.yview() != (0.0, 1.0):
+                bar.pack(side="right", fill="y", before=box)
+        self.add_last_buttons(page, good)
 
-    def launch(s, exe):
+    def add_sws(self, page):
+        row = self.row(page, pady=(self.px(16), 0))
+        text = "One thing is missing: a few keys need the free SWS extension for REAPER."
+        self.label(row, text, "TLabel", 500, side="left")
+        self.button(row, "Get SWS", lambda: webbrowser.open(SWS_SITE))
+
+    def add_messages(self, page, messages):
+        """returns the box and its scroll bar, which is not shown yet"""
+        self.label(page, "Good to know", "Bold.TLabel", pady=(self.px(16), self.px(6)))
+        frame = self.ttk.Frame(page)
+        frame.pack(fill="both")
+        box = self.tk.Text(
+            frame,
+            height=min(9, 2 * len(messages)),
+            width=1,
+            wrap="word",
+            bg=CARD,
+            fg=TEXT,
+            font=self.fonts["small"],
+            bd=0,
+            highlightthickness=0,
+            padx=self.px(12),
+            pady=self.px(8),
+            spacing3=self.px(4),
+        )
+        bar = self.ttk.Scrollbar(frame, command=box.yview)
+        box.configure(yscrollcommand=bar.set)
+        box.pack(side="left", fill="both", expand=True)
+        box.insert("1.0", "\n".join(map(plain, messages)))
+        box.configure(state="disabled")
+        return box, bar
+
+    def add_last_buttons(self, page, good):
+        row = self.row(page, pady=(self.px(24), 0))
+        program = find_reaper(self.reaper)
+        first = None
+        if not good:
+            first = self.button(row, "Back", self.main, "Go.TButton")
+            self.left_button(row, "Report a problem", lambda: webbrowser.open(SITE + "/issues"))
+        elif program:
+            first = self.button(row, "Start REAPER", lambda: self.launch(program), "Go.TButton")
+        close = self.button(row, "Close", self.close)
+        (first or close).focus_set()
+
+    def launch(self, program):
         try:
-            start_reaper(exe, s.resource)
+            start_reaper(program, self.resource)
         except OSError as e:
             from tkinter import messagebox
 
-            messagebox.showerror("REAPER", f"REAPER does not start: {e}", parent=s.w)
+            messagebox.showerror("REAPER", f"REAPER does not start: {e}", parent=self.w)
             return
-        s.close()
+        self.close()
 
 
-def check(out):
-    """does everything come along in the packed program?"""
-    o = []
+# ---------------- The command line ----------------
+
+
+def check(result_file):
+    """does everything come along in the packed program? Returns whether something is wrong"""
+    results = []
     try:
-        with tempfile.TemporaryDirectory() as t:
-            t = os.path.join(t, "REAPER ü")
-            os.mkdir(t)
-            b = b"[REAPER]\nundomaxmem=0\n"
-            open(t + "/reaper.ini", "wb").write(b)
-            for a in (
-                ["install", "--variant", "dark13"],
-                ["install", "--variant", "classic", "--no-keys"],
-                ["uninstall"],
-            ):
-                c, x = call(*a, "--resource", t)
-                if c or "skipped" in x:
-                    raise RuntimeError(f"{a}: {x}")
-                if a[0] == "install" and not os.listdir(t + "/ColorThemes"):
-                    raise RuntimeError("no theme was installed")
-                o.append(" ".join(a) + " ok")
-            if open(t + "/reaper.ini", "rb").read() != b:
-                raise RuntimeError("reaper.ini is not as before")
-            I.users(t)
-            w = Window(t)
-            w.w.update()
-            o.append(
-                f"window {w.w.winfo_width()} x {w.w.winfo_height()}, version {version() or 'none'}"
-            )
-            if w.w.winfo_width() < 500:
-                raise RuntimeError("the window is empty")
-            w.w.destroy()
-        o.append("OK")
+        with tempfile.TemporaryDirectory() as folder:
+            resource = os.path.join(folder, "REAPER ü")
+            os.mkdir(resource)
+            try_installer(resource, results)
+            I.users(resource)
+            try_window(resource, results)
+        results.append("OK")
     except Exception:
-        o.append(traceback.format_exc())
-    with open(out, "w", encoding="utf-8") as f:
-        f.write("\n".join(o) + "\n")
-    return o[-1] != "OK"
+        results.append(traceback.format_exc())
+    with open(result_file, "w", encoding="utf-8") as f:
+        f.write("\n".join(results) + "\n")
+    return results[-1] != "OK"
+
+
+def try_installer(resource, results):
+    settings = b"[REAPER]\nundomaxmem=0\n"
+    with open(resource + "/reaper.ini", "wb") as f:
+        f.write(settings)
+    for arguments in (
+        ["install", "--variant", "dark13"],
+        ["install", "--variant", "classic", "--no-keys"],
+        ["uninstall"],
+    ):
+        code, said = call(*arguments, "--resource", resource)
+        if code or "skipped" in said:
+            raise RuntimeError(f"{arguments}: {said}")
+        if arguments[0] == "install" and not os.listdir(resource + "/ColorThemes"):
+            raise RuntimeError("no theme was installed")
+        results.append(" ".join(arguments) + " ok")
+    with open(resource + "/reaper.ini", "rb") as f:
+        if f.read() != settings:
+            raise RuntimeError("reaper.ini is not as before")
+
+
+def try_window(resource, results):
+    window = Window(resource).w
+    window.update()
+    width, height = window.winfo_width(), window.winfo_height()
+    results.append(f"window {width} x {height}, version {version() or 'none'}")
+    if width < 500:
+        raise RuntimeError("the window is empty")
+    window.destroy()
 
 
 def main():
-    p = argparse.ArgumentParser(
+    parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    for n, d in (("resource", I.usual()), ("reaper", ""), ("ready", ""), ("check", "")):
-        p.add_argument("--" + n, default=d)
-    a, _ = p.parse_known_args()
+    parser.add_argument("--resource", default=I.usual())
+    parser.add_argument("--reaper", default="")
+    parser.add_argument("--ready", default="")
+    parser.add_argument("--check", default="")
+    # words that it does not know do not matter
+    args, _ = parser.parse_known_args()
     own_environment()
-    if a.check:
-        return check(a.check)
+    if args.check:
+        return check(args.check)
+    resource = os.path.abspath(os.path.expanduser(args.resource))
     try:
-        w = Window(os.path.abspath(os.path.expanduser(a.resource)), a.reaper, a.ready)
+        window = Window(resource, args.reaper, args.ready)
     except ImportError:
         sys.exit(
-            "The window needs Tk (sudo apt install python3-tk). Without it: python3 install.py install --variant dark13"
+            "The window needs Tk (sudo apt install python3-tk). "
+            "Without it: python3 install.py install --variant dark13"
         )
-    w.w.mainloop()
+    window.w.mainloop()
 
 
 if __name__ == "__main__":
