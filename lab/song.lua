@@ -155,8 +155,8 @@ local function by_hand(velocity)
   return math.max(20, math.min(127, floor(velocity + math.random(-7, 7))))
 end
 
--- a region of MIDI notes. first: its first bar, from 1. part(bar, note) is called for every bar, from
--- 0, and calls note(beat, length in beats, pitch, velocity)
+-- a region of MIDI notes. first: its first bar, from 1. part(bar, note) is called for every bar,
+-- from 0, and calls note(beat, length in beats, pitch, velocity)
 local function region(name, first, bars, part)
   local start = (first - 1) * BAR
   local item = r.CreateNewMIDIItemInProj(track_of[name], start, start + bars * BAR, false)

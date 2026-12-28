@@ -1,6 +1,7 @@
--- ReaPertino Setup: opens the window that installs, changes or removes ReaPertino, and closes REAPER for it.
--- ReaPack brings this script together with the setup program for the system (ci/reapack.py). The files stand side by
--- side. The program is setup/window.py, packed by ci/setup_app.py.
+-- ReaPertino Setup: opens the window that installs, changes or removes ReaPertino, and closes
+-- REAPER for it. ReaPack brings this script together with the setup program for the system
+-- (ci/reapack.py). The files stand side by side. The program is setup/window.py, packed by
+-- ci/setup_app.py.
 
 local r = reaper
 
