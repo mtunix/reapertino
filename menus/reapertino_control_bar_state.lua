@@ -104,7 +104,7 @@ end
 
 -- ---------------- The position display ----------------
 
--- What it shows, UNITS in theme/rtconfig/8-transport.txt
+-- What it shows, for the parameter lgShortPosition of theme/rtconfig/8-transport.txt
 local DISPLAY_TWO_UNITS = 0 -- or the state of the transport behind it
 local DISPLAY_BAR_AND_BEAT = 1 -- "128.4.99", of which the theme shows "128.4"
 local DISPLAY_ALL_OF_BARS = 2 -- Show Divisions in the menu of the display
@@ -152,7 +152,7 @@ end
 
 -- ---------------- The values in the row above the tracks ----------------
 
--- the grid, GRIDS in theme/rtconfig/8-transport.txt: [part of a whole note] = its place there
+-- The grid: [part of a whole note] = its number for the parameter lgGrid of theme/rtconfig/8-transport.txt
 local GRID_PLACE = {
   [1] = 2,
   [1 / 2] = 3,
