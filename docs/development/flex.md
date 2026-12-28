@@ -8,10 +8,71 @@ REAPER stretch markers, so a project opens without this project too.
 | File | What |
 |---|---|
 | `scripts/reapertino_flex_ear.lua` | listens: reads the source, finds the hits, gives the waveform. Knows nothing about regions or markers |
-| `scripts/reapertino_flex_engine.lua` | the engine: regions, markers, the grid, the plan, writing, memory in the take. Knows nothing about the window |
-| `scripts/reapertino_panel_flex.lua` | the window, drawn with `reapertino_ui.lua` |
+| `scripts/reapertino_flex_engine.lua` | the engine: regions, markers, the grid, the plan, writing, memory in the take. Knows nothing about the window. This file is only the list of what others may call; the work is done by its parts, see below |
+| `scripts/reapertino_panel_flex.lua` | the window, drawn with `reapertino_ui.lua`. This file has the layout, the keys and what happens in each round; the rest is in its parts, see below |
+| `scripts/reapertino_flex.lua`, `scripts/reapertino_flex_power.lua` | only the commands: open the panel, Flex on and off |
 | `panels/parts/flex.py` | its colours and pictures, prefix `fx_` |
 | `tests/test_flex_ear.py`, `tests/test_flex.py`, `tests/test_flex_panel.py` | the tests of the three |
+
+### I want to change ...
+
+| ... | Look here |
+|---|---|
+| how much Quantize leaves alone, the grid or the sound of a new region | `memory.defaults` in `reapertino_flex_memory.lua` |
+| the grids in the menu | `grid.NAMES` in `reapertino_flex_grid.lua` |
+| the sounds in the menu | `member.SOUNDS` in `reapertino_flex_member.lua`; what the menu says about them: `ABOUT_SOUND` in `reapertino_flex_panel_menus.lua` |
+| what stands in a menu | `reapertino_flex_panel_menus.lua` |
+| what a menu entry, button or key does | `commands.run` in `reapertino_flex_panel_commands.lua` |
+| the keys | `key` in `reapertino_panel_flex.lua` |
+| sizes in the window | "Sizes" at the top of `reapertino_panel_flex.lua` and of the part that draws the thing |
+| colours and pictures | `panels/parts/flex.py`, then build |
+| how sensitive the ear is | "Settings" at the top of `reapertino_flex_ear.lua` |
+
+### Parts of the engine
+
+`reapertino_flex_engine.lua` loads each one once with `part("grid")`; they load each other in the same way.
+
+| `scripts/reapertino_flex_...` | What | Rules |
+|---|---|---|
+| `grid.lua` | the lines of the grid | |
+| `maps.lua` | stretch markers as a map from places to the source | |
+| `memory.lua` | the text in the take, the settings with their limits | 9 |
+| `member.lua` | one region: its source, its markers, its sound | |
+| `follow.lua` | finds the base again after trimming, splitting, another tempo, a change by others | 10 |
+| `document.lua` | several regions that get one plan | 5, 7, 12 |
+| `plan.lua` | which hit goes where | 1 to 6, 14 |
+| `hand.lua` | what the user moves by hand | 3 |
+| `fit.lua` | does the grid fit? Is there a feel to keep? | |
+| `markers.lua` | the stretch markers for a plan | 7, 14 |
+| `write.lua` | writes them and removes them, `F.apart` and `F.together` | 8, 9, 13, 15 |
+| `shift.lua` | moves whole regions | |
+| `sets.lua` | which regions belong together | 11, 12 |
+| `players.lua` | microphones of one take, or several players? | 13, 15 |
+
+### Parts of the window
+
+`reapertino_panel_flex.lua` loads them in this order. Each file returns a function that gets the table `panel` (all that the parts share, `state.lua` lists it) and returns its own functions.
+
+| `scripts/reapertino_flex_panel_...` | In the code | What |
+|---|---|---|
+| `state.lua` | `panel` | the table: settings, what is shown, what is going on |
+| `regions.lua` | `panel.Regions` | which regions, and has anything changed about them? |
+| `listen.lua` | `panel.Listen` | reads them, listens to them, makes the plan |
+| `changes.lua` | `panel.Changes` | from the first move of the mouse to the undo step |
+| `view.lua` | `panel.Timeline` | the time line: zoom, scrolling, what is where |
+| `commands.lua` | `panel.Commands` | what menus, buttons and keys do |
+| `widgets.lua` | `panel.Widgets` | buttons, sliders, colours, words |
+| `menus.lua` | `panel.Menus` | what stands in the menus |
+| `waveform.lua` | `panel.Waveform` | draws the waveforms |
+| `picture.lua` | `panel.Picture` | draws ruler, waveforms, grid, lines and numbers |
+| `timing.lua` | `panel.Timing` | the small picture in the settings |
+| `hint.lua` | `panel.Hint` | the line below it: what would fit better |
+| `bar.lua` | `panel.Bar` | the bar at the top |
+| `settings.lua` | `panel.Settings` | the settings at the left |
+| `overlay.lua` | `panel.Overlay` | what lies over the picture, and the playhead |
+| `mouse.lua` | `panel.Mouse` | the mouse on the ruler and the lanes |
+
+What happens when a slider is dragged: `Settings` sees the mouse, `Changes.begin` remembers the settings, `Changes.preview` changes the document and makes a new plan, everything draws that plan. When the button goes up, `Changes.commit` writes the stretch markers of all regions as one undo step. Escape is `Changes.cancel`.
 
 ## Facts about REAPER 7.86 (measured, not from the documentation)
 
@@ -46,6 +107,8 @@ REAPER stretch markers, so a project opens without this project too.
 - **set**: the members that are flexed together. Its span goes from the earliest beginning to the latest end.
 - **cut**: an edge of a region that lies inside of what was flexed together: after a split or a trim, or when one member is read alone.
 - **pin**: where an edge was before the region was pulled out. It keeps the sound around it and is no point.
+- **line**: a line of the grid. The **goal** of a point is its line, or with `feel` a place beside it.
+- **document** (`doc`): what `F.read` gives: a set with its settings, its base and what was done by hand.
 - **plan**: all points in order, with the edges of the set. `t0 -> t1`, in between evenly. The markers of a member are its base sent through the plan.
 
 ## The ear
@@ -184,7 +247,7 @@ Held notes, quantised to 1/16: notes whose pitch is more than 20 cents off withi
 
 `fit` = the mean distance of the hits to their lines, divided by what chance would give: 0 all on the lines, 1 like chance. Measured on the places as played, so strength, leave and quantise do not matter. A finer grid is nearer to everything, but by chance as well, so it gains nothing by that. `fit` is nil below 8 hits. A softer hit within 35 ms of a louder one belongs to it and does not count (`n` neither), whatever the grid: `second` would not do, beside 1/4 most sixteenths are second.
 `better` = {grid, swing, fit} only when the grid does not fit (above .3) and another one is clearly better: half of the number, and the hits really lie nearer to its lines (or the present one is no better than chance, which happens with a very fine grid). A swing near two thirds is told as triplets. Takes that are merely loose by 20 ms never get another grid, as long as 20 ms are less than a quarter of the step.
-What all hits have in common is taken out first (at most 50 ms): real drummers are often 10 to 30 ms late or early as a whole, and that is no wrong grid. `shift` says how many ms, when it is 8 or more, far beyond chance, and there in each quarter of the take; more than 0 is late. `F.shift` moves the regions by that, with REAPER's own nudge, so automation follows or stays as chosen there. It refuses when a region that is not among them touches or crosses one of them (`F.beside`): there would be a gap or a broken crossfade. The panel hands it the shown set and all selected ones that touch it (`D.row`).
+What all hits have in common is taken out first (at most 50 ms): real drummers are often 10 to 30 ms late or early as a whole, and that is no wrong grid. `shift` says how many ms, when it is 8 or more, far beyond chance, and there in each quarter of the take; more than 0 is late. `F.shift` moves the regions by that, with REAPER's own nudge, so automation follows or stays as chosen there. It refuses when a region that is not among them touches or crosses one of them (`F.beside`): there would be a gap or a broken crossfade. The panel hands it the shown set and all selected ones that touch it (`touching_sets` in `reapertino_flex_panel_commands.lua`).
 `loose`: the grid does not fit (above .6), no other one does either, but the hits do gather around its lines, only widely. So "no grid" is true only without `better` and without `loose`. Of 226 straight takes by real drummers (Groove MIDI Dataset, only for measuring) 113 were told "no grid" before, now 12; 40 are loose, 11 get another grid, and those are shuffles and triplets.
 Examples at 1/16: rock .16, bass .22, Rhodes .26, funk .38 (better 1/16 with 62 %: .11), shuffle .46 (better 1/8T: .14), whole song .81, voice .93. Below 4 ms for 500 hits, also when all other grids have to be tried; asked again with the same hits it is only looked up.
 

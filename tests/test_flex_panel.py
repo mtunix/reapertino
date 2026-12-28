@@ -37,7 +37,8 @@ OFF = [20, -15, 4, 0, 30, -25, 8, -12, 18, -6, 24, -32, 3, 14, -20]
 HITS = [0.25 * (i + 1) + o / 1000 for i, o in enumerate(OFF)]  # seconds in the file
 # ms: a hit this close to its line stays
 ENGINE = open(ROOT + "/scripts/reapertino_flex_engine.lua").read()
-LEAVE = int(re.search(r"function F.defaults\(\).*?leave = (\d+)", ENGINE)[1])
+SETTINGS = open(ROOT + "/scripts/reapertino_flex_memory.lua").read()
+LEAVE = int(re.search(r"function memory.defaults\(\).*?leave = (\d+)", SETTINGS, re.S)[1])
 
 
 def clicks(path, times, dur, sr=48000, ch=1, amp=0.8):
@@ -291,7 +292,7 @@ def lab_(menu=False):
     if menu:
         f = r.dir + "/" + SCR_DIR + "/reapertino_ui.lua"
         t = open(f).read()
-        line = "  local tw = U.width(s, size); font(size); set(c, alpha)\n"
+        line = "  local tw = U.width(s, size)\n  font(size)\n  set(c, alpha)\n"
         assert t.count("gfx.showmenu(s)") == 1 and t.count(line) == 1
         # for Panel.words()
         t = t.replace(
@@ -315,6 +316,7 @@ def lab_(menu=False):
         open(f, "w").write(
             t.rstrip()[: -len("return F")]
             + """
+local r=reaper
 local fit_=F.fit function F.fit(d,p) local a,s=fit_(d,p),r.GetExtState("ReaPertinoTest","fit") if s=="" then return a end local o={} for k,v in pairs(a) do o[k]=v end for k,v in s:gmatch("(%w+)=(%S+)") do if v=="no" then o[k]=nil else o[k]=tonumber(v) or v end end return o end
 -- and how it sorts three regions that nobody flexed yet. ReaPertinoTest/parts = split: 1 and 2 are one player, 3 another one; maybe: it is in doubt; slow: split, but it takes five seconds to know
 local parts_,since=F.parts,setmetatable({},{__mode="k"}) function F.parts(s,h,sec) local how=r.GetExtState("ReaPertinoTest","parts") if how=="" or #s~=3 or not h[1] then return parts_(s,h,sec) end
