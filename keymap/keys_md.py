@@ -1,8 +1,10 @@
-"""Writes KEYS.md out of mapping.tsv (called by build.py)."""
+"""The text of KEYS.md, the page with all keys. build.py calls it and writes the file."""
 
 import re
-import build as B
 
+from chords import linux
+
+# Function of Logic -> shorter words for the page
 SHORT = {
     "Set Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop": "Cycle exactly around the selection",
     "Set Rounded Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop": "Cycle around the selection, whole bars",
@@ -31,45 +33,7 @@ SHORT = {
     "Decrease Last Clicked Parameter by 10": "Velocity -10",
 }
 
-
-def name(f, midi):
-    if f in SHORT:
-        t = SHORT[f]
-    else:
-        t = f
-        m = re.match(r"Transpose .*?([+-]\d+) Semitone", t)
-        if m:
-            t = f"Transpose {m.group(1)} semitone" + ("s" if "12" in m.group(1) else "")
-        m = re.match(r"(Select|Toggle) (Next|Previous) Region/Cell/Event or", t)
-        if m:
-            t = (
-                f"Select {m.group(2).lower()} region"
-                if m.group(1) == "Select"
-                else f"Add {m.group(2).lower()} region to the selection"
-            )
-        t = re.sub(
-            r"Regions?/Cells?/(Folders?|Scenes|Events)|Regions?/(Cells?|Events?)(/Marquee)?|Notes/Regions",
-            lambda x: "Regions" if "Regions" in x.group(0) else "Region",
-            t,
-        )
-        t = (
-            t.replace(" (Global)", "")
-            .replace("/Notes", "")
-            .replace(" per Tracks / Fill Cell", " per Track")
-            .replace("Cycle/Loop", "Cycle")
-            .replace(" Take Folder/Cell", " Take Folder")
-            .replace("Cells/Events", "")
-            .replace("Toggle Channel Strip ", "Track ")
-            .replace(" or Marquee Selection", " or Marquee")
-        )
-    if midi:
-        t = re.sub(r"\bRegions\b", "Notes", t)
-        t = re.sub(r"\bregions\b", "notes", t)
-        t = re.sub(r"\bRegion\b", "Note", t)
-        t = re.sub(r"\bregion\b", "note", t)
-    return t
-
-
+# grade of mapping.tsv -> sign in the last column
 MARK = {"same": "", "close": "≈", "partial": "◐"}
 HEAD = """# Keys
 
@@ -151,64 +115,133 @@ Super+arrows, Super+1 ... 0 and Super+Space also stay with i3. Logic's Control-d
 - Keys of REAPER that have another meaning in Logic but no counterpart here are switched off, so nothing unexpected happens. All others still work.
 """
 
+LOOK = {"both": "", "classic": " *(Classic)*", "dark13": " *(Dark 13)*"}
 
-def text():
-    rows = B.load("mapping.tsv")
-    L = [HEAD]
-    extra = B.load("extra-keys.tsv")
-    order = []
-    for r in rows:
-        if r["group"] not in order:
-            order.append(r["group"])
 
-    def keycell(k):
-        return " or ".join(k)
+# ---------------- Names ----------------
 
-    for g in order:
-        L.append(f"## {g}\n\n| Key | Does | |\n|---|---|---|\n")
-        out = []
-        for r in rows:
-            if r["group"] != g:
-                continue
-            if re.match(r"(Go to Marker Number|Recall Screenset) \d+$", r["logic_function"]):
-                if r["logic_function"] == "Go to Marker Number 1":
-                    out.append([["Keypad 1 ... 9"], "Go to marker 1 ... 9", "both", "", ""])
-                    out.append([["Super+Keypad 0 ... 9"], "Go to marker 10 ... 19", "both", "", ""])
-                if r["logic_function"] == "Recall Screenset 1":
-                    out.append([["1 ... 9"], "Screenset 1 ... 9", "both", "", r["note"]])
-                continue
-            n = name(r["logic_function"], r["section"] == "midi")
-            k = B.linux(r["chord"])
-            if "super" in k.lower():
-                x = [e["extra"] for e in extra if e["chord"] == r["chord"]]
-                if x:
-                    k = B.linux(x[0])
-            key = (n, r["variant"], r["grade"], r["note"])
-            for o in out:
-                if (o[1], o[2], o[3], o[4]) == key:
-                    o[0].append(k)
-                    break
-            else:
-                out.append([[k], n, *key[1:]])
-        for k, n, v, gr, note in out:
-            info = " ".join(x for x in (MARK.get(gr, ""), note) if x)
-            n += {"both": "", "classic": " *(Classic)*", "dark13": " *(Dark 13)*"}[v]
-            L.append(f"| {keycell(k)} | {n} | {info} |\n".replace("| \\ |", "| \\\\ |"))
-        L.append("\n")
-    L.append(MOUSE.lstrip("\n"))
-    for e in extra:
-        n = [
-            (name(r["logic_function"], False), r["variant"])
-            for r in rows
-            if r["chord"] == e["chord"] and r["section"] == "main"
+
+def name(function, midi):
+    """a function of Logic in short words. midi: it is for the piano roll, where it means notes"""
+    result = SHORT.get(function) or shortened(function)
+    if midi:
+        for word, new in (
+            ("Regions", "Notes"),
+            ("regions", "notes"),
+            ("Region", "Note"),
+            ("region", "note"),
+        ):
+            result = re.sub(rf"\b{word}\b", new, result)
+    return result
+
+
+def shortened(function):
+    """Logic's names list everything that a function works on: "Regions/Cells/Events" """
+    transpose = re.match(r"Transpose .*?([+-]\d+) Semitone", function)
+    if transpose:
+        steps = transpose[1]
+        return f"Transpose {steps} semitone" + ("s" if "12" in steps else "")
+    neighbour = re.match(r"(Select|Toggle) (Next|Previous) Region/Cell/Event or", function)
+    if neighbour:
+        which = neighbour[2].lower()
+        if neighbour[1] == "Select":
+            return f"Select {which} region"
+        return f"Add {which} region to the selection"
+    result = re.sub(
+        r"Regions?/Cells?/(Folders?|Scenes|Events)|Regions?/(Cells?|Events?)(/Marquee)?|Notes/Regions",
+        lambda words: "Regions" if "Regions" in words[0] else "Region",
+        function,
+    )
+    for long, short in (
+        (" (Global)", ""),
+        ("/Notes", ""),
+        (" per Tracks / Fill Cell", " per Track"),
+        ("Cycle/Loop", "Cycle"),
+        (" Take Folder/Cell", " Take Folder"),
+        ("Cells/Events", ""),
+        ("Toggle Channel Strip ", "Track "),
+        (" or Marquee Selection", " or Marquee"),
+    ):
+        result = result.replace(long, short)
+    return result
+
+
+def key_name(chord, extra_keys):
+    """extra_keys: {chord: the key that works in its place}, for those that i3 keeps"""
+    result = linux(chord)
+    if "super" in result.lower() and chord in extra_keys:
+        return linux(extra_keys[chord])
+    return result
+
+
+# ---------------- Tables ----------------
+
+
+def numbered(row):
+    """the rows for a function that Logic has once for each number: [] for all but the first one.
+    None: it is not such a function"""
+    function = row["logic_function"]
+    if not re.match(r"(Go to Marker Number|Recall Screenset) \d+$", function):
+        return None
+    if function == "Go to Marker Number 1":
+        return [
+            "| Keypad 1 ... 9 | Go to marker 1 ... 9 |  |\n",
+            "| Super+Keypad 0 ... 9 | Go to marker 10 ... 19 |  |\n",
         ]
-        L.append(
-            f"| {B.linux(e['chord'])} | {B.linux(e['extra'])} | "
-            + ", ".join(
-                a + {"both": "", "classic": " *(Classic)*", "dark13": " *(Dark 13)*"}[v]
-                for a, v in n
-            )
-            + " |\n"
+    if function == "Recall Screenset 1":
+        return [f"| 1 ... 9 | Screenset 1 ... 9 | {row['note']} |\n"]
+    return []
+
+
+def table_line(keys, row):
+    """keys: all keys that do the same"""
+    does = name(row["logic_function"], row["section"] == "midi") + LOOK[row["variant"]]
+    info = " ".join(part for part in (MARK.get(row["grade"], ""), row["note"]) if part)
+    line = f"| {' or '.join(keys)} | {does} | {info} |\n"
+    return line.replace("| \\ |", "| \\\\ |")
+
+
+def group_table(group, rows, extra_keys):
+    lines = []  # texts, and [keys, row] where another key may follow
+    entry_of = {}
+    for row in rows:
+        ready = numbered(row)
+        if ready is not None:
+            lines += ready
+            continue
+        same = (
+            name(row["logic_function"], row["section"] == "midi"),
+            row["variant"],
+            row["grade"],
+            row["note"],
         )
-    L.append(TAIL)
-    return "".join(L)
+        if same not in entry_of:
+            entry_of[same] = [[], row]
+            lines.append(entry_of[same])
+        entry_of[same][0].append(key_name(row["chord"], extra_keys))
+    texts = [line if isinstance(line, str) else table_line(*line) for line in lines]
+    return f"## {group}\n\n| Key | Does | |\n|---|---|---|\n" + "".join(texts) + "\n"
+
+
+def extra_line(chord, extra, mapping):
+    """a key that i3 keeps, and the one in its place"""
+    does = [
+        name(row["logic_function"], False) + LOOK[row["variant"]]
+        for row in mapping
+        if row["chord"] == chord and row["section"] == "main"
+    ]
+    return f"| {linux(chord)} | {linux(extra)} | {', '.join(does)} |\n"
+
+
+def text(mapping, extra):
+    """mapping, extra: the rows of mapping.tsv and extra-keys.tsv"""
+    extra_keys = {row["chord"]: row["extra"] for row in extra}
+    groups = {}
+    for row in mapping:
+        groups.setdefault(row["group"], []).append(row)
+    result = [HEAD]
+    result += [group_table(group, rows, extra_keys) for group, rows in groups.items()]
+    result.append(MOUSE.lstrip("\n"))
+    result += [extra_line(row["chord"], row["extra"], mapping) for row in extra]
+    result.append(TAIL)
+    return "".join(result)
