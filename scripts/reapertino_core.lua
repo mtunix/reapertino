@@ -830,7 +830,10 @@ end
 -- Control-Shift-R: plays the regions backwards. What Flex Pitch has corrected is turned around as well, REAPER leaves the envelopes as they are
 function L.reverse()
   local tune = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_pitch_tune.lua")
-  edit("Reverse regions", function() local list = with_group(free_items()); return only_with(list, function() main(41051); for _, it in ipairs(list) do tune.mirror(it) end end) end)
+  edit("Reverse regions", function()
+    local list = {}; for _, it in ipairs(with_group(free_items())) do local tk = r.GetActiveTake(it); if tk and not r.TakeIsMIDI(tk) then list[#list + 1] = it end end          -- REAPER cannot turn MIDI around
+    return only_with(list, function() main(41051); for _, it in ipairs(list) do tune.mirror(it) end end)
+  end)
 end
 -- Command-[ and ]: start or end of the marquee, else of the selected regions, to the playhead
 function L.edge_to_playhead(which)
