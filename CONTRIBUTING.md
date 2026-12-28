@@ -42,7 +42,7 @@ All folders:
 You need Python 3.11 or newer and `python3 -m pip install pillow==12.1.1`.
 
 1. `python3 build.py` builds everything into `dist/`, in about a minute.
-2. Close REAPER and run `python3 install.py`. It saves your settings first, and `python3 install.py uninstall` brings them back.
+2. Close REAPER and run `python3 install.py install --variant dark13` (or `classic`). It saves your settings first, and `python3 install.py uninstall` brings them back.
 3. Run the tests that belong to your change:
 
    ```
