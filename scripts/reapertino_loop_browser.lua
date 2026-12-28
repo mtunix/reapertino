@@ -377,13 +377,13 @@ end
 local INSTRUMENT = {sfz = true, dspreset = true, nki = true, exs = true, xml = true}          -- an instrument: the samples beside and below it are its parts, no one-shots
 B.scans = 0
 -- the search on Windows, where there is no find: in small steps. REAPER gives no dates, so a sum over the beginning and the end of the file stands for it
-local function walk(roots)
+local function walk(roots, J)
   local files, todo = {}, {}; for i, d in ipairs(roots) do todo[i] = {d, 1} end
   local function sum(f, size)
     f:seek("set", 0); local a = f:read(256) or ""; f:seek("set", max(0, size - 256)); a = a .. (f:read(256) or ""); local n = 0
     for i = 1, #a - 3, 4 do n = (n * 31 + ("<I4"):unpack(a, i)) % 2147483647 end return n
   end
-  while #todo > 0 do
+  while #todo > 0 and not J.halt do
     local q = table.remove(todo); local d, depth, above = q[1], q[2], q[3]; r.EnumerateFiles(d, -1); r.EnumerateSubdirectories(d, -1)
     local fs, ds = {}, {}
     while true do local n = r.EnumerateFiles(d, #fs); if not n then break end; fs[#fs + 1] = n; if #fs % 500 == 0 then pause() end end
@@ -392,6 +392,7 @@ local function walk(roots)
     while a and a.names ~= me.names do a = a.above end          -- the same content as a folder above it: a link that leads back
     if not a or #fs == 0 then
       for _, n in ipairs(fs) do
+        if J.halt then break end
         local k = (n:match("%.(%w+)$") or ""):lower()
         if n:sub(1, 1) ~= "." and (TYPES[k] or INSTRUMENT[k] and (k ~= "xml" or n:lower():find("kit.*%.xml$"))) then
           local f = io.open(d .. "/" .. n, "rb"); local size = f and f:seek("end") or 0
@@ -403,36 +404,43 @@ local function walk(roots)
     end
     pause()
   end
-  count = 0; return table.concat(files)
+  return table.concat(files)
 end
 -- quick: show the list of the last time first. side: also look into this folder (the project), its files are only shown in its own view
 function B.scan(quick, side)
   B.scans = B.scans + 1
   local id = ("%d-%d"):format(floor(r.time_precise() * 1000) % 1000000000, B.scans); local out = DATA .. "find-" .. id
-  if job then os.remove(job.out); os.remove(job.out .. ".sh"); job = nil end
+  if job then os.remove(job.out); os.remove(job.out .. ".sh"); job = nil end          -- without the second one "find" ends as well
   count = 0
-  job = {out = out, co = coroutine.create(function()
+  local J = {out = out}; job = J
+  J.co = coroutine.create(function()
     if quick and B.version == 0 then cached(); pause() end
     local roots = B.places(); local own = #roots; if side then local inside = false; for _, d in ipairs(roots) do if side == d or side:sub(1, #d + 1) == d .. "/" then inside = true end end if not inside then roots[#roots + 1] = side end end
     B.roots = roots
     r.RecursiveCreateDirectory(DATA:sub(1, -2), 0)
     local s
-    if S.os == "win" then s = walk(roots) else
+    if S.os == "win" then s = walk(roots, J) else
     local l, n = {}, {}; for i, d in ipairs(roots) do l[i] = quote(d) end
     for k in pairs(TYPES) do n[#n + 1] = "-iname '*." .. k .. "'" end; for k in pairs(INSTRUMENT) do n[#n + 1] = "-iname '" .. (k == "xml" and "*kit*." or "*.") .. k .. "'" end
-    -- the last line says that all went well; files older than a day are left from a REAPER that was ended in between
-    local sh = "LC_ALL=C; export LC_ALL\nfind " .. quote(DATA:sub(1, -2)) .. " -maxdepth 1 -name 'find-*' -mmin +1440 -exec rm -f {} + 2>/dev/null\nnice -n 10 find -L " .. table.concat(l, " ") .. " -mindepth 1 -maxdepth 16 -name '.*' -prune -o -type f -size +0 \\( " .. table.concat(n, " -o ")
-      .. " \\) " .. (S.os == "mac" and "-exec stat -L -f '%z %m%t%N' {} + 2>/dev/null | tr '\\n' '\\0'" or "-printf '%s %T@\\t%p\\0'") .. " > " .. quote(out .. ".part") .. " 2>/dev/null\nmv " .. quote(out .. ".part") .. " " .. quote(out) .. "\nrm -f " .. quote(out .. ".sh") .. "\n"
+    -- the file "out" says that all went well; files older than a day are left from a REAPER that was ended in between. The script looks whether it is still there itself:
+    -- when we take it away, the search is over
+    local sh = "LC_ALL=C; export LC_ALL\nfind " .. quote(DATA:sub(1, -2)) .. " -maxdepth 1 -name 'find-*' -mmin +1440 -exec rm -f {} + 2>/dev/null\n(while [ -e " .. quote(out .. ".sh") .. " ]; do sleep 1; done; pkill -P $$ find) >/dev/null 2>&1 &\nw=$!\nnice -n 10 find -L " .. table.concat(l, " ") .. " -mindepth 1 -maxdepth 16 -name '.*' -prune -o -type f -size +0 \\( " .. table.concat(n, " -o ")
+      .. " \\) " .. (S.os == "mac" and "-exec stat -L -f '%z %m%t%N' {} + 2>/dev/null | tr '\\n' '\\0'" or "-printf '%s %T@\\t%p\\0'") .. " > " .. quote(out .. ".part") .. " 2>/dev/null\nkill $w\nif [ -e " .. quote(out .. ".sh") .. " ]; then mv " .. quote(out .. ".part") .. " " .. quote(out) .. "; else rm -f " .. quote(out .. ".part") .. "; fi\nrm -f " .. quote(out .. ".sh") .. "\n"
     if not write(out .. ".sh", sh) then error("the folder " .. DATA .. " cannot be written", 0) end
     r.ExecProcess('/bin/sh "' .. out .. '.sh"', -2)
-    local t0, next_ = r.time_precise(), 0
-    while true do
+    local t0, next_, at = r.time_precise(), 0, 0
+    while not J.halt do
       local now = r.time_precise()
-      if now > next_ then next_ = now + .1; if r.file_exists(out) then break end; if now - t0 > 900 then error("the search took too long", 0) end end
+      if now > next_ then next_ = now + .1; if r.file_exists(out) then break end
+        local f = io.open(out .. ".part", "rb"); if f then f:seek("set", at); local q = f:read(1 << 20) or ""; f:close(); at = at + #q; for _ in q:gmatch("%z") do count = count + 1 end end          -- how many so far
+        if now - t0 > 900 then error("the search took too long", 0) end end
       coroutine.yield(true)                       -- nothing to do now
     end
+    if J.halt then os.remove(out .. ".sh") end
     s = read(out) or ""; os.remove(out); pause()
     end
+    if J.halt then s = "" end
+    count = 0
     local files, parts, top = {}, {}, {}; for _, d in ipairs(roots) do top[d] = true end
     for st, date, path in s:gmatch("(%d+) (%d+)[%d%.]*\t([^%z]+)%z") do
       local k = path:match("%.(%w+)$"):lower()
@@ -445,8 +453,10 @@ function B.scan(quick, side)
     local part = {}                               -- folder -> is it inside an instrument?
     local function inside(d) local v = part[d]; if v == nil then v = parts[d] or #d > 1 and not top[d] and inside(folder(d)) or false; part[d] = v end return v end
     local list, stamps, same, seen = {}, {}, true, {}
+    J.all = #files
     for i, q in ipairs(files) do
-      local path, st = q[1], q[2]; local d = folder(path)
+      if J.halt then break end
+      J.at = i; local path, st = q[1], q[2]; local d = folder(path)
       if not inside(d) and not seen[path] then
         seen[path] = true; stamps[path] = st; local old = nil; if stamp[path] == st and place then old = place[path] end; local root = d
         while not top[root] and #root > 1 do root = folder(root) end
@@ -456,10 +466,20 @@ function B.scan(quick, side)
       end
     end
     B.reading = nil
+    if J.halt then                              -- what was not looked at any more stays as it was, except in folders that are no longer in the list. The next search reads only what is missing
+      local n = 0
+      for path, old in pairs(place or {}) do
+        if not seen[path] then local root = folder(path); while not top[root] and #root > 1 do root = folder(root) end
+          if top[root] then stamps[path] = stamp[path]; if old then list[#list + 1] = old end end end
+        n = n + 1; if n % 500 == 0 then pause() end
+      end
+    end
     if not same or #list ~= #B.list or B.version == 0 then use(sorted(list), stamps); pause(); save() end
-  end)}
+  end)
 end
 function B.scanning() return job and count or nil end
+function B.progress() if not job then return nil end if job.at then return job.at, job.all end return count end          -- files that were found, or how many of all have been read
+function B.halt() if job then job.halt = true end end          -- B.step ends the search then, with what it has found
 function B.step(seconds)                          -- goes on for this long. false when there is nothing to do
   if not job then return false end
   local till = r.time_precise() + seconds * (B.version == 0 and 2.5 or 1)          -- quicker as long as there is nothing to see

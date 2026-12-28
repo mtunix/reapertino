@@ -475,8 +475,8 @@ local function cached()
   local s = read(DATA .. "sounds.txt"); if not s or s:sub(1, #HEAD + 1) ~= HEAD .. "\n" then return end
   local list, i = {}, 0
   for l in s:gmatch("[^\n]+") do
-    local kind, cat, name, by, n, product, path = l:match("^(%w+)\t([%w_]+)\t([^\t]+)\t([^\t]*)\t(%d*)\t([^\t]*)\t(/.+)$")
-    if kind and K[kind] and kind ~= "plugin" and CAT[cat] and (kind ~= "uhe" or product ~= "") and (kind ~= "dexed" or n ~= "") then
+    local kind, cat, name, by, n, product, path = l:match("^(%w+)\t([%w_]+)\t([^\t]+)\t([^\t]*)\t(%d*)\t([^\t]*)\t(.+)$")
+    if kind and S.absolute(path) and K[kind] and kind ~= "plugin" and CAT[cat] and (kind ~= "uhe" or product ~= "") and (kind ~= "dexed" or n ~= "") then
       local e = {kind = kind, cat = cat, name = legal(name), by = legal(by), n = tonumber(n), product = product ~= "" and product or nil, path = path}
       if instrument(K[kind].plug(e)) then list[#list + 1] = finish(e) end
     end
@@ -493,13 +493,13 @@ function S.scan(quick)
   local out = collector(list)
   local n = {files = 0}
   local function walk(root, how, path, below, depth, above)
-    if depth > 9 or n.files > 60000 then return end
+    if depth > 9 or n.files > 60000 or n.halt then return end
     r.EnumerateFiles(path, -1); r.EnumerateSubdirectories(path, -1)        -- forget what REAPER remembers
     local i, look = 0, (r.EnumerateFiles(path, 0) or "") .. "\n" .. (r.EnumerateSubdirectories(path, 0) or "") .. "\n" .. (r.EnumerateSubdirectories(path, 1) or "")
     if above[look] and (r.EnumerateFiles(path, 0) or r.EnumerateSubdirectories(path, 1)) then return end          -- the same as a folder above it: a link that leads back
     above = setmetatable({[look] = true}, {__index = above})
     while true do
-      local f = r.EnumerateFiles(path, i); if not f then break end
+      local f = r.EnumerateFiles(path, i); if not f or n.halt then break end
       i = i + 1; n.files = n.files + 1
       local type = f:match("%.([%w]+)$"); local g = type and READERS[type:lower()]; local p = path .. "/" .. f
       if g and f:sub(1, 1) ~= "." and not f:find("%c") and not seen[p] then seen[p] = true
@@ -517,7 +517,13 @@ function S.scan(quick)
   job = {files = n, co = coroutine.create(function()
     if quick then cached(); pause() end
     add_plugins(out); for _, e in ipairs(list) do finish(e) end; pause()
-    for _, q in ipairs(S.roots()) do walk(q[1], q[2], q[1], {}, 0, {}) end
+    local roots = S.roots(); for _, q in ipairs(roots) do walk(q[1], q[2], q[1], {}, 0, {}) end
+    if n.halt then                              -- what was not looked at any more stays as it was, except in folders that are no longer in the list
+      for i, e in ipairs(S.list) do
+        if e.kind ~= "plugin" and not seen[e.path] then for _, q in ipairs(roots) do if e.path:sub(1, #q[1] + 1) == q[1] .. "/" then list[#list + 1] = e break end end end
+        if i % 500 == 0 then pause() end
+      end
+    end
     local have = {}; local o = {}
     for _, e in ipairs(list) do if e.kind == "plugin" then o[#o + 1] = e else local p = plug_name(e); if have[p] == nil then have[p] = instrument(p) ~= nil end if have[p] then o[#o + 1] = e end end end        -- no plug-in, no sounds
     pause(); o = sorted(o)
@@ -526,6 +532,7 @@ function S.scan(quick)
   end)}
 end
 function S.scanning() return job and job.files.files or nil end
+function S.halt() if job then job.files.halt = true end end          -- S.step ends the search then, with what it has found
 function S.step(seconds)                        -- goes on for this long. false when there is nothing to do
   if not job then return false end
   local till = r.time_precise() + seconds

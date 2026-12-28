@@ -334,6 +334,19 @@ local function save_setting()
     old = file
   end
 end
+local seek = {}                                 -- the searches in the background: since (when the present one began), told (the text about it), due (when it is made anew)
+function seek.busy() return S.scanning() ~= nil or B.scanning() ~= nil end
+function seek.text()                            -- how far it is
+  local n, all = B.progress()
+  if n and (page == "loops" or not S.scanning()) then return all and ("Reading loops: %s of %s"):format(count_text(n), count_text(all)) or ("Looking for loops: %s files"):format(count_text(n)) end
+  return ("Looking for sounds: %s files"):format(count_text(S.scanning() or 0))
+end
+function seek.stop() if not seek.busy() then return end S.halt(); B.halt(); say("The search is stopped. What it has found stays in the list.", false, 6) end
+function seek.step(now)                         -- short searches say nothing
+  local on = seek.busy(); if on ~= (seek.since ~= nil) then seek.since, seek.told, seek.due = on and now or nil, nil, now + 1.5; U.dirty = true end
+  if on and now >= seek.due then seek.due = now + .25; local t = seek.text(); if t ~= seek.told then seek.told = t; U.dirty = true end end
+end
+local look_for_loops
 local function add_folder()
   local dir
   if r.JS_Dialog_BrowseForFolder then local ok, d = r.JS_Dialog_BrowseForFolder("Folder with sounds", ""); dir = ok == 1 and S.slash(d) or nil
@@ -341,16 +354,15 @@ local function add_folder()
   if not dir or dir == "" then return end
   local l = S.folders(); for _, q in ipairs(l) do if q == dir then say("This folder is in the list already.", false, 5) return end end
   l[#l + 1] = dir; U.dirty = true
-  if S.set_folders(l) then S.scan(); if B.version > 0 or B.scanning() then look_for_loops() end say("Looking for sounds in " .. dir, false, 5) else say("The list of folders cannot be written: " .. S.data, true) end
+  if S.set_folders(l) then S.scan(S.version == 0); if B.version > 0 or B.scanning() then look_for_loops() end say("Looking for sounds in " .. dir, false, 5) else say("The list of folders cannot be written: " .. S.data, true) end
 end
 local function remove_folder(d)
   local l = S.folders(); for i, q in ipairs(l) do if q == d then table.remove(l, i) break end end
   if not S.set_folders(l) then say("The list of folders cannot be written: " .. S.data, true) return end
-  if place_dir == d then show_view("sounds") end S.scan(); if B.version > 0 or B.scanning() then look_for_loops() end U.dirty = true
+  if place_dir == d then show_view("sounds") end S.scan(S.version == 0); if B.version > 0 or B.scanning() then look_for_loops() end U.dirty = true
 end
 local function short(d) return d:match("[^/]+$") or d end
 local function files_of(d) if r.CF_ShellExecute then r.CF_ShellExecute(d) end end
-local look_for_loops
 local function places_menu(x, y)                 -- the folders of the user, as the folder button of Logic's compact navigation
   local m = {}; local own_dir = B.project_folder()
   if own_dir then m[1] = {"Folder of This Project", function() show_view("loc", own_dir); look_for_loops(own_dir) end, on = page == "loc" and place_dir == own_dir}; m[2] = {"-"} end
@@ -455,7 +467,7 @@ function loops_menu(x, y)
   m[#m + 1] = {"Use Project Tempo", function() B.opt.tempo = toggle("loops_tempo", not B.opt.tempo) end, on = B.opt.tempo}
   m[#m + 1] = {"Use Project Key", function() B.opt.key = toggle("loops_key", not B.opt.key) end, on = B.opt.key}; m[#m + 1] = {"-"}
   m[#m + 1] = {"Add Region to Loops…", region_to_loops, off = r.CountSelectedMediaItems(0) == 0}; m[#m + 1] = {"-"}
-  m[#m + 1] = {"Search for Loops Again", function() look_for_loops() end, off = B.scanning() ~= nil}
+  m[#m + 1] = seek.busy() and {"Stop the Search", seek.stop} or {"Search for Loops Again", function() look_for_loops() end}
   local l = {}; for _, d in ipairs(S.folders()) do l[#l + 1] = {d, sub = {{"Show Its Sounds", function() show_view("loc", d) end}, {"Remove from the Library", function() remove_folder(d) end}}} end
   m[#m + 1] = {"Add Location…", add_folder}; m[#m + 1] = {"My Locations", sub = l}; m[#m + 1] = {"-"}; m[#m + 1] = media_explorer()
   if DARK then m[#m + 1] = {"-"}; m[#m + 1] = {"Use Compact Navigation", function() compact = toggle("compact", not compact) end, on = compact} end
@@ -473,7 +485,7 @@ local function more_menu(x, y)
   m[#m + 1] = {"Save Channel Strip Setting…", save_setting, off = not can_save()}; m[#m + 1] = {"Revert to Saved Sound", revert, off = not can_revert()}
   m[#m + 1] = {"Remove Instrument from Track", function() local no = alive(track) and P.frozen(track); if no then say(no, true) return end U.change("Remove instrument", function()
       local i = alive(track) and S.place(track) or -1; if i < 0 then return false end r.TrackFX_Delete(track, i); S.mark(track, nil) end) end, off = not alive(track) or S.place(track) < 0}
-  m[#m + 1] = {"-"}; m[#m + 1] = {"Search for Sounds Again", function() read_settings(); P.all(true); read_effects(); changes = changes + 1; S.scan(); if B.version > 0 then look_for_loops() end end, off = S.scanning() ~= nil}
+  m[#m + 1] = {"-"}; m[#m + 1] = seek.busy() and {"Stop the Search", seek.stop} or {"Search for Sounds Again", function() read_settings(); P.all(true); read_effects(); changes = changes + 1; S.scan(S.version == 0); if B.version > 0 then look_for_loops() end end}
   local l = {}; for _, d in ipairs(S.folders()) do l[#l + 1] = {d, sub = {{"Show Its Sounds", function() show_view("loc", d) end}, {"Remove from the Library", function() remove_folder(d) end}}} end
   m[#m + 1] = {"Add Location…", add_folder}; m[#m + 1] = {"My Locations", sub = l}; m[#m + 1] = {"-"}
   m[#m + 1] = media_explorer()
@@ -1057,7 +1069,6 @@ local function draw_nav(y)                       -- compact navigation: a row of
   if a.press then M.held = nil; places_menu(x, by + px(BH)) end
   return h
 end
-local function side_width() if compact or not DARK then return 0 end return U.w >= px(430) and px(160) or px(38) end
 local function draw_side(y, w)                   -- the navigation as Logic shows it when nothing was changed: at the left, only its icons when the panel is narrow
   U.rect(0, y, w, U.h - y, C.b_head); U.rect(w - 1, y, 1, U.h - y, C.b_line)
   local wide = w > px(60); local yy, bh = y + px(7), px(BH); local low = U.h - px(33)
@@ -1098,6 +1109,11 @@ local function draw_foot(x0)
     if button("save", U.w - px(8) - bw, by, bw, nil, "Save…", "Save all plug-ins of this track as a channel strip setting", not can_save() and "off").click then save_setting() end
   end
   return h
+end
+function seek.draw(x0, y, w, h)                     -- how far the search is, and a button that ends it
+  U.rect(x0, y, w, h, C.b_foot); line(x0, y, w); local bw = U.width("Stop", 11) + px(18); local bx = U.w - px(8) - bw
+  U.text(seek.told, x0 + px(8), y + 1, bx - x0 - px(16), h - 1, 11, C.b_path)
+  if button("stop_search", bx, y + (h - px(BH)) // 2 + 1, bw, nil, "Stop", "Ends the search. What it has found stays in the list").click then seek.stop() end
 end
 local function draw_path(x0, y)                  -- the folders down to the chosen sound; a click goes back to one
   local h, w = px(20), U.w - x0; U.rect(x0, y, w, h, C.b_list); U.rect(x0, y, w, 1, DARK and C.b_track or C.b_line)
@@ -1150,26 +1166,28 @@ local function draw()
   local p = U.pop; if p and M.pressed and not (M.x >= p.x and M.x < p.x + p.w and M.y >= p.y and M.y < p.y + p.h) then U.pop, U.closed, U.dirty = nil, true, true; local on = M.y >= px(38) and M.y < px(58) and M.x >= U.w - px(8 + BW); if not on then M.taken = true end end
   lists()
   local y = DARK and draw_title() or draw_big(); y = y + draw_search(y)
-  local x0 = side_width(); if x0 > 0 then draw_side(y, x0) elseif DARK then y = y + draw_nav(y) end
+  local x0 = (compact or not DARK) and 0 or U.w >= px(430) and px(160) or px(38); if x0 > 0 then draw_side(y, x0) elseif DARK then y = y + draw_nav(y) end
   lists()                                       -- a button may have changed what is shown
   local w = U.w - x0; y = y + draw_chips(x0, y, w); if page == "loops" then          -- a very low window: the list first
     local room = U.h - px(33) - 2 * px(ROW); if y + px(33) <= room then y = y + draw_words(x0, y, w) end if tabled and y + px(22) <= room then y = y + draw_table_head(x0, y, w) end end
   local one = flat(); local foot = px(33); local strip = (DARK or player_shown()) and px(47) or 0; local path = one and 0 or px(20)
   if U.h - foot - strip - path - y < 2 * px(ROW) then strip, path = 0, 0 end          -- a very low window: the list first
-  local bottom = U.h - foot - strip - path
-  U.note_hit(U.h - foot - strip)                 -- before everything that a message may cover
+  local how_far = seek.told and U.h - foot - strip - path - y >= 4 * px(ROW) and px(28) or 0
+  local bottom = U.h - foot - strip - path - how_far
+  U.note_hit(how_far > 0 and bottom or U.h - foot - strip)          -- before everything that a message may cover
   if bottom - y >= px(ROW) then
     if one then U.clip(x0, y, w, bottom - y); draw_flat(x0, y, w, bottom - y); U.clip() else draw_columns(x0, y, bottom - y) end
     local n = one and #items or #(cols[#cols] or {})
     if n == 0 and page == "loops" and not (searching() or filtered()) then draw_no_loops(x0, y, w, bottom)
     elseif n == 0 then
       local k = V[page].path[1]; local cx, cw = x0, w; if not one then cx = x0 + floor(w * share); cw = w - floor(w * share) - px(BAR) end
-      local t = S.version == 0 and page ~= "fx" and "Looking for sounds …" or (searching() or filtered()) and (searching() and "Nothing found for \"" .. query .. "\"" or "Nothing found with these filters") or k == "set" and not one and "Save keeps all plug-ins of a track here, to load them on another." or page == "loc" and "No sounds in this folder." or "No sounds found. More, Add Location brings in your own folders."
+      local t = (S.version == 0 and page ~= "fx" or page == "loc" and seek.busy()) and "Looking for sounds …" or (searching() or filtered()) and (searching() and "Nothing found for \"" .. query .. "\"" or "Nothing found with these filters") or k == "set" and not one and "Save keeps all plug-ins of a track here, to load them on another." or page == "loc" and "No sounds in this folder." or "No sounds found. More, Add Location brings in your own folders."
       for i, l in ipairs(U.wrap(t, 11, cw - px(24), 6)) do U.text(l, cx + px(12), y + px(14) + (i - 1) * px(16), cw - px(24), px(16), 11, C.b_hint, "c") end
     end
   end
   U.rect(x0, max(y, bottom), w, U.h, C.b_foot)
-  if path > 0 then draw_path(x0, bottom) end
+  if how_far > 0 then seek.draw(x0, bottom, w, how_far) end
+  if path > 0 then draw_path(x0, bottom + how_far) end
   if strip > 0 then if player_shown() then draw_player(x0, U.h - foot - strip) else draw_track(x0, U.h - foot - strip) end end
   draw_foot(x0); U.note_draw()
 end
@@ -1283,7 +1301,7 @@ end
 end
 local function step()
   local now = r.time_precise()
-  step_loops(now); S.step(.008)
+  step_loops(now); S.step(.008); seek.step(now)
   if S.fault then say("The search for sounds failed: " .. S.fault:match("^[^\n]*"), true); S.fault = nil end
   if S.version ~= version then version = S.version; show_current(cur.id ~= nil and V.sounds.key == nil or version == 1); U.dirty = true end
   if now < regain then if U.keep then U.grab() end end          -- the window of another instrument opened with the sound
