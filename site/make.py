@@ -1,178 +1,162 @@
 #!/usr/bin/env python3
-"""Makes the pictures and the data of the website out of the raw pictures:  python3 lab/pictures.py RAW && python3 site/make.py RAW
-Needs magick and ffmpeg. site/data.js comes from KEYS.md and from the real table of track names, so the page cannot promise a key that does not exist."""
+"""Makes the pictures and the data of the website:
 
-import json, os, re, subprocess, sys
+  python3 site/make.py                                       the data and the track icons
+  python3 lab/pictures.py RAW && python3 site/make.py RAW    also pictures and films
+
+Needs magick and ffmpeg. site/data.js comes from KEYS.md and from the real table of track names, so
+the page cannot promise a key that does not exist.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-IMG = HERE + "/img/"
-LOW = "3369x745+471+1344"  # the panel at the bottom
-RIGHT = "599x1950+3241+170"  # the panel at the right
+IMAGES = HERE + "/img/"
+
+# ---------------- Pictures and films ----------------
+
+# parts of the raw pictures: width x height + left + top
+LOW_PANEL = "3369x745+471+1344"
+RIGHT_PANEL = "599x1950+3241+170"
+
 # name: raw picture, part of it, widths
 PICTURES = {
     "hero": ("hero", None, (2560, 1280)),
     "stock": ("stock", None, (2560, 1280)),
     "dark": ("hero", None, (2560, 1280)),
     "classic": ("classic", None, (2560, 1280)),
-    "steps": ("steps", LOW, (2400, 1200)),
-    "flex": ("flex", LOW, (2400, 1200)),
-    "smart": ("smart", LOW, (2400, 1200)),
-    "piano": ("piano", LOW, (2400, 1200)),
+    "steps": ("steps", LOW_PANEL, (2400, 1200)),
+    "flex": ("flex", LOW_PANEL, (2400, 1200)),
+    "smart": ("smart", LOW_PANEL, (2400, 1200)),
+    "piano": ("piano", LOW_PANEL, (2400, 1200)),
     "mixer": ("hero", "2330x590+471+1532", (2330, 1165)),
-    "library": ("library", RIGHT, (599,)),
-    "loops": ("loops", RIGHT, (599,)),
-    "lists": ("lists", RIGHT, (599,)),
+    "library": ("library", RIGHT_PANEL, (599,)),
+    "loops": ("loops", RIGHT_PANEL, (599,)),
+    "lists": ("lists", RIGHT_PANEL, (599,)),
     "inspector": ("smart", "466x1950+0+170", (466,)),
     "newtracks": ("newtracks", "1276x746+1282+673", (1284,)),
 }
 
+# name: filter of ffmpeg
+FILMS = {
+    "hero": "scale=1920:-2",
+    "steps": "crop=3368:744:471:1344,scale=1680:-2",
+}
 
-def run(*a):
-    subprocess.run(a, check=True)
+
+def run(*command):
+    subprocess.run(command, check=True)
 
 
 def pictures(raw):
-    for n, (f, crop, sizes) in PICTURES.items():
+    """the second width is the small picture, its name ends with -s"""
+    for name, (source, crop, widths) in PICTURES.items():
         # the same file as hero
-        if n == "dark":
+        if name == "dark":
             continue
-        for w in sizes:
-            run(
-                "magick",
-                f"{raw}/{f}.png",
-                *(["-crop", crop, "+repage"] if crop else []),
-                "-resize",
-                f"{w}x",
-                "-quality",
-                "84",
-                "-define",
-                "webp:method=6",
-                "-define",
-                "webp:use-sharp-yuv=1",
-                f"{IMG}{n}{'' if w == sizes[0] else '-s'}.webp",
-            )
+        for width in widths:
+            ending = "" if width == widths[0] else "-s"
+            command = ["magick", f"{raw}/{source}.png"]
+            if crop:
+                command += ["-crop", crop, "+repage"]
+            command += ["-resize", f"{width}x", "-quality", "84"]
+            command += ["-define", "webp:method=6", "-define", "webp:use-sharp-yuv=1"]
+            run(*command, f"{IMAGES}{name}{ending}.webp")
 
 
 def films(raw):
-    for n, crop in (("hero", "scale=1920:-2"), ("steps", "crop=3368:744:471:1344,scale=1680:-2")):
-        q = [
-            "ffmpeg",
-            "-y",
-            "-loglevel",
-            "error",
-            "-i",
-            f"{raw}/{n}.mkv",
-            "-an",
-            "-vf",
-            crop + ":flags=lanczos,fps=30",
-        ]
-        run(
-            *q,
-            "-c:v",
-            "libsvtav1",
-            "-crf",
-            "34",
-            "-preset",
-            "4",
-            "-pix_fmt",
-            "yuv420p10le",
-            "-g",
-            "300",
-            f"{IMG}{n}.webm",
-        )
-        run(
-            *q,
-            "-c:v",
-            "libx264",
-            "-crf",
-            "24",
-            "-preset",
-            "veryslow",
-            "-pix_fmt",
-            "yuv420p",
-            "-movflags",
-            "+faststart",
-            f"{IMG}{n}.mp4",
-        )
+    """each film as AV1 and, for older browsers, as H.264"""
+    for name, picture in FILMS.items():
+        source = ["ffmpeg", "-y", "-loglevel", "error", "-i", f"{raw}/{name}.mkv", "-an"]
+        source += ["-vf", picture + ":flags=lanczos,fps=30"]
+        av1 = ["-c:v", "libsvtav1", "-crf", "34", "-preset", "4"]
+        av1 += ["-pix_fmt", "yuv420p10le", "-g", "300"]
+        h264 = ["-c:v", "libx264", "-crf", "24", "-preset", "veryslow"]
+        h264 += ["-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+        run(*source, *av1, f"{IMAGES}{name}.webm")
+        run(*source, *h264, f"{IMAGES}{name}.mp4")
 
 
 def icons(names):
-    d = ROOT + "/dist/track_icons/ReaPertino/"
-    run(
-        "magick",
-        "montage",
-        *[d + n + ".png" for n in names],
-        "-background",
-        "none",
-        "-tile",
-        "8x",
-        "-geometry",
-        "96x96+0+0",
-        "-quality",
-        "90",
-        IMG + "icons.webp",
-    )
+    """all track icons in one picture, eight in a row"""
+    folder = ROOT + "/dist/track_icons/ReaPertino/"
+    command = ["magick", "montage", *[f"{folder}{name}.png" for name in names]]
+    command += ["-background", "none", "-tile", "8x", "-geometry", "96x96+0+0"]
+    run(*command, "-quality", "90", IMAGES + "icons.webp")
 
 
-def words():
-    """the table of reapertino_track_names.lua, for the field where one can type a name"""
-    t = open(ROOT + "/scripts/reapertino_track_names.lua", encoding="utf-8").read()
-    o = {}
-    for v in ("EFFECTS", "WORDS", "WEAK"):
-        o[v] = re.findall(
-            r'^\s*\{\s*"(\w+)",\s*"([^"]*)",?\s*\}', t.split(f"local {v} = {{")[1].split("\n}")[0], re.M
-        ) + (
-            re.findall(r'\{\s*"(\w+)",\s*"([^"]*)",?\s*\}', t.split(f"local {v} = {{")[1].split("\n}")[0])
-            if v == "WEAK"
-            else []
-        )
-    s = re.findall(r'\{\s*"(\w+)",\s*"([^"]*)",?\s*\}', t.split("M.SYMBOLS = {")[1].split("\n}")[0])
-    g = lambda n: [x.strip() for x in re.search(rf'local {n} = "([^"]*)"', t)[1].split(",")]
-    return (
-        s,
-        [[list(x) for x in dict.fromkeys(o[v])] for v in ("EFFECTS", "WORDS", "WEAK")],
-        g("GLUE"),
-        g("ENDINGS"),
-    )
+# ---------------- Data ----------------
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def track_names():
+    """what reapertino_track_names.lua knows, for the field where one can type a name:
+    symbols [(icon, title)], rules [[(icon, words)], ...] with the strongest first, glue and endings
+    [word]"""
+    lua = read(ROOT + "/scripts/reapertino_track_names.lua")
+
+    def pairs(table):
+        """the rows { "a", "b" } of a table"""
+        text = lua.split(table + " = {")[1].split("\n}")[0]
+        return re.findall(r'\{\s*"(\w+)",\s*"([^"]*)",?\s*\}', text)
+
+    def words(name):
+        text = re.search(rf'local {name} =\s*"([^"]*)"', lua)[1]
+        return [word.strip() for word in text.split(",")]
+
+    rules = [pairs("local " + table) for table in ("EFFECTS", "WORDS", "WEAK")]
+    return pairs("M.SYMBOLS"), rules, words("GLUE"), words("ENDINGS")
 
 
 def keys():
-    """one key of Dark 13 each: plain, with Command, with Shift; what the main window does"""
-    t = open(ROOT + "/KEYS.md", encoding="utf-8").read()
-    t = t.split("## Play and record")[1].split("## Piano roll")[0]
-    o = {"": {}, "Ctrl": {}, "Shift": {}}
-    for k, f in re.findall(r"^\| (.+?) \| (.+?) \|", t, re.M):
-        m = re.fullmatch(r"(?:(Ctrl|Shift)\+)?([A-Z,.;/\'0-9]|Space|Enter)", k)
-        # pitch is not in it
-        if m and "*(Classic)*" not in f:
-            o[m[1] or ""].setdefault(
-                m[2], re.sub(r"\s*\*\(.*?\)\*", "", f).replace("Flex Pitch/Time", "Flex")
-            )
-    return o
+    """{modifier: {key: what it does in the main window}} for one key of Dark 13 each: plain, with
+    Command, with Shift"""
+    text = read(ROOT + "/KEYS.md").split("## Play and record")[1].split("## Piano roll")[0]
+    found = {"": {}, "Ctrl": {}, "Shift": {}}
+    for chord, action in re.findall(r"^\| (.+?) \| (.+?) \|", text, re.M):
+        parts = re.fullmatch(r"(?:(Ctrl|Shift)\+)?([A-Z,.;/\'0-9]|Space|Enter)", chord)
+        if not parts or "*(Classic)*" in action:
+            continue
+        action = re.sub(r"\s*\*\(.*?\)\*", "", action)
+        action = action.replace("Flex Pitch/Time", "Flex")  # pitch is not in it
+        found[parts[1] or ""].setdefault(parts[2], action)
+    return found
 
 
 def data():
-    s, w, glue, ends = words()
-    icons([k for k, _ in s])
-    open(HERE + "/data.js", "w", encoding="utf-8").write(
-        "// Written by site/make.py, do not edit.\nconst SYMBOLS="
-        + json.dumps(s, ensure_ascii=False)
-        + ",\nRULES="
-        + json.dumps(w, ensure_ascii=False)
-        + ",\nGLUE="
-        + json.dumps(glue, ensure_ascii=False)
-        + ",\nENDINGS="
-        + json.dumps(ends, ensure_ascii=False)
-        + ",\nKEYS="
-        + json.dumps(keys(), ensure_ascii=False, separators=(",", ":")).replace("},", "},\n")
-        + "\n"
-    )
+    symbols, rules, glue, endings = track_names()
+    icons([icon for icon, _ in symbols])
+    constants = [
+        f"{name}=" + json.dumps(value, ensure_ascii=False)
+        for name, value in (
+            ("SYMBOLS", symbols),
+            ("RULES", rules),
+            ("GLUE", glue),
+            ("ENDINGS", endings),
+        )
+    ]
+    key_text = json.dumps(keys(), ensure_ascii=False, separators=(",", ":"))
+    constants.append("KEYS=" + key_text.replace("},", "},\n"))
+    with open(HERE + "/data.js", "w", encoding="utf-8") as f:
+        f.write("// Written by site/make.py, do not edit.\nconst " + ",\n".join(constants) + "\n")
 
 
-if __name__ == "__main__":
-    os.makedirs(IMG, exist_ok=True)
+def main():
+    os.makedirs(IMAGES, exist_ok=True)
     data()
     if len(sys.argv) > 1:
         pictures(sys.argv[1])
         films(sys.argv[1])
+
+
+if __name__ == "__main__":
+    main()
