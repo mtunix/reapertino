@@ -539,7 +539,7 @@ def before_the_name():
                     for f in fs:
                         if '__pycache__' in q or f.endswith('.py'): continue
                         rel=back(os.path.relpath(os.path.join(q,f),ROOT));b=rd(q,f);os.makedirs(os.path.dirname(f'{p}/{rel}'),exist_ok=True)
-                        open(f'{p}/{rel}','wb').write(b if f.endswith(('.png','Zip')) else back(b.decode()).encode())
+                        open(f'{p}/{rel}','wb').write(b if f.endswith(('.png','Zip','.zip')) else back(b.decode()).encode())
             shutil.copy(ROOT+'/tests/old/install-logic.py',p+'/install.py')
             for f in('reaper-menu','reaper-menu-nokeys'): open(f'{p}/dist/{f}.ini','wb').write(back(rd(ROOT,f'tests/old/{f}-1.0.ini').decode()).encode())          # the menus of that time, those of today have more in them
         s=importlib.util.spec_from_file_location('install_logic',p+'/install.py');O=importlib.util.module_from_spec(s);s.loader.exec_module(O)

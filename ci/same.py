@@ -8,7 +8,7 @@ def tree(d):
     for p,_,fs in os.walk(d):
         for f in fs:
             q=os.path.join(p,f);n=os.path.relpath(q,d).replace(os.sep,'/')
-            if f.endswith('.ReaperThemeZip'):
+            if f.endswith(('.ReaperThemeZip','.zip')):
                 z=zipfile.ZipFile(q);o.update({f'{n}/{k}':z.read(k) for k in z.namelist()})
             else:
                 with open(q,'rb') as h: o[n]=h.read()
