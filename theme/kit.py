@@ -70,7 +70,8 @@ class Ctx:
     def __init__(s,variant,bare=False):
         """bare: only the layout, for REAPER without our scripts. Its pictures are those of the full theme, so they are not painted again"""
         s.bare=bare;s.variant=variant;s.pal=tomllib.load(open(f'{HERE}/palettes/{variant}.toml','rb'));s.p={k:rgb(v) for k,v in s.pal['colors'].items()}
-        s.files={};s.colors={};s.fonts={};s.heads=[];s.rts=[]
+        s.files={};s.colors={};s.alone={};s.alone_colors={}          # alone: what differs in the theme file for ReaPack
+        s.fonts={};s.heads=[];s.rts=[]
     def color(s,k,c): s.colors[k]=native(rgb(c) if isinstance(c,str) else c)
     def raw(s,k,v): s.colors[k]=int(v)
     def font(s,k,px,face='Inter Medium',weight=500):
