@@ -13,6 +13,7 @@ local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 dofile(HERE .. "reapertino_compat.lua")
 local P = dofile(HERE .. "reapertino_plugins.lua")
+local W = dofile(HERE .. "reapertino_files.lua")
 local SETS = dofile(HERE .. "reapertino_smart_sets.lua")
 local LATE = dofile(HERE .. "reapertino_smart_late.lua")
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
@@ -392,7 +393,7 @@ local function file_of(key) return DATA .. key:gsub("[^%w]", function(c) return 
 function E.standard(key)
   if stamp ~= E.version() then standards, stamp = {}, E.version() end
   local s = standards[key]
-  if s == nil then s = false; local f = io.open(file_of(key), "rb")
+  if s == nil then s = false; W.mend(file_of(key)); local f = io.open(file_of(key), "rb")
     if f then local text = f:read(1 << 20) or ""; f:close(); local l = get(text); if l[1] and l[1].key == key and #l[1].groups > 0 then s = l[1].groups end end
     standards[key] = s end
   return s or nil
@@ -408,12 +409,10 @@ function E.save_standard(b)                      -- the layout of a block for al
   if #groups == 0 then return false, "There are no controls to keep." end
   local o = {"1", ("F ' %s"):format(esc(b.key))}; put(o, groups)
   r.RecursiveCreateDirectory(DATA:sub(1, -2), 0)
-  local path = file_of(b.key); local f, why = io.open(path .. ".tmp", "wb"); if not f then return false, "The file cannot be written: " .. tostring(why) end
-  local ok = f:write(table.concat(o, ";\n") .. "\n"); ok = f:close() and ok          -- whole or not at all
-  if not ok or not os.rename(path .. ".tmp", path) then os.remove(path .. ".tmp") return false, "The file cannot be written: " .. path end
+  local ok, why = W.write(file_of(b.key), table.concat(o, ";\n") .. "\n"); if not ok then return false, "The file cannot be written: " .. tostring(why) end
   changed_standards(); return true
 end
-function E.remove_standard(key) local ok, why = os.remove(file_of(key)); changed_standards(); if ok then return true end return false, "The file cannot be removed: " .. tostring(why) end
+function E.remove_standard(key) local ok, why = W.remove(file_of(key)); changed_standards(); if ok then return true end return false, "The file cannot be removed: " .. tostring(why) end
 
 -- prepared and automatic layouts ----------------------------------------------------------------------------------------------
 local prepared, needs, wakes = {}, {}, {}       -- needs, wakes: kind of plug-in -> ident -> what stands in the set. They count for every layout, also the user's own

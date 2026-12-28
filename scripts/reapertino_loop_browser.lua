@@ -357,7 +357,7 @@ local function save()
   for _, e in ipairs(B.list) do if not e.side then
     o[#o + 1] = table.concat({stamp[e.path] or "0 0", (e.loop and "l" or "o") .. (e.midi and "m" or "a") .. (e.guess and "g" or "s"), e.kind or "", v2s(e.tempo), v2s(e.beats), v2s(e.num), v2s(e.key), v2s(e.len), e.name, e.by, e.path}, "\t"); if #o == 200 then flush() end end end
   for path, st in pairs(stamp) do if place[path] == false then o[#o + 1] = st .. "\t-\t" .. path end; n = n + 1; if n % 1000 == 0 then flush() end end
-  flush(); if f:close() and ok then os.rename(DATA .. "loops.txt.tmp", DATA .. "loops.txt") end
+  flush(); if f:close() and ok then S.files.replace(DATA .. "loops.txt.tmp", DATA .. "loops.txt") end
 end
 local function cached()
   local s = read(DATA .. "loops.txt"); if not s or s:sub(1, #HEAD + 1) ~= HEAD .. "\n" then return end

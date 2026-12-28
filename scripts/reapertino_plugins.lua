@@ -2,6 +2,7 @@
 -- settings (REAPER calls them FX chains: files in the folder FXChains).
 local r = reaper
 dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
+local W = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_files.lua")
 local P = {}
 
 -- "VST3i: Surge XT (Surge Synth Team) (22 out)" -> "Surge XT", "Surge Synth Team", "VST3", true
@@ -168,10 +169,7 @@ function P.save(t, name)                        -- true, or false and why
   name = P.valid(name); if not name then return false, "This name cannot be used for a file." end
   local s = chain(t); if not s then return false, "There are no plug-ins on this track." end
   r.RecursiveCreateDirectory(DIR, 0)
-  local path = DIR .. "/" .. name .. ".RfxChain"
-  local f, why = io.open(path .. ".tmp", "wb"); if not f then return false, why end
-  local ok = f:write(s) and f:close()
-  if not ok or not os.rename(path .. ".tmp", path) then os.remove(path .. ".tmp") return false, "The file could not be written." end
+  local ok, why = W.write(DIR .. "/" .. name .. ".RfxChain", s); if not ok then return false, "The file could not be written: " .. tostring(why) end
   r.GetSetMediaTrackInfo_String(t, "P_EXT:reapertino_setting", name, true)
   r.SetExtState("ReaPertinoLive", "SettingSaved", tostring(r.time_precise()), false)          -- the library reads the list again
   return true
