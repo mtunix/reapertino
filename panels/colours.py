@@ -53,7 +53,7 @@ COLOURS = {
     "input": "theme.input",
     "accent": "theme.accent",
     "well": "mixer.well",
-    "empty": "mixer.empty",
+    "empty": ("#1E1E1E", "#505050"),
     "groove": "mixer.bar",
     # The number above the level meter
     "peak": ("#00D544", "mixer.green"),
