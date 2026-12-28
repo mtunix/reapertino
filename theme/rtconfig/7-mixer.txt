@@ -80,7 +80,7 @@ endmacro
 
 ; An element of a row. shown and top are variables.
 macro stripElement element shown left top width height
-	stripPlace left 'width'
+	stripPlace 'left' 'width'
 	pixels elementHeight height
 	show element '?shown{0} [leftEdge top elementWidth elementHeight] [0]'
 endmacro

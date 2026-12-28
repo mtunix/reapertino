@@ -66,12 +66,13 @@ easy to change: the width of the number column, how long the volume is, the widt
    a window opens with the numbers of the lines. (REAPER does that only for unpacked themes.)
 
 **To keep it:** change the same text in [`theme/rtconfig/`](theme/rtconfig), where it is split into one file for each part, and build
-the theme. Three traps of WALTER cost us the most time. REAPER does not warn about them, `python3 tests/check_layout.py` finds the first two:
+the theme. Four traps of WALTER cost us the most time. REAPER does not warn about them, `python3 tests/check_layout.py` finds the first two:
 
 - The name of a `def` must not be the beginning of another name, and capitals make no difference: `def TRACK` also changes
   `track_selected`.
 - No comment behind a `def`. It becomes a part of the value and hides the rest of every line that uses it. Write it above.
 - A macro replaces its parameters everywhere in its text, also in the names of elements.
+- A value of several words needs quotes, and again in each macro that passes it on: `stripPlace 'left' 'width'`.
 
 Some pictures have a size that belongs to the layout, for example the fader and the meter. Those places say so in a comment.
 

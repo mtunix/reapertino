@@ -64,6 +64,22 @@ with open(ROOT + "/theme/rtconfig/1-settings.txt") as f:  # the global switches
     REAPER_WORDS |= set(re.findall(r"(?m)^\w+", f.read()))
 
 
+def check_arguments(look, text):
+    """each macro gets as many arguments as it has parameters"""
+    code = without_comments(text)
+    macros = {name: rest.split() for name, rest in re.findall(r"(?m)^macro (\w+)(.*)$", code)}
+    for number, line in enumerate(code.split("\n"), 1):
+        name, _, rest = line.strip().partition(" ")
+        if name in macros:
+            given = re.findall(r"'[^']*'|\S+", rest)
+            wanted = macros[name]
+            ck(
+                f"{look}, line {number}: arguments of {name}",
+                len(given) == len(wanted),
+                line.strip(),
+            )
+
+
 def check_symbols(look, text):
     names = re.findall(r"(?m)^\ttrackSymbol panel \w+ place\t(\w+) (\d+)", text)
     ck(
@@ -110,6 +126,7 @@ for variant, look in build.LOOKS.items():
     text = build.rtconfig(kit.Ctx(variant))
     check_names(look, text)
     check_macros(look, text)
+    check_arguments(look, text)
     check_symbols(look, text)
     check_meters(look, text, variant)
     check_parameters(look, text)

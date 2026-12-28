@@ -222,7 +222,7 @@ macro positionWords
 	set barWordLeft		+ displayLeft * extraBar 0.5
 	set beatWordLeft	+ + displayLeft extraBar * extraBeat 0.5
 	set divWordLeft		+ + displayLeft extraBar extraBeat
-	displayText wordBar 'BAR_BACKGROUND' '?showsBars{0} + [barWordLeft] * scale [16 34.5 40 11] [0]' 1 'LCD_TEXT_DIM' 0.5
+	displayText wordBar 'BAR' '?showsBars{0} + [barWordLeft] * scale [16 34.5 40 11] [0]' 1 'LCD_TEXT_DIM' 0.5
 	displayText wordBeat 'BEAT' '?showsBars{0} + [beatWordLeft] * scale [64 34.5 40 11] [0]' 1 'LCD_TEXT_DIM' 0.5
 	displayText wordDiv 'DIV' 'lgShortPosition{0}==2 + [divWordLeft] * scale [104 34.5 40 11] [0]' 1 'LCD_TEXT_DIM' 0.5
 endmacro
