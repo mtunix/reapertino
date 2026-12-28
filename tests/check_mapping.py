@@ -109,7 +109,7 @@ def main():
         | set(
             re.findall(
                 r"@(\w+)/",
-                open(ROOT + "/menus/build.py").read()
+                open(ROOT + "/menus/toolbars.py").read()
                 + open(ROOT + "/menus/context_menus.py").read(),
             )
         )
