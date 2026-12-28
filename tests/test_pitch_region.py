@@ -93,7 +93,26 @@ def render(r,code,sec=4.2):
       r.GetSetProjectInfo_String(0,"RENDER_FILE",r.GetResourcePath(),true) r.GetSetProjectInfo_String(0,"RENDER_PATTERN","{f}",true) r.GetSetProjectInfo_String(0,"RENDER_FORMAT","ZXZhdxAAAA==",true) r.Main_OnCommand(42230,0)
       local j=ear.job(r.PCM_Source_CreateFromFile(r.GetResourcePath().."/{f}.wav")) while not j.done and not j.fault do j:step(1) end local o={{}} for _,n in ipairs(j.notes) do o[#o+1]=string.format("%.3f:%.3f:%.3f",n.s0,n.s1,n.p) end return table.concat(o," ")''',90)
     w=wave.open(f'{r.dir}/{f}.wav');d=struct.unpack('<%dh'%(w.getnframes()*w.getnchannels()),w.readframes(w.getnframes()))[::w.getnchannels()];w.close();return [tuple(map(float,q.split(':'))) for q in v.split()],d
+def lag(d,t,p,sr=44100):
+    """the pitch of the samples d around t, looked for within two semitones of p"""
+    a=int((t-.012)*sr);w=d[a:a+1060];f=440*2**((p-69)/12);best=(-2,0)
+    for k in range(int(sr/f/1.123),int(sr/f*1.123)+2):
+        v=d[a+k:a+k+1060];q=sum(x*y for x,y in zip(w,v))/math.sqrt(sum(x*x for x in w)*sum(y*y for y in v)+1);best=max(best,(q,k))
+    return 69+12*math.log2(sr/best[1]/440)
+def through(T,r):
+    """the shift comes to 0 in the middle of a note, or passes it: no reason to go over to the sound itself there, that is heard as a jump"""
+    for name,how in(('ends at 0 in the middle','n.t0=.7'),('passes 0','n.t0=-.5 n.t1=.5')):
+        new(r);_,d=render(r,'local d=load(1) for _,n in ipairs(d.notes) do '+how+' end write(d)');off=[]
+        for a,b,p in NOTES:
+            q=[lag(d,a+.1+.01*i,p) for i in range(int((b-a-.2)/.01))];off.append(max(abs(y-x) for x,y in zip(q,q[1:])))
+        T.check(f'a shift that {name}: no jump of the pitch',max(off)<.3,[round(v,2) for v in off])
+def itself(T,r):
+    """what is not changed is the sound itself, sample for sample: also behind a changed note that is bound to it"""
+    new(r);_,x=render(r,'');new(r);_,y=render(r,'local d=load(1) d.notes[1].to=d.notes[1].p+.5 write(d)')
+    for a,b in((1.0,1.7),(1.95,3.95)): u,v=x[int(a*44100):int(b*44100)],y[int(a*44100):int(b*44100)];d=max(abs(p-q) for p,q in zip(u,v));T.check(f'{a} to {b} s: nothing changed there, sample for sample',d<=1,d)
 def sound(T,r):
+    itself(T,r)
+    through(T,r)
     def there(n,want,by=.06,late=.03): return len(n)==len(want) and all(abs(a[2]-p)<=by and abs(a[0]-q[0])<=late and abs(a[1]-q[1])<=late for a,p,q in zip(n,want,NOTES))
     new(r);a,dry=render(r,'');T.check('as sung',there(a,[q[2] for q in NOTES]),a)
     new(r);b,wet=render(r,'local d=load(1) d.set.correct=100 write(d)');T.check('all corrected',there(b,[57,60,61,64,62,58]),b)

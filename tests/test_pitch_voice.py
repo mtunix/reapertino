@@ -135,7 +135,12 @@ def notes(T):
             for way in(0,1):
                 # both ways of writing it: the shift is 0 at the others, or the pitch
                 o=v.heard(x,shift=(lambda t:shift if a<=t<b else 0) if way==0 else shift,pitch=p if way==0 else lambda t:p(t) if a<=t<b else 0)[0];d=apart(dry,o)
-                T.check(f'{what}, {("shift","pitch")[way]} at 0 elsewhere: nothing changes before',d and d[0]/48000>=a-.006,d);T.check('  and nothing later than 65 ms behind',d and d[1]/48000<b+.065,d and d[1]/48000);at=round((a+b)/2*48000);m=p((a+b)/2)+shift
+                T.check(f'{what}, {("shift","pitch")[way]} at 0 elsewhere: nothing changes before',d and d[0]/48000>=a-.006,d);
+                # the pitch says when a note is over. A shift that comes to 0 before is no reason to go over to the sound itself: that would be a jump
+                if way: T.check('  and nothing later than 65 ms behind',d and d[1]/48000<b+.065,d and d[1]/48000)
+                elif a==.4: T.check('  the one bound to it stays at its pitch',abs(cents(o,48000,61,40800))<4,cents(o,48000,61,40800))
+                else: T.check('  and nothing later than 65 ms behind',d and d[1]/48000<b+.065,d and d[1]/48000)
+                at=round((a+b)/2*48000);m=p((a+b)/2)+shift
                 T.check('  it is where it should be',abs(cents(o,48000,m,at))<4,cents(o,48000,m,at))
                 if b<.4: T.check('  the s stays the same',apart(dry[round(.315*48000):19200],o[round(.315*48000):19200])==None,apart(dry[14400:19200],o[14400:19200]))
                 j=lambda z:max(abs(z[i+1]-2*z[i]+z[i-1]) for r in(range(200,14300),range(19300,47800)) for i in r);T.check('  no clicks',j(o)<1.6*j(dry),(j(o),j(dry)))

@@ -51,7 +51,7 @@ The Time side uses this ear too, see F.mark in flex.md. Both sides share one cop
 
 ## The region
 
-- The effect is the first of the take. Its five sliders are, in this order: shift (semitones), pitch sung (MIDI note, 0 = pass through), formants (semitones), gain (dB), way back. Take envelopes move them, projects depend on this order: never change it.
+- The effect is the first of the take. Its five sliders are, in this order: shift (semitones), pitch sung (MIDI note, 0 = pass through: this alone says that a note is over. A shift that comes to 0 within a note, as with Steady, does not, else the pitch jumps there), formants (semitones), gain (dB), way back. Take envelopes move them, projects depend on this order: never change it.
 - An envelope point stands at (project time - start of the region) x play rate. Envelopes know nothing about stretch markers, so `R.before` and `R.follow` write them anew in the same undo step when Flex Time moves something.
 - `P_EXT:reapertino_pitch` remembers the notes and settings. Notes live in seconds of the source, so trimming, splitting and looping keep them.
 - Between two notes the correction changes once, over the glide the singer really made, not at the border of the notes. That holds also when one of the two is untouched: the glide reaches into it.

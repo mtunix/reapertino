@@ -8,7 +8,7 @@ desc:ReaPertino Voice (pitch of a single voice)
 //   3. what is left without the tract, one period long pieces, is laid down at the new distance, at fractions of a sample (grain)
 //   4. the filter runs over that in the time of the output (@sample). So formants keep their place and ring on naturally between far periods
 // "Way back" falls in a straight line before a note that stays as it was sung: so the periods can be back on their own places when it begins (way_back).
-// Where nothing is to do (no pitch, or no shift and no formants) the sound passes sample for sample. On the way there the last periods glide back onto their own places.
+// Where nothing is to do (no pitch, or no shift and no formants since the pitch began) the sound passes sample for sample. On the way there the last periods glide back onto their own places.
 // GPL-3.0, part of ReaPertino.
 
 slider1:0<-24,24,0.001>Shift (semitones)
@@ -203,7 +203,8 @@ a = at(now); x0 = a[0]; x1 = a[1];
 // on the way from a pitch to 0 or back the values in between mean nothing: as before until it is there. The last sample of a block has no slope any more, so wait a little
 calm = abs(d2) > steep ? 0 : calm + 1;
 calm < 4 ? 0 : (pitched = v2 >= PMIN; pitched ? T = srate/(440*2^((v2 - 69)/12))); home = v5 < .0005 || d5 > 0 ? 0 : d5 < 0 ? d5 : home;          // its slope, the last sample of a block has none
-wish = pitched && (abs(v1) > .002 && (home >= 0 || v5 + home*(.7*T + min(T, -.1/home)) > 0) || abs(v3) > .002);
+// a shift that only passes 0 within a note is no reason to leave: that costs a part of a period, which is heard as a jump. The note is over when no pitch is given any more
+wish = pitched && ((abs(v1) > .002 || (on && !leave)) && (home >= 0 || v5 + home*(.7*T + min(T, -.1/home)) > 0) || abs(v3) > .002);
 wish && !on && now >= 0 ? (sl = 0; fr = 2^(v3/12); begin());
 on ? (
   sl = d1; XS[i] = XS[i + RS] = spl0 + sgn*spl1;
