@@ -74,7 +74,7 @@ def recorded(dst):
     p = dst + "/" + BAR
     s = open(p, encoding="utf-8").read()
     open(p, "w", encoding="utf-8").write(call + " " + s)
-    swap(dst + "/lab/lab.py", "BRIDGE=r'''\n", f"BRIDGE=r'''\npcall(function() {call} end)\n")
+    swap(dst + "/lab/lab.py", 'BRIDGE = r"""\n', f'BRIDGE = r"""\npcall(function() {call} end)\n')
     return dst
 
 

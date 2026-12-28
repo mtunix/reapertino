@@ -72,7 +72,7 @@ def test_names():
         len(c),
     )
     src = open(ROOT + "/scripts/reapertino_track_names.lua", encoding="utf-8").read()
-    syms = re.findall(r'\{"(\w+)", "[^"]+"\}', src[src.index("M.SYMBOLS") : src.index("M.GROUPS")])
+    syms = re.findall(r'\{\s*"(\w+)",\s*"[^"]+",?\s*\}', src[src.index("M.SYMBOLS") : src.index("M.GROUPS")])
     with lab() as r:
         code = f"local ok,N=pcall(dofile,[[{ROOT}/scripts/reapertino_track_names.lua]]) if not ok then error(N) end "
         got = r.lua(

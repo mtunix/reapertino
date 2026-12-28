@@ -24,7 +24,7 @@ def _load():
 _draw = _load()
 _art = {f.__name__: f for f in _draw.KEYS}
 _t = open(ROOT + "/scripts/reapertino_track_names.lua", encoding="utf-8").read()
-KEYS = re.findall(r'\{"(\w+)", "[^"]+"\}', _t[_t.index("M.SYMBOLS") : _t.index("M.GROUPS")])
+KEYS = re.findall(r'\{\s*"(\w+)",\s*"[^"]+",?\s*\}', _t[_t.index("M.SYMBOLS") : _t.index("M.GROUPS")])
 assert set(KEYS) == set(_art) and len(KEYS) < (1 << KEYBITS) - 1, (
     "reapertino_track_names.lua and trackicons/build.py have different symbols"
 )

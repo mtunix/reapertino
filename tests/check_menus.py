@@ -200,7 +200,7 @@ def test_files():
     fac, _ = B.factory(acts)
     km = {v: B.keymap(v, acts) for v in B.VARIANTS}
     BARS = set(
-        re.findall(r"'(_RSREAPERTINO_\w+)'", open(ROOT + "/theme/parts/transport.py").read())
+        re.findall(r"['\"](_RSREAPERTINO_\w+)['\"]", open(ROOT + "/theme/parts/transport.py").read())
     )
     menu = sections(I.MENUS[True])
     plain = sections(I.MENUS[False])

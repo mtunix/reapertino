@@ -121,13 +121,13 @@ def words():
     o = {}
     for v in ("EFFECTS", "WORDS", "WEAK"):
         o[v] = re.findall(
-            r'^\s*\{"(\w+)", "([^"]*)"\}', t.split(f"local {v} = {{")[1].split("\n}")[0], re.M
+            r'^\s*\{\s*"(\w+)",\s*"([^"]*)",?\s*\}', t.split(f"local {v} = {{")[1].split("\n}")[0], re.M
         ) + (
-            re.findall(r'\{"(\w+)", "([^"]*)"\}', t.split(f"local {v} = {{")[1].split("\n}")[0])
+            re.findall(r'\{\s*"(\w+)",\s*"([^"]*)",?\s*\}', t.split(f"local {v} = {{")[1].split("\n}")[0])
             if v == "WEAK"
             else []
         )
-    s = re.findall(r'\{"(\w+)", "([^"]*)"\}', t.split("M.SYMBOLS = {")[1].split("\n}")[0])
+    s = re.findall(r'\{\s*"(\w+)",\s*"([^"]*)",?\s*\}', t.split("M.SYMBOLS = {")[1].split("\n}")[0])
     g = lambda n: [x.strip() for x in re.search(rf'local {n} = "([^"]*)"', t)[1].split(",")]
     return (
         s,

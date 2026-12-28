@@ -116,14 +116,14 @@ def main():
         | {
             x.lower()
             for x in re.findall(
-                r"'_RSREAPERTINO_(\w+)'", open(ROOT + "/theme/parts/transport.py").read()
+                r"['\"]_RSREAPERTINO_(\w+)['\"]", open(ROOT + "/theme/parts/transport.py").read()
             )
         }
         | {
             x.lower()
             for x in re.findall(r"_RSREAPERTINO_(\w+)", open(ROOT + "/theme/parts/tcp.py").read())
         }
-        | {x.lower() for x in re.findall(r'"_RSREAPERTINO_(\w+)", "', core)}
+        | {x.lower() for x in re.findall(r'"_RSREAPERTINO_(\w+)",\s*"', core)}
         | {
             x.lower()
             for x in re.findall(r"=_RSREAPERTINO_(\w+)", open(ROOT + "/install.py").read())

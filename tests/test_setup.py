@@ -6,9 +6,9 @@ from test_scripts import KIT
 import re
 
 core = open(ROOT + "/scripts/reapertino_core.lua").read()
-MOUSE = re.findall(r'\{"(MM_CTX_\w+)", (\d+), "([^"]+)"', core)
+MOUSE = re.findall(r'\{\s*"(MM_CTX_\w+)",\s*(\d+),\s*"([^"]+)"', core)
 SETTINGS = re.findall(
-    r'\{"(\w+)", (-?\d+), -?\d+, "', core[core.index("local SETTINGS") : core.index("local MOUSE")]
+    r'\{\s*"(\w+)",\s*(-?\d+),\s*-?\d+,\s*"', core[core.index("local SETTINGS") : core.index("local MOUSE")]
 )
 
 

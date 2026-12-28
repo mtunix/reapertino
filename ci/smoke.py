@@ -24,7 +24,7 @@ SHOTS = OUT + "/shots"
 BAD = []
 OK = 0
 BRIDGE = re.search(
-    r"BRIDGE=r'''(.*?)'''", open(ROOT + "/lab/lab.py", encoding="utf-8").read(), re.S
+    r'BRIDGE = r"""(.*?)"""', open(ROOT + "/lab/lab.py", encoding="utf-8").read(), re.S
 )[1].replace("os.rename(", 'os.remove(out.."/res.txt") os.rename(')
 PANELS = dict(
     library="_RSREAPERTINO_LIBRARY",
