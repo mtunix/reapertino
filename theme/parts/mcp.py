@@ -1,831 +1,1063 @@
-"""Mixer: channel strip (mcp.*) and master strip (master.mcp.*), built after Logic's. From top to bottom:
-Audio FX button, input, inserts, sends, output, automation mode, icon, pan, number fields, fader with scale and meter, R I, M S, name.
+"""Pictures of the mixer: channel strips and master strip, built after Logic's. Where they stand is written in theme/rtconfig/7-mixer.txt,
+the sizes in theme/rtconfig/2-look-*.txt. The colours are in the section [mixer] of the palettes.
 
-As in Logic the fader has one length (H) at every height of the mixer, and nothing stands beside it: a higher mixer shows more rows above it, a lower one fewer.
-Two number fields as wide as the buttons M and S: volume at the left, peak at the right. REAPER writes the peak number into the top of the meter and draws a
-meter always opaque and above everything else. So the meter is as wide as the peak field, and its picture holds all that Logic shows there: the field, the
-space below it, the numbers and the dark block with the two bars. With one length each pixel of the picture is one pixel of the screen.
+A strip from top to bottom: Audio FX button, input, inserts, sends, output, automation mode, icon, pan, number fields, fader with scale
+and meter, R I, M S, name.
 
-Three widths: the default, "Narrow" and "Wide". Each width has its own image folder, because the button images contain text and must not be stretched.
-Fader ticks are separate elements placed by formula, so they stay sharp and stay true at every height."""
+Three widths: normal, "Narrow" and "Wide". Each has its own folder of pictures, because the buttons contain text and must not be
+stretched. So nearly everything here is drawn for one Strip, that is for one width.
+
+Fader and meter: as in Logic they have one length at every height of the mixer, and nothing stands beside them. A higher mixer shows more
+rows above them. Above the fader are two number fields as wide as the buttons M and S: volume at the left, peak at the right. REAPER writes
+the peak into the top of the meter, and draws a meter always opaque and above everything else. So the meter is as wide as the peak field,
+and its picture holds all that Logic shows there: the field, the space below it, the numbers, and the dark block with the two bars. With
+one length each pixel of the picture is one pixel of the screen.
+
+The panels (panels/build.py) use the fader cap, the knobs and look() from here."""
+
+import math
 
 import kit
-from kit import lighten, darken, mix, border
+from kit import CLEAR, ROUND_LEFT, ROUND_RIGHT, WHITE, border, darken, lighten, mix, shade
+from PIL import Image, ImageDraw
 
-ROW = 16  # slot row height
-# height of a meter from the peak field to the lower end of the bars. The master has a line with the
-# RMS value below it
-H, RMS = 140, 12
-LOWER = ((186, 120), (166, 100), (146, 66))  # strips lower than the first number have a shorter one
-LOW = 112  # height of the lowest strip
-# range of all meters, see install.py: the 18 dB above 0 are the place of the peak field and the
-# space below it
-MAXDB, MINDB = 18, 62
-# tile of tracks without a colour, the same as in the track list. The name bar is the same grey, in
-# dark13 darker so that the white name reads well
-NOCOLOR = (128, 134, 140)
+SLOT_HEIGHT = 16  # a row of the plug-ins, sends and parameters
+GAP = 3  # between two fields or buttons side by side
+MASTER_WIDTH = 104
+WIDE_FROM = 70  # strips from this width on have the long texts and the buttons side by side
+
+# Range of all meters in dB, set by install.py. The 18 dB above 0 are the place of the peak field and the space below it
+MAX_DB, MIN_DB = 18, 62
+METER_HEIGHT = 140  # from the peak field to the lower end of the bars
+
+INK_ON_YELLOW = (20, 20, 20)  # S when it is on
 
 
 def look(c):
     """What differs between the two looks: the colours of the section [mixer] in the palette, and
 
-    edge        True in Classic: buttons have a dark edge, the number fields a light one
-    r           radius of the corners
-    bh          height of buttons and fields
-    x, end      margins at the left and right
-    widths      of a strip: normal, narrow, wide. So that a field has an odd number of pixels, as the meter
-    num         size of the numbers beside the meter
-    th, tw, mid fader cap with its shadow: height, width, and the row of its line
+    edge            True in Classic: buttons have a dark edge, the number fields a light one
+    radius          of the corners
+    button_height   also of the number fields
+    left, right     margins of a strip
+    widths          of a strip: normal, narrow, wide. So that a field has an odd number of pixels, as the meter
+    number_size     of the numbers beside the meter
+    cap_height, cap_width, cap_line     the fader cap with its shadow, and the row of its line
+    empty           colour of an empty slot, only for the panels
 
     These sizes are also in theme/rtconfig/2-look-*.txt: both must be changed together."""
     if c.variant == "classic":
-        sizes = dict(edge=True, r=3, bh=17, x=5, end=6, widths=(72, 50, 104), num=7.2)
-        cap = dict(th=38, tw=15, mid=17)
+        sizes = dict(
+            edge=True,
+            radius=3,
+            button_height=17,
+            left=5,
+            right=6,
+            widths=(72, 50, 104),
+            number_size=7.2,
+            cap_height=38,
+            cap_width=15,
+            cap_line=17,
+            empty=(80, 80, 80),
+        )
     else:
-        sizes = dict(edge=False, r=5, bh=18, x=4, end=4, widths=(77, 49, 105), num=7.8)
-        cap = dict(th=33, tw=17, mid=15)
-    return {**c.mixer, **sizes, **cap}
-
-
-GAP = 3  # between two fields or buttons side by side
-# width of the gain reduction meter at the right edge: the odd pixel, so that it takes nothing from
-# the bars
-GR = 1
-
-
-def peak(H):
-    """height of the part of a meter above 0 dB, H screen pixels high without the RMS line (measured). REAPER writes the peak number into its middle"""
-    return int(H * (MAXDB + 0.1) / (MAXDB + MINDB + 0.1)) + 1
-
-
-class Meter:
-    """places in screen pixels for one width, scale k: x left edge, w width, c one channel, n fields"""
-
-    def __init__(s, L, W, k, master=False):
-        s.k = k
-        s.wide = W >= 70
-        s.master = master and s.wide
-        gap, x = GAP, L["x"]
-        s.gap = k(gap)
-        s.W = 104 if s.master else W
-        right = s.W - L["end"]
-        cw = W - x - L["end"]
-        s.cw = cw
-        s.half = (cw - gap) // 2
-        # width of a number field
-        s.field = (right - x - 2 * gap) // 3 if s.master else s.half if s.wide else 27
-        # q: height of the digits, they stand in the middle of the field
-        s.a = peak(k(H))
-        s.fh = k(L["bh"])
-        s.H = k(H)
-        s.bar = k(4)
-        q = (8, 11, 15)[(1, 1.5, 2).index(k.f)]
-        s.t = s.text(s.H) + 1 - q - (s.fh - q) // 2
-        if s.master:
-            f = k(s.field)
-            s.f = f
-            s.c = (2 * f + 3 * s.gap - 2) // 2
-            s.w = 2 * s.c + 2
-        elif s.wide:
-            s.f = k(s.field)
-            s.c = (s.f + 2 * s.gap - 1) // 2
-            s.w = 2 * s.c + 1
-        # not thinner: REAPER draws very narrow meters without their picture
-        else:
-            s.c = k(7)
-            s.w = 2 * s.c + 1
-            s.f = s.w - 2 * k(2)
-        s.x = (
-            k(right) + s.gap - (2 * s.f + 3 * s.gap if s.master else s.f + 2 * s.gap)
-            if s.wide
-            else k(right + 2) - s.w
+        sizes = dict(
+            edge=False,
+            radius=5,
+            button_height=18,
+            left=4,
+            right=4,
+            widths=(77, 49, 105),
+            number_size=7.8,
+            cap_height=33,
+            cap_width=17,
+            cap_line=15,
+            empty=(30, 30, 30),
         )
-
-    def text(s, H):
-        """row of the last line of the digits of the peak number, from the top of the meter"""
-        z = (1, 1.5, 2).index(s.k.f)
-        return (8, 12, 16)[z] + max(0, (peak(H) - (11, 16, 21)[z]) // 2)
-
-
-def images(c, L, W, sub, put):
-    """put(name,w,h,draw,n=1,vertical=False,nine=None)"""
-    M1 = Meter(L, W, kit.Scale(1))
-    cw, half = M1.cw, M1.half
-    p = c.p
-    R = L["r"]
-    BH = L["bh"]
-    TH, TW, MID = L["th"], L["tw"], L["mid"]
-
-    def cutout(d, x0, y0, x1, y1, r):
-        from PIL import Image, ImageDraw
-
-        m = Image.new("L", d.im.size, 0)
-        ImageDraw.Draw(m).rounded_rectangle(
-            (x0 * d.f, y0 * d.f, x1 * d.f - 1, y1 * d.f - 1), r * d.f, fill=255
-        )
-        d.im.paste((0, 0, 0, 0), (0, 0), m)
-
-    def pill(d, w, h, col, i=0, r=None, x=0, y=0, corners=None):
-        r = R if r is None else r
-        # grey buttons are translucent white: they get lighter on a selected strip, as in Logic
-        if col == L["btn"]:
-            v = (23, 40, 10)[i]
-            if L["edge"]:
-                d.rect(x, y, x + w, y + h, (0, 0, 0, 70), r, corners=corners)
-                d.rect(x, y, x + w, y + h - 0.7, (255, 255, 255, v + 20), r, corners=corners)
-                d.rect(x, y + 0.7, x + w, y + h - 0.7, (255, 255, 255, v), r, corners=corners)
-            else:
-                d.rect(x, y, x + w, y + h, (255, 255, 255, v - 3), r, corners=corners)
-            return
-        col = lighten(col, 0.10) if i == 1 else darken(col, 0.18) if i == 2 else col
-        if L["edge"]:
-            d.rect(x, y + 0.5, x + w, y + h, darken(L["strip"], 0.35) + (190,), r, corners=corners)
-            d.rect(x, y, x + w, y + h - 0.5, lighten(col, 0.16), r, corners=corners)
-            d.rect(x, y + 0.6, x + w, y + h - 0.5, col, r, corners=corners)
-        else:
-            d.rect(x, y, x + w, y + h, col, r, corners=corners)
-
-    def button(name, w, h, t, col, fg, size=11, weight=500, glyph=None, corners=None):
-        def dr(d, u, i):
-            pill(d, w, h, col, i, corners=corners)
-            if t:
-                d.text(w / 2, h / 2, t, size, fg, weight)
-            if glyph:
-                glyph(d, w, h, fg)
-
-        put(name, w, h, dr, 3)
-
-    B, T = L["btn"], L["text"]
-    black = (20, 20, 20)
-    # M S R I
-    button("mcp_mute_off.png", half, BH, "M", B, T, 11.5)
-    button("mcp_mute_on.png", half, BH, "M", p["mute"], T, 11.5)
-    button("mcp_solo_off.png", half, BH, "S", B, T, 11.5)
-    button("mcp_solo_on.png", half, BH, "S", p["solo"], black, 11.5)
-
-    def sd(d, w, h, fg):
-        d.line([(w / 2 - 7, h / 2), (w / 2 + 7, h / 2)], p["rec"], 1.6)
-
-    button("mcp_solodefeat_on.png", half, BH, "S", B, T, 11.5, glyph=sd)
-    a = half // 2 + 1
-    b = half - a
-    LEFT = (True, False, False, True)
-    RIGHT = (False, True, True, False)
-
-    def auto(d, w, h, fg):
-        d.oval(w - 5, 2, w - 2.5, 4.5, p["rec"])
-
-    for n, col, g in (
-        ("off", B, None),
-        ("on", p["rec"], None),
-        ("norec", mix(p["rec"], B, 0.45), None),
-        ("auto", B, auto),
-        ("auto_on", p["rec"], None),
-        ("auto_norec", mix(p["rec"], B, 0.45), None),
-    ):
-        button(f"mcp_recarm_{n}.png", a, BH, "R", col, T, 11, glyph=g, corners=LEFT)
-    for n, fg in (("off", T), ("on", p["input"]), ("auto", mix(p["input"], B, 0.45))):
-        button(
-            f"mcp_monitor_{n}.png",
-            b,
-            BH,
-            "I" if n == "off" else "",
-            B,
-            fg,
-            11,
-            corners=RIGHT,
-            glyph=None
-            if n == "off"
-            else (lambda d, w, h, fg: d.rect(w / 2 - 1, h / 2 - 4, w / 2 + 1, h / 2 + 4, fg)),
-        )
-
-    # polarity: quiet until used
-    def phase(on):
-        def g(d, u, i):
-            q = (p["input"] + (255,)) if on else L["text"] + ((62, 130, 170)[i],)
-            y = BH / 2
-            d.oval(4, y - 4.5, 13, y + 4.5, None, q, 1.3)
-            d.line([(4.2, y + 4.7), (12.8, y - 4.7)], q, 1.3)
-
-        return g
-
-    put("mcp_phase_norm.png", 17, BH, phase(0), 3)
-    put("mcp_phase_inv.png", 17, BH, phase(1), 3)
-    # wide buttons
-    s = 11 if W >= 70 else 10.5
-    fxl = "Audio FX" if W >= 70 else "FX"
-    button("mcp_fx_norm.png", cw, BH, fxl, B, T, s)
-    button("mcp_fx_empty.png", cw, BH, fxl, B, mix(B, black, 0.75) if L["edge"] else L["dim"], s)
-
-    def strike(d, w, h, fg):
-        d.line([(8, h / 2), (w - 8, h / 2)], fg, 1)
-
-    button("mcp_fx_dis.png", cw, BH, fxl, mix(B, L["strip"], 0.6), L["dim"], s, glyph=strike)
-    button("mcp_fx_in_norm.png", 17, BH, "FX", L["fx"], T, 9)
-    button("mcp_fx_in_empty.png", 17, BH, "FX", B, L["dim"], 9)
-    for n, t, col, fg in (
-        ("", "Trim", B, T),
-        ("_read", "Read", B, L["read"]),
-        ("_touch", "Touch", L["touch"], T),
-        ("_latch", "Latch", L["latch"], T),
-        ("_write", "Write", L["write"], T),
-        ("_preview", "Preview" if W >= 70 else "Prev", mix(p["mute"], B, 0.3), T),
-    ):
-        button(f"mcp_env{n}.png", cw, BH, t, col, fg, s)
-    out = "Stereo Out" if W >= 70 else "Out"
-    for rs in ("", "_s", "_r", "_s_r"):
-        for dis in ("", "_dis"):
-
-            def g(d, w, h, fg, rs=rs):
-                # a small dot in the corner: something is sent to this track. Its own sends are
-                # listed above
-                if "_r" in rs:
-                    d.oval(2.4, 2.4, 5.2, 5.2, L["green"])
-
-            # its text lies below the translucent button, because a member of a stack has another
-            # one
-            if not dis:
-                button(f"mcp_io{rs}.png", cw, BH, None, B, T, s, glyph=g)
-                continue
-
-            def off(d, u, i, g=g):  # opaque: hides that text
-                d.rect(0, 0, cw, BH, mix(L["strip"], (255, 255, 255), (0.09, 0.17, 0.04)[i]), R)
-                d.text(cw / 2, BH / 2, "No Out" if W >= 70 else "Off", s, L["dim"], 500)
-                g(d, cw, BH, L["dim"])
-
-            put(f"mcp_io{rs}_dis.png", cw, BH, off, 3)
-    for n, t in (("out", out), ("outst", "Stack"), ("outm", "Output" if W >= 70 else "Out")):
-        put(
-            f"lg_mcp_{n}.png",
-            cw,
-            BH,
-            lambda d, u, i, t=t: d.text(
-                cw / 2, BH / 2, t, min(s, 10.5) if len(t) > 8 and cw < 65 else s, T, 500
-            ),
-        )
-
-    # record mode button: Logic's input format button (two rings) with the mode as colour
-    def rings(col, n=2):
-        def g(d, w, h, fg):
-            if n == 2:
-                d.oval(w / 2 - 6, h / 2 - 3.6, w / 2 + 1.2, h / 2 + 3.6, None, col, 1.2)
-                d.oval(w / 2 - 1.2, h / 2 - 3.6, w / 2 + 6, h / 2 + 3.6, None, col, 1.2)
-            else:
-                d.oval(w / 2 - 3.6, h / 2 - 3.6, w / 2 + 3.6, h / 2 + 3.6, None, col, 1.2)
-
-        return g
-
-    button("mcp_recmode_in.png", 17, BH, None, B, T, glyph=rings(T), corners=LEFT)
-    button("mcp_recmode_out.png", 17, BH, None, B, T, glyph=rings(p["input"]), corners=LEFT)
-    button("mcp_recmode_off.png", 17, BH, None, B, T, glyph=rings(L["dim"], 1), corners=LEFT)
-    put("mcp_recinput.png", cw - 18, BH, lambda d, u, i: None)
-    iw = cw - 18 if W >= 70 else cw
-    put(
-        "lg_mcp_inbg.png",
-        iw,
-        BH,
-        lambda d, u, i: pill(d, iw, BH, B, corners=RIGHT) if W >= 70 else pill(d, iw, BH, B),
-    )
-    button("mcp_stereo.png", cw, BH, None, B, T, glyph=rings(T))
-    button("mcp_mono.png", cw, BH, None, B, T, glyph=rings(p["input"], 1))
-
-    # folder: the small arrow above the name of a track stack
-    def chev(up, al):
-        def g(d, u, i):
-            q = T + ((al, 255, 255)[i],)
-            y = (6.5, 3.5) if up else (3.5, 6.5)
-            d.line([(6, y[0]), (9.5, y[1]), (13, y[0])], q, 1.5)
-
-        return g
-
-    put("mcp_folder_on.png", 19, 10, chev(1, 210), 3)
-    put("mcp_folder_last.png", 19, 10, lambda d, u, i: None, 3)
-    put("mcp_fcomp_off.png", 19, 10, chev(1, 210), 3)
-    put("mcp_fcomp_tiny.png", 19, 10, chev(0, 210), 3)
-
-    # slots
-    def slot(col):
-        return lambda d, u, i: pill(d, cw, ROW - 1, col, i, min(R, 3.5))
-
-    for m in ("mcp_", "mcp_master_"):
-        put(m + "fxlist_norm.png", cw, ROW, slot(L["fx"]), 3, True, (4, 4, 4, 4))
-        put(m + "fxlist_byp.png", cw, ROW, slot(B), 3, True, (4, 4, 4, 4))
-        put(
-            m + "fxlist_off.png",
-            cw,
-            ROW,
-            slot(mix(p["rec"], L["strip"], 0.72)),
-            3,
-            True,
-            (4, 4, 4, 4),
-        )
-        put(
-            m + "fxlist_empty.png",
-            cw,
-            ROW,
-            lambda d, u, i: d.rect(0, 0, cw, ROW - 1, T + ((0, 28, 45)[i],), R),
-            3,
-            True,
-            (4, 4, 4, 4),
-        )
-    well = lambda d, u, i: d.rect(0, 0, cw, 24, (0, 0, 0, 24 if L["edge"] else 55), R + 1)
-    put("mcp_fxlist_bg.png", cw, 24, well, 1, False, (6, 6, 6, 6))
-    put("mcp_sendlist_bg.png", cw, 24, lambda d, u, i: None, 1, False, (6, 6, 6, 6))
-    put("mcp_fxparm_bg.png", cw, 24, lambda d, u, i: None, 1, False, (6, 6, 6, 6))
-    # REAPER always draws a line (30 % of the text colour) over a used send, 71.6 % from the left.
-    # No setting removes it. So the pill ends there and
-    # the line, darkened by the picture below it, is its soft right edge. In narrow strips the knob picture covers it
-    tick = lambda u: (int(0.7165 * round(cw * u)) - (u == 2)) / u
-    sw = cw - ROW - 2 if W < 70 else tick(1)
-
-    def parm(col):
-        return lambda d, u, i: pill(d, cw - ROW - 2, ROW - 1, col, i, min(R, 3.5))
-
-    def send(col, text):
-        def g(d, u, i):
-            if W < 70:
-                return pill(d, sw, ROW - 1, col, i, min(R, 3.5))
-            x = tick(u)
-            pill(d, x, ROW - 1, col, i, min(R, 3.5), corners=(True, False, False, True))
-            v = (
-                mix(L["strip"], (255, 255, 255), 0.09)
-                if col == B
-                else lighten(col, 0.10)
-                if i == 1
-                else darken(col, 0.18)
-                if i == 2
-                else col
-            )
-            v = mix(v, L["strip"], 0.35)
-            d.rect(x, 0.5, x + 1 / u, 2, v)
-            d.rect(
-                x,
-                2,
-                x + 1 / u,
-                ROW - 1,
-                tuple(max(0, round((a - 0.297 * b) / 0.703)) for a, b in zip(v, text)),
-            )
-
-        return g
-
-    # wide pictures: scaled as a whole when a scroll bar takes some width, as the line
-    for n, col in (
-        ("norm", L["fx"]),
-        ("midihw", mix(p["metronome"], L["strip"], 0.2)),
-        ("mute", B),
-    ):
-        put(
-            f"mcp_sendlist_{n}.png",
-            cw,
-            ROW,
-            send(col, L["dim"] if n == "mute" else T),
-            3,
-            True,
-            (1, 4, 1, 4) if W >= 70 else (4, 4, ROW + 6, 4),
-        )
-    put(
-        "mcp_sendlist_empty.png",
-        cw,
-        ROW,
-        lambda d, u, i: d.rect(
-            0, 0, sw, ROW - 1, (0, 0, 0, 16 if L["edge"] else 45) if i == 0 else T + (35,), R
-        ),
-        3,
-        True,
-        (4, 4, ROW + 6, 4),
-    )
-    for n, col in (
-        ("norm", B),
-        ("byp", mix(B, L["strip"], 0.5)),
-        ("off", mix(p["rec"], L["strip"], 0.72)),
-        ("empty", None),
-    ):
-        put(
-            f"mcp_fxparm_{n}.png",
-            cw,
-            ROW,
-            (parm(col) if col else lambda d, u, i: None),
-            3,
-            True,
-            (4, 4, ROW + 6, 4),
-        )
-
-    # knobs
-    def knob(size, ring, n, mid=True):
-        a0, a1 = -225, 45
-
-        def g(d, u, i):
-            t = i / (n - 1)
-            an = a0 + (a1 - a0) * t
-            c0 = size / 2
-            import math
-
-            d.arc(0.5, 0.5, size - 0.5, size - 0.5, a0 + 15, a1 - 15, L["ring"], ring)
-            if mid:
-                if abs(t - 0.5) > 0.001:
-                    d.arc(
-                        0.5,
-                        0.5,
-                        size - 0.5,
-                        size - 0.5,
-                        min(-90, an),
-                        max(-90, an),
-                        L["green"],
-                        ring,
-                    )
-                else:
-                    d.line([(c0, 0.8), (c0, ring + 0.3)], L["green"], 0.9)
-            elif t > 0:
-                d.arc(
-                    0.5,
-                    0.5,
-                    size - 0.5,
-                    size - 0.5,
-                    a0 + 15,
-                    max(a0 + 16, min(a1 - 15, an)),
-                    L["green"],
-                    ring,
-                )
-            q = ring + 0.7
-            d.oval(q, q + 0.6, size - q, size - q + 0.6, (0, 0, 0, 60))
-            d.oval(q, q, size - q, size - q, lighten(L["knob"], 0.25))
-            d.oval(q + 0.5, q + 0.7, size - q - 0.5, size - q - 0.2, L["knob"])
-            ra = math.radians(an)
-            x, y = math.cos(ra), math.sin(ra)
-            r1 = c0 - q - 1.4
-            r0 = r1 - (5 if size > 26 else 3)
-            d.line(
-                [(c0 + x * r0, c0 + y * r0), (c0 + x * r1, c0 + y * r1)],
-                L["pointer"],
-                1.9 if size > 26 else 1.3,
-            )
-
-        return g
-
-    for nm in ("mcp_pan_knob_stack.png", "mcp_wid_knob_stack.png"):
-        put(nm, 36, 36, knob(36, 4, 101), 101, True)
-    put("mcp_vol_knob_stack.png", 36, 36, knob(36, 4, 101), 101, True)
-    small = knob(ROW - 0.5, 2.2, 61, False)
-
-    def sendknob(d, u, i):
-        # covers REAPER's line, see send(). The faint area keeps its edges from getting dark
-        if W < 70:
-            d.rect(0, 0, ROW, ROW, L["strip"] + (3,))
-            d.rect(2, 0.5, 6, ROW, L["strip"])
-        small(d, u, i)
-
-    put("mcp_send_knob_stack.png", ROW, ROW, sendknob, 61, True)
-    put("mcp_fxparm_knob_stack.png", ROW, ROW, small, 61, True)
-
-    # fader
-    def thumb(d, u, i):
-        w, h = TW, TH
-        x0, x1 = 0.5, w - 0.5
-        y1 = h - 3
-        for q in range(3):
-            d.rect(
-                x0 - 0.5 + q * 0.3,
-                3 + q * 0.6,
-                x1 + 0.5 - q * 0.3,
-                h - q * 0.7,
-                (0, 0, 0, 45 if L["edge"] else 22),
-                2.5 if L["edge"] else 4,
-            )
-        if not L["edge"]:
-            cutout(d, 0, 0, w, y1, 4)
-        if L["edge"]:
-            d.vgrad(x0, 0, x1, y1, (168, 171, 172), (125, 127, 127), 1.3)
-            for j in range(6):  # ridges: dark at the top half, light in the lower half
-                g1 = 124 + j * 7
-                g2 = 158 + j * 9
-                yy = 6 + j * 2
-                d.rect(x0, yy, x1, yy + 1.55, (g1, g1, g1))
-                zz = 19.2 + j * 1.9
-                d.rect(x0, zz, x1, zz + 1.35, (g2, g2 + 2, g2 + 3))
-                d.rect(x0, yy + 1.55, x1, yy + 2, (g1 - 16,) * 3)
-                d.rect(x0, zz + 1.35, x1, zz + 1.9, (g2 - 16,) * 3)
-            d.rect(x0, 1, x1, 5.3, (182, 186, 187))
-            d.rect(x0, 0, x1, 1.2, (150, 152, 152), 1)
-            d.rect(x0, 5.3, x1, 6, (120, 122, 122))
-            d.rect(x0, y1 - 5.2, x1, y1 - 0.8, (134, 136, 136))
-            d.rect(x0, y1 - 6, x1, y1 - 5.2, (208, 212, 213))
-            d.rect(x0, 17.2, x1, 18.4, (45, 45, 45))
-            d.rect(x0, 18.4, x1, 19, (200, 203, 204))
-        else:
-            # translucent: ticks and groove shine through
-            d.rect(0, 0, w, y1, (0, 0, 0, 120), 4)
-            cutout(d, 0.5, 0.5, w - 0.5, y1 - 0.5, 3.6)
-            d.rect(0.5, 0.5, w - 0.5, y1 - 0.5, (255, 255, 255, 97), 3.6)
-            d.rect(3, 0.5, w - 3, 1.3, (255, 255, 255, 60))
-            d.rect(0.5, MID - 1, w - 0.5, MID, (255, 255, 255))
-
-    for m in ("mcp_", "mcp_master_"):
-        put(m + "volthumb.png", TW, TH, thumb)
-        put(
-            m + "volbg.png",
-            TW,
-            40,
-            lambda d, u, i: d.rect(
-                TW / 2 - 1.5, 0, TW / 2 + 1.5, 40, L["well"] if L["edge"] else (10, 10, 10), 1.5
-            ),
-        )
-        # REAPER leaves out the last column of the cap: give it an empty one, and the groove too, so
-        # that both stay in line
-        for n, h in (("volthumb.png", TH), ("volbg.png", 40)):
-            for k in kit.SCALES:
-                f = (sub if k == 1 else f"{sub.rstrip('/')}{round(k * 100)}/") + m + n
-                im = c.files[f]
-                o = kit.Image.new("RGBA", (im.width + 1, im.height))
-                o.paste(im, (0, 0))
-                c.files[f] = border(o, (2, 4, 3, 4), k) if n == "volbg.png" else o
-    # Meter: a drawing of the whole element in screen pixels, cut into the pictures that REAPER
-    # wants. REAPER draws meters above everything else and always
-    # opaque, so it holds the strip colour too; that is why a selected strip keeps the normal colour there.
-    # The top 32 rows of a picture are the part above 0 dB, the rest are the bars (measured). REAPER
-    # takes one place per screen pixel (its left edge) and blends
-    # about two image pixels around it. So each screen pixel gets several image pixels, half of them before that place.
-    top, mid, g = L["meter_high"], L["meter_mid"], L["meter_low"]
-    box = L["well"]
-    S = L["strip"]
-    file = lambda n, k: (sub if k == 1 else f"{sub.rstrip('/')}{round(k * 100)}/") + n
-    Im = kit.Image
-    mark = mix(S, T, 0.68)
-    dash = mix(S, T, 0.42)
-
-    def ramp(t):
-        return (
-            mix(top, mid, t / 0.03)
-            if t < 0.03
-            else mid
-            if t < 0.07
-            else mix(mid, g, (t - 0.07) / 0.15)
-            if t < 0.22
-            else g
-        )
-
-    def drawing(k, lit, master):
-        m = Meter(L, W, kit.Scale(k), master)
-        n = m.bar
-        e = 1 if m.master else 0
-        mitte = e + m.c
-        o = Im.new("RGBA", (m.w, m.H), S + (255,))
-
-        def layer(f):
-            z = 8
-            b = Im.new("RGBA", (m.w * z, m.H * z), (0, 0, 0, 0))
-            pen = kit.Pen(b, z * k)
-            f(pen)
-            o.alpha_composite(b.resize(o.size, Im.BOX))
-
-        px = lambda v: v / k  # screen pixels for the pen
-        lamp = mix(box, p["rec"], 0.85) if lit and not m.wide else box
-        xs = (
-            [e + m.gap - e, e + m.gap - e + m.f + m.gap]
-            if m.master
-            else [m.gap if m.wide else round(2 * k)]
-        )
-        layer(
-            lambda d: [
-                d.rect(px(x), px(m.t), px(x + m.f), px(m.t + m.fh), lamp, R if m.wide else 2.5)
-                for x in xs
-            ]
-        )
-        b0, b1 = mitte - n - 2 * int(k), mitte + n + int(k)  # the dark block
-        layer(
-            lambda d: d.rect(
-                px(b0), px(m.a - int(k)), px(b1), px(m.H), box if not L["edge"] else L["bar"], 1.5
-            )
-        )
-        bars = m.H - m.a
-        pix = o.load()
-        if lit:
-            for y in range(m.a, m.H):
-                q = tuple(ramp((y - m.a) / bars)) + (255,)
-                for x in [*range(mitte - n - int(k), mitte - int(k)), *range(mitte, mitte + n)]:
-                    pix[x, y] = q
-        if m.wide:
-            for v in range(0, MINDB - 1, 3):
-                y = m.a + round(bars * v / MINDB)
-                long = v % 6 == 0
-                for x in range(b0 - round(k * (2.4 if long else 1)), b0):
-                    for j in range(int(k)):
-                        pix[x, min(m.H - 1, y + j)] = dash + (255,)
-                if long:
-                    layer(
-                        lambda d: d.text(
-                            px(b0) - 2.6, px(y + 0.5 * int(k)), str(v), L["num"], mark, 500, "rm"
-                        )
-                    )
-        return m, o
-
-    # Beside a gain reduction meter REAPER draws a cell of c pixels with c-1. So the columns of a
-    # picture serve two cases: the places that REAPER takes for c pixels
-    # hold the drawing as it is, those for c-1 pixels the same without one column (left cell: one of
-    # the dash before the bars) or moved by one (right end of the field)
-    # Not larger than necessary: REAPER unpacks every picture when it starts
-    Y = 4
-
-    def sheet(im, a, drop, X=8):
-        """one cell of a drawing in the form of a meter picture. drop: this column is left out beside a gain reduction meter. None: the right cell, whose field then starts one pixel later"""
-        c, h = im.size
-        n = X * c
-        q = n / (c - 1)
-        both = [(X * p, p, p) for p in range(c)] + [
-            (
-                q * p,
-                p if drop is None or p < drop else p + 1,
-                p if drop is not None else max(0, p - 1),
-            )
-            for p in range(c - 1)
-        ]
-
-        def take(im, which, shift):
-            o = Im.new("RGBA", (n, im.height))
-            for x in range(n):
-                e = min(both, key=lambda e: abs(e[0] - shift - x))
-                o.paste(im.crop((e[which], 0, e[which] + 1, im.height)), (x, 0))
-            return o
-
-        up = im.crop((0, 0, c, a))
-        up = take(up if a == 32 else up.resize((c, 32), Im.BOX), 2, 0)
-        dn = take(im.crop((0, a, c, h)), 1, 0.5)
-        big = dn.resize((n, (h - a) * Y), Im.NEAREST)
-        o = Im.new("RGBA", (n, 32 + (h - a) * Y))
-        o.paste(big, (0, 32))
-        o.paste(big.crop((0, Y // 2, n, (h - a) * Y)), (0, 32))
-        o.paste(up, (0, 0))
-        return o
-
-    for k in kit.SCALES:
-        for master in (False, True):
-            m, off = drawing(k, False, master)
-            on = drawing(k, True, master)[1]
-            e = 1 if m.master else 0
-            x_ = 4 if m.master or k > 1.5 else 8
-            cells = [
-                sheet(
-                    im.crop((e + m.c * i, 0, e + m.c * (i + 1), m.H)),
-                    m.a,
-                    (m.c - m.bar - 4 * int(k) if m.wide else m.c // 2) if i == 0 else None,
-                    x_,
-                )
-                for im in (off, on)
-                for i in (0, 1)
-            ]
-            cw_ = m.c * x_
-            r = cells[0].height
-            # RMS L, peak L, peak R, RMS R, and the same lit. The RMS cells are 1 px wide, see
-            # vu.rmsdiv
-            if m.master:
-                o = Im.new("RGBA", (cw_ * 8, r), S + (255,))
-                for i in range(4):
-                    o.paste(cells[i], (cw_ * (1, 2, 5, 6)[i], 0))
-            else:
-                o = Im.new("RGBA", (cw_ * 4, r))
-                [o.paste(q, (cw_ * i, 0)) for i, q in enumerate(cells)]
-            c.files[file("mcp_master_vu.png" if master else "mcp_vu.png", k)] = o
-            if master and not m.master:
-                c.files[file("mcp_master_vu.png", k)] = o
-            # between the cells and the gain reduction meter
-            if not master:
-                for n in ("meter_bg_v.png", "meter_bg_mcp.png"):
-                    c.files[file(n, k)] = Im.new("RGBA", (4, 64), S + (255,))
-        # gain reduction: unlit, lit
-        o = Im.new("RGBA", (8, m.H * 4), S + (255,))
-        o.paste((168, 92, 230, 255), (4, 0, 8, m.H * 4))
-        c.files[file("meter_strip_v_gr.png", k)] = o
-        c.files[file("meter_bg_mcp_master.png", k)] = Im.new("RGBA", (4, 212), S + (255,))
-        # these would win over mcp_vu
-        for n in ("meter_strip_v.png", "meter_strip_v_rms.png"):
-            c.files[file(n, k)] = None
-    none = lambda d, u, i: None
-    put("meter_ol_v.png", 8, 8, none)
-    put("meter_clip_v.png", 16, 8, none)
-    put("meter_clip_v_rms.png", 16, 8, none)
-    put("meter_clip_v_rms2.png", 16, 8, none)
-    put(
-        "lg_mcp_box.png",
-        16,
-        16,
-        lambda d, u, i: d.rect(0, 0, 16, 16, L["well"], R),
-        1,
-        False,
-        (6, 6, 6, 6),
-    )
-    for nm in (
-        "mcp_bg",
-        "mcp_bgsel",
-        "mcp_mainbg",
-        "mcp_mainbgsel",
-        "mcp_folderbg",
-        "mcp_folderbgsel",
-        "mcp_namebg",
-        "mcp_main_namebg",
-        "mcp_main_namebg_sel",
-        "mcp_idxbg",
-        "mcp_idxbg_sel",
-        "mcp_vol_label",
-        "mcp_pan_label",
-        "mcp_wid_label",
-        "mcp_pan_knob_small",
-        "mcp_pan_knob_large",
-        "mcp_width_knob_small",
-        "mcp_width_knob_large",
-    ):
-        put(nm + ".png", 6, 6, none)
-    for nm in ("mcp_iconbg", "mcp_mainiconbg", "mcp_extmixbg", "mcp_mainextmixbg"):
-        put(nm + ".png", 6, 6, lambda d, u, i: d.rect(0, 0, 6, 6, L["strip"]))
-        put(nm + "sel.png", 6, 6, lambda d, u, i: d.rect(0, 0, 6, 6, L["sel"]))
-    put("mcp_sendlist_meter.png", 8, 8, none)
-    # the master shows it as wide as its volume field
-    put(
-        "mixer_menu.png",
-        half,
-        BH,
-        lambda d, u, i: (
-            pill(d, half, BH, B, i),
-            [
-                d.rect(
-                    int(half / 2) - 7,
-                    BH // 2 - 4 + j * 3,
-                    int(half / 2) + 5,
-                    BH // 2 - 3 + j * 3,
-                    T,
-                )
-                for j in range(3)
-            ],
-        ),
-        3,
-        nine=(half // 2 + 6, 6, 6, 6),
-    )
+    return {**c.mixer, **sizes}
 
 
 def build(c):
-    L = look(c)
-    WIDTHS = tuple(zip(("", "Narrow", "Wide"), L["widths"]))
-    for name, W in WIDTHS:
-        sub = (name.lower() + "/") if name else ""
+    for folder, width in zip(("", "narrow", "wide"), look(c)["widths"]):
+        strip = Strip(c, folder, width)
+        # buttons
+        mute_and_solo(strip)  # mcp_mute_*, mcp_solo_*, mcp_solodefeat_on
+        record_arm(strip)  # mcp_recarm_*
+        monitoring(strip)  # mcp_monitor_*
+        phase(strip)  # mcp_phase_*
+        fx(strip)  # mcp_fx_*
+        automation_mode(strip)  # mcp_env*
+        output(strip)  # mcp_io*, lg_mcp_out*
+        record_input(strip)  # mcp_recmode_*, mcp_recinput, lg_mcp_inbg
+        stereo_and_mono(strip)  # mcp_stereo, mcp_mono
+        stack_arrow(strip)  # mcp_folder_*, mcp_fcomp_*
+        # slots
+        fx_slots(strip)  # mcp_fxlist_*, mcp_master_fxlist_*
+        send_slots(strip)  # mcp_sendlist_*
+        parameter_slots(strip)  # mcp_fxparm_*
+        # knobs, fader, meter
+        knobs(strip)  # mcp_pan_knob_*, mcp_vol_knob_*, mcp_send_knob_*, ...
+        fader_cap(strip)  # mcp_volthumb, mcp_master_volthumb
+        fader_groove(strip)  # mcp_volbg, mcp_master_volbg
+        meter(strip)  # mcp_vu, mcp_master_vu, meter_*_v*
+        # the rest
+        number_field(strip)  # lg_mcp_box
+        backgrounds(strip)  # mcp_iconbg*, mcp_extmixbg*, ...
+        mixer_menu(strip)  # mixer_menu
+        unused(strip)  # empty pictures
+    colours(c)
 
-        def put(n, w, h, draw, count=1, vertical=False, nine=None):
-            for k in kit.SCALES:
-                one = [
-                    c._render(w, h, k, lambda im, f, i=i: draw(kit.Pen(im, f), k, i))
-                    for i in range(count)
-                ]
-                a, b = one[0].size
-                im = one[0]
-                if count > 1:
-                    im = kit.Image.new("RGBA", (a, b * count) if vertical else (a * count, b))
-                    for i, x in enumerate(one):
-                        im.paste(x, (0, b * i) if vertical else (a * i, 0))
-                if nine:
-                    im = border(im, nine, k)
-                c.files[(f"{sub}" if k == 1 else f"{sub.rstrip('/')}{round(k * 100)}/") + n] = im
 
-        images(c, L, W, sub, put)
-        for n in (
-            "mcp_env",
-            "mcp_env_read",
-            "mcp_env_touch",
-            "mcp_env_latch",
-            "mcp_env_write",
-            "mcp_env_preview",
-            "mcp_io",
-            "mcp_io_s",
-            "mcp_io_r",
-            "mcp_io_s_r",
-            "mcp_io_dis",
-            "mcp_io_s_dis",
-            "mcp_io_r_dis",
-            "mcp_io_s_r_dis",
-            "mcp_mono",
-            "mcp_stereo",
-            "mcp_phase_norm",
-            "mcp_phase_inv",
-            "mixer_menu",
-        ):
-            # Default 7 has shadows and captions in these overlays
-            put(n + "_ol.png", 9, 9, lambda d, u, i: None)
-    w = L["text"]
-    for a, v in (
-        ("col_mixerbg", L["strip"] if L["edge"] else (24, 25, 27)),
-        ("mcp_fx_normal", w),
-        ("mcp_fx_bypassed", L["dim"] if not L["edge"] else (215, 215, 215)),
-        ("mcp_fx_offlined", (225, 150, 145)),
-        ("mcp_sends_normal", w),
-        ("mcp_sends_muted", L["dim"]),
-        ("mcp_send_midihw", w),
-        ("mcp_sends_levels", L["green"]),
-        ("mcp_fxparm_normal", w),
-        ("mcp_fxparm_bypassed", L["dim"]),
-        ("mcp_fxparm_offlined", (225, 150, 145)),
-        ("mcp_list_scrollbar", (160, 160, 160)),
-        ("mcp_list_scrollbar_mouseover", (200, 200, 200)),
+# ---------------- One width of the strips ----------------
+
+
+class Strip:
+    def __init__(self, c, folder, width):
+        self.c = c
+        self.p = c.p
+        self.look = look(c)
+        self.folder = folder  # of its pictures
+        self.width = width
+        self.wide = width >= WIDE_FROM
+        self.inner = (
+            width - self.look["left"] - self.look["right"]
+        )  # width of a button over the whole strip
+        self.half = (self.inner - GAP) // 2  # width of M and S
+        self.button_height = self.look["button_height"]
+        self.text_size = 11 if self.wide else 10.5
+        self.slot_radius = min(self.look["radius"], 3.5)
+
+    # ---- pictures in the folder of this width, see kit.Ctx
+
+    def img(self, name, width, height, draw, nine=None):
+        self.c.img(name, width, height, draw, nine, self.folder)
+
+    def states(self, name, width, height, draw, count=3, vertical=False, nine=None):
+        self.c.states(name, width, height, draw, count, vertical, nine, self.folder)
+
+    def empty(self, name, width, height, count=1, nine=None):
+        self.c.empty(name, width, height, count, nine, self.folder)
+
+    # ---- what buttons are made of
+
+    def plate(self, pen, width, height, fill, state=0, radius=None, corners=None):
+        """The plate of a button. fill: its colour, or None for a grey one. Those are translucent white, so they get lighter on a
+        selected strip, as in Logic. In Classic a plate has a dark lower edge and a light upper one."""
+        look = self.look
+        radius = look["radius"] if radius is None else radius
+
+        def box(top, bottom, colour):
+            pen.rect(0, top, width, bottom, colour, radius, corners=corners)
+
+        if fill is None:
+            opacity = (23, 40, 10)[state]
+            if look["edge"]:
+                box(0, height, (0, 0, 0, 70))
+                box(0, height - 0.7, (*WHITE, opacity + 20))
+                box(0.7, height - 0.7, (*WHITE, opacity))
+            else:
+                box(0, height, (*WHITE, opacity - 3))
+            return
+
+        fill = shade(fill, state, 0.10)
+        if look["edge"]:
+            box(0.5, height, (*darken(look["strip"], 0.35), 190))
+            box(0, height - 0.5, lighten(fill, 0.16))
+            box(0.6, height - 0.5, fill)
+        else:
+            box(0, height, fill)
+
+    def button(
+        self, name, width, text=None, fill=None, ink=None, size=11, corners=None, draw_sign=None
     ):
-        c.color(a, v)
-    c.raw("send_meter_tint_mode", 0x20000)
+        """fill, ink: colours of the plate and of the text. draw_sign(pen) draws something on it"""
+        height = self.button_height
+        ink = ink or self.look["text"]
+
+        def draw(pen, scale, state):
+            self.plate(pen, width, height, fill, state, corners=corners)
+            if text:
+                pen.text(width / 2, height / 2, text, size, ink)
+            if draw_sign:
+                draw_sign(pen)
+
+        self.states(name, width, height, draw)
+
+
+# ---------------- M S R I ----------------
+
+
+def mute_and_solo(strip):
+    p = strip.p
+    width = strip.half
+    y = strip.button_height / 2
+
+    def draw_red_line(pen):
+        pen.line([(width / 2 - 7, y), (width / 2 + 7, y)], p["rec"], 1.6)
+
+    strip.button("mcp_mute_off.png", width, "M", size=11.5)
+    strip.button("mcp_mute_on.png", width, "M", p["mute"], size=11.5)
+    strip.button("mcp_solo_off.png", width, "S", size=11.5)
+    strip.button("mcp_solo_on.png", width, "S", p["solo"], INK_ON_YELLOW, size=11.5)
+    # not muted when another track is solo
+    strip.button("mcp_solodefeat_on.png", width, "S", size=11.5, draw_sign=draw_red_line)
+
+
+def record_arm(strip):
+    """R is the left half of a pair. auto: armed as long as the track is selected. norec: armed, but only for monitoring"""
+    red = strip.p["rec"]
+    pale = mix(red, strip.look["btn"], 0.45)
+    width = strip.half // 2 + 1
+
+    def draw_dot(pen):
+        pen.oval(width - 5, 2, width - 2.5, 4.5, red)
+
+    def button(name, fill=None, draw_sign=None):
+        strip.button(
+            f"mcp_recarm_{name}.png", width, "R", fill, corners=ROUND_LEFT, draw_sign=draw_sign
+        )
+
+    button("off")
+    button("on", red)
+    button("norec", pale)
+    button("auto", draw_sign=draw_dot)
+    button("auto_on", red)
+    button("auto_norec", pale)
+
+
+def monitoring(strip):
+    """I is the right half of the pair. When it is on, only the letter changes, drawn as a box: a text would be too thin for a colour"""
+    orange = strip.p["input"]
+    width = strip.half - (strip.half // 2 + 1)
+    x, y = width / 2, strip.button_height / 2
+
+    strip.button("mcp_monitor_off.png", width, "I", corners=ROUND_RIGHT)
+    for name, ink in (("on", orange), ("auto", mix(orange, strip.look["btn"], 0.45))):
+
+        def draw_letter(pen):
+            pen.rect(x - 1, y - 4, x + 1, y + 4, ink)
+
+        strip.button(f"mcp_monitor_{name}.png", width, corners=ROUND_RIGHT, draw_sign=draw_letter)
+
+
+# ---------------- The other buttons ----------------
+
+
+def phase(strip):
+    """only the sign, faint until it is used"""
+    y = strip.button_height / 2
+
+    def button(name, inks):
+        def draw(pen, scale, state):
+            pen.oval(4, y - 4.5, 13, y + 4.5, None, inks[state], 1.3)
+            pen.line([(4.2, y + 4.7), (12.8, y - 4.7)], inks[state], 1.3)
+
+        strip.states(name, 17, strip.button_height, draw)
+
+    text = strip.look["text"]
+    button("mcp_phase_norm.png", [(*text, opacity) for opacity in (62, 130, 170)])
+    button("mcp_phase_inv.png", [strip.p["input"]] * 3)
+
+
+def fx(strip):
+    look = strip.look
+    width = strip.inner
+    text = "Audio FX" if strip.wide else "FX"
+    size = strip.text_size
+    y = strip.button_height / 2
+
+    def draw_line(pen):
+        pen.line([(8, y), (width - 8, y)], look["dim"], 1)
+
+    faint = mix(look["btn"], INK_ON_YELLOW, 0.75) if look["edge"] else look["dim"]
+    off = mix(look["btn"], look["strip"], 0.6)
+    strip.button("mcp_fx_norm.png", width, text, size=size)
+    strip.button("mcp_fx_empty.png", width, text, ink=faint, size=size)
+    strip.button("mcp_fx_dis.png", width, text, off, look["dim"], size, draw_sign=draw_line)
+    # plug-ins of the input
+    strip.button("mcp_fx_in_norm.png", 17, "FX", look["fx"], size=9)
+    strip.button("mcp_fx_in_empty.png", 17, "FX", ink=look["dim"], size=9)
+
+
+def automation_mode(strip):
+    look = strip.look
+    preview = mix(strip.p["mute"], look["btn"], 0.3)
+
+    def button(name, text, fill=None, ink=None):
+        strip.button(f"mcp_env{name}.png", strip.inner, text, fill, ink, strip.text_size)
+
+    button("", "Trim")
+    button("_read", "Read", ink=look["read"])
+    button("_touch", "Touch", look["touch"])
+    button("_latch", "Latch", look["latch"])
+    button("_write", "Write", look["write"])
+    button("_preview", "Preview" if strip.wide else "Prev", preview)
+
+
+def output(strip):
+    """The text of this button is a picture of the layout (lg_mcp_out...), which lies below it, because a member of a stack has another
+    text. When the track goes nowhere (_dis), the button is opaque and hides that text.
+
+    _r: a small dot in the corner, something is sent to this track. Its own sends (_s) are listed above, so they get no sign."""
+    look = strip.look
+    width, height = strip.inner, strip.button_height
+
+    def draw_dot(pen):
+        pen.oval(2.4, 2.4, 5.2, 5.2, look["green"])
+
+    for ending in ("", "_s", "_r", "_s_r"):
+        draw_sign = draw_dot if "_r" in ending else None
+
+        def draw_no_output(pen, scale, state):
+            fill = mix(look["strip"], WHITE, (0.09, 0.17, 0.04)[state])
+            pen.rect(0, 0, width, height, fill, look["radius"])
+            text = "No Out" if strip.wide else "Off"
+            pen.text(width / 2, height / 2, text, strip.text_size, look["dim"])
+            if draw_sign:
+                draw_sign(pen)
+
+        strip.button(f"mcp_io{ending}.png", width, draw_sign=draw_sign)
+        strip.states(f"mcp_io{ending}_dis.png", width, height, draw_no_output)
+
+    def label(name, text):
+        size = strip.text_size
+        if len(text) > 8 and width < 65:
+            size = min(size, 10.5)
+
+        def draw(pen, scale):
+            pen.text(width / 2, height / 2, text, size, look["text"])
+
+        strip.img(name, width, height, draw)
+
+    label("lg_mcp_out.png", "Stereo Out" if strip.wide else "Out")
+    label("lg_mcp_outst.png", "Stack")
+    label("lg_mcp_outm.png", "Output" if strip.wide else "Out")
+
+
+def draw_two_rings(pen, x, y, ink):
+    """Logic's sign for stereo. x, y: its middle"""
+    pen.oval(x - 6, y - 3.6, x + 1.2, y + 3.6, None, ink, 1.2)
+    pen.oval(x - 1.2, y - 3.6, x + 6, y + 3.6, None, ink, 1.2)
+
+
+def draw_one_ring(pen, x, y, ink):
+    pen.oval(x - 3.6, y - 3.6, x + 3.6, y + 3.6, None, ink, 1.2)
+
+
+def record_input(strip):
+    """Logic's button for the input format, which here is the record mode: input, output or nothing. Right of it the name of the input"""
+    look = strip.look
+    height = strip.button_height
+
+    def button(name, draw_rings, ink):
+        def draw_sign(pen):
+            draw_rings(pen, 17 / 2, height / 2, ink)
+
+        strip.button(name, 17, corners=ROUND_LEFT, draw_sign=draw_sign)
+
+    button("mcp_recmode_in.png", draw_two_rings, look["text"])
+    button("mcp_recmode_out.png", draw_two_rings, strip.p["input"])
+    button("mcp_recmode_off.png", draw_one_ring, look["dim"])
+
+    # a narrow strip has no room for the button beside the name
+    width = strip.inner - 18 if strip.wide else strip.inner
+    corners = ROUND_RIGHT if strip.wide else None
+
+    def draw_field(pen, scale):
+        strip.plate(pen, width, height, None, corners=corners)
+
+    strip.img("lg_mcp_inbg.png", width, height, draw_field)
+    strip.empty("mcp_recinput.png", strip.inner - 18, height)
+
+
+def stereo_and_mono(strip):
+    """of the master"""
+    width = strip.inner
+    x, y = width / 2, strip.button_height / 2
+
+    def draw_stereo(pen):
+        draw_two_rings(pen, x, y, strip.look["text"])
+
+    def draw_mono(pen):
+        draw_one_ring(pen, x, y, strip.p["input"])
+
+    strip.button("mcp_stereo.png", width, draw_sign=draw_stereo)
+    strip.button("mcp_mono.png", width, draw_sign=draw_mono)
+
+
+def stack_arrow(strip):
+    """the small arrow above the name of a track stack: up when it is open"""
+
+    def button(name, points):
+        def draw(pen, scale, state):
+            ink = (*strip.look["text"], (210, 255, 255)[state])
+            pen.line(points, ink, 1.5)
+
+        strip.states(name, 19, 10, draw)
+
+    up = [(6, 6.5), (9.5, 3.5), (13, 6.5)]
+    down = [(6, 3.5), (9.5, 6.5), (13, 3.5)]
+    button("mcp_folder_on.png", up)
+    button("mcp_fcomp_off.png", up)
+    button("mcp_fcomp_tiny.png", down)
+    strip.empty("mcp_folder_last.png", 19, 10, 3)
+
+
+# ---------------- Slots for plug-ins, sends and parameters ----------------
+
+
+def fx_slots(strip):
+    look = strip.look
+    width = strip.inner
+    offline = mix(strip.p["rec"], look["strip"], 0.72)
+
+    def slot(name, fill):
+        def draw(pen, scale, state):
+            strip.plate(pen, width, SLOT_HEIGHT - 1, fill, state, strip.slot_radius)
+
+        picture(name, draw)
+
+    def draw_empty(pen, scale, state):
+        """only the mouse shows it"""
+        fill = (*look["text"], (0, 28, 45)[state])
+        pen.rect(0, 0, width, SLOT_HEIGHT - 1, fill, look["radius"])
+
+    def picture(name, draw):
+        for start in ("mcp_", "mcp_master_"):
+            strip.states(start + name, width, SLOT_HEIGHT, draw, vertical=True, nine=(4, 4, 4, 4))
+
+    slot("fxlist_norm.png", look["fx"])
+    slot("fxlist_byp.png", None)
+    slot("fxlist_off.png", offline)
+    picture("fxlist_empty.png", draw_empty)
+
+    def draw_list(pen, scale):
+        shadow = (0, 0, 0, 24 if look["edge"] else 55)
+        pen.rect(0, 0, width, 24, shadow, look["radius"] + 1)
+
+    strip.img("mcp_fxlist_bg.png", width, 24, draw_list, nine=(6, 6, 6, 6))
+
+
+def send_slots(strip):
+    """REAPER always draws a line (30 % of the text colour) over a used send, 71.6 % from the left. No setting removes it. So the pill
+    ends there, and the line, darkened by the picture below it, is its soft right edge. In narrow strips the picture of the knob covers
+    the line (see send_knob)."""
+    look = strip.look
+    width = strip.inner
+    height = SLOT_HEIGHT - 1
+    LINE_AT = 0.7165
+    LINE_OPACITY = 0.297
+
+    def line_start(scale):
+        """the place of REAPER's line, a whole pixel of the screen"""
+        pixel = int(LINE_AT * round(width * scale))
+        if scale == 2:
+            pixel -= 1
+        return pixel / scale
+
+    pill_width = line_start(1) if strip.wide else width - SLOT_HEIGHT - 2
+
+    def draw_right_edge(pen, scale, state, fill, text):
+        x = line_start(scale)
+        colour = mix(look["strip"], WHITE, 0.09) if fill is None else shade(fill, state, 0.10)
+        colour = mix(colour, look["strip"], 0.35)
+        # with REAPER's line over it, it has this colour again
+        below_line = tuple(
+            max(0, round((wanted - LINE_OPACITY * line) / (1 - LINE_OPACITY)))
+            for wanted, line in zip(colour, text)
+        )
+        pen.rect(x, 0.5, x + 1 / scale, 2, colour)
+        pen.rect(x, 2, x + 1 / scale, height, below_line)
+
+    def slot(name, fill, text):
+        """text: the colour of REAPER's text"""
+
+        def draw(pen, scale, state):
+            if strip.wide:
+                strip.plate(
+                    pen, line_start(scale), height, fill, state, strip.slot_radius, ROUND_LEFT
+                )
+                draw_right_edge(pen, scale, state, fill, text)
+            else:
+                strip.plate(pen, pill_width, height, fill, state, strip.slot_radius)
+
+        # Wide pictures are scaled as a whole when a scroll bar takes some width, as the line is
+        nine = (1, 4, 1, 4) if strip.wide else (4, 4, SLOT_HEIGHT + 6, 4)
+        strip.states(name, width, SLOT_HEIGHT, draw, vertical=True, nine=nine)
+
+    def draw_empty(pen, scale, state):
+        if state:
+            fill = (*look["text"], 35)
+        else:
+            fill = (0, 0, 0, 16 if look["edge"] else 45)
+        pen.rect(0, 0, pill_width, height, fill, look["radius"])
+
+    slot("mcp_sendlist_norm.png", look["fx"], look["text"])
+    slot("mcp_sendlist_midihw.png", mix(strip.p["metronome"], look["strip"], 0.2), look["text"])
+    slot("mcp_sendlist_mute.png", None, look["dim"])
+    strip.states(
+        "mcp_sendlist_empty.png",
+        width,
+        SLOT_HEIGHT,
+        draw_empty,
+        vertical=True,
+        nine=(4, 4, SLOT_HEIGHT + 6, 4),
+    )
+    strip.empty("mcp_sendlist_bg.png", width, 24, nine=(6, 6, 6, 6))
+    strip.empty("mcp_sendlist_meter.png", 8, 8)
+
+
+def parameter_slots(strip):
+    look = strip.look
+    width = strip.inner
+
+    def slot(name, fill):
+        def draw(pen, scale, state):
+            strip.plate(
+                pen, width - SLOT_HEIGHT - 2, SLOT_HEIGHT - 1, fill, state, strip.slot_radius
+            )
+
+        picture(name, draw)
+
+    def picture(name, draw):
+        nine = (4, 4, SLOT_HEIGHT + 6, 4)
+        strip.states(name, width, SLOT_HEIGHT, draw, vertical=True, nine=nine)
+
+    slot("mcp_fxparm_norm.png", None)
+    slot("mcp_fxparm_byp.png", mix(look["btn"], look["strip"], 0.5))
+    slot("mcp_fxparm_off.png", mix(strip.p["rec"], look["strip"], 0.72))
+    picture("mcp_fxparm_empty.png", lambda pen, scale, state: None)
+    strip.empty("mcp_fxparm_bg.png", width, 24, nine=(6, 6, 6, 6))
+
+
+# ---------------- Knobs ----------------
+
+
+def knobs(strip):
+    def draw_pan(pen, scale, state):
+        draw_knob(strip.look, pen, 36, 4, state / 100, from_middle=True)
+
+    for name in ("pan", "wid", "vol"):
+        strip.states(f"mcp_{name}_knob_stack.png", 36, 36, draw_pan, 101, vertical=True)
+
+    def draw_small(pen, scale, state):
+        draw_knob(strip.look, pen, SLOT_HEIGHT - 0.5, 2.2, state / 60, from_middle=False)
+
+    def draw_send(pen, scale, state):
+        if not strip.wide:
+            # covers REAPER's line, see send_slots(). The faint area keeps its edges from getting dark
+            pen.rect(0, 0, SLOT_HEIGHT, SLOT_HEIGHT, (*strip.look["strip"], 3))
+            pen.rect(2, 0.5, 6, SLOT_HEIGHT, strip.look["strip"])
+        draw_small(pen, scale, state)
+
+    size = SLOT_HEIGHT
+    strip.states("mcp_send_knob_stack.png", size, size, draw_send, 61, vertical=True)
+    strip.states("mcp_fxparm_knob_stack.png", size, size, draw_small, 61, vertical=True)
+
+
+def draw_knob(look, pen, size, ring_width, value, from_middle):
+    """An open ring that shows the value, and in it the knob with a pointer. value: 0 to 1. from_middle: the ring is empty at the middle,
+    as for pan, else at the left end."""
+    START, END = -225, 45  # angles of the pointer, 0 is at the right
+    RING_START, RING_END = START + 15, END - 15
+    large = size > 26
+    middle = size / 2
+    ring = (0.5, 0.5, size - 0.5, size - 0.5)
+    angle = START + (END - START) * value
+
+    pen.arc(*ring, RING_START, RING_END, look["ring"], ring_width)
+    if from_middle and abs(value - 0.5) > 0.001:
+        pen.arc(*ring, min(-90, angle), max(-90, angle), look["green"], ring_width)
+    elif from_middle:
+        pen.line([(middle, 0.8), (middle, ring_width + 0.3)], look["green"], 0.9)
+    elif value > 0:
+        end = max(RING_START + 1, min(RING_END, angle))
+        pen.arc(*ring, RING_START, end, look["green"], ring_width)
+
+    # shadow, light edge, knob
+    near = ring_width + 0.7
+    far = size - near
+    pen.oval(near, near + 0.6, far, far + 0.6, (0, 0, 0, 60))
+    pen.oval(near, near, far, far, lighten(look["knob"], 0.25))
+    pen.oval(near + 0.5, near + 0.7, far - 0.5, far - 0.2, look["knob"])
+
+    x, y = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    outer = middle - near - 1.4
+    inner = outer - (5 if large else 3)
+    pointer = [(middle + x * inner, middle + y * inner), (middle + x * outer, middle + y * outer)]
+    pen.line(pointer, look["pointer"], 1.9 if large else 1.3)
+
+
+# ---------------- Fader ----------------
+
+
+def fader_cap(strip):
+    draw_cap = draw_cap_classic if strip.look["edge"] else draw_cap_dark13
+
+    def draw(pen, scale):
+        draw_cap(strip.look, pen)
+
+    for name in ("mcp_volthumb.png", "mcp_master_volthumb.png"):
+        strip.img(name, strip.look["cap_width"], strip.look["cap_height"], draw)
+        add_empty_column(strip, name)
+
+
+def fader_groove(strip):
+    look = strip.look
+    middle = look["cap_width"] / 2
+    colour = look["well"] if look["edge"] else (10, 10, 10)
+
+    def draw(pen, scale):
+        pen.rect(middle - 1.5, 0, middle + 1.5, 40, colour, 1.5)
+
+    for name in ("mcp_volbg.png", "mcp_master_volbg.png"):
+        strip.img(name, look["cap_width"], 40, draw)
+        add_empty_column(strip, name, nine=(2, 4, 3, 4))
+
+
+def add_empty_column(strip, name, nine=None):
+    """REAPER leaves out the last column of the cap: it gets an empty one, and the groove too, so that both stay in line"""
+    files = strip.c.files
+    for scale in kit.SCALES:
+        path = kit.image_path(name, scale, strip.folder)
+        image = files[path]
+        wider = Image.new("RGBA", (image.width + 1, image.height))
+        wider.paste(image, (0, 0))
+        files[path] = border(wider, nine, scale) if nine else wider
+
+
+def draw_cap_shadow(pen, width, height, opacity, radius):
+    for i in range(3):
+        pen.rect(
+            i * 0.3, 3 + i * 0.6, width - i * 0.3, height - i * 0.7, (0, 0, 0, opacity), radius
+        )
+
+
+def draw_cap_classic(look, pen):
+    """grey metal with ridges and a dark line in the middle"""
+    width, height = look["cap_width"], look["cap_height"]
+    left, right = 0.5, width - 0.5
+    bottom = height - 3
+
+    def stripe(top, end, colour, r=0):
+        pen.rect(left, top, right, end, colour, r)
+
+    draw_cap_shadow(pen, width, height, 45, 2.5)
+    pen.vgrad(left, 0, right, bottom, (168, 171, 172), (125, 127, 127), 1.3)
+    # ridges: dark in the upper half, light in the lower one, each with a darker line below it
+    for i in range(6):
+        grey = 124 + i * 7
+        top = 6 + i * 2
+        stripe(top, top + 1.55, (grey, grey, grey))
+        light_grey = 158 + i * 9
+        light_top = 19.2 + i * 1.9
+        stripe(light_top, light_top + 1.35, (light_grey, light_grey + 2, light_grey + 3))
+        stripe(top + 1.55, top + 2, (grey - 16,) * 3)
+        stripe(light_top + 1.35, light_top + 1.9, (light_grey - 16,) * 3)
+    # upper end
+    stripe(1, 5.3, (182, 186, 187))
+    stripe(0, 1.2, (150, 152, 152), 1)
+    stripe(5.3, 6, (120, 122, 122))
+    # lower end
+    stripe(bottom - 5.2, bottom - 0.8, (134, 136, 136))
+    stripe(bottom - 6, bottom - 5.2, (208, 212, 213))
+    # the line
+    stripe(17.2, 18.4, (45, 45, 45))
+    stripe(18.4, 19, (200, 203, 204))
+
+
+def draw_cap_dark13(look, pen):
+    """a glass pill: ticks and groove shine through"""
+    width, height = look["cap_width"], look["cap_height"]
+    line = look["cap_line"]
+    bottom = height - 3
+    draw_cap_shadow(pen, width, height, 22, 4)
+    cut_out(pen, 0, 0, width, bottom, 4)
+    pen.rect(0, 0, width, bottom, (0, 0, 0, 120), 4)
+    cut_out(pen, 0.5, 0.5, width - 0.5, bottom - 0.5, 3.6)
+    pen.rect(0.5, 0.5, width - 0.5, bottom - 0.5, (255, 255, 255, 97), 3.6)
+    pen.rect(3, 0.5, width - 3, 1.3, (255, 255, 255, 60))
+    pen.rect(0.5, line - 1, width - 0.5, line, WHITE)
+
+
+def cut_out(pen, x0, y0, x1, y1, r):
+    """removes what is in this box"""
+    hole = Image.new("L", pen.image.size, 0)
+    ImageDraw.Draw(hole).rounded_rectangle(
+        (x0 * pen.factor, y0 * pen.factor, x1 * pen.factor - 1, y1 * pen.factor - 1),
+        r * pen.factor,
+        fill=255,
+    )
+    pen.image.paste(CLEAR, (0, 0), hole)
+
+
+# ---------------- Meter: where everything is ----------------
+
+
+def peak(height):
+    """how many screen pixels of a meter are above 0 dB (measured), when it is `height` high without the RMS line. REAPER writes the peak
+    number into the middle of this part"""
+    return int(height * (MAX_DB + 0.1) / (MAX_DB + MIN_DB + 0.1)) + 1
+
+
+class Meter:
+    """Places and sizes of a meter in screen pixels, for one width of the strip and one scale. The layout has x and w, too:
+    tests/check_layout.py compares them.
+
+    x, w            left edge and width of the whole meter
+    height          from the peak field to the lower end of the bars
+    above           height of the part above 0 dB: the peak field and the space below it
+    channel         width of one of its two halves, left and right
+    rms             width of the RMS cells at both sides, only the master has them. As narrow as possible, nothing is shown there
+    field_width, field_height, field_top     the peak field
+    bar             width of a bar"""
+
+    def __init__(self, look, strip_width, scale, master=False):
+        self.wide = strip_width >= WIDE_FROM
+        self.master = master and self.wide
+        self.gap = scale(GAP)
+        self.bar = scale(4)
+        self.height = scale(METER_HEIGHT)
+        self.above = peak(self.height)
+        self.field_height = scale(look["button_height"])
+        self.field_top = self._field_top(scale)
+
+        width = MASTER_WIDTH if self.master else strip_width
+        right = width - look["right"]
+        if self.master:  # two fields: a peak for each channel
+            self.field_width = scale((right - look["left"] - 2 * GAP) // 3)
+            self.rms = 1
+            self.channel = (2 * self.field_width + 3 * self.gap - 2) // 2
+            self.w = 2 * self.channel + 2
+            self.x = scale(right) + self.gap - (2 * self.field_width + 3 * self.gap)
+        elif self.wide:
+            self.field_width = scale((right - look["left"] - GAP) // 2)
+            self.rms = 0
+            self.channel = (self.field_width + 2 * self.gap - 1) // 2
+            self.w = 2 * self.channel + 1
+            self.x = scale(right) + self.gap - (self.field_width + 2 * self.gap)
+        else:  # not thinner: REAPER draws very narrow meters without their picture
+            self.rms = 0
+            self.channel = scale(7)
+            self.w = 2 * self.channel + 1
+            self.field_width = self.w - 2 * scale(2)
+            self.x = scale(right + 2) - self.w
+
+    def _field_top(self, scale):
+        """so that the digits of the peak number stand in the middle of the field"""
+        digit_height = {1: 8, 1.5: 11, 2: 15}[scale.factor]
+        digits_end = self._digits_end(scale)
+        return digits_end + 1 - digit_height - (self.field_height - digit_height) // 2
+
+    def _digits_end(self, scale):
+        """row of the last line of the digits that REAPER writes, from the top of the meter (measured)"""
+        first, text_height = {1: (8, 11), 1.5: (12, 16), 2: (16, 21)}[scale.factor]
+        return first + max(0, (self.above - text_height) // 2)
+
+
+# ---------------- Meter: the drawing ----------------
+
+
+def bar_colour(look, position):
+    """position: 0 is the top of a bar (0 dB), 1 its lower end"""
+    high, middle, low = look["meter_high"], look["meter_mid"], look["meter_low"]
+    if position < 0.03:
+        return mix(high, middle, position / 0.03)
+    if position < 0.07:
+        return middle
+    if position < 0.22:
+        return mix(middle, low, (position - 0.07) / 0.15)
+    return low
+
+
+def draw_meter(strip, scale, lit, master):
+    """The whole element in screen pixels, unlit or lit. REAPER draws meters above everything else and always opaque, so it holds the
+    colour of the strip, too. That is why a selected strip keeps the normal colour there."""
+    look = strip.look
+    m = Meter(look, strip.width, kit.Scale(scale), master)
+    image = Image.new("RGBA", (m.w, m.height), (*look["strip"], 255))
+    line = int(scale)  # thickness of thin lines
+    middle = m.rms + m.channel
+    block_left = middle - m.bar - 2 * line
+    block_right = middle + m.bar + line
+
+    draw_peak_fields(strip, scale, image, m, lit)
+
+    def draw_block(pen):
+        colour = look["bar"] if look["edge"] else look["well"]
+        pen.rect(block_left, m.above - line, block_right, m.height, colour, 1.5 * scale)
+
+    draw_smooth(image, draw_block)
+
+    if lit:
+        pixels = image.load()
+        columns = [
+            *range(middle - m.bar - line, middle - line),
+            *range(middle, middle + m.bar),
+        ]
+        for y in range(m.above, m.height):
+            colour = bar_colour(look, (y - m.above) / (m.height - m.above))
+            for x in columns:
+                pixels[x, y] = (*colour, 255)
+    if m.wide:
+        draw_numbers(strip, scale, image, m, block_left)
+    return image
+
+
+def draw_smooth(image, draw):
+    """draws with smooth edges into a picture whose units are screen pixels"""
+    larger = 8
+    layer = Image.new("RGBA", (image.width * larger, image.height * larger), CLEAR)
+    draw(kit.Pen(layer, larger))
+    image.alpha_composite(layer.resize(image.size, Image.BOX))
+
+
+def draw_peak_fields(strip, scale, image, m, lit):
+    """The master has two. In narrow strips the field is a lamp, too: there is no room for lit bars and a number"""
+    look = strip.look
+    colour = look["well"]
+    if lit and not m.wide:
+        colour = mix(colour, strip.p["rec"], 0.85)
+    radius = look["radius"] if m.wide else 2.5
+    if m.master:
+        lefts = [m.gap, m.gap + m.field_width + m.gap]
+    elif m.wide:
+        lefts = [m.gap]
+    else:
+        lefts = [round(2 * scale)]
+
+    def draw(pen):
+        for x in lefts:
+            bottom = m.field_top + m.field_height
+            pen.rect(x, m.field_top, x + m.field_width, bottom, colour, radius * scale)
+
+    draw_smooth(image, draw)
+
+
+def draw_numbers(strip, scale, image, m, block_left):
+    """a dash for every 3 dB left of the block, and for every 6 dB a longer one with its number"""
+    look = strip.look
+    dash_colour = (*mix(look["strip"], look["text"], 0.42), 255)
+    number_colour = mix(look["strip"], look["text"], 0.68)
+    line = int(scale)
+    pixels = image.load()
+    for db in range(0, MIN_DB - 1, 3):
+        has_number = db % 6 == 0
+        y = m.above + round((m.height - m.above) * db / MIN_DB)
+        length = round(scale * (2.4 if has_number else 1))
+        for x in range(block_left - length, block_left):
+            for row in range(y, y + line):
+                pixels[x, min(m.height - 1, row)] = dash_colour
+        if has_number:
+
+            def draw(pen):
+                x = block_left - 2.6 * scale
+                size = look["number_size"] * scale
+                pen.text(x, y + 0.5 * line, str(db), size, number_colour, anchor="rm")
+
+            draw_smooth(image, draw)
+
+
+# ---------------- Meter: the pictures for REAPER ----------------
+# REAPER does not take the drawing as it is. It wants cells side by side, each for one channel: left and right unlit, left and right lit
+# (the master has RMS cells beside them). The top 32 rows of a cell are the part above 0 dB, the rest are the bars (measured).
+#
+# It then scales the cell to the size on the screen: for each screen pixel it takes one place in the picture (that of the left edge of
+# the pixel) and blends about two image pixels around it. So that nothing gets blurred, each screen pixel gets several image pixels,
+# half of them before that place. Not more than necessary: REAPER unpacks every picture when it starts.
+
+ROWS_ABOVE = 32  # REAPER's number
+ROWS_PER_PIXEL = 4
+
+
+def meter(strip):
+    for scale in kit.SCALES:
+        picture = meter_picture(strip, scale, master=False)
+        strip.c._put("mcp_vu.png", scale, picture, strip.folder)
+        if strip.wide:
+            picture = meter_picture(strip, scale, master=True)
+        strip.c._put("mcp_master_vu.png", scale, picture, strip.folder)
+        meter_surroundings(strip, scale)
+    for name in ("meter_clip_v", "meter_clip_v_rms", "meter_clip_v_rms2"):
+        strip.empty(name + ".png", 16, 8)
+    strip.empty("meter_ol_v.png", 8, 8)
+
+
+def meter_picture(strip, scale, master):
+    m = Meter(strip.look, strip.width, kit.Scale(scale), master)
+    columns_per_pixel = 4 if m.master or scale > 1.5 else 8
+    # beside a gain reduction meter the left cell loses this column: one of a dash, before the bars
+    if m.wide:
+        spare_column = m.channel - m.bar - 4 * int(scale)
+    else:
+        spare_column = m.channel // 2
+
+    cells = []
+    for lit in (False, True):
+        drawing = draw_meter(strip, scale, lit, master)
+        middle = m.rms + m.channel
+        left = drawing.crop((m.rms, 0, middle, m.height))
+        right = drawing.crop((middle, 0, middle + m.channel, m.height))
+        cells.append(meter_cell(left, m.above, spare_column, columns_per_pixel))
+        cells.append(meter_cell(right, m.above, None, columns_per_pixel))
+    if not m.master:
+        return kit.join(cells)
+
+    # RMS left, peak left, peak right, RMS right, and the same lit. The RMS cells are 1 px wide, see
+    # master.mcp.meter.vu.rmsdiv in the layout
+    width, height = cells[0].size
+    picture = Image.new("RGBA", (width * 8, height), (*strip.look["strip"], 255))
+    for cell, place in zip(cells, (1, 2, 5, 6)):
+        picture.paste(cell, (width * place, 0))
+    return picture
+
+
+def meter_cell(drawing, above, spare_column, columns_per_pixel):
+    """One cell from the drawing of one channel. `above`: so many of its rows are above 0 dB.
+
+    Beside a gain reduction meter REAPER draws a cell one pixel narrower. So the columns of the picture serve two cases: the places that
+    REAPER takes for the full width hold the drawing as it is. Those for the narrower cell hold it without one column. In the left cell
+    that is spare_column. In the right cell (spare_column None) it is the last one, and the field starts one pixel later."""
+    pixels = drawing.width
+    height = drawing.height
+    width = columns_per_pixel * pixels
+
+    # (place in the picture, column of the drawing for the bars, column for the part above 0 dB)
+    places = [(columns_per_pixel * x, x, x) for x in range(pixels)]
+    step = width / (pixels - 1)
+    for x in range(pixels - 1):
+        if spare_column is None:
+            places.append((step * x, x, max(0, x - 1)))
+        elif x < spare_column:
+            places.append((step * x, x, x))
+        else:
+            places.append((step * x, x + 1, x))
+
+    def widen(part, use, shift):
+        """each column of the picture gets the column of the drawing whose place is nearest. use: 1 for the bars, 2 for above"""
+        wide = Image.new("RGBA", (width, part.height))
+        for x in range(width):
+            nearest = min(places, key=lambda place: abs(place[0] - shift - x))
+            column = nearest[use]
+            wide.paste(part.crop((column, 0, column + 1, part.height)), (x, 0))
+        return wide
+
+    top = drawing.crop((0, 0, pixels, above))
+    if above != ROWS_ABOVE:
+        top = top.resize((pixels, ROWS_ABOVE), Image.BOX)
+    top = widen(top, 2, 0)
+
+    bars = widen(drawing.crop((0, above, pixels, height)), 1, 0.5)
+    bars_height = bars.height * ROWS_PER_PIXEL
+    bars = bars.resize((width, bars_height), Image.NEAREST)
+
+    cell = Image.new("RGBA", (width, ROWS_ABOVE + bars_height))
+    # half a pixel higher, for the blending. The last rows stay from the first time
+    cell.paste(bars, (0, ROWS_ABOVE))
+    cell.paste(bars.crop((0, ROWS_PER_PIXEL // 2, width, bars_height)), (0, ROWS_ABOVE))
+    cell.paste(top, (0, 0))
+    return cell
+
+
+def meter_surroundings(strip, scale):
+    """the gain reduction meter at the right edge, one pixel wide, and what is between it and the cells"""
+    c = strip.c
+    background = (*strip.look["strip"], 255)
+    height = kit.Scale(scale)(METER_HEIGHT)
+
+    # left half unlit, right half lit
+    reduction = Image.new("RGBA", (8, height * 4), background)
+    reduction.paste((168, 92, 230, 255), (4, 0, 8, height * 4))
+    c._put("meter_strip_v_gr.png", scale, reduction, strip.folder)
+
+    between = Image.new("RGBA", (4, 64), background)
+    c._put("meter_bg_v.png", scale, between, strip.folder)
+    c._put("meter_bg_mcp.png", scale, between, strip.folder)
+    between = Image.new("RGBA", (4, 212), background)
+    c._put("meter_bg_mcp_master.png", scale, between, strip.folder)
+
+    # these would win over mcp_vu
+    c._put("meter_strip_v.png", scale, None, strip.folder)
+    c._put("meter_strip_v_rms.png", scale, None, strip.folder)
+
+
+# ---------------- The rest ----------------
+
+
+def number_field(strip):
+    """for the volume"""
+
+    def draw(pen, scale):
+        pen.rect(0, 0, 16, 16, strip.look["well"], strip.look["radius"])
+
+    strip.img("lg_mcp_box.png", 16, 16, draw, nine=(6, 6, 6, 6))
+
+
+def backgrounds(strip):
+    """where REAPER's own icons and the extended mixer stand"""
+
+    def picture(name, colour):
+        strip.img(name, 6, 6, lambda pen, scale: pen.rect(0, 0, 6, 6, colour))
+
+    for name in ("mcp_iconbg", "mcp_mainiconbg", "mcp_extmixbg", "mcp_mainextmixbg"):
+        picture(name + ".png", strip.look["strip"])
+        picture(name + "sel.png", strip.look["sel"])
+
+
+def mixer_menu(strip):
+    """three lines. The master shows it as wide as its volume field"""
+    width, height = strip.half, strip.button_height
+    x = width // 2
+    top = height // 2 - 4
+
+    def draw(pen, scale, state):
+        strip.plate(pen, width, height, None, state)
+        for y in (top, top + 3, top + 6):
+            pen.rect(x - 7, y, x + 5, y + 1, strip.look["text"])
+
+    strip.states("mixer_menu.png", width, height, draw, nine=(x + 6, 6, 6, 6))
+
+
+# REAPER lays them over the buttons, its own theme has shadows and texts there
+OVERLAYS = """mcp_env mcp_env_read mcp_env_touch mcp_env_latch mcp_env_write mcp_env_preview
+    mcp_io mcp_io_s mcp_io_r mcp_io_s_r mcp_io_dis mcp_io_s_dis mcp_io_r_dis mcp_io_s_r_dis
+    mcp_mono mcp_stereo mcp_phase_norm mcp_phase_inv mixer_menu""".split()
+
+# The layout draws these things with colours, or not at all
+EMPTY = """mcp_bg mcp_bgsel mcp_mainbg mcp_mainbgsel mcp_folderbg mcp_folderbgsel
+    mcp_namebg mcp_main_namebg mcp_main_namebg_sel mcp_idxbg mcp_idxbg_sel
+    mcp_vol_label mcp_pan_label mcp_wid_label
+    mcp_pan_knob_small mcp_pan_knob_large mcp_width_knob_small mcp_width_knob_large""".split()
+
+
+def unused(strip):
+    for name in EMPTY:
+        strip.empty(name + ".png", 6, 6)
+    for name in OVERLAYS:
+        strip.empty(name + "_ol.png", 9, 9)
+
+
+def colours(c):
+    """of the texts that REAPER writes"""
+    L = look(c)
+    text, dim = L["text"], L["dim"]
+    offline = (225, 150, 145)
+    c.color("col_mixerbg", L["strip"] if L["edge"] else (24, 25, 27))
+    c.color("mcp_fx_normal", text)
+    c.color("mcp_fx_bypassed", (215, 215, 215) if L["edge"] else dim)
+    c.color("mcp_fx_offlined", offline)
+    c.color("mcp_sends_normal", text)
+    c.color("mcp_sends_muted", dim)
+    c.color("mcp_send_midihw", text)
+    c.color("mcp_sends_levels", L["green"])
+    c.color("mcp_fxparm_normal", text)
+    c.color("mcp_fxparm_bypassed", dim)
+    c.color("mcp_fxparm_offlined", offline)
+    c.color("mcp_list_scrollbar", (160, 160, 160))
+    c.color("mcp_list_scrollbar_mouseover", (200, 200, 200))
+    c.raw("send_meter_tint_mode", kit.draw_mode(0))
     # REAPER's MIDI activity would be a green smudge beside the bars
     c.color("col_vumidi", L["strip"])
-    # REAPER darkens this to 36.5 % for a line below the master's bars: invisible. All meters have
-    # pictures, nothing else uses it
+    # REAPER darkens this to 36.5 % for a line below the master's bars: so it is invisible. All meters have pictures, nothing
+    # else uses it
     c.color("col_vubot", tuple(min(255, round(v / 0.365)) for v in L["strip"]))
