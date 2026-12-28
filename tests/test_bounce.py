@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Bounce Regions in Place (scripts/reapertino_bounce.lua makes the sound, scripts/reapertino_panel_bounce.lua is the window).
+  test_bounce.py heard|options|marquee|places|files|safe|window|modal|look [classic]
+heard: the whole song sounds the same after a bounce as before, sample for sample, and one Undo takes it back; options: tail, effects, automation, level, further outputs, destination;
+marquee: a part of a region, seams, take folders; places: where the new track goes, its output and sends; files: names, format, nothing is overwritten; safe: Cancel, silence, errors: the
+project is as before; window: every field with mouse and keys; modal: the keyboard comes and goes back, what is remembered; look: places at 100, 150 and 200%, both looks"""
+from project import *
+from array import array
+import json,math,re,shutil,struct,threading,wave
+MOD=ROOT+'/scripts/reapertino_bounce.lua';SR=48000
+# copies the first two channels to 3 and 4, and to 5 and 6 softer: an instrument with further outputs
+OUTS='desc:More outputs\nin_pin:a\nin_pin:b\nout_pin:1\nout_pin:2\nout_pin:3\nout_pin:4\n@sample\nspl2=spl0*0.5; spl3=spl1*0.25;\n'
+SHAPE='desc:Shape\n@sample\nspl0=spl0/(1+abs(spl0)); spl1=spl1/(1+abs(spl1));\n'
+ECHO='desc:Echo\nslider1:0.3<0,2,0.01>Seconds\nslider2:0.5<0,1,0.01>Feedback\n@init\nn=0;\n@block\nl=floor(slider1*srate);\n@sample\na=0[n*2]; b=0[n*2+1]; 0[n*2]=spl0+a*slider2; 0[n*2+1]=spl1+b*slider2; spl0+=a*.6; spl1+=b*.6; n+=1; n>=l?n=0;\n'
+DUCK='desc:Duck\n@init\ne=0;\n@sample\ne=max(abs(spl2),e*.9995); g=1/(1+4*e); spl0*=g; spl1*=g;\n'
+def tone(path,freq,seconds,amp=.3,ch=2):
+    a=array('h');w=2*math.pi/SR
+    for i in range(int(seconds*SR)):
+        v=amp*math.sin(w*freq*i*(1+.1*i/SR));a.append(int(32767*v))
+        if ch==2: a.append(int(32767*amp*math.sin(w*freq*1.5*i)))
+    with wave.open(path,'wb') as f: f.setparams((ch,2,SR,0,'NONE',''));f.writeframes(a.tobytes())
+def sound(path):
+    """(left, right) as floats, length in seconds, bits"""
+    with wave.open(path) as f: n,c,b,sr=f.getnframes(),f.getnchannels(),f.getsampwidth(),f.getframerate();d=f.readframes(n)
+    assert b==3 and c==2,(b,c);q=bytearray(n*8);[q.__setitem__(slice(k+1,None,4),d[k::3]) for k in range(3)];a=array('i');a.frombytes(bytes(q));return a[0::2],a[1::2],n/sr,b*8,sr
+FULL=2**31
+def differ(x,y,start=0,end=99):
+    """the largest difference of two files between two times, and where it is"""
+    best,at=0,0
+    for p,q in zip(x[:2],y[:2]):
+        for i in range(int(start*SR),min(int(end*SR),max(len(p),len(q))),SR//10):
+            a,b=p[i:i+SR//10],q[i:i+SR//10]
+            if a==b: continue
+            m=max((abs(u-v) for u,v in zip(a,b)),default=0) if len(a)==len(b) else FULL
+            if m>best: best,at=m,i/SR
+    return best/FULL,at
+def loud(x,a=0,b=None):
+    i,j=int(a*x[4]),int((b if b is not None else x[2])*x[4]);return max((max(map(abs,c[i:j]),default=0) for c in x[:2]),default=0)/FULL
+KITB=r'''
+local function add(name,depth,fx) local n=r.CountTracks(0) r.InsertTrackAtIndex(n,false) local t=r.GetTrack(0,n) r.GetSetMediaTrackInfo_String(t,"P_NAME",name,true) r.SetMediaTrackInfo_Value(t,"I_FOLDERDEPTH",depth or 0) for _,f in ipairs(fx or {}) do assert(r.TrackFX_AddByName(t,f,false,-1)>=0,f) end return t end
+local function wav(t,file,a,b,off,name) local it=r.AddMediaItemToTrack(t) local k=r.AddTakeToMediaItem(it) r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile(os.getenv("RP_OUT").."/"..file)) r.SetMediaItemTakeInfo_Value(k,"D_STARTOFFS",off or 0) r.GetSetMediaItemTakeInfo_String(k,"P_NAME",name or file,true)
+  for q,v in pairs{D_POSITION=a,D_LENGTH=b-a,D_FADEINLEN=.01,D_FADEOUTLEN=.02,B_LOOPSRC=0} do r.SetMediaItemInfo_Value(it,q,v) end return it end
+local function midi(t,a,b,name) local it=r.CreateNewMIDIItemInProj(t,a,b,false) local k=r.GetActiveTake(it) for i=0,3 do local x=a+i*(b-a)/4 r.MIDI_InsertNote(k,false,false,r.MIDI_GetPPQPosFromProjTime(k,x),r.MIDI_GetPPQPosFromProjTime(k,x+(b-a)/5),0,48+i*5,90,true) end r.MIDI_Sort(k) r.GetSetMediaItemTakeInfo_String(k,"P_NAME",name,true) return it end
+local function tr(n) for i=0,r.CountTracks(0)-1 do local t=r.GetTrack(0,i) if select(2,r.GetTrackName(t))==n then return t end end end
+local function it(n,i) return r.GetTrackMediaItem(tr(n),i-1) end
+local function pick(...) r.SelectAllMediaItems(0,false) r.Main_OnCommand(40297,0) for _,x in ipairs{...} do local i=it(x[1],x[2]) r.SetMediaItemSelected(i,true) r.SetTrackSelected(r.GetMediaItem_Track(i),true) end end
+local function mix(name) local old={} for k,v in pairs{RENDER_SRATE=48000,RENDER_CHANNELS=2,RENDER_ADDTOPROJ=0,RENDER_BOUNDSFLAG=0,RENDER_STARTPOS=0,RENDER_ENDPOS=12,RENDER_TAILFLAG=0,RENDER_TAILMS=0,RENDER_NORMALIZE=0,RENDER_SETTINGS=0,RENDER_DITHER=0} do old[k]=r.GetSetProjectInfo(0,k,0,false) r.GetSetProjectInfo(0,k,v,true) end
+  local s={} for k,v in pairs{RENDER_FILE=os.getenv("RP_OUT").."/mix",RENDER_PATTERN=name,RENDER_FORMAT="ZXZhdxgAAQ=="} do s[k]=select(2,r.GetSetProjectInfo_String(0,k,"",false)) r.GetSetProjectInfo_String(0,k,v,true) end r.Main_OnCommand(42230,0) for k,v in pairs(old) do r.GetSetProjectInfo(0,k,v,true) end for k,v in pairs(s) do r.GetSetProjectInfo_String(0,k,v,true) end end
+local function go(o,name) local e=BN.normal() e.tail_region=true e.normalize="off" for k,v in pairs(o) do e[k]=v end BN.raw=nil local ok,why=BN.go(e,name or "") return tostring(ok).."|"..tostring(why)..(BN.raw and " "..tostring(BN.raw) or "") end
+local function list() local o={} for i=0,r.CountTracks(0)-1 do local t=r.GetTrack(0,i) local q={} for k=0,r.CountTrackMediaItems(t)-1 do local x=r.GetTrackMediaItem(t,k) q[#q+1]=("%s%s%.3f-%.3f"):format(r.GetMediaItemInfo_Value(x,"B_MUTE")>0 and "(m)" or "",r.IsMediaItemSelected(x) and "*" or "",r.GetMediaItemInfo_Value(x,"D_POSITION"),r.GetMediaItemInfo_Value(x,"D_POSITION")+r.GetMediaItemInfo_Value(x,"D_LENGTH")) end
+  o[#o+1]=(r.IsTrackSelected(t) and "*" or "")..select(2,r.GetTrackName(t)).."/"..math.floor(r.GetMediaTrackInfo_Value(t,"I_FOLDERDEPTH")).."["..table.concat(q," ").."]" end return table.concat(o,"\n") end
+'''
+SONG=r'''for i=r.CountTracks(0),1,-1 do r.DeleteTrack(T(i)) end for i=r.CountProjectMarkers(0),1,-1 do r.DeleteProjectMarkerByIndex(0,i-1) end r.SetCurrentBPM(0,120,false) r.GetSet_LoopTimeRange2(0,true,true,0,0,false) r.GetSetRepeatEx(0,0) r.SetEditCurPos2(0,0,true,false)
+local m=r.GetMasterTrack(0) for i=r.TrackFX_GetCount(m),1,-1 do r.TrackFX_Delete(m,i-1) end r.TrackFX_AddByName(m,"JS:test/shape",false,-1) r.SetMediaTrackInfo_Value(m,"D_VOL",.6)
+local stack=add("Stack",1,{"JS:test/shape"}) r.SetMediaTrackInfo_Value(stack,"D_VOL",1.4)
+local g=add("Guitar",0,{"JS:test/echo"}) wav(g,"a.wav",1,3,.1,"Riff.wav") wav(g,"b.wav",3,5,0,"Lick") wav(g,"a.wav",6,8,1,"Solo") r.SetMediaTrackInfo_Value(g,"D_VOL",.5) r.SetMediaTrackInfo_Value(g,"D_PAN",-.3)
+local v=add("Voice",-1,{"JS:test/duck"}) wav(v,"c.wav",2,4.5,0,"Verse") r.SetMediaTrackInfo_Value(v,"D_VOL",.8) r.SetMediaTrackInfo_Value(v,"D_PAN",.4)
+local s=add("Synth",0,{"ReaSynth","JS:test/outs","JS:test/echo"}) midi(s,1,3,"Chords") midi(s,4,6,"Chords 2") r.SetMediaTrackInfo_Value(s,"D_VOL",.4) r.SetMediaTrackInfo_Value(s,"I_NCHAN",4)
+local b=add("Out 3-4",0,{"JS:test/echo"}) r.SetMediaTrackInfo_Value(b,"D_PAN",.6) wav(b,"b.wav",2,3,.5,"Other")
+local d=add("Room",0,{"JS:test/echo"}) add("Last",0) wav(tr"Last","c.wav",5,7,0,"End")
+local x=r.CreateTrackSend(g,d) r.SetTrackSendInfo_Value(g,0,x,"D_VOL",.4) r.SetTrackSendInfo_Value(g,0,x,"I_SENDMODE",0)
+r.SetMediaTrackInfo_Value(v,"I_NCHAN",4) x=r.CreateTrackSend(tr"Last",v) x=r.CreateTrackSend(g,v) r.SetTrackSendInfo_Value(g,0,x,"I_DSTCHAN",2) r.SetTrackSendInfo_Value(g,0,x,"I_SENDMODE",0) r.SetTrackSendInfo_Value(tr"Last",0,0,"I_DSTCHAN",2) r.SetTrackSendInfo_Value(tr"Last",0,0,"I_SENDMODE",0)
+x=r.CreateTrackSend(s,b) r.SetTrackSendInfo_Value(s,0,x,"I_SRCCHAN",2) r.SetTrackSendInfo_Value(s,0,x,"I_SENDMODE",0)
+for i=0,r.CountTracks(0)-1 do local t=r.GetTrack(0,i) for k=0,r.GetTrackNumSends(t,0)-1 do r.SetTrackSendInfo_Value(t,0,k,"D_PAN",0) r.SetTrackSendInfo_Value(t,0,k,"I_AUTOMODE",-1) if select(2,r.GetTrackName(t))~="Guitar" or r.GetTrackSendInfo_Value(t,0,k,"P_DESTTRACK")~=tr"Room" then r.SetTrackSendInfo_Value(t,0,k,"D_VOL",1) end end end
+r.SetOnlyTrackSelected(g) r.Main_OnCommand(40406,0) r.Main_OnCommand(40407,0) for _,q in ipairs{{"Volume",{.9,.3,1.1,.5}},{"Pan",{.5,-.5,.1,0}}} do local e=r.GetTrackEnvelopeByName(g,q[1]) r.DeleteEnvelopePointRange(e,-1,99) for i,z in ipairs(q[2]) do r.InsertEnvelopePoint(e,i*2-1.5,q[1]=="Volume" and r.ScaleToEnvelopeMode(r.GetEnvelopeScalingMode(e),z) or z,0,0,false,true) end r.Envelope_SortPoints(e) end
+r.GetSetProjectInfo(0,"PROJECT_SRATE",48000,true) r.GetSetProjectInfo(0,"PROJECT_SRATE_USE",1,true) r.GetSetProjectInfo(0,"RENDER_SRATE",44100,true) r.GetSetProjectInfo(0,"RENDER_BOUNDSFLAG",2,true) r.GetSetProjectInfo(0,"RENDER_NORMALIZE",2|1,true) r.GetSetProjectInfo_String(0,"RENDER_PATTERN","my $track",true) r.GetSetProjectInfo_String(0,"RENDER_FILE",os.getenv("RP_OUT").."/mine",true)
+r.GetSetProjectInfo_String(0,"RECORD_PATH","Audio",true) r.SelectAllMediaItems(0,false) r.Main_OnCommand(40297,0) r.TrackList_AdjustWindows(false) r.Main_SaveProjectEx(0,os.getenv("RP_OUT").."/song.rpp",0)'''
+@contextlib.contextmanager
+def song_lab(offset=0,**k):
+    f={f'Effects/test/{n}':t.encode() for n,t in(('outs',OUTS),('shape',SHAPE),('echo',ECHO),('duck',DUCK))}
+    with lab(offset,files={**files('dark13'),**f},sws=True,ini={'undomaxmem':256,'undomask':0},**k) as r:
+        r.close_about();p=Song(r)
+        for n,q,s in(('a',220,4),('b',330,4),('c',523,4)): tone(f'{r.dir}/{n}.wav',q,s)
+        os.makedirs(r.dir+'/mix',exist_ok=True);p.n=0;p.lua(f'BN=dofile("{MOD}")');p.lua(SONG,60);p.load('song');yield p
+class Song(Project):
+    def lua(s,c,timeout=40): return super().lua(KITB+c,timeout)
+    def mix(s): s.n+=1;s.lua(f'mix("m{s.n}")',60);return sound(f'{s.r.dir}/mix/m{s.n}.wav')
+    def files(s): d=s.r.dir+'/Audio';return sorted(x for x in(os.listdir(d) if os.path.isdir(d) else ()) if x!='peaks' and not x.endswith('.reapeaks'))
+    def fresh(s,extra=''):
+        s.load('song')
+        shutil.rmtree(s.r.dir+'/Audio',ignore_errors=True)
+        if extra: s.lua(extra);s.lua('r.Undo_OnStateChangeEx2(0,"extra",-1,-1)')
+    def settings(s):
+        """what the user has set for his own renders"""
+        return s.lua('local o={} for _,k in ipairs{"SETTINGS","BOUNDSFLAG","CHANNELS","SRATE","STARTPOS","ENDPOS","TAILFLAG","TAILMS","ADDTOPROJ","DITHER","NORMALIZE","NORMALIZE_TARGET"} do o[#o+1]=r.GetSetProjectInfo(0,"RENDER_"..k,0,false) end for _,k in ipairs{"FILE","PATTERN","FORMAT","FORMAT2"} do o[#o+1]=select(2,r.GetSetProjectInfo_String(0,"RENDER_"..k,"",false)) end return table.concat(o,"|").." "..r.Master_GetPlayRate(0)')
+TAIL=4e-5              # where the last region is over: a tail ends at -90 dB
+SAME,LINE=2e-6,3e-4          # of full scale: 24 bits are rounded a few times on the way. A line of automation is followed in blocks, and those begin where REAPER begins to render: -70 dB
+FLAT='for _,n in ipairs{"Volume","Pan"} do r.GetSetEnvelopeInfo_String(r.GetTrackEnvelopeByName(tr"Guitar",n),"ACTIVE","0",true) end '
+DRY='r.TrackFX_SetEnabled(tr"Guitar",0,false) '
+def same(p,T,what,select,o='{}',extra='',near=SAME,start=0,late=6):          # late: from there on only tails are heard
+    """bounces, and the song has to sound as before; then Undo and Redo. Returns the list of the tracks"""
+    p.fresh(extra);p.lua(select);x=p.mix();p.lua(select);a=p.snap();q=p.settings();f=p.lua(f'return go({o})',90);T.check(f'{what}: done',f=='true|nil',f);l=p.lua('return list()')
+    b=p.snap();y=p.mix();d,t=differ(x,y,start,late),differ(x,y,late);T.check(f'{what}: the song sounds the same',d[0]<=near and t[0]<=max(near,TAIL) and loud(x)>.1,f'{d[0]:.2e} at {d[1]:.1f} s, later {t[0]:.2e} at {t[1]:.1f} s');T.check(f'{what}: your render settings are back',p.settings()==q,(q,p.settings()))
+    T.check(f'{what}: one step',b['undo'].startswith('ReaPertino: Bounce regions in place|'),b['undo']);p.undo();c=p.snap();T.check(f'{what}: one Undo takes back all',not diff(a,c),diff(a,c));p.redo();e=[z for z in diff(b,p.snap(),most=99) if not re.search('LANEREC -1 -1 -1 0|<FXCHAIN$|\\+ >$',z)];T.check(f'{what}: Redo',not e,e[:12]);return l          # an empty chain of plug-ins is written after Redo
+def heard(part='1/1'):
+    T=Report('bounce heard '+part)
+    CASES=[('one region','pick({"Guitar",1})','{}',FLAT),('with its automation','pick({"Guitar",1})','{}','',LINE),('two regions with a gap','pick({"Guitar",1},{"Guitar",3})','{}',FLAT),('two regions that touch, a file for each','pick({"Guitar",1},{"Guitar",2})','{files="region"}',FLAT),
+     ('an instrument with further outputs','pick({"Synth",1})'),('both of its regions, deleted','pick({"Synth",1},{"Synth",2})','{source="delete"}'),('ducked by another track','pick({"Voice",1})','{}',FLAT+DRY,SAME,2.1),          # a compressor begins anew where the file begins, and so does what drives it
+     
+     ('a file for each track','pick({"Guitar",2},{"Voice",1},{"Synth",1})','{files="track"}',FLAT),('a file for each region of three tracks','pick({"Guitar",1},{"Guitar",3},{"Synth",2},{"Last",1})','{files="region"}',FLAT),
+     ('without the automation','pick({"Guitar",1},{"Guitar",2},{"Guitar",3})','{automation=false}'),('without the automation, an instrument, its other outputs stay','pick({"Synth",1})','{automation=false,outs=false}','r.SetTrackSendInfo_Value(tr"Synth",0,0,"B_MUTE",1)'),('... with them the fader has to be in the file','pick({"Synth",1})','{automation=false}'),
+     ('three tracks in one file','pick({"Synth",1},{"Out 3-4",1},{"Last",1})','{outs=false}','r.SetTrackSendInfo_Value(tr"Last",0,0,"B_MUTE",1) r.SetTrackSendInfo_Value(tr"Synth",0,0,"B_MUTE",1)'),
+     ('two tracks of a stack in one file','pick({"Guitar",1},{"Voice",1})','{}',FLAT+'for i=0,1 do r.SetTrackSendInfo_Value(tr"Guitar",0,i,"B_MUTE",1) end'),
+     ('a stack with a region of its own','pick({"Stack",1})','{}','wav(tr"Stack","b.wav",2,6,0,"On the stack") r.TrackFX_SetEnabled(tr"Stack",0,false)'),('... and one in it, a file for each track','pick({"Stack",1},{"Guitar",1})','{files="track"}',FLAT+'wav(tr"Stack","b.wav",2,6,0,"On the stack") r.TrackFX_SetEnabled(tr"Stack",0,false)'),
+     ('the phase turned, a hidden track, a closed stack','pick({"Voice",1})','{}',FLAT+DRY+'r.SetMediaTrackInfo_Value(tr"Voice","B_PHASE",1) r.SetMediaTrackInfo_Value(tr"Stack","I_FOLDERCOMPACT",2) r.SetMediaTrackInfo_Value(tr"Last","B_SHOWINTCP",0)',SAME,2.1),
+     ('no way to the output but a send','pick({"Guitar",1})','{}',FLAT+'r.SetMediaTrackInfo_Value(tr"Guitar","B_MAINSEND",0)'),('a send before the fader','pick({"Synth",1})','{}','r.SetTrackSendInfo_Value(tr"Synth",0,0,"B_MUTE",1) local x=r.CreateTrackSend(tr"Synth",tr"Room") for k,v in pairs{I_SENDMODE=3,D_VOL=.5,D_PAN=0,I_AUTOMODE=-1} do r.SetTrackSendInfo_Value(tr"Synth",0,x,k,v) end')]
+    i,n=map(int,part.split('/'))
+    with song_lab() as p:
+        for c in CASES[i-1::n]: same(p,T,*c)
+    return T.end()
+FACTS=r'''local function fact(n) local t=tr(n) local o={} for _,k in ipairs{"D_VOL","D_PAN","B_MAINSEND","B_MUTE","I_SOLO"} do o[#o+1]=("%.3g"):format(r.GetMediaTrackInfo_Value(t,k)) end for i=0,r.GetTrackNumSends(t,0)-1 do o[#o+1]=select(2,r.GetTrackName(r.GetTrackSendInfo_Value(t,0,i,"P_DESTTRACK")))..("%.3g>%d/%d"):format(r.GetTrackSendInfo_Value(t,0,i,"D_VOL"),r.GetTrackSendInfo_Value(t,0,i,"I_SENDMODE"),r.GetTrackSendInfo_Value(t,0,i,"I_DSTCHAN")) end
+  for i=0,r.CountTrackEnvelopes(t)-1 do local e=r.GetTrackEnvelope(t,i) o[#o+1]=select(2,r.GetEnvelopeName(e))..r.CountEnvelopePoints(e) end return table.concat(o," ") end '''
+
+def clean(p,T,what,a,q,f,why):
+    """nothing has happened: the project, the selection, Undo and Redo, the files"""
+    b=p.snap();T.check(f'{what}: says so',f.startswith(f'false|{why}'),f);d={k:diff(a,b,k) for k in('project','view','select','undo','level')};T.check(f'{what}: all as before',not any(d.values()),{k:v for k,v in d.items() if v})
+    T.check(f'{what}: your render settings are back',p.settings()==q,(q,p.settings()));T.check(f'{what}: no file is left',p.files()==[],p.files())
+def options():
+    T=Report('bounce options');ck=T.check
+    with song_lab() as p:
+        L=lambda c:p.lua(FACTS+c);d=p.r.dir
+        def make(sel_,o='{}',extra='',name=''): p.fresh(extra);p.lua(sel_);f=p.lua(f'return go({o},[[{name}]])',90);ck(f'{sel_} {o}: done',f=='true|nil',f);return p.lua('return list()').split('\n'),p.files()
+        G='pick({"Guitar",1})'
+        l,f=make(G);ck('muted, a new track below in the stack, selected with its region',l[1:4]==['Guitar/0[(m)1.000-3.000 3.000-5.000 6.000-8.000]',f'*Riff_bip/0[*{l[2].split("*")[-1]}','Voice/-1[2.000-4.500]'],l);x=sound(f'{d}/Audio/{f[0]}');ck('a tail is in the region, until it is silent',3<float(l[2][:-1].split('-')[-1])-1<12 and abs(x[2]-(float(l[2][:-1].split('-')[-1])-1))<.002 and loud(x,x[2]-.04)<1e-4,(l[2],x[2]));ck('one file, its name, 24 bits, the rate of the project',f==['Riff_bip.wav'] and x[3:]==(24,48000),(f,x[2:]))
+        ck('the new track: fader at 0, the sends, no plug-ins',L('return fact("Riff_bip").." "..r.TrackFX_GetCount(tr"Riff_bip")')=='1 0 1 0 0 Voice1>0/2 Room0.4>0/0 0',L('return fact("Riff_bip")'))
+        l,f=make(G,'{tail_region=false}');x=sound(f'{d}/Audio/{f[0]}');ck('a tail in the file only: the region is as long as before',l[2]=='*Riff_bip/0[*1.000-3.000]' and x[2]>3,(l[2],x[2]));ck('... and it does not click at its end',L('return ("%.3f %.3f"):format(r.GetMediaItemInfo_Value(it("Riff_bip",1),"D_FADEINLEN"),r.GetMediaItemInfo_Value(it("Riff_bip",1),"D_FADEOUTLEN"))')=='0.000 0.010')
+        l,f=make(G,'{tail=false}');x=sound(f'{d}/Audio/{f[0]}');ck('no tail',l[2]=='*Riff_bip/0[*1.000-3.000]' and abs(x[2]-2)<1e-3,(l[2],x[2]))
+        l,f=make(G,'{source="leave",tail=false}');ck('left alone',l[1].startswith('Guitar/0[1.000-3.000 '),l[1]);l,f=make(G,'{source="delete",tail=false}');ck('deleted',l[1]=='Guitar/0[3.000-5.000 6.000-8.000]',l[1])
+        wet=x;l,f=make(G,'{bypass=true,tail=false}',FLAT);dry=sound(f'{d}/Audio/{f[0]}');ck('without effects: only the fader is in it',abs(loud(dry,.5,1.5)-.3)<.01,loud(dry,.5,1.5));ck('... and they are on again',L('return tostring(r.TrackFX_GetEnabled(tr"Guitar",0))')=='true')
+        l,f=make('pick({"Synth",1})','{bypass=true,tail=false,outs=false}');ck('an instrument plays without its effects',loud(sound(f'{d}/Audio/{f[0]}'))>.01);l,f=make('pick({"Synth",1})','{bypass=true,tail=false,outs=false}','r.TrackFX_AddByName(tr"Synth","JS:test/echo",false,-1000)');ck('... what stands before the instrument stays on, automation of the switch does not count',loud(sound(f'{d}/Audio/{f[0]}'))>.01)
+        l,f=make(G,'{bypass=true,tail=false}',FLAT+'local t=tr"Guitar" local e=r.GetFXEnvelope(t,0,r.TrackFX_GetParamFromIdent(t,0,":bypass"),true) r.InsertEnvelopePoint(e,0,0,1,0,false,true) r.GetSetEnvelopeInfo_String(e,"ACTIVE","1",true) ');ck('automation does not switch an effect on again',differ(sound(f'{d}/Audio/{f[0]}'),dry)[0]<SAME and L('return select(2,r.GetSetEnvelopeInfo_String(r.GetTrackEnvelope(tr"Guitar",0),"ACTIVE","",false))') in '01',differ(sound(f'{d}/Audio/{f[0]}'),dry))
+        l,f=make(G,'{automation=false}');ck('fader and automation go to the new track instead',L('return fact("Riff_bip")')==L('return fact("Guitar")'),(L('return fact("Riff_bip")'),L('return fact("Guitar")')))
+        LOUD='r.SetMediaTrackInfo_Value(tr"Guitar","D_VOL",8) '+FLAT
+        for o,w,x_ in(('over',(.999,1),LOUD),('on',(.999,1),LOUD),('off',(.999,1.001),LOUD),('over',(.1,.9),FLAT),('on',(.999,1),FLAT),('off',(.1,.9),FLAT)):
+            l,f=make(G,f'{{normalize="{o}",tail=false}}',x_);x=sound(f'{d}/Audio/{f[0]}');n=sum(1 for v in x[0] if abs(v)>=FULL-600);ck(f'level {o}, {"too loud" if x_==LOUD else "soft"}: {w}',w[0]<=loud(x)<=w[1] and (n>1000)==(o=='off' and x_==LOUD),(loud(x),n))
+        A=sound(f'{d}/Audio/{make('pick({"Synth",1})',"{outs=true,tail=false}")[1][0]}');B_=sound(f'{d}/Audio/{make('pick({"Synth",1})',"{outs=false,tail=false}")[1][0]}');ck('further outputs: with or without',differ(A,B_)[0]>.01,differ(A,B_))
+        # files
+        l,f=make('pick({"Guitar",1},{"Guitar",3},{"Synth",2})','{files="one",tail=false}');ck('one file for all: below the last track, as long as all together',[x for x in l if '_bip' in x]==['*Riff_bip/0[*1.000-8.000]'] and l[4].startswith("*Riff_bip") and f==['Riff_bip.wav'],(l,f))
+        l,f=make('pick({"Guitar",1},{"Guitar",3},{"Synth",2})','{files="track",tail=false}');ck('a file for each track, all as long as all together',[x for x in l if '_bip' in x]==['*Riff_bip_Guitar/0[*1.000-8.000]','*Riff_bip_Synth/0[*1.000-8.000]'] and f==['Riff_bip_Guitar.wav','Riff_bip_Synth.wav'],(l,f))
+        l,f=make('pick({"Guitar",1},{"Guitar",3},{"Synth",2})','{files="region",tail=false}');ck('a file for each region, on one track for each track',[x for x in l if '_bip' in x]==['*Riff_bip_Guitar/0[*1.000-3.000 *6.000-8.000]','*Riff_bip_Synth/0[*4.000-6.000]'] and f==['Riff_bip_Guitar_1.wav','Riff_bip_Guitar_2.wav','Riff_bip_Synth.wav'],(l,f))
+        # the selected track
+        l,f=make(G,'{dest="sel",tail=false,source="leave"}');ck('on its own track it takes the place of the region',l[1]=='*Guitar/0[*1.000-3.000 3.000-5.000 6.000-8.000]' and len(l)==7,l)
+        l,f=make(G+' r.SetOnlyTrackSelected(tr"Last")','{dest="sel",tail=false}');ck('on another track',l[1].startswith('Guitar/0[(m)1.000') and l[6]=='*Last/0[*1.000-3.000 5.000-7.000]' and len(l)==7,l)
+        l,f=make('pick({"Guitar",1},{"Guitar",2},{"Voice",1})','{dest="sel",files="track",tail=false}');ck('each on its own track',l[1]=='*Guitar/0[*1.000-5.000 6.000-8.000]' and l[2]=='*Voice/-1[*1.000-5.000]',l)
+        l,f=make('pick({"Synth",1})','{dest="sel",tail=false}');ck('never on a track with an instrument: a new one',l[4]=='*Chords_bip/0[*1.000-3.000]',l)
+        rd=lambda s:p.lua(f'r.SetExtState("ReaPertino","bounce_regions",[[{s}]],false) local o=BN.read() local q={{}} for k,v in pairs(o) do if v~=BN.normal()[k] then q[#q+1]=k.."="..tostring(v) end end table.sort(q) BN.write(o) return table.concat(q," ").."|"..r.GetExtState("ReaPertino","bounce_regions")')
+        for s,w in(('','|'),('dest=sel;tail=0;normalize=on','dest=sel normalize=on tail=false|dest=sel;normalize=on;tail=0'),('dest=moon;files=7;nonsense=1;source=;normalize=loud','|')): ck(f'remembered: {s}',rd(s)==w,rd(s))
+    return T.end()
+def marquee():
+    T=Report('bounce marquee');RZ='for _,x in ipairs{%s} do r.GetSetMediaTrackInfo_String(tr(x[1]),"P_RAZOREDITS",x[2].." "..x[3]..\' ""\',true) end '
+    with song_lab() as p:
+        ck=T.check;two='r.SelectAllMediaItems(0,false) '+RZ%'{"Guitar",2,4},{"Voice",2,4}'
+        l=same(p,T,'the middle of regions',RZ%'{"Guitar",2.013,3.7},{"Synth",1.95,3.7}','{files="track"}',FLAT);t=l.split('\n');ck('cut at the marquee, only inside it is muted',t[1]=='Guitar/0[1.000-2.013 (m)2.013-3.000 (m)3.000-3.700 3.700-5.000 6.000-8.000]',t[1])
+        ck('... and the marquee is gone',p.lua('for i=1,r.CountTracks(0) do if select(2,r.GetSetMediaTrackInfo_String(T(i),"P_RAZOREDITS","",false))~="" then return "there" end end return ""')=='')
+        same(p,T,'two parts of one region, deleted','r.GetSetMediaTrackInfo_String(tr"Guitar","P_RAZOREDITS",\'1.2 1.5 "",2.2 2.6 ""\',true)','{files="region",source="delete"}',FLAT,SAME,0,5)
+        for o,w in(('{source="leave"}','Guitar/0[1.000-3.000 3.000-5.000 6.000-8.000]'),('{source="leave",files="region"}','Guitar/0[1.000-3.000 3.000-5.000 6.000-8.000]')):
+            p.fresh();p.lua(two);a=p.snap();f=p.lua(f'return go({o})',90);l=p.lua('return list()').split('\n');b=p.snap();q=[x for x in diff(a,b,most=99) if x.startswith('track 2:')];ck(f'left alone {o}: the regions are not cut',f=='true|nil' and l[1]==w and not q,(f,l[1],q))
+        p.fresh();p.lua('pick({"Last",1}) '+RZ%'{"Guitar",0,2}');p.lua('return go{tail=false}',60);l=p.lua('return list()').split('\n');ck('a marquee counts before selected regions, all of it',l[2]=='*Riff_bip/0[*0.000-2.000]' and '(m)' not in l[-1],l)
+        p.fresh();p.lua('pick({"Last",1})');e=p.lua('local e=r.GetTrackEnvelopeByName(tr"Guitar","Volume") local _,g=r.GetSetEnvelopeInfo_String(e,"GUID","",false) r.GetSetMediaTrackInfo_String(tr"Guitar","P_RAZOREDITS",("1 2 %q"):format(g),true) local s=BN.look() return BN.name(s)');ck('a marquee on automation only is none',e=='End_bip',e)
+        p.fresh();ck('an empty marquee says so',p.lua(RZ%'{"Guitar",10,11}'+'return tostring(select(2,BN.look()))')=='There is no region in the marquee')
+        # take folder: only the lane that plays
+        p.fresh('local t=tr"Last" r.SetMediaTrackInfo_Value(t,"I_FREEMODE",2) local a=it("Last",1) local b=wav(t,"a.wav",5,7,0,"Take 2") r.SetMediaItemInfo_Value(b,"I_FIXEDLANE",1) r.UpdateTimeline() r.SetMediaTrackInfo_Value(t,"C_LANEPLAYS:0",1) r.UpdateTimeline()');n=p.lua('r.SelectAllMediaItems(0,false) for i=1,2 do r.SetMediaItemSelected(it("Last",i),true) end local s,why=BN.look() return s and s.n.." "..BN.name(s) or why');ck('a take folder: the lane that plays',n=='1 End_bip',n)
+    return T.end()
+def places():
+    T=Report('bounce places');ck=T.check
+    with song_lab() as p:
+        def make(names,extra='',o='{}'):
+            p.fresh('for _,n in ipairs{"Stack","Out 3-4","Room"} do wav(tr(n),"b.wav",1,2,0,n) end '+extra);p.lua('r.SelectAllMediaItems(0,false) r.Main_OnCommand(40297,0) for _,n in ipairs{%s} do r.SetMediaItemSelected(it(n,1),true) end'%','.join(json.dumps(n) for n in names));f=p.lua('return go(%s,"New")'%o.replace('{','{tail=false,',1),90);return f,[x.split('[')[0].strip('*') for x in p.lua('return list()').split('\n')],p.lua('local t=r.GetParentTrack(tr"New") return t and select(2,r.GetTrackName(t)) or ""')
+        NEST='r.SetMediaTrackInfo_Value(tr"Synth","I_FOLDERDEPTH",1) r.SetMediaTrackInfo_Value(tr"Out 3-4","I_FOLDERDEPTH",1) r.SetMediaTrackInfo_Value(tr"Room","I_FOLDERDEPTH",-2) r.SetTrackSendInfo_Value(tr"Synth",0,0,"B_MUTE",1)'
+        for what,n,x,w,par in(('in a stack',['Guitar'],'',['Stack/1','Guitar/0','New/0','Voice/-1','Synth/0','Out 3-4/0','Room/0','Last/0'],'Stack'),('the last one of a stack',['Voice'],'',['Stack/1','Guitar/0','Voice/0','New/-1','Synth/0','Out 3-4/0','Room/0','Last/0'],'Stack'),
+          ('a stack itself: below all of it',['Stack'],'',['Stack/1','Guitar/0','Voice/-1','New/0','Synth/0','Out 3-4/0','Room/0','Last/0'],''),('the last track',['Last'],'',['Stack/1','Guitar/0','Voice/-1','Synth/0','Out 3-4/0','Room/0','Last/0','New/0'],''),
+          ('two of one stack',['Guitar','Voice'],'',['Stack/1','Guitar/0','Voice/0','New/-1','Synth/0','Out 3-4/0','Room/0','Last/0'],'Stack'),('one inside, one outside',['Guitar','Synth'],'',['Stack/1','Guitar/0','Voice/-1','Synth/0','New/0','Out 3-4/0','Room/0','Last/0'],''),
+          ('outside first, then a stack',['Stack','Guitar'],'',['Stack/1','Guitar/0','Voice/-1','New/0','Synth/0','Out 3-4/0','Room/0','Last/0'],''),
+          ('a stack in a stack that ends with it',['Out 3-4'],NEST,['Stack/1','Guitar/0','Voice/-1','Synth/1','Out 3-4/1','Room/-1','New/-1','Last/0'],'Synth'),('the last one of two stacks',['Room'],NEST,['Stack/1','Guitar/0','Voice/-1','Synth/1','Out 3-4/1','Room/0','New/-2','Last/0'],'Out 3-4'),
+          ('the outer one',['Synth'],NEST,['Stack/1','Guitar/0','Voice/-1','Synth/1','Out 3-4/1','Room/-2','New/0','Last/0'],''),('a closed stack',['Stack'],'r.SetMediaTrackInfo_Value(tr"Stack","I_FOLDERCOMPACT",2)',['Stack/1','Guitar/0','Voice/-1','New/0','Synth/0','Out 3-4/0','Room/0','Last/0'],'')):
+            f,l,g=make(n,x);ck(f'{what}',f=='true|nil' and l==w and g==par,(f,l,g));p.undo()
+        q=lambda:p.lua(FACTS+'return fact("New")');make(['Guitar','Voice']);ck('sends that only one of them has are not taken over',q()=='1 0 1 0 0',q())
+        make(['Guitar','Voice'],'for _,n in ipairs{"Guitar","Voice"} do r.SetMediaTrackInfo_Value(tr(n),"B_MAINSEND",0) local x=r.CreateTrackSend(tr(n),tr"Last") for k,v in pairs{D_VOL=.7,D_PAN=0,I_SENDMODE=0,I_AUTOMODE=-1} do r.SetTrackSendInfo_Value(tr(n),0,x,k,v) end end');ck('those that both have are: a bus',q()=='1 0 0 0 0 Last0.7>0/0',q())
+        f,l,g=make(['Guitar'],'r.SetMediaTrackInfo_Value(tr"Guitar","B_MUTE",1) r.SetMediaTrackInfo_Value(tr"Stack","B_MUTE",1) r.SetMediaTrackInfo_Value(tr"Last","I_SOLO",2)');ck('a muted track in a muted stack, another one solo: it is heard',f=='true|nil' and loud(sound(f'{p.r.dir}/Audio/New.wav'))>.05,f);ck('... and all of that is as before',p.lua(FACTS+'return fact("Guitar"):sub(-60).."|"..tostring(r.GetMediaTrackInfo_Value(tr"Guitar","B_MUTE")+r.GetMediaTrackInfo_Value(tr"Stack","B_MUTE")).."|"..r.GetMediaTrackInfo_Value(tr"Last","I_SOLO")').endswith('|2.0|2.0'))
+    return T.end()
+def files_():
+    T=Report('bounce files');ck=T.check
+    with song_lab() as p:
+        d=p.r.dir+'/Audio';p.fresh();p.lua('pick({"Guitar",1})')
+        for i in range(3): f=p.lua('pick({"Guitar",1}) r.SetMediaItemInfo_Value(it("Guitar",1),"B_MUTE",0) return go({tail=false},"Take")',60);ck(f'the same name, time {i+1}',f=='true|nil',f)
+        ck('each has a file of its own',p.files()==['Take.wav','Take_2.wav','Take_3.wav'],p.files());os.makedirs(d,exist_ok=True)
+        for n,w in(('My Vox: "loud" / 50% $track','My Vox_ _loud_ _ 50% _track.wav'),('Ünï cödé 日本','Ünï cödé 日本.wav'),('v1.2','v1.2.wav'),('...','Bounce.wav'),('CON','Bounce CON.wav'),('  ','Riff_bip.wav'),('ä'*200,'ä'*60+'.wav'),('x.wav','x.wav.wav')):
+            shutil.rmtree(d,ignore_errors=True);f=p.lua(f'r.SetMediaItemInfo_Value(it("Guitar",1),"B_MUTE",0) pick({{"Guitar",1}}) return go({{}},{json.dumps(n,ensure_ascii=False)})',60);ck(f'named {n[:30]}',f=='true|nil' and p.files()==[w],(f,p.files()))
+        t=p.lua('return select(2,r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(r.GetSelectedMediaItem(0,0)),"P_NAME","",false)).."|"..select(2,r.GetTrackName(r.GetSelectedTrack(0,0)))');ck('region and track have the name as it was typed',t=='x.wav|x.wav',t)
+        for n,w in(('Riff.wav','Riff_bip'),('Take 3.5','Take 3.5_bip'),('song.MP3','song_bip'),('','Guitar_bip')):
+            q=p.lua(f'pick({{"Guitar",1}}) r.SetMediaItemInfo_Value(it("Guitar",1),"B_MUTE",0) r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(it("Guitar",1)),"P_NAME","{n}",true) return BN.name((BN.look()))');ck(f'the name of {n or "a region without one"}',q==w,q)
+        p.fresh();p.lua('pick({"Guitar",1}) CN=r.CalculateNormalization');p.lua('return go({},"Long")',60);x=open(d+'/Long.wav','rb').read();ck('a file that was shortened is a proper one',x[:4]==b'RIFF' and struct.unpack('<I',x[4:8])[0]==len(x)-8 and wave.open(d+'/Long.wav').getnframes()*6==len(x[x.index(b'data')+8:]),len(x))
+    return T.end()
+def safe():
+    T=Report('bounce safe');ck=T.check
+    with song_lab() as p:
+        L=p.lua;REDO='r.Undo_BeginBlock2(0) r.AddProjectMarker2(0,false,99,0,"redo",77,0) r.Undo_EndBlock2(0,"redo",8) r.Undo_DoUndo2(0) '
+        def refuse(what,sel_,why,o='{}',extra=''): p.fresh(extra);L(sel_+' '+REDO);a,q=p.snap(),p.settings();f=L(f'return go({o})',90);clean(p,T,what,a,q,f,why)
+        G='pick({"Guitar",1})'
+        refuse('nothing is selected','r.SelectAllMediaItems(0,false)','Select a region first.');refuse('a locked region',G,'The region is locked.',extra='r.SetMediaItemInfo_Value(it("Guitar",1),"C_LOCK",1)');refuse('a muted region',G,'The region is muted.',extra='r.SetMediaItemInfo_Value(it("Guitar",1),"B_MUTE",1)')
+        refuse('silence',G,'The bounce would be silent. Nothing was changed.',extra='r.SetMediaTrackInfo_Value(tr"Guitar","D_VOL",0)')
+        L('RM=r.Main_OnCommand');fail=lambda what,code,why,o='{}',s=G: (L(code),refuse(what,s,why,o),L('r.Main_OnCommand=RM'))
+        fail('REAPER writes no file','r.Main_OnCommand=function(i,f) if i~=42230 then return RM(i,f) end end','The bounce was stopped. Nothing was changed.')
+        SHORT='N=0 r.Main_OnCommand=function(i,f) if i~=42230 then return RM(i,f) end N=N+1 if N==%d then local e=r.GetSetProjectInfo(0,"RENDER_ENDPOS",0,false) r.GetSetProjectInfo(0,"RENDER_ENDPOS",e-.5,true) RM(i,f) r.GetSetProjectInfo(0,"RENDER_ENDPOS",e,true) else return RM(i,f) end end'
+        fail('a file that is too short',SHORT%1,'The bounce was stopped. Nothing was changed.');fail('... the third one of four: the others go as well',SHORT%3,'The bounce was stopped. Nothing was changed.','{files="region"}','pick({"Guitar",1},{"Guitar",2},{"Guitar",3},{"Voice",1})')
+        fail('... of parts of regions',SHORT%2,'The bounce was stopped. Nothing was changed.','{files="region"}','r.SelectAllMediaItems(0,false) r.GetSetMediaTrackInfo_String(tr"Guitar","P_RAZOREDITS",\'1.2 1.5 "",2.2 3.6 ""\',true)')
+        fail('an error while it renders','r.Main_OnCommand=function(i,f) if i==42230 then error("bang") end return RM(i,f) end','The regions could not be bounced. Nothing was changed.')
+        L('AT=r.AddTakeToMediaItem');L('r.AddTakeToMediaItem=function() error("bang") end');p.fresh();L(G);a,q=p.snap(),p.settings();f=L('return go({})',90);L('r.AddTakeToMediaItem=AT');b=p.snap();ck('an error at the very end: taken back',f.startswith('false|The regions could not be bounced. Nothing was changed.') and not diff(a,b) and p.settings()==q and p.files()==[],(f,diff(a,b),p.files()))
+        # while it plays, another speed
+        p.fresh();L(G+' r.SetEditCurPos2(0,2,false,false) r.OnPlayButton()');time.sleep(.5);f=L('return go({tail=false}).." "..r.GetPlayState()',60);ck('while it plays: it stops first',f=='true|nil 0',f)
+        x=[]
+        for v in(1,1.5): p.fresh();L(f'{G} r.CSurf_OnPlayRateChange({v})');f=L('return go({tail=false}).." "..r.Master_GetPlayRate(0)',60);x.append(sound(p.r.dir+'/Audio/Riff_bip.wav'));ck(f'with the song at speed {v}',f==f'true|nil {float(v)}',f)
+        ck('... the sound is the same',x[0][2]==x[1][2] and differ(*x)[0]<SAME,(x[0][2],x[1][2],differ(*x)));L('r.CSurf_OnPlayRateChange(1)')
+        # the real Cancel button of REAPER, with its question whether to keep the file
+        for keep in('Yes','No'):
+            p.fresh('for i=1,14 do r.TrackFX_AddByName(tr"Guitar","ReaXcomp",false,-1) end r.SetMediaItemInfo_Value(it("Guitar",3),"D_LENGTH",2500) r.SetMediaItemInfo_Value(it("Guitar",3),"B_LOOPSRC",1)');L('pick({"Guitar",3}) '+REDO);a,q=p.snap(),p.settings();res=[]
+            th=threading.Thread(target=lambda:res.append(L('return go({})',60)));th.start();ok=wait(lambda:'Rendering to file' in p.r.windows(),15);time.sleep(1);p.r.xkey('focus:Rendering to file','Escape')
+            if wait(lambda:'Render Incomplete' in p.r.windows() or res,8) and not res: p.r.xkey('focus:REAPER Render Incomplete',*(['Return'] if keep=='Yes' else ['Tab','Return']))
+            th.join(20);clean(p,T,f'Cancel while it renders, keep the file: {keep}',a,q,res[0] if res else 'no answer','The bounce was stopped. Nothing was changed.')
+    return T.end()
+PARTS_={'heard':heard,'options':options,'marquee':marquee,'places':places,'files':files_,'safe':safe}
+if __name__=='__main__':
+    a=sys.argv[1:] or list(PARTS_);sys.exit(PARTS_[a[0]](*a[1:]))
