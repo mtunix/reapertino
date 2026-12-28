@@ -37,9 +37,9 @@ drag a bar to another note, pull it to perfect pitch, straighten a drift, take a
 
 Time grid dt about 5 ms. Never octave errors that last; better no pitch than a wrong one.
 
-Measured on made-up phrases with known notes: 98.2 % of the notes found, 97.2 % of those found are right, octave errors in 0.05 % of the time. None of 36 chords and mixes and 12 drum loops gave notes. Five minutes take about 17 s of computing.
+Measured on made-up phrases with known notes: 98.3 % of the notes found, 98.7 % of those found are right, no octave errors. None of 36 chords and mixes and 12 drum loops gave notes. Five minutes take about 17 s of computing. On 204 other phrases that are hard on purpose (rooms, hum, breath, wide vibrato, repeated notes) 5.4 % of the notes need a correction by hand.
 
-Known limits: long reverb, slow glides (the border comes 50 to 70 ms late), very short notes at the edge of a recording, two voices exactly an octave apart are heard as one, bass together with drums is not told as several.
+Known limits: speech in a room that rings is often refused as several notes at once (letting it pass also let notes through from mixes), long reverb, slow glides (the border comes 50 to 70 ms late), very short notes at the edge of a recording, two voices exactly an octave apart are heard as one, bass together with drums is not told as several.
 
 The Time side uses this ear too, see F.mark in flex.md. Both sides share one copy, `T.voice()`, so nothing is listened to twice.
 
@@ -53,29 +53,36 @@ The Time side uses this ear too, see F.mark in flex.md. Both sides share one cop
 - An envelope point stands at (project time - start of the region) x play rate. Envelopes know nothing about stretch markers, so `R.before` and `R.follow` write them anew in the same undo step when Flex Time moves something.
 - `P_EXT:reapertino_pitch` remembers the notes and settings. Notes live in seconds of the source, so trimming, splitting and looping keep them.
 - Between two notes the correction changes once, over the glide the singer really made, not at the border of the notes.
+- Drift and vibrato are told apart only between the glides. A scoop or a fall is drift, never vibrato, and a vibrato that reaches the edge of a note is continued there: else its last swing stays when it is taken out.
+- `E.points` lays as few points as possible. The lane "pitch sung" may be .15 semitones beside the curve, the effect finds the period itself. With .25 speech got worse. If the effect ever leans more on that slider, measure this again.
+- The key: how often folk songs use each step of a scale (Temperley). When both halves of a line have another key, or the notes are few, none is offered.
 - When somebody edits the envelopes by hand the panel says so. It compares the middle of each note only, REAPER rounds the rest a little.
 
 ## Why an effect of our own (REAPER 7.86, measured from renders)
 
-Mean over -5, -2, +0.3, +2 and +5 semitones. Synthetic voices are compared with the exact result, real ones (2 singers, 2 speakers) with the original.
+Mean over -5, -2, +0.3, +2 and +5 semitones. Synthetic voices are compared with the exact result, real ones (1 singer, 5 speakers) with the original. None of these recordings was used while the effect was tuned: keep it like that. Rubber Band was measured on other recordings only, its real column is left out.
 
 | | own effect | Soloist mono | Pro, formants most | Rubber Band, formants |
 |---|---|---|---|---|
-| synthetic: pitch, median / 95 % in cents | 0.9 / 4.0 | 2.3 / 6.4 | 2.5 / 8.8 | 1.8 / 20.8 |
-| synthetic: formants, dB off | 0.8 | 2.0 | 2.7 | 4.0 |
+| synthetic: pitch, median / 95 % in cents | 0.8 / 3.5 | 2.3 / 6.4 | 2.5 / 8.8 | 1.8 / 20.8 |
+| synthetic: formants, dB off | 1.0 | 2.0 | 2.7 | 4.0 |
 | synthetic: spectral distance, dB | 1.6 | 2.1 | 2.8 | 3.4 |
-| real: pitch, median / 95 % in cents | 1.9 / 8.8 | 3.6 / 12.9 | 5.8 / 19.9 | 4.4 / 27.8 |
-| real: colour, dB changed | 0.6 | 1.0 | 1.8 | 3.3 |
-| real: clarity, dB changed | -1.3 | -0.6 | -1.1 | -1.4 |
+| real: pitch, median / 95 % in cents | 2.1 / 18.8 | 3.6 / 32.3 | 6.1 / 19.6 | |
+| real: colour, dB changed | 0.5 | 0.8 | 1.9 | |
+| real: clarity, dB changed | 0.0 | -0.4 | 0.2 | |
+| real, clarity at -2 / -5 | -0.6 / -1.8 | -0.8 / -3.1 | -0.9 / -2.2 | |
 | notes after a changed one | identical | identical, up to 26 samples off | changed | changed |
 
 The formants of the synthetic voices are poles, which is what our effect expects, so they favour it a little.
 
 Where REAPER is better:
 
-- Clarity when a real voice goes down: ours loses 1.9 dB at -2 and 4.0 dB at -5, Soloist mono 0.5 and 3.4. Blending neighbouring periods gained half a dB and cost more in formants, so it is not in.
-- Pitch of speech, measured with 12 recordings instead of 4: Pro is up to 1 cent closer from -1 on, Soloist mono 1.7 cents at -3 and -7.
-- Load: 13 % of a core for a mono voice at 48 kHz while it shifts (Pro 11, Rubber Band 10, Soloist 6), 2 % while there is nothing to do.
+- Pitch of speech, measured with other recordings: Pro and Soloist mono are about as close as ours at larger shifts, sometimes closer.
+- Load: Soloist mono takes less. Mono, 48 kHz, while it shifts, percent of a core: ours 5.5, Soloist mono 4.6, Rubber Band 6.8, Pro 7.0. While there is nothing to do 0.9. (An earlier figure of 13 % counted REAPER's waiting thread twice.)
+
+What made it clear going down: resonances 60 Hz wider (a line through few harmonics gives peaks that are too sharp, they ring beside the harmonics of the new pitch), distances from a smooth period instead of the one that happens to be there, and a mix of the two neighbouring periods. Mixing going up as well takes the breath out of a voice.
+
+One mode only, no choice between quality and performance: leaving things out saves at most 0.7 % of a core, spending twice the load gains nothing that can be told apart. A JSFX cannot tell a render from playing, so a better sound for the bounce alone is not possible either.
 
 Limits of the effect: one voice, 50 Hz and above. An untouched note that is joined to a changed one can change in its first 40 ms or so. 60 ms of latency, made up for by REAPER.
 
