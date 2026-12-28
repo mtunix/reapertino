@@ -1,39 +1,101 @@
 #!/usr/bin/env python3
-"""mapping.tsv -> dist/KeyMaps/ReaPertinoClassic.ReaperKeyMap and ReaPertinoDark13.ReaperKeyMap, scripts/reapertino_*.lua, KEYS.md
+"""Makes the key maps out of mapping.tsv:  python3 keymap/build.py
 
-  python3 keymap/build.py            writes everything
-  python3 keymap/build.py --check    only says whether the files are up to date
+  mapping.tsv, extra-keys.tsv -> dist/KeyMaps/*.ReaperKeyMap (one for each look), KEYS.md
+  scripts.tsv                 -> scripts/reapertino_*.lua (a small file for each command)
 
-Rules
-- A key of the mapping replaces what REAPER had there.
-- A factory shortcut on a key that has a meaning in Logic, mapped or not, is switched off (command 0), and so are the two in DEAD. All other factory shortcuts stay.
-- The piano roll does not hand unknown keys to the arrange window by itself, so every arrange key without an own meaning there gets
-  40401 "Pass through key to main window". The event list is treated the same way. Commands that edit regions or delete and rebuild
-  tracks are not handed on: in the piano roll they would change things that nobody looks at. They get a script that does nothing, because
-  the MIDI editor hands every free or switched off key with Ctrl, Alt or Super to the arrange window (tested in 7.86).
+To change a key, edit mapping.tsv and run this file. With --check it only says whether the files are
+up to date.
+
+Rules - A key of the mapping replaces what REAPER had there. - A factory shortcut on a key that has
+a meaning in Logic, mapped or not, is switched off (command 0),
+  and so are the two in DEAD. All other factory shortcuts stay.
+- The piano roll does not hand unknown keys to the arrange window by itself, so every arrange key
+  without an own meaning there gets 40401 "Pass through key to main window". The event list is
+  treated the same way.
+- Commands that edit regions or delete and rebuild tracks are not handed on: in the piano roll they
+  would change things that nobody looks at. They get a script that does nothing, because the MIDI
+  editor hands every free or switched off key with Ctrl, Alt or Super to the arrange window (tested
+  in 7.86).
 """
 
-import csv, os, sys
+import csv
+import os
+import sys
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+import keys_md  # noqa: E402
+
+# PUNCT and linux are not needed here: the tests reach them through this file
+from chords import PUNCT, WHEEL, by_name, code, linux, norm, split  # noqa: E402, F401
+
 ACTIONS = ROOT + "/keymap/reaper-7.86-actions.tsv"
+# look -> (name of its file, version of Logic that it follows)
 VARIANTS = {"classic": ("ReaPertinoClassic", "11.2"), "dark13": ("ReaPertinoDark13", "13.0")}
-MAIN, MIDI, LIST = 0, 32060, 32061
 FOLDER = "ReaPertino"  # under REAPER's Scripts folder
-PASS = "40401"
-# arrange commands that work in the arrange window only: these groups without the exceptions, and these actions
-ONLY_GROUPS = {"Regions: select", "Regions: edit", "Takes"}
-PASS_ANYWAY = {
-    "40072",
-    *("@nudge_" + x for x in ("bar", "beat", "division", "tick", "frame", "sample", "1ms", "10ms")),
+
+# REAPER's numbers for its lists of actions
+MAIN = 0
+MIDI = 32060
+LIST = 32061
+SECTION_NAME = {MAIN: "Main", MIDI: "MIDI Editor", LIST: "MIDI Event List Editor"}
+SCRIPT_SUFFIX = {MAIN: "", MIDI: "_MIDI", LIST: "_LIST"}
+
+OFF = "0"
+PASS_TO_MAIN_WINDOW = "40401"
+SELECT_PREVIOUS_NOTE = "40414"
+SELECT_NEXT_NOTE = "40413"
+
+# The mouse wheel as in Logic: scroll, Shift = sideways, Option = zoom tracks, Command = zoom time.
+# (chord, action in the arrange window, action in the piano roll, what it does)
+WHEELS = [
+    ("wheel", "989", "40432", "scroll up and down"),
+    ("shift+wheel", "977", "40660", "scroll sideways"),
+    ("alt+wheel", "1000", "40430", "zoom vertically"),
+    ("cmd+wheel", "990", "40431", "zoom horizontally"),
+]
+
+# (flags, code, name) of factory keys that never fire on Linux (Shift+digit arrives as a character,
+# see code() in chords.py) but would stand in the menus instead of Logic's Alt+Up and Alt+Down
+DEAD = [(5, 48, "Shift+0"), (5, 57, "Shift+9")]
+
+# Pages of Logic's list of keys (logic-keys.tsv) that work in the arrange window, and those that
+# only work in the editors
+ARRANGE_PAGES = {
+    "Global Commands",
+    "Global Control Surfaces Commands",
+    "Various Windows",
+    "Main Windows Tracks and Various Editors",
+    "Main Window Tracks",
+    "Views Showing Time Ruler",
+    "Views Showing Automation",
+    "Windows Showing Audio Files",
 }
-ONLY_ACTIONS = {
+EDITOR_PAGES = {"Tables. Various Editors", "Piano Roll", "Event Editor"}
+
+# Commands that work in the arrange window only: the groups of mapping.tsv, without the exceptions,
+# and the actions
+ARRANGE_ONLY_GROUPS = {"Regions: select", "Regions: edit", "Takes"}
+NOT_ARRANGE_ONLY = {
+    "40072",  # show the undo history
+    "@nudge_bar",
+    "@nudge_beat",
+    "@nudge_division",
+    "@nudge_tick",
+    "@nudge_frame",
+    "@nudge_sample",
+    "@nudge_1ms",
+    "@nudge_10ms",
+}
+ARRANGE_ONLY_ACTIONS = {
     "@delete_tracks",
     "@create_stack",
-    "40405",
-    "43588",
+    "40405",  # render tracks to stem tracks
+    "43588",  # remove unnecessary points of envelopes
     "@flatten_stack",
     "@color_tracks",
     "@name_tracks",
@@ -43,338 +105,249 @@ ONLY_ACTIONS = {
 }
 
 
-def arrange_only(row):
-    return (
-        row["action"] in ONLY_ACTIONS
-        or row["group"] in ONLY_GROUPS
-        and row["action"] not in PASS_ANYWAY
-    )
-
-
-# ---- key codes (Linux, tested in REAPER 7.86) ----
-PUNCT = {
-    "semicolon": (186, ";", ":"),
-    "equal": (187, "=", "+"),
-    "comma": (188, ",", "<"),
-    "minus": (189, "-", "_"),
-    "period": (190, ".", ">"),
-    "slash": (191, "/", "?"),
-    "backquote": (192, "`", "~"),
-    "bracketleft": (219, "[", "{"),
-    "backslash": (220, "\\", "|"),
-    "bracketright": (221, "]", "}"),
-    "quote": (222, "'", '"'),
-}
-NAMED = {
-    "left": (32805, "Left"),
-    "up": (32806, "Up"),
-    "right": (32807, "Right"),
-    "down": (32808, "Down"),
-    "home": (32804, "Home"),
-    "end": (32803, "End"),
-    "pageup": (32801, "Page Up"),
-    "pagedown": (32802, "Page Down"),
-    "insert": (32813, "Insert"),
-    "delete": (32814, "Delete"),
-    "backspace": (8, "Backspace"),
-    "enter": (13, "Enter"),
-    "tab": (9, "Tab"),
-    "space": (32, "Space"),
-    "escape": (27, "ESC"),
-    **{f"f{i}": (111 + i, f"F{i}") for i in range(1, 13)},
-}
-KEYPAD = {
-    "0": (96, "0"),
-    **{str(i): (96 + i, str(i)) for i in range(1, 10)},
-    "multiply": (106, "*"),
-    "plus": (107, "+"),
-    "minus": (109, "-"),
-    "period": (110, "."),
-    "slash": (111, "/"),
-    "enter": (32781, "Enter"),
-}
-WHEEL = {"wheel": (248, "Mousewheel"), "hwheel": (216, "HorizWheel")}
-BIT = {"cmd": 8, "alt": 16, "ctrl": 32, "shift": 4}
-WBIT = {"cmd": 1, "alt": 2, "shift": 4}
-
-
-def split(ch):
-    m = ch.split("+")
-    return frozenset(m[:-1]), m[-1]
-
-
-def code(ch):
-    """chord in Logic's words -> (flag, code, name as REAPER writes it)"""
-    m, k = split(ch)
-    mods = "".join(
-        n + "+"
-        for x, n in (("cmd", "Ctrl"), ("alt", "Alt"), ("shift", "Shift"), ("ctrl", "Logo"))
-        if x in m
-    )
-    if k in WHEEL:
-        c, n = WHEEL[k]
-        return 255, c + sum(WBIT[x] for x in m), mods + n
-    f = 1 + sum(BIT[x] for x in m)
-    if k.startswith("kp:"):
-        c, n = KEYPAD[k[3:]]
-        return f, c, mods + "NumPad " + n
-    if k in PUNCT:
-        c, a, b = PUNCT[k]
-        sh = "shift" in m
-        n = mods.replace("Shift+", "") + b if sh else mods + a
-        # REAPER stores these as characters
-        if m <= {"shift"}:
-            return 0, ord(b if sh else a), n
-        return f, c, n
-    if k in NAMED:
-        return f, NAMED[k][0], mods + NAMED[k][1]
-    # Shift+digit arrives as the character too (US keyboard); KEY 5 49 never fires
-    if k.isdigit() and "shift" in m:
-        c = ")!@#$%^&*("[int(k)]
-        return f - 5, ord(c), mods.replace("Shift+", "") + c
-    return f, ord(k.upper()), mods + k.upper()
-
-
-_names = None
-
-
-def by_name(name):
-    """name in REAPER's action list -> chord"""
-    global _names
-    if _names is None:
-        _names = {}
-        keys = (
-            list("abcdefghijklmnopqrstuvwxyz0123456789")
-            + list(PUNCT)
-            + list(NAMED)
-            + ["kp:" + k for k in KEYPAD]
-        )
-        for i in range(16):
-            mods = [x for j, x in enumerate(("ctrl", "alt", "shift", "cmd")) if i >> j & 1]
-            for k in keys + (list(WHEEL) if "ctrl" not in mods else []):
-                c = "+".join(mods + [k])
-                _names[code(c)[2]] = c
-    return _names.get(name)
-
-
-def linux(ch):
-    """chord -> name on this keyboard for people"""
-    m, k = split(ch)
-    n = {"cmd": "Ctrl", "ctrl": "Super", "alt": "Alt", "shift": "Shift"}
-    p = {"pageup": "Page Up", "pagedown": "Page Down", "wheel": "wheel", "hwheel": "sideways wheel"}
-    arrows = {"left": "Left", "right": "Right", "up": "Up", "down": "Down"}
-    if k.startswith("kp:"):
-        t = "Keypad " + KEYPAD[k[3:]][1]
-    elif k in PUNCT:
-        t = PUNCT[k][1]
-    else:
-        t = p.get(k) or arrows.get(k) or (k.capitalize() if len(k) > 1 else k.upper())
-    return "+".join([n[x] for x in ("cmd", "ctrl", "alt", "shift") if x in m] + [t])
-
-
-# ---- data ----
-def tsv(name):
-    with open(os.path.join(HERE, name), encoding="utf-8", newline="") as f:
-        return list(
-            csv.DictReader(
-                (l for l in f if not l.startswith("#")),
-                delimiter="\t",
-                quoting=csv.QUOTE_NONE,
-                strict=True,
-                lineterminator="\n",
-            )
-        )
+# ---------------- Reading the tables ----------------
 
 
 def load(name):
-    out = []
-    for r in tsv(name):
-        out.append({k: (v or "").rstrip("\r\n") for k, v in r.items()})
-    return out
+    """the rows of a .tsv file of this folder as [{column: text}]"""
+    with open(os.path.join(HERE, name), encoding="utf-8", newline="") as f:
+        rows = csv.DictReader(
+            (line for line in f if not line.startswith("#")),
+            delimiter="\t",
+            quoting=csv.QUOTE_NONE,
+            strict=True,
+            lineterminator="\n",
+        )
+        return [
+            {column: (text or "").rstrip("\r\n") for column, text in row.items()} for row in rows
+        ]
 
 
 def actions():
-    a = {}
+    """{(section, number): (name, [keys that REAPER gives it])}"""
+    result = {}
     with open(ACTIONS, encoding="utf-8", errors="replace") as f:
-        for l in f:
-            p = l.rstrip("\n").split("\t")
-            if len(p) > 3 and p[0].isdigit():
-                a[int(p[0]), p[1]] = (p[2], [x for x in p[3].split(" | ") if x])
-    return a
+        for line in f:
+            fields = line.rstrip("\n").split("\t")
+            if len(fields) > 3 and fields[0].isdigit():
+                section, number, name, keys = fields[:4]
+                result[int(section), number] = (name, [key for key in keys.split(" | ") if key])
+    return result
 
 
 def factory(acts):
-    """{section: {chord: [ids]}} of REAPER's own shortcuts"""
-    out = {MAIN: {}, MIDI: {}, LIST: {}}
+    """REAPER's own shortcuts: {section: {chord: [numbers]}}, and those with a key that we do not
+    know"""
+    result = {MAIN: {}, MIDI: {}, LIST: {}}
     unknown = []
-    for (s, i), (n, keys) in acts.items():
-        if s not in out:
+    for (section, number), (_, keys) in acts.items():
+        if section not in result:
             continue
-        for k in keys:
-            c = by_name(k)
-            if c:
-                out[s].setdefault(c, []).append(i)
+        for key in keys:
+            chord = by_name(key)
+            if chord:
+                result[section].setdefault(chord, []).append(number)
             else:
-                unknown.append((s, i, k))
-    return out, unknown
+                unknown.append((section, number, key))
+    return result, unknown
 
 
-# mouse wheel as in Logic: scroll, Shift = sideways, Option = zoom tracks, Command = zoom time
-WHEELS = [
-    ("wheel", "989", "40432", "scroll up and down"),
-    ("shift+wheel", "977", "40660", "scroll sideways"),
-    ("alt+wheel", "1000", "40430", "zoom vertically"),
-    ("cmd+wheel", "990", "40431", "zoom horizontally"),
-]
-SCRIPT_IN_MIDI = None
-# factory keys that never fire on Linux (Shift+digit arrives as a character, see code()) but would
-# stand in the menus instead of Logic's Alt+Up and Alt+Down
-DEAD = [(5, 48, "Shift+0"), (5, 57, "Shift+9")]
+def keys_of_logic(version):
+    """{section: chords that mean something there in Logic}"""
+    rows = [row for row in load("logic-keys.tsv") if row["version"] == version]
+    arrange = {norm(row["chord"]) for row in rows if row["page"] in ARRANGE_PAGES}
+    editors = {norm(row["chord"]) for row in rows if row["page"] in EDITOR_PAGES}
+    return {MAIN: arrange, MIDI: arrange | editors, LIST: arrange | editors}
 
 
-def script_id(name, sec):
-    return "_RSREAPERTINO_" + name.upper() + {MAIN: "", MIDI: "_MIDI", LIST: "_LIST"}[sec]
+# ---------------- The key map ----------------
+
+
+def arrange_only(row):
+    """must this command not be handed on from the piano roll?"""
+    if row["action"] in ARRANGE_ONLY_ACTIONS:
+        return True
+    return row["group"] in ARRANGE_ONLY_GROUPS and row["action"] not in NOT_ARRANGE_ONLY
+
+
+def script_id(name, section):
+    """the command of our script"""
+    return "_RSREAPERTINO_" + name.upper() + SCRIPT_SUFFIX[section]
+
+
+def command(action, section, acts):
+    """what the column "action" of mapping.tsv means there, None: this list does not have it"""
+    if action[0] == "@":
+        return script_id(action[1:], section)
+    if not action.isdigit():
+        return "_" + action  # SWS
+    if section == LIST and (LIST, action) not in acts:
+        return None
+    return action
+
+
+class KeyMap:
+    """keys: {section: {chord: (command, what it does)}}. arrange_only: chords that are not handed
+    on from the piano roll"""
+
+    def __init__(self, variant):
+        self.variant = variant
+        self.keys = {MAIN: {}, MIDI: {}, LIST: {}}
+        self.arrange_only = set()
+
+    def put(self, section, chord, cmd, why):
+        chord = norm(chord)
+        there = self.keys[section]
+        if chord in there:
+            raise ValueError(
+                f"{self.variant}: key {chord} twice in section {section}: {there[chord]} and {cmd}"
+            )
+        there[chord] = (cmd, why)
+
+    def add_mapping(self, acts):
+        """the keys of mapping.tsv and extra-keys.tsv"""
+        extra_key = {row["chord"]: row["extra"] for row in load("extra-keys.tsv")}
+        for row in load("mapping.tsv"):
+            if row["variant"] not in ("both", self.variant):
+                continue
+            chord, name = row["chord"], row["action_name"]
+            if row["section"] != "main":
+                for section in (MIDI, LIST):
+                    cmd = command(row["action"], section, acts)
+                    if cmd:
+                        self.put(section, chord, cmd, name)
+                continue
+            cmd = command(row["action"], MAIN, acts)
+            self.put(MAIN, chord, cmd, name)
+            extra = extra_key.get(chord)
+            if extra:
+                self.put(MAIN, extra, cmd, name + " (extra key, i3 owns the first one)")
+            if arrange_only(row):
+                self.arrange_only |= {norm(chord), norm(extra or chord)}
+
+    def add_fixed(self):
+        """the keys that are not in the tables"""
+        # Esc must not throw the cycle range away. REAPER's own action makes an undo step, and Redo
+        # would be lost
+        clear_marquee = script_id("clear_marquee", MAIN)
+        self.put(MAIN, "escape", clear_marquee, "ReaPertino: Clear marquee")
+        delete_tracks = script_id("delete_tracks", MAIN)
+        why = "ReaPertino: Delete track (like Ctrl+Backspace)"
+        self.put(MAIN, "cmd+delete", delete_tracks, why)
+        self.arrange_only.add("cmd+delete")
+
+        self.put(MIDI, "up", PASS_TO_MAIN_WINDOW, "track above")
+        self.put(MIDI, "down", PASS_TO_MAIN_WINDOW, "track below")
+        self.put(LIST, "up", SELECT_PREVIOUS_NOTE, "Navigate: Select previous note")
+        self.put(LIST, "down", SELECT_NEXT_NOTE, "Navigate: Select next note")
+
+        for chord, in_arrange, in_piano_roll, why in WHEELS:
+            self.put(MAIN, chord, in_arrange, why)
+            self.put(MIDI, chord, in_piano_roll, why)
+        self.put(MIDI, "alt+cmd+wheel", OFF, "")
+        self.put(MAIN, "alt+cmd+wheel", OFF, "")
+
+    def hand_on(self):
+        """the MIDI editor hands the keys that it does not use to the arrange window"""
+        for section in (MIDI, LIST):
+            there = self.keys[section]
+            for chord, (_, why) in self.keys[MAIN].items():
+                if split(chord)[1] in WHEEL or chord == "escape" or chord in there:
+                    continue
+                if chord in self.arrange_only:
+                    there[chord] = (script_id("nothing", section), f"arrange window only: {why}")
+                else:
+                    there[chord] = (PASS_TO_MAIN_WINDOW, f"to the arrange window: {why}")
+
+    def switch_off(self, acts):
+        """factory shortcuts on keys that mean something else in Logic"""
+        used_in_logic = keys_of_logic(VARIANTS[self.variant][1])
+        shortcuts, _ = factory(acts)
+        for section, there in self.keys.items():
+            for chord, numbers in shortcuts[section].items():
+                if chord not in there and norm(chord) in used_in_logic[section]:
+                    there[chord] = (OFF, "was: " + acts[section, numbers[0]][0])
 
 
 def keymap(variant, acts=None):
-    """returns [(chord, command, section, why)], sorted, one per key and section"""
+    """{section: {chord: (command, what it does)}}"""
     acts = acts or actions()
-    ver = VARIANTS[variant][1]
-    fac, _ = factory(acts)
-    rows = [r for r in load("mapping.tsv") if r["variant"] in ("both", variant)]
-    extra = {r["chord"]: r["extra"] for r in load("extra-keys.tsv")}
-    # keys that mean something in Logic's arrange window or editors
-    editors = {"Tables. Various Editors", "Piano Roll", "Event Editor"}
-    arrange = {
-        "Global Commands",
-        "Global Control Surfaces Commands",
-        "Various Windows",
-        "Main Windows Tracks and Various Editors",
-        "Main Window Tracks",
-        "Views Showing Time Ruler",
-        "Views Showing Automation",
-        "Windows Showing Audio Files",
-    }
-    logic = [r for r in load("logic-keys.tsv") if r["version"] == ver]
-    used = {MAIN: {split_norm(r["chord"]) for r in logic if r["page"] in arrange}}
-    used[MIDI] = used[LIST] = used[MAIN] | {
-        split_norm(r["chord"]) for r in logic if r["page"] in editors
-    }
-    out = {MAIN: {}, MIDI: {}, LIST: {}}
-    only = set()
+    result = KeyMap(variant)
+    result.add_mapping(acts)
+    result.add_fixed()
+    result.hand_on()
+    result.switch_off(acts)
+    return result.keys
 
-    def put(s, ch, cmd, why):
-        ch = norm(ch)
-        if ch in out[s]:
-            raise ValueError(f"{variant}: key {ch} twice in section {s}: {out[s][ch]} and {cmd}")
-        out[s][ch] = (cmd, why)
 
-    for r in rows:
-        a = r["action"]
-        secs = [MAIN] if r["section"] == "main" else [MIDI, LIST]
-        for s in secs:
-            if a[0] == "@":
-                cmd = script_id(a[1:], s)
-            elif a.isdigit():
-                if s == LIST and (LIST, a) not in acts:
-                    continue
-                cmd = a
-            else:
-                cmd = "_" + a
-            put(s, r["chord"], cmd, r["action_name"])
-            if s == MAIN and arrange_only(r):
-                only |= {norm(r["chord"]), norm(extra.get(r["chord"], r["chord"]))}
-            if s == MAIN and r["chord"] in extra:
-                put(
-                    s,
-                    extra[r["chord"]],
-                    cmd,
-                    r["action_name"] + " (extra key, i3 owns the first one)",
+# ---------------- As a file of REAPER ----------------
+
+
+def script_lines(keys):
+    """the lines that register our scripts"""
+    needed = {
+        (cmd, section)
+        for section, there in keys.items()
+        for cmd, _ in there.values()
+        if cmd.startswith("_RSREAPERTINO_")
+    }
+    result = []
+    registered = set()
+    for row in load("scripts.tsv"):
+        name, title = row["name"], row["title"]
+        for section in (MAIN, MIDI, LIST):
+            cmd = script_id(name, section)
+            always = section == MAIN or (section == MIDI and name.startswith("midi_"))
+            if always or (cmd, section) in needed:
+                result.append(
+                    f'SCR 4 {section} {cmd[1:]} "ReaPertino: {title}" '
+                    f'"{FOLDER}/reapertino_{name}.lua"'
                 )
-    # Esc must not throw the cycle range away. REAPER's own action makes an undo step, and Redo
-    # would be lost
-    put(MAIN, "escape", script_id("clear_marquee", MAIN), "ReaPertino: Clear marquee")
-    put(
-        MAIN,
-        "cmd+delete",
-        script_id("delete_tracks", MAIN),
-        "ReaPertino: Delete track (like Ctrl+Backspace)",
-    )
-    only.add("cmd+delete")
-    put(MIDI, "up", PASS, "track above")
-    put(MIDI, "down", PASS, "track below")
-    put(LIST, "up", "40414", "Navigate: Select previous note")
-    put(LIST, "down", "40413", "Navigate: Select next note")
-    for ch, a, b, why in WHEELS:
-        put(MAIN, ch, a, why)
-        put(MIDI, ch, b, why)
-    put(MIDI, "alt+cmd+wheel", "0", "")
-    put(MAIN, "alt+cmd+wheel", "0", "")
-    for s in (MIDI, LIST):
-        for ch in list(out[MAIN]):
-            if split(ch)[1] in WHEEL or ch == "escape" or ch in out[s]:
-                continue
-            if ch in only:
-                out[s][ch] = (script_id("nothing", s), "arrange window only: " + out[MAIN][ch][1])
-                continue
-            out[s][ch] = (PASS, "to the arrange window: " + out[MAIN][ch][1])
-    for s in out:
-        for ch, ids in fac[s].items():
-            if ch in out[s] or split_norm(ch) not in used[s]:
-                continue
-            out[s][ch] = ("0", "was: " + acts[s, ids[0]][0])
-    return out
+                registered.add((cmd, section))
+    missing = sorted(needed - registered)
+    if missing:
+        raise ValueError(f"no script for {missing[0]}")
+    return result
 
 
-def norm(ch):
-    m, k = split(ch)
-    return "+".join([x for x in ("ctrl", "alt", "shift", "cmd") if x in m] + [k])
-
-
-split_norm = norm
-
-
-def scripts_used(km):
-    return sorted({(c, s) for s in km for c, _ in km[s].values() if c.startswith("_RSREAPERTINO_")})
-
-
-SEC_NAME = {MAIN: "Main", MIDI: "MIDI Editor", LIST: "MIDI Event List Editor"}
+def key_lines(section, there):
+    result = []
+    for chord, (cmd, why) in there.items():
+        flags, number, name = code(chord)
+        if cmd == OFF:
+            why = "DISABLED DEFAULT, " + why
+        why = why.replace("\n", " ")
+        line = (
+            f"KEY {flags} {number} {cmd} {section}\t\t # {SECTION_NAME[section]} : {name} : {why}"
+        )
+        result.append((number, flags, line))
+    result.sort(key=lambda entry: entry[:2])
+    return [line for _, _, line in result]
 
 
 def keymap_text(variant, acts=None):
-    acts = acts or actions()
-    km = keymap(variant, acts)
-    L = []
-    have = set()
-    S = {r["name"]: r for r in load("scripts.tsv")}
-    for n, r in S.items():
-        for s in (MAIN, MIDI, LIST):
-            i = script_id(n, s)
-            if s == MAIN or s == MIDI and n.startswith("midi_") or (i, s) in set(scripts_used(km)):
-                L.append(
-                    f'SCR 4 {s} {i[1:]} "ReaPertino: {r["title"]}" "{FOLDER}/reapertino_{n}.lua"'
-                )
-                have.add((i, s))
-    for x in scripts_used(km):
-        if x not in have:
-            raise ValueError(f"no script for {x}")
-    for s in km:
-        for ch, (cmd, why) in sorted(km[s].items(), key=lambda x: (code(x[0])[1], code(x[0])[0])):
-            f, c, n = code(ch)
-            L.append(
-                f"KEY {f} {c} {cmd} {s}\t\t # {SEC_NAME[s]} : {n} : "
-                + ("DISABLED DEFAULT, " if cmd == "0" else "")
-                + why.replace("\n", " ")
-            )
-    L += [
-        f"KEY {f} {c} 0 {MAIN}\t\t # Main : {n} : DISABLED DEFAULT, never fires on Linux"
-        for f, c, n in DEAD
-    ]
-    return "\n".join(L) + "\n"
+    keys = keymap(variant, acts)
+    result = script_lines(keys)
+    for section, there in keys.items():
+        result += key_lines(section, there)
+    for flags, number, name in DEAD:
+        result.append(
+            f"KEY {flags} {number} {OFF} {MAIN}\t\t # Main : {name} : "
+            "DISABLED DEFAULT, never fires on Linux"
+        )
+    return "\n".join(result) + "\n"
+
+
+# ---------------- Writing the files ----------------
+
+# Only scripts with this line are ever deleted, all others are written by hand
+WRITTEN = "Written by keymap/build.py, do not edit."
 
 
 def wrapper(name, call, title):
-    return f"""-- ReaPertino: {title}. Written by keymap/build.py, do not edit.
+    """a small script that calls a function of reapertino_core.lua. S: the section in which the key
+    was pressed"""
+    return f"""-- ReaPertino: {title}. {WRITTEN}
 local _, file, S = reaper.get_action_context()
 local L = dofile(file:match("^(.*[/\\\\])") .. "reapertino_core.lua"); L.begin()
 L.{call}
@@ -382,50 +355,62 @@ L.{call}
 
 
 def outputs():
+    """{file: text}"""
     acts = actions()
-    o = {}
-    for v, (n, _) in VARIANTS.items():
-        o[f"dist/KeyMaps/{n}.ReaperKeyMap"] = keymap_text(v, acts)
-    for r in load("scripts.tsv"):
-        o[f"scripts/reapertino_{r['name']}.lua"] = wrapper(r["name"], r["call"], r["title"])
-    import keys_md
-
-    o["KEYS.md"] = keys_md.text()
-    return o
-
-
-# only files with this line are ever deleted, all others are written by hand
-WRITTEN = "Written by keymap/build.py, do not edit."
+    result = {}
+    for variant, (name, _) in VARIANTS.items():
+        result[f"dist/KeyMaps/{name}.ReaperKeyMap"] = keymap_text(variant, acts)
+    for row in load("scripts.tsv"):
+        name = row["name"]
+        result[f"scripts/reapertino_{name}.lua"] = wrapper(name, row["call"], row["title"])
+    result["KEYS.md"] = keys_md.text(load("mapping.tsv"), load("extra-keys.tsv"))
+    return result
 
 
-def written(f):
-    with open(ROOT + "/scripts/" + f, encoding="utf-8") as h:
-        return WRITTEN in h.readline()
+def old_scripts(files):
+    """those that an earlier run has written and that are not needed any more"""
+    result = []
+    for name in os.listdir(ROOT + "/scripts"):
+        path = "scripts/" + name
+        if name.startswith("reapertino_") and path not in files:
+            with open(f"{ROOT}/{path}", encoding="utf-8") as f:
+                if WRITTEN in f.readline():
+                    result.append(path)
+    return result
+
+
+def check(files):
+    """whether something is out of date"""
+    wrong = []
+    for path, text in files.items():
+        full_path = os.path.join(ROOT, path)
+        there = None
+        if os.path.exists(full_path):
+            with open(full_path, encoding="utf-8") as f:
+                there = f.read()
+        if there != text:
+            wrong.append(path)
+    wrong += old_scripts(files)
+    print("out of date: " + ", ".join(wrong) if wrong else "up to date")
+    return bool(wrong)
+
+
+def write(files):
+    for path, text in files.items():
+        full_path = os.path.join(ROOT, path)
+        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+        with open(full_path, "w", encoding="utf-8") as f:
+            f.write(text)
+    for path in old_scripts(files):
+        os.remove(f"{ROOT}/{path}")
+    print(f"{len(files)} files written")
 
 
 def main():
-    sys.path.insert(0, HERE)
-    o = outputs()
-    bad = []
-    for p, t in o.items():
-        f = os.path.join(ROOT, p)
-        if "--check" in sys.argv:
-            if not os.path.exists(f) or open(f, encoding="utf-8").read() != t:
-                bad.append(p)
-        else:
-            os.makedirs(os.path.dirname(f), exist_ok=True)
-            open(f, "w", encoding="utf-8").write(t)
-    old = [
-        f
-        for f in os.listdir(ROOT + "/scripts")
-        if f.startswith("reapertino_") and "scripts/" + f not in o and written(f)
-    ]
+    files = outputs()
     if "--check" in sys.argv:
-        print("out of date: " + ", ".join(bad + old) if bad + old else "up to date")
-        return bool(bad + old)
-    for f in old:
-        os.remove(ROOT + "/scripts/" + f)
-    print(f"{len(o)} files written")
+        return check(files)
+    write(files)
 
 
 if __name__ == "__main__":

@@ -1,60 +1,135 @@
 -- The song in the pictures of the website: "Afterglow", F minor, 118 BPM, 15 tracks. Written for
 -- this project. lab/pictures.py puts the drum sounds and the audio takes into RP_OUT/audio first.
 local r = reaper
-local DIR = os.getenv("RP_OUT") .. "/audio/"
-local BAR, floor = 60 / 118 * 4, math.floor
-math.randomseed(7)
-local function soft(v)
-  return math.max(20, math.min(127, floor(v + math.random(-7, 7))))
+local floor = math.floor
+
+local AUDIO = os.getenv("RP_OUT") .. "/audio/"
+local TEMPO = 118
+local BAR = 60 / TEMPO * 4 -- seconds
+local TICKS_PER_BEAT = 960
+local TICKS_PER_BAR = 4 * TICKS_PER_BEAT
+local ACTION_BUILD_MISSING_PEAKS = 40047
+local CUSTOM_COLOUR = 0x1000000 -- this flag says that a track has a colour
+
+local function from_db(db)
+  return 10 ^ (db / 20)
 end
-r.PreventUIRefresh(1)
-r.SetCurrentBPM(0, 118, false)
-if r.GetSetProjectInfo_String then
-  r.GetSetProjectInfo_String(0, "PROJECT_TITLE", "Afterglow", true)
-end
--- name, colour, volume in dB, pan, folder, effects
+
+-- ---------------- Tracks ----------------
+
+-- step: of the folder (1: begins, -1: ends)
 local TRACKS = {
-  { "Drums", 232, 150, 32, -3.2, 0, 1, { "ReaComp", "ReaEQ" } },
-  { "Kick", 232, 164, 32, -3.0, 0, 0, { "ReaEQ" } },
-  { "Snare", 226, 178, 34, -5.5, 0, 0, { "ReaEQ", "ReaComp" } },
-  { "Hi-Hat", 214, 190, 36, -10.5, 0.25, 0, { "ReaEQ" } },
-  { "Shaker", 192, 196, 40, -13, -0.35, -1, {} },
-  { "Sub Bass", 120, 190, 52, -8.5, 0, 0, { "VST3i: Surge XT", "ReaComp" } },
-  { "Electric Piano", 48, 184, 92, -12.5, -0.2, 0, { "VST3i: Dexed", "ReaEQ" } },
-  { "Warm Pad", 28, 176, 150, -19, 0, 0, { "VST3i: Vital", "ReaEQ" } },
-  { "Arp Synth", 28, 162, 200, -15.5, 0.4, 0, { "VST3i: Odin2", "ReaDelay" } },
-  { "Synth Lead", 62, 124, 232, -14.5, 0, 0, { "VST3i: Surge XT", "ReaDelay" } },
-  { "Strings", 112, 96, 226, -17.5, -0.3, 0, { "VST3i: Six Sines", "ReaEQ" } },
-  { "Electric Guitar", 160, 84, 214, -7.5, 0.55, 0, { "ReaEQ", "ReaComp" } },
-  { "Lead Vocal", 214, 70, 150, -3.5, 0, 0, { "ReaEQ", "ReaComp", "ReaDelay" } },
-  { "Backing Vocals", 224, 74, 108, -8, -0.15, 0, { "ReaEQ", "ReaComp" } },
-  { "Reverb", 120, 126, 138, -8.5, 0, 0, { "ReaVerbate", "ReaEQ" } },
+  { name = "Drums", colour = { 232, 150, 32 }, db = -3.2, step = 1, fx = { "ReaComp", "ReaEQ" } },
+  { name = "Kick", colour = { 232, 164, 32 }, db = -3.0, drum = true, fx = { "ReaEQ" } },
+  {
+    name = "Snare",
+    colour = { 226, 178, 34 },
+    db = -5.5,
+    drum = true,
+    fx = { "ReaEQ", "ReaComp" },
+  },
+  {
+    name = "Hi-Hat",
+    colour = { 214, 190, 36 },
+    db = -10.5,
+    pan = 0.25,
+    drum = true,
+    fx = { "ReaEQ" },
+  },
+  {
+    name = "Shaker",
+    colour = { 192, 196, 40 },
+    db = -13,
+    pan = -0.35,
+    step = -1,
+    drum = true,
+    fx = {},
+  },
+  {
+    name = "Sub Bass",
+    colour = { 120, 190, 52 },
+    db = -8.5,
+    fx = { "VST3i: Surge XT", "ReaComp" },
+  },
+  {
+    name = "Electric Piano",
+    colour = { 48, 184, 92 },
+    db = -12.5,
+    pan = -0.2,
+    fx = { "VST3i: Dexed", "ReaEQ" },
+  },
+  { name = "Warm Pad", colour = { 28, 176, 150 }, db = -19, fx = { "VST3i: Vital", "ReaEQ" } },
+  {
+    name = "Arp Synth",
+    colour = { 28, 162, 200 },
+    db = -15.5,
+    pan = 0.4,
+    fx = { "VST3i: Odin2", "ReaDelay" },
+  },
+  {
+    name = "Synth Lead",
+    colour = { 62, 124, 232 },
+    db = -14.5,
+    fx = { "VST3i: Surge XT", "ReaDelay" },
+  },
+  {
+    name = "Strings",
+    colour = { 112, 96, 226 },
+    db = -17.5,
+    pan = -0.3,
+    fx = { "VST3i: Six Sines", "ReaEQ" },
+  },
+  {
+    name = "Electric Guitar",
+    colour = { 160, 84, 214 },
+    db = -7.5,
+    pan = 0.55,
+    fx = { "ReaEQ", "ReaComp" },
+  },
+  {
+    name = "Lead Vocal",
+    colour = { 214, 70, 150 },
+    db = -3.5,
+    fx = { "ReaEQ", "ReaComp", "ReaDelay" },
+  },
+  {
+    name = "Backing Vocals",
+    colour = { 224, 74, 108 },
+    db = -8,
+    pan = -0.15,
+    fx = { "ReaEQ", "ReaComp" },
+  },
+  { name = "Reverb", colour = { 120, 126, 138 }, db = -8.5, fx = { "ReaVerbate", "ReaEQ" } },
 }
-local T = {}
-for i, d in ipairs(TRACKS) do
-  r.InsertTrackAtIndex(i - 1, true)
-  local t = r.GetTrack(0, i - 1)
-  T[d[1]] = t
-  r.GetSetMediaTrackInfo_String(t, "P_NAME", d[1], true)
-  r.SetMediaTrackInfo_Value(t, "I_CUSTOMCOLOR", r.ColorToNative(d[2], d[3], d[4]) | 0x1000000)
-  r.SetMediaTrackInfo_Value(t, "D_VOL", 10 ^ ((d[5] - (i == 1 and 4 or 2.5)) / 20))
-  r.SetMediaTrackInfo_Value(t, "D_PAN", d[6])
-  r.SetMediaTrackInfo_Value(t, "I_FOLDERDEPTH", d[7])
-  local drum = ({ Kick = 1, Snare = 1, ["Hi-Hat"] = 1, Shaker = 1 })[d[1]] and d[1]
-  if drum then
-    local x = r.TrackFX_AddByName(t, "ReaSamplOmatic5000", false, -1)
-    r.TrackFX_SetNamedConfigParm(t, x, "FILE0", DIR .. drum .. ".wav")
-    r.TrackFX_SetNamedConfigParm(t, x, "DONE", "")
-    r.TrackFX_SetNamedConfigParm(t, x, "MODE", "0")
+local track_of = {} -- name -> track
+
+local function add_track(index, entry)
+  r.InsertTrackAtIndex(index, true)
+  local track = r.GetTrack(0, index)
+  track_of[entry.name] = track
+  -- the whole song a little quieter
+  local quieter = index == 0 and 4 or 2.5
+  r.GetSetMediaTrackInfo_String(track, "P_NAME", entry.name, true)
+  local colour = r.ColorToNative(table.unpack(entry.colour)) | CUSTOM_COLOUR
+  r.SetMediaTrackInfo_Value(track, "I_CUSTOMCOLOR", colour)
+  r.SetMediaTrackInfo_Value(track, "D_VOL", from_db(entry.db - quieter))
+  r.SetMediaTrackInfo_Value(track, "D_PAN", entry.pan or 0)
+  r.SetMediaTrackInfo_Value(track, "I_FOLDERDEPTH", entry.step or 0)
+  if entry.drum then
+    local fx = r.TrackFX_AddByName(track, "ReaSamplOmatic5000", false, -1)
+    r.TrackFX_SetNamedConfigParm(track, fx, "FILE0", AUDIO .. entry.name .. ".wav")
+    r.TrackFX_SetNamedConfigParm(track, fx, "DONE", "")
+    r.TrackFX_SetNamedConfigParm(track, fx, "MODE", "0")
   end
-  for _, n in ipairs(d[8]) do
-    local x = r.TrackFX_AddByName(t, n, false, -1)
-    if x < 0 then
-      x = r.TrackFX_AddByName(t, "ReaSynth", false, -1)
+  for _, name in ipairs(entry.fx) do
+    if r.TrackFX_AddByName(track, name, false, -1) < 0 then
+      r.TrackFX_AddByName(track, "ReaSynth", false, -1)
     end
   end
 end
-for _, q in ipairs({
+
+-- how much of a track goes to the reverb, in dB
+local SENDS = {
   { "Snare", -16 },
   { "Electric Piano", -14 },
   { "Warm Pad", -12 },
@@ -63,170 +138,229 @@ for _, q in ipairs({
   { "Electric Guitar", -14 },
   { "Lead Vocal", -11 },
   { "Backing Vocals", -9 },
-}) do
-  local s = r.CreateTrackSend(T[q[1]], T.Reverb)
-  r.SetTrackSendInfo_Value(T[q[1]], 0, s, "D_VOL", 10 ^ (q[2] / 20))
+}
+
+local function add_sends()
+  for _, entry in ipairs(SENDS) do
+    local name, db = table.unpack(entry)
+    local send = r.CreateTrackSend(track_of[name], track_of.Reverb)
+    r.SetTrackSendInfo_Value(track_of[name], 0, send, "D_VOL", from_db(db))
+  end
 end
--- a region from bar a, b bars long; draw(bar, note) is called for every bar. note(beat, length, pitch, velocity)
-local function region(name, a, b, draw)
-  local it = r.CreateNewMIDIItemInProj(T[name], (a - 1) * BAR, (a - 1 + b) * BAR, false)
-  local k = r.GetActiveTake(it)
-  for bar = 0, b - 1 do
-    draw(bar, function(at, len, p, v)
-      local s = floor((bar * 4 + at) * 960 + 0.5)
-      if s < b * 3840 then
-        r.MIDI_InsertNote(
-          k,
-          false,
-          false,
-          s,
-          math.min(b * 3840, floor(s + len * 960)),
-          0,
-          p,
-          soft(v or 90),
-          true
-        )
+
+-- ---------------- Regions ----------------
+
+-- a little louder or softer, as played by hand
+local function by_hand(velocity)
+  return math.max(20, math.min(127, floor(velocity + math.random(-7, 7))))
+end
+
+-- a region of MIDI notes. first: its first bar, from 1. part(bar, note) is called for every bar,
+-- from 0, and calls note(beat, length in beats, pitch, velocity)
+local function region(name, first, bars, part)
+  local start = (first - 1) * BAR
+  local item = r.CreateNewMIDIItemInProj(track_of[name], start, start + bars * BAR, false)
+  local take = r.GetActiveTake(item)
+  local last_tick = bars * TICKS_PER_BAR
+  for bar = 0, bars - 1 do
+    part(bar, function(beat, length, pitch, velocity)
+      local from = floor((bar * 4 + beat) * TICKS_PER_BEAT + 0.5)
+      if from < last_tick then
+        local to = math.min(last_tick, floor(from + length * TICKS_PER_BEAT))
+        r.MIDI_InsertNote(take, false, false, from, to, 0, pitch, by_hand(velocity), true)
       end
     end)
   end
-  r.MIDI_Sort(k)
-  r.GetSetMediaItemTakeInfo_String(k, "P_NAME", name, true)
-  return it
+  r.MIDI_Sort(take)
+  r.GetSetMediaItemTakeInfo_String(take, "P_NAME", name, true)
 end
-local function audio(name, file, a, b, title)
-  local it = r.AddMediaItemToTrack(T[name])
-  local k = r.AddTakeToMediaItem(it)
-  r.SetMediaItemTake_Source(k, r.PCM_Source_CreateFromFile(DIR .. file .. ".wav"))
-  r.SetMediaItemInfo_Value(it, "D_POSITION", (a - 1) * BAR)
-  r.SetMediaItemInfo_Value(it, "D_LENGTH", b * BAR)
-  r.SetMediaItemInfo_Value(it, "D_FADEINLEN", 0.02)
-  r.SetMediaItemInfo_Value(it, "D_FADEOUTLEN", 0.3)
-  r.GetSetMediaItemTakeInfo_String(k, "P_NAME", title, true)
-  return it
+
+local function audio(name, file, first, bars, title)
+  local item = r.AddMediaItemToTrack(track_of[name])
+  local take = r.AddTakeToMediaItem(item)
+  r.SetMediaItemTake_Source(take, r.PCM_Source_CreateFromFile(AUDIO .. file .. ".wav"))
+  r.SetMediaItemInfo_Value(item, "D_POSITION", (first - 1) * BAR)
+  r.SetMediaItemInfo_Value(item, "D_LENGTH", bars * BAR)
+  r.SetMediaItemInfo_Value(item, "D_FADEINLEN", 0.02)
+  r.SetMediaItemInfo_Value(item, "D_FADEOUTLEN", 0.3)
+  r.GetSetMediaItemTakeInfo_String(take, "P_NAME", title, true)
 end
--- F minor: Fm9, Dbmaj7, Abmaj7, Eb
-local CHORDS =
-  { { 53, 60, 63, 67, 68 }, { 49, 56, 60, 65, 68 }, { 56, 60, 63, 67, 70 }, { 51, 58, 63, 67, 70 } }
-local ROOTS = { 29, 25, 32, 27 }
+
+-- ---------------- Drums ----------------
+
+local KICK, SNARE, HIHAT, SHAKER = 36, 38, 42, 70 -- pitches
+
+local function kick(bar, note)
+  for _, beat in ipairs(bar % 2 == 0 and { 0, 1.5, 2.5 } or { 0, 2, 2.75 }) do
+    note(beat, 0.2, KICK, 112)
+  end
+end
+
+local function kick_in_chorus(bar, note)
+  for beat = 0, 3 do
+    note(beat, 0.2, KICK, 112)
+  end
+  if bar % 4 == 3 then
+    note(3.5, 0.2, KICK, 84)
+  end
+end
+
+local function snare(bar, note)
+  note(1, 0.2, SNARE, 110)
+  note(3, 0.2, SNARE, 112)
+  if bar % 2 == 1 then
+    note(2.75, 0.1, SNARE, 44)
+  end
+  if bar % 8 == 7 then
+    for i = 0, 3 do
+      note(3 + i / 4, 0.1, SNARE, 70 + i * 14)
+    end
+  end
+end
+
+local function hihat(count)
+  return function(bar, note)
+    for i = 0, count - 1 do
+      note(i * 4 / count, 0.1, HIHAT, i % 2 == 0 and 92 or 56)
+    end
+    if bar % 4 == 3 then
+      note(3.5, 0.3, HIHAT, 110)
+    end
+  end
+end
+
+local function shaker(_, note)
+  for i = 0, 15 do
+    note(i / 4, 0.1, SHAKER, i % 4 == 2 and 96 or 52)
+  end
+end
+
+-- ---------------- Harmony ----------------
+
+-- F minor: Fm9, Dbmaj7, Abmaj7, Eb, one for each bar
+local CHORDS = {
+  { 53, 60, 63, 67, 68 },
+  { 49, 56, 60, 65, 68 },
+  { 56, 60, 63, 67, 70 },
+  { 51, 58, 63, 67, 70 },
+}
+local BASS_NOTES = { 41, 37, 44, 39 }
+
 local function chord(bar)
   return CHORDS[bar % 4 + 1]
 end
-local function kick(full)
-  return function(b, n)
-    for _, x in
-      ipairs(full and { 0, 1, 2, 3 } or (b % 2 == 0 and { 0, 1.5, 2.5 } or { 0, 2, 2.75 }))
-    do
-      n(x, 0.2, 36, 112)
-    end
-    if full and b % 4 == 3 then
-      n(3.5, 0.2, 36, 84)
-    end
+
+local function bass(bar, note)
+  local pitch = BASS_NOTES[bar % 4 + 1]
+  note(0, 1.4, pitch, 104)
+  note(1.5, 0.4, pitch, 88)
+  note(2.5, 1.2, pitch + (bar % 2) * 7, 96)
+end
+
+local function bass_in_chorus(bar, note)
+  local pitch = BASS_NOTES[bar % 4 + 1]
+  for i = 0, 7 do
+    note(i / 2, 0.42, pitch + (i % 4 == 3 and 12 or 0), 104)
   end
 end
-local function snare(fill)
-  return function(b, n)
-    n(1, 0.2, 38, 110)
-    n(3, 0.2, 38, 112)
-    if b % 2 == 1 then
-      n(2.75, 0.1, 38, 44)
-    end
-    if fill and b % 8 == 7 then
-      for i = 0, 3 do
-        n(3 + i / 4, 0.1, 38, 70 + i * 14)
-      end
-    end
-  end
-end
-local function hat(fast)
-  return function(b, n)
-    for i = 0, fast and 15 or 7 do
-      local s = fast and 0.25 or 0.5
-      n(i * s, 0.1, 42, i % 2 == 0 and 92 or 56)
-    end
-    if b % 4 == 3 then
-      n(3.5, 0.3, 42, 110)
-    end
-  end
-end
-local function shaker(b, n)
-  for i = 0, 15 do
-    n(i / 4, 0.1, 70, i % 4 == 2 and 96 or 52)
-  end
-end
-local function bass(busy)
-  return function(b, n)
-    local p = ROOTS[b % 4 + 1] + 12
-    if busy then
-      for i = 0, 7 do
-        n(i / 2, 0.42, p + (i % 4 == 3 and 12 or 0), 104)
-      end
-    else
-      n(0, 1.4, p, 104)
-      n(1.5, 0.4, p, 88)
-      n(2.5, 1.2, p + (b % 2) * 7, 96)
-    end
-  end
-end
-local function keys(b, n)
-  local c = chord(b)
-  for i, p in ipairs(c) do
-    n(0 + i * 0.015, 1.35, p + 12, 74 + i * 4)
+
+local function piano(bar, note)
+  for i, pitch in ipairs(chord(bar)) do
+    note(i * 0.015, 1.35, pitch + 12, 74 + i * 4)
     if i > 1 then
-      n(1.5, 0.4, p + 12, 62)
-      n(2.5, 1.3, p + 12, 78)
+      note(1.5, 0.4, pitch + 12, 62)
+      note(2.5, 1.3, pitch + 12, 78)
     end
   end
 end
-local function pad(b, n)
-  for _, p in ipairs(chord(b)) do
-    n(0, 3.98, p + 12, 70)
+
+local function pad(bar, note)
+  for _, pitch in ipairs(chord(bar)) do
+    note(0, 3.98, pitch + 12, 70)
   end
 end
-local function arp(b, n)
-  local c = chord(b)
-  local o = { 1, 3, 4, 5, 3, 4, 5, 2 }
+
+local ARP_ORDER = { 1, 3, 4, 5, 3, 4, 5, 2 }
+
+local function arp(bar, note)
   for i = 0, 15 do
-    n(i / 4, 0.2, c[o[i % 8 + 1]] + 24 + (i % 8 == 6 and 12 or 0), i % 4 == 0 and 104 or 74)
+    local pitch = chord(bar)[ARP_ORDER[i % 8 + 1]] + 24
+    if i % 8 == 6 then
+      pitch = pitch + 12
+    end
+    note(i / 4, 0.2, pitch, i % 4 == 0 and 104 or 74)
   end
 end
+
+local function strings(bar, note)
+  local pitches = chord(bar)
+  note(0, 3.98, pitches[3] + 12, 80)
+  note(0, 1.98, pitches[4] + 12, 74)
+  note(2, 1.98, pitches[5] + 12, 84)
+  note(0, 3.98, pitches[1], 76)
+end
+
+-- ---------------- Melody ----------------
+
+-- for each bar: beat, length, pitch
 local MELODY = {
   { { 0, 1, 72 }, { 1, 0.5, 75 }, { 1.5, 1, 77 }, { 2.5, 0.5, 75 }, { 3, 1, 72 } },
   { { 0, 1.5, 68 }, { 1.5, 0.5, 70 }, { 2, 2, 72 } },
   { { 0, 0.5, 75 }, { 0.5, 0.5, 77 }, { 1, 1.5, 79 }, { 2.5, 0.5, 77 }, { 3, 0.75, 75 } },
   { { 0, 2, 70 }, { 2, 0.5, 72 }, { 2.5, 0.5, 70 }, { 3, 1, 67 } },
 }
-local function lead(b, n)
-  for _, q in ipairs(MELODY[b % 4 + 1]) do
-    n(q[1], q[2] * 0.95, q[3] + (b >= 4 and b % 4 == 2 and 12 or 0), 98)
+
+local function lead(bar, note)
+  -- the second time its third bar is an octave higher
+  local higher = bar >= 4 and bar % 4 == 2 and 12 or 0
+  for _, entry in ipairs(MELODY[bar % 4 + 1]) do
+    local beat, length, pitch = table.unpack(entry)
+    note(beat, length * 0.95, pitch + higher, 98)
   end
 end
-local function strings(b, n)
-  local c = chord(b)
-  n(0, 3.98, c[3] + 12, 80)
-  n(0, 1.98, c[4] + 12, 74)
-  n(2, 1.98, c[5] + 12, 84)
-  n(0, 3.98, c[1], 76)
+
+-- ---------------- The song ----------------
+
+-- bar where it begins, name
+local PARTS = {
+  { 1, "Intro" },
+  { 9, "Verse" },
+  { 17, "Chorus" },
+  { 25, "Bridge" },
+  { 29, "Chorus" },
+}
+
+math.randomseed(7)
+r.PreventUIRefresh(1)
+r.SetCurrentBPM(0, TEMPO, false)
+if r.GetSetProjectInfo_String then
+  r.GetSetProjectInfo_String(0, "PROJECT_TITLE", "Afterglow", true)
 end
-region("Kick", 5, 4, kick())
-region("Kick", 9, 8, kick())
-region("Kick", 17, 8, kick(true))
-region("Kick", 29, 8, kick(true))
-region("Snare", 9, 8, snare(true))
-region("Snare", 17, 8, snare(true))
-region("Snare", 29, 8, snare(true))
-region("Hi-Hat", 5, 4, hat())
-region("Hi-Hat", 9, 8, hat())
-region("Hi-Hat", 17, 8, hat(true))
-region("Hi-Hat", 29, 8, hat(true))
+for i, entry in ipairs(TRACKS) do
+  add_track(i - 1, entry)
+end
+add_sends()
+
+region("Kick", 5, 4, kick)
+region("Kick", 9, 8, kick)
+region("Kick", 17, 8, kick_in_chorus)
+region("Kick", 29, 8, kick_in_chorus)
+region("Snare", 9, 8, snare)
+region("Snare", 17, 8, snare)
+region("Snare", 29, 8, snare)
+region("Hi-Hat", 5, 4, hihat(8))
+region("Hi-Hat", 9, 8, hihat(8))
+region("Hi-Hat", 17, 8, hihat(16))
+region("Hi-Hat", 29, 8, hihat(16))
 region("Shaker", 13, 4, shaker)
 region("Shaker", 17, 8, shaker)
 region("Shaker", 29, 8, shaker)
-region("Sub Bass", 9, 8, bass())
-region("Sub Bass", 17, 8, bass(true))
-region("Sub Bass", 29, 8, bass(true))
-region("Electric Piano", 1, 8, keys)
-region("Electric Piano", 9, 8, keys)
-region("Electric Piano", 25, 4, keys)
+region("Sub Bass", 9, 8, bass)
+region("Sub Bass", 17, 8, bass_in_chorus)
+region("Sub Bass", 29, 8, bass_in_chorus)
+region("Electric Piano", 1, 8, piano)
+region("Electric Piano", 9, 8, piano)
+region("Electric Piano", 25, 4, piano)
 region("Warm Pad", 1, 8, pad)
 region("Warm Pad", 17, 8, pad)
 region("Warm Pad", 25, 4, pad)
@@ -249,20 +383,21 @@ audio("Lead Vocal", "vocal3", 25, 4, "Bridge")
 audio("Lead Vocal", "vocal2", 29, 8, "Chorus")
 audio("Backing Vocals", "back", 17, 8, "Chorus Harmonies")
 audio("Backing Vocals", "back", 29, 8, "Chorus Harmonies")
-for i, m in ipairs({ { 1, "Intro" }, { 9, "Verse" }, { 17, "Chorus" }, { 25, "Bridge" }, {
-  29,
-  "Chorus",
-} }) do
-  r.AddProjectMarker2(0, false, (m[1] - 1) * BAR, 0, m[2], i, 0)
+
+for number, part in ipairs(PARTS) do
+  local bar, name = table.unpack(part)
+  r.AddProjectMarker2(0, false, (bar - 1) * BAR, 0, name, number, 0)
 end
 r.GetSet_LoopTimeRange(true, true, 16 * BAR, 24 * BAR, false)
 r.GetSetRepeat(1)
 r.SetProjExtState(0, "ReaPertino", "key", "17") -- F minor in the display
-r.SetOnlyTrackSelected(T["Lead Vocal"])
+
+local lead_vocal = track_of["Lead Vocal"]
+r.SetOnlyTrackSelected(lead_vocal)
 r.SelectAllMediaItems(0, false)
-r.SetMediaItemSelected(r.GetTrackMediaItem(T["Lead Vocal"], 1), true)
+r.SetMediaItemSelected(r.GetTrackMediaItem(lead_vocal, 1), true)
 r.PreventUIRefresh(-1)
-r.Main_OnCommand(40047, 0)
+r.Main_OnCommand(ACTION_BUILD_MISSING_PEAKS, 0)
 r.TrackList_AdjustWindows(false)
 r.UpdateArrange()
 return r.CountTracks(0) .. " tracks, " .. r.CountMediaItems(0) .. " regions"

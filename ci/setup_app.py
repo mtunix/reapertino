@@ -1,40 +1,124 @@
 #!/usr/bin/env python3
-"""The setup window as a program that needs no Python:  python3 ci/setup_app.py VERSION      -> package/ReaPertino-Setup-...
-For the system it runs on. Needs dist/ (build.py), Pillow and PyInstaller. At the end the program installs the theme into an empty folder and out again."""
+"""The setup window as a program that needs no Python, for the system it runs on.
 
-import os, platform, re, shutil, subprocess, sys, tempfile, time
+  python3 ci/setup_app.py VERSION      -> package/ReaPertino-Setup-...
+
+Needs dist/ (build.py), Pillow and PyInstaller. At the end the program installs the theme into an
+empty folder and out again, and shows its window.
+"""
+
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-os.chdir(ROOT)
 APP = "ReaPertino Setup"
+MAC_IDENTIFIER = "io.github.mtunix.reapertino.setup"
+MAC = sys.platform == "darwin"
+WINDOWS = sys.platform == "win32"
+
+# What the program brings along: (in this project, the folder in the program). PyInstaller finds the
+# Python files by itself: setup/window.py, install.py and installer/
+DATA = [
+    ("dist", "dist"),
+    ("scripts", "scripts"),
+    ("menus/reapertino_control_bar_state.lua", "menus"),
+    ("setup/dark13.png", "setup"),
+    ("setup/classic.png", "setup"),
+    ("setup/icon.png", "setup"),
+    ("LICENSE", "."),
+    ("NOTICE.md", "."),
+]
+
+WINDOW_OPENS_WITHIN = 60  # seconds
 
 
-def name():
-    if sys.platform == "win32":
+def package_name():
+    if WINDOWS:
         return "ReaPertino-Setup-Windows.exe"
-    if sys.platform == "darwin":
-        return f"ReaPertino-Setup-Mac-{'AppleSilicon' if platform.machine() == 'arm64' else 'Intel'}.zip"
+    if MAC:
+        processor = "AppleSilicon" if platform.machine() == "arm64" else "Intel"
+        return f"ReaPertino-Setup-Mac-{processor}.zip"
     return f"ReaPertino-Setup-Linux-{platform.machine()}"
 
 
-def opened(exe, t):
-    """opens it as setup/reapertino_setup.lua does, waits for the sign that the window is there, and takes a picture of the screen: shots/setup-..."""
+# ---------------- Building it ----------------
+
+
+def pack(folder, number):
+    """makes the program with PyInstaller; returns its path without .exe or .app"""
+    version_file = folder + "/version.txt"
+    with open(version_file, "w") as f:
+        f.write(number)
+    command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed"]
+    command += ["--log-level", "WARN"]
+    command += ["--name", APP]
+    command += ["--icon", ROOT + "/setup/icon.png"]
+    command += ["--paths", ROOT]
+    command += ["--distpath", folder + "/out"]
+    command += ["--workpath", folder + "/work"]
+    command += ["--specpath", folder]
+    command += ["--exclude-module", "PIL"]
+    # a real app, a single file would unpack itself at each start
+    if MAC:
+        command += ["--osx-bundle-identifier", MAC_IDENTIFIER]
+    else:
+        command += ["--onefile"]
+    for path, target in DATA:
+        command += ["--add-data", f"{ROOT}/{path}{os.pathsep}{target}"]
+    command += ["--add-data", f"{version_file}{os.pathsep}setup"]
+    subprocess.run([*command, ROOT + "/setup/window.py"], check=True)
+    return f"{folder}/out/{APP}"
+
+
+def finish_on_mac(app, number, out, folder):
+    """writes the version into the app, signs it and puts it into a zip file. Returns the program as
+    the user gets it: out of that file again"""
+    settings = app + "/Contents/Info.plist"
+    digits = re.match(r"[\d.]*", number)[0] or "0"
+    for key in ("CFBundleShortVersionString", "CFBundleVersion"):
+        subprocess.run(["plutil", "-replace", key, "-string", digits, settings], check=True)
+    subprocess.run(["codesign", "--force", "--deep", "--sign", "-", app], check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+    subprocess.run(["ditto", "-c", "-k", "--keepParent", app, out], check=True)
+    subprocess.run(["ditto", "-x", "-k", out, folder + "/again"], check=True)
+    return f"{folder}/again/{APP}.app/Contents/MacOS/{APP}"
+
+
+# ---------------- Trying it out ----------------
+
+
+def try_installing(program, folder, number, out):
+    """setup/window.py --check does the work"""
+    result_file = folder + "/check.txt"
+    process = subprocess.run([os.path.abspath(program), "--check", result_file], timeout=300)
+    said = "it wrote nothing"
+    if os.path.exists(result_file):
+        with open(result_file, encoding="utf-8") as f:
+            said = f.read()
+    print(said)
+    if process.returncode or not said.endswith("OK\n") or f"version {number}" not in said:
+        sys.exit(f"{out} does not work ({process.returncode})")
+
+
+def try_opening(program, folder):
+    """opens it as setup/reapertino_setup.lua does, waits for the sign that the window is there, and
+    takes a picture of the screen: shots/setup-..."""
     from PIL import ImageGrab
 
-    res = t + "/REAPER settings"
-    os.mkdir(res)
-    open(res + "/reaper.ini", "w").write("[REAPER]\nundomaxmem=0\n")
-    ready = res + "/ready.txt"
-    a = ["--resource", res, "--ready", ready]
-    if sys.platform == "darwin":
-        p = None
-        subprocess.run(
-            ["/usr/bin/open", "-n", exe.split(".app/")[0] + ".app", "--args", *a], check=True
-        )
-    else:
-        p = subprocess.Popen([os.path.abspath(exe), *a])
+    resource = folder + "/REAPER settings"
+    os.mkdir(resource)
+    with open(resource + "/reaper.ini", "w") as f:
+        f.write("[REAPER]\nundomaxmem=0\n")
+    ready = resource + "/ready.txt"
+    process = start(program, ["--resource", resource, "--ready", ready])
     try:
-        end = time.time() + 60
+        end = time.time() + WINDOW_OPENS_WITHIN
         while not os.path.exists(ready):
             if time.time() > end:
                 sys.exit("the window does not open")
@@ -44,92 +128,48 @@ def opened(exe, t):
         ImageGrab.grab().save(f"shots/setup-{sys.platform}-{platform.machine()}.png")
         print("the window opens")
     finally:
+        stop(process, resource)
+
+
+def start(program, arguments):
+    """returns the process, None on a Mac"""
+    if MAC:
+        app = program.split(".app/")[0] + ".app"
+        subprocess.run(["/usr/bin/open", "-n", app, "--args", *arguments], check=True)
+        return None
+    return subprocess.Popen([os.path.abspath(program), *arguments])
+
+
+def stop(process, resource):
+    """resource: a word of its command line, to find it on a Mac"""
+    if WINDOWS:
         # the packed program is two processes, one waits for the other
-        if sys.platform == "win32":
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], stdout=subprocess.DEVNULL)
-        elif p:
-            p.terminate()
-            p.wait(20)
-        else:
-            subprocess.run(["pkill", "-f", res])
-        time.sleep(1)
+        command = ["taskkill", "/F", "/T", "/PID", str(process.pid)]
+        subprocess.run(command, stdout=subprocess.DEVNULL)
+    elif process:
+        process.terminate()
+        process.wait(20)
+    else:
+        subprocess.run(["pkill", "-f", resource])
+    time.sleep(1)
 
 
 def main(version):
+    os.chdir(ROOT)
     if not os.path.isdir("dist/ColorThemes"):
         sys.exit("run build.py first")
     number = version.removeprefix("v")
     os.makedirs("package", exist_ok=True)
-    out = "package/" + name()
-    with tempfile.TemporaryDirectory() as t:
-        with open(t + "/version.txt", "w") as f:
-            f.write(number)
-        data = (
-            [(f"{ROOT}/{d}", d) for d in ("dist", "scripts")]
-            + [(f"{ROOT}/menus/reapertino_control_bar_state.lua", "menus")]
-            + [(f"{ROOT}/setup/{f}.png", "setup") for f in ("dark13", "classic", "icon")]
-            + [(t + "/version.txt", "setup"), (ROOT + "/LICENSE", "."), (ROOT + "/NOTICE.md", ".")]
-        )
-        c = [
-            sys.executable,
-            "-m",
-            "PyInstaller",
-            "--noconfirm",
-            "--clean",
-            "--log-level",
-            "WARN",
-            "--windowed",
-            "--name",
-            APP,
-            "--icon",
-            ROOT + "/setup/icon.png",
-            "--paths",
-            ROOT,
-            "--distpath",
-            t + "/out",
-            "--workpath",
-            t + "/work",
-            "--specpath",
-            t,
-            "--exclude-module",
-            "PIL",
-        ]
-        # a real app, a single file would unpack itself at each start
-        if sys.platform == "darwin":
-            c += ["--osx-bundle-identifier", "io.github.mtunix.reapertino.setup"]
+    out = "package/" + package_name()
+    with tempfile.TemporaryDirectory() as folder:
+        program = pack(folder, number)
+        if MAC:
+            program = finish_on_mac(program + ".app", number, out, folder)
         else:
-            c += ["--onefile"]
-        for a, b in data:
-            c += ["--add-data", f"{a}{os.pathsep}{b}"]
-        subprocess.run(c + [ROOT + "/setup/window.py"], check=True)
-        exe = f"{t}/out/{APP}"
-        if sys.platform == "darwin":
-            app = exe + ".app"
-            p = app + "/Contents/Info.plist"
-            for k in ("CFBundleShortVersionString", "CFBundleVersion"):
-                subprocess.run(
-                    ["plutil", "-replace", k, "-string", re.match(r"[\d.]*", number)[0] or "0", p],
-                    check=True,
-                )
-            subprocess.run(["codesign", "--force", "--deep", "--sign", "-", app], check=True)
-            subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
-            subprocess.run(["ditto", "-c", "-k", "--keepParent", app, out], check=True)
-            # what the user unpacks
-            subprocess.run(["ditto", "-x", "-k", out, t + "/again"], check=True)
-            exe = f"{t}/again/{APP}.app/Contents/MacOS/{APP}"
-        else:
-            shutil.copy(exe + (".exe" if sys.platform == "win32" else ""), out)
-            exe = out
-        p = subprocess.run([os.path.abspath(exe), "--check", t + "/check.txt"], timeout=300)
-        said = (
-            open(t + "/check.txt", encoding="utf-8").read()
-            if os.path.exists(t + "/check.txt")
-            else "it wrote nothing"
-        )
-        print(said)
-        if p.returncode or not said.endswith("OK\n") or f"version {number}" not in said:
-            sys.exit(f"{out} does not work ({p.returncode})")
-        opened(exe, t)
+            shutil.copy(program + (".exe" if WINDOWS else ""), out)
+            program = out
+        try_installing(program, folder, number, out)
+        try_opening(program, folder)
     print(out, os.path.getsize(out) // 1024, "KB")
 
 

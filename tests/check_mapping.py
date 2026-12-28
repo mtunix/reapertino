@@ -109,7 +109,7 @@ def main():
         | set(
             re.findall(
                 r"@(\w+)/",
-                open(ROOT + "/menus/build.py").read()
+                open(ROOT + "/menus/toolbars.py").read()
                 + open(ROOT + "/menus/context_menus.py").read(),
             )
         )
@@ -123,7 +123,9 @@ def main():
         | {x.lower() for x in re.findall(r'"_RSREAPERTINO_(\w+)",\s*"', core)}
         | {
             x.lower()
-            for x in re.findall(r"=_RSREAPERTINO_(\w+)", open(ROOT + "/install.py").read())
+            for x in re.findall(
+                r"=_RSREAPERTINO_(\w+)", open(ROOT + "/installer/older_reaper.py").read()
+            )
         }
     )
     T("every script is used", set(S) == used, set(S) ^ used)
