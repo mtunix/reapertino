@@ -1,0 +1,595 @@
+-- Notes: the commands of the piano roll.
+-- Part of reapertino_core.lua. They work on the take that is open in the piano roll or the event
+-- list, and do nothing when they were started elsewhere. section: see core.midi_take.
+local L, core = ...
+local r = reaper
+
+local undo_step, without_undo_step, show_hint =
+  core.undo_step, core.without_undo_step, core.show_hint
+local midi_take, read_notes = core.midi_take, core.read_notes
+local item_start = core.item_start
+
+local MIDI_ACTION_PASTE = 40011
+local MIDI_ACTION_SELECT_NEXT_NOTE = 40413
+local MIDI_ACTION_SELECT_PREVIOUS_NOTE = 40414
+local MIDI_ACTION_SHOW_ALL_ROWS = 40452
+local MIDI_ACTION_HIDE_UNUSED_ROWS = 40454
+
+-- ---------------- Helpers ----------------
+
+-- changes only what is given; REAPER sorts the notes later, with MIDI_Sort
+local function set_note_selected(take, note, selected)
+  r.MIDI_SetNote(take, note.index, selected, nil, nil, nil, nil, nil, nil, true)
+end
+
+local function set_note_place(take, note, from, to)
+  r.MIDI_SetNote(take, note.index, nil, nil, from, to, nil, nil, nil, true)
+end
+
+local function insert_selected_copy(take, note, from, to)
+  r.MIDI_InsertNote(take, true, note.muted, from, to, note.channel, note.pitch, note.velocity, true)
+end
+
+local function selected_notes(take)
+  local list = {}
+  for _, note in ipairs(read_notes(take)) do
+    if note.selected then
+      list[#list + 1] = note
+    end
+  end
+  return list
+end
+
+local function time_to_ppq(take, time)
+  return math.floor(r.MIDI_GetPPQPosFromProjTime(take, time) + 0.5)
+end
+
+local function region_start(take)
+  return item_start(r.GetMediaItemTake_Item(take))
+end
+
+-- ---------------- Selecting ----------------
+
+-- Selects notes: choose(all notes) returns a function(note) that says which ones, or nil to leave
+-- all as it is
+local function select_notes(section, choose)
+  local take = midi_take(section)
+  if not take then
+    return
+  end
+  -- REAPER counts a selection of notes as an undo step
+  undo_step("Select notes", function()
+    local notes = read_notes(take)
+    local is_wanted = choose(notes)
+    if not is_wanted then
+      return false
+    end
+    local changed = false
+    for _, note in ipairs(notes) do
+      local wanted = is_wanted(note)
+      if wanted ~= note.selected then
+        set_note_selected(take, note, wanted)
+        changed = true
+      end
+    end
+    if changed then
+      r.MIDI_Sort(take)
+    end
+    return changed
+  end)
+end
+
+-- for select_notes: only this note; nil without one
+local function only(note)
+  if not note then
+    return nil
+  end
+  return function(candidate)
+    return candidate == note
+  end
+end
+
+-- Left (-1) and Right (1): the next note. REAPER's own command scrolls to it, too, but takes the
+-- playhead along; while playing it would even jump
+function L.midi_step(direction, section)
+  local take, editor = midi_take(section)
+  if not take then
+    return
+  end
+  if not core.is_playing() then
+    local cursor = r.GetCursorPosition()
+    without_undo_step(function()
+      if direction > 0 then
+        r.MIDIEditor_OnCommand(editor, MIDI_ACTION_SELECT_NEXT_NOTE)
+      else
+        r.MIDIEditor_OnCommand(editor, MIDI_ACTION_SELECT_PREVIOUS_NOTE)
+      end
+      r.SetEditCurPos2(0, cursor, false, false)
+    end)
+    return
+  end
+  select_notes(section, function(notes)
+    -- the last selected one to the right, the first one to the left
+    local from
+    for i, note in ipairs(notes) do
+      if note.selected and (direction > 0 or not from) then
+        from = i
+      end
+    end
+    return only(notes[from and from + direction or 1])
+  end)
+end
+
+-- the first (-1) or last (1) note
+function L.midi_end(direction, section)
+  select_notes(section, function(notes)
+    return only(notes[direction < 0 and 1 or #notes])
+  end)
+end
+
+-- Shift-Up/Down: keeps only the highest or lowest note of each chord, of the selection, or of all
+-- notes without one
+function L.midi_extreme(highest, section)
+  select_notes(section, function(notes)
+    local any_selected = false
+    for _, note in ipairs(notes) do
+      any_selected = any_selected or note.selected
+    end
+    local best = {}
+    for _, note in ipairs(notes) do
+      if note.selected or not any_selected then
+        local other = best[note.from]
+        if
+          not other
+          or highest and note.pitch > other.pitch
+          or not highest and note.pitch < other.pitch
+        then
+          best[note.from] = note
+        end
+      end
+    end
+    return function(note)
+      return best[note.from] == note
+    end
+  end)
+end
+
+-- the selected notes and all behind them
+function L.midi_following(section)
+  select_notes(section, function(notes)
+    local first
+    for _, note in ipairs(notes) do
+      if note.selected then
+        first = math.min(first or note.from, note.from)
+      end
+    end
+    if not first then
+      return nil
+    end
+    return function(note)
+      return note.from >= first
+    end
+  end)
+end
+
+-- Notes like the selected ones. what: "similar": the same note in any octave. "channel": the same
+-- MIDI channel. "subposition": the same place inside the bar. "following": the same pitch, and not
+-- before the first of them
+function L.midi_same(what, section)
+  local take = midi_take(section)
+  local function mark(note)
+    if what == "following" then
+      return note.pitch
+    elseif what == "channel" then
+      return note.channel
+    elseif what == "similar" then
+      return note.pitch % 12
+    end
+    local place = r.MIDI_GetProjQNFromPPQPos(take, note.from)
+    local _, bar = r.TimeMap_QNToMeasures(0, place + 1e-6)
+    return string.format("%.3f", place - bar)
+  end
+  select_notes(section, function(notes)
+    local first_with_mark = {}
+    for _, note in ipairs(notes) do
+      if note.selected then
+        local key = mark(note)
+        first_with_mark[key] = math.min(first_with_mark[key] or note.from, note.from)
+      end
+    end
+    if not next(first_with_mark) then
+      return nil
+    end
+    return function(note)
+      local first = first_with_mark[mark(note)]
+      return first ~= nil and (what ~= "following" or note.from >= first)
+    end
+  end)
+end
+
+-- notes of one pitch and channel that sound at the same time
+function L.midi_overlapped(section)
+  select_notes(section, function(notes)
+    local overlapped, longest = {}, {}
+    for _, note in ipairs(notes) do
+      local voice = note.pitch * 16 + note.channel
+      local before = longest[voice]
+      if before and note.from < before.to then
+        overlapped[before] = true
+        overlapped[note] = true
+      end
+      if not before or note.to > before.to then
+        longest[voice] = note
+      end
+    end
+    return function(note)
+      return overlapped[note] or false
+    end
+  end)
+end
+
+-- ---------------- Paste and repeat ----------------
+
+-- the playhead stays
+function L.midi_paste(section)
+  local take, editor = midi_take(section)
+  if not take then
+    return
+  end
+  local cursor = r.GetCursorPosition()
+  local item = r.GetMediaItemTake_Item(take)
+  if cursor < item_start(item) - 1e-6 or cursor >= core.item_end(item) then
+    show_hint("The playhead is outside the region")
+    return
+  end
+  undo_step("Paste notes", function()
+    r.MIDIEditor_OnCommand(editor, MIDI_ACTION_PASTE)
+    r.SetEditCurPos2(0, cursor, false, false)
+  end)
+end
+
+-- the notes once more, directly behind themselves: the distance is their length in whole beats, or
+-- in grid steps when it is less than a beat
+function L.midi_repeat(section)
+  local take = midi_take(section)
+  if not take then
+    return
+  end
+  undo_step("Repeat notes", function()
+    local notes = selected_notes(take)
+    if #notes == 0 then
+      return false
+    end
+    local first, last = notes[1].from, notes[1].to
+    for _, note in ipairs(notes) do
+      first = math.min(first, note.from)
+      last = math.max(last, note.to)
+    end
+    local length = last - first
+    local beat = r.MIDI_GetPPQPosFromProjQN(take, r.MIDI_GetProjQNFromPPQPos(take, 0) + 1)
+    -- notes may be a little shorter or longer than the beat they fill
+    local tolerance = beat / 32
+    local step = beat
+    if length <= beat - tolerance then
+      step = math.max(1, beat * r.MIDI_GetGrid(take))
+    end
+    local steps = math.max(1, math.ceil((length - tolerance) / step))
+    local distance = math.floor(steps * step + 0.5)
+    for _, note in ipairs(notes) do
+      set_note_selected(take, note, false)
+    end
+    for _, note in ipairs(notes) do
+      insert_selected_copy(take, note, note.from + distance, note.to + distance)
+    end
+    r.MIDI_Sort(take)
+  end)
+end
+
+-- ---------------- Moving, length, splitting ----------------
+
+-- By the nudge value; a division is a grid step of the piano roll. All selected notes go the same
+-- way: by what it is for the first one. what: "position" or "length"
+function L.midi_nudge(what, direction, section)
+  local take = midi_take(section)
+  if not take then
+    return
+  end
+  local moves = what == "position"
+  undo_step(moves and "Nudge notes" or "Nudge length", function()
+    local notes = selected_notes(take)
+    if #notes == 0 then
+      return false
+    end
+    local edge = moves and notes[1].from or notes[1].to
+    local time = r.MIDI_GetProjTimeFromPPQPos(take, edge)
+    local grid = r.MIDI_GetGrid(take)
+    local new_time = core.nudged_time(time, direction, grid)
+    local distance = math.floor(r.MIDI_GetPPQPosFromProjTime(take, new_time) - edge + 0.5)
+    if distance == 0 then
+      distance = direction
+    end
+    -- in front of the region nothing would be audible
+    if moves and notes[1].from + distance < time_to_ppq(take, region_start(take)) then
+      return false
+    end
+    local changed = false
+    for _, note in ipairs(notes) do
+      if moves then
+        set_note_place(take, note, note.from + distance, note.to + distance)
+        changed = true
+      elseif note.to + distance > note.from then
+        set_note_place(take, note, note.from, note.to + distance)
+        changed = true
+      end
+    end
+    if changed then
+      r.MIDI_Sort(take)
+    end
+    return changed
+  end)
+end
+
+-- the first selected note goes to the playhead, the others keep their distance
+function L.midi_to_playhead(section)
+  local take = midi_take(section)
+  if not take then
+    return
+  end
+  undo_step("Move notes to playhead", function()
+    local playhead = core.playhead()
+    -- in front of the region nothing would be audible
+    if playhead < region_start(take) - 1e-6 then
+      return false
+    end
+    local notes = selected_notes(take)
+    if #notes == 0 then
+      return false
+    end
+    local first = notes[1].from
+    for _, note in ipairs(notes) do
+      first = math.min(first, note.from)
+    end
+    local distance = time_to_ppq(take, playhead) - first
+    for _, note in ipairs(notes) do
+      set_note_place(take, note, note.from + distance, note.to + distance)
+    end
+    r.MIDI_Sort(take)
+  end)
+end
+
+function L.midi_to_playhead_next(section)
+  local take = midi_take(section)
+  if not take then
+    return
+  end
+  local notes, last_selected = read_notes(take), nil
+  for i, note in ipairs(notes) do
+    if note.selected then
+      last_selected = i
+    end
+  end
+  if not last_selected then
+    return
+  end
+  -- the notes cannot go there: the next one stays unselected too
+  if core.playhead() < region_start(take) - 1e-6 then
+    return
+  end
+  local wanted = notes[last_selected + 1]
+  undo_step("Move notes to playhead, select next", function()
+    L.midi_to_playhead(section)
+    if not wanted then
+      return
+    end
+    -- its index may be another one now
+    local new_index
+    for _, note in ipairs(read_notes(take)) do
+      if
+        not note.selected
+        and note.from == wanted.from
+        and note.to == wanted.to
+        and note.pitch == wanted.pitch
+        and note.channel == wanted.channel
+      then
+        new_index = note.index
+      end
+    end
+    if new_index then
+      for _, note in ipairs(read_notes(take)) do
+        set_note_selected(take, note, note.index == new_index)
+      end
+      r.MIDI_Sort(take)
+    end
+  end)
+end
+
+function L.midi_split_locators(section)
+  local take = midi_take(section)
+  if not take then
+    return
+  end
+  undo_step("Split notes at locators", function()
+    local left, right = core.locators()
+    if right <= left then
+      return false
+    end
+    local changed = false
+    for _, time in ipairs({ left, right }) do
+      local cut = time_to_ppq(take, time)
+      for _, note in ipairs(selected_notes(take)) do
+        if note.from < cut and cut < note.to then
+          set_note_place(take, note, nil, cut)
+          insert_selected_copy(take, note, cut, note.to)
+          changed = true
+        end
+      end
+      r.MIDI_Sort(take)
+    end
+    return changed
+  end)
+end
+
+-- ---------------- Quantize ----------------
+
+-- the nearest line of the piano roll's grid, counted from the bar, in quarter notes; swing delays
+-- every second one
+local function nearest_grid_line(place, step, swing)
+  local _, bar = r.TimeMap_QNToMeasures(0, place + 1e-6)
+  local index = math.floor((place - bar) / step)
+  local nearest
+  for i = index - 1, index + 2 do
+    local line = bar + (i + (i % 2) * swing * 0.5) * step
+    if not nearest or math.abs(line - place) <= math.abs(nearest - place) + 1e-6 then
+      nearest = line
+    end
+  end
+  return nearest
+end
+
+-- half of this distance in whole ticks, never less than half
+local function half_way(distance)
+  if math.abs(distance) < 0.5 then
+    return 0
+  end
+  local half = distance / 2
+  if half < 0 then
+    return math.floor(half)
+  end
+  return math.ceil(half)
+end
+
+-- the start of the selected notes half way to the grid of the piano roll, their length stays. Each
+-- press halves what is left
+function L.midi_quantize_half(section)
+  local take = midi_take(section)
+  if not take then
+    return
+  end
+  undo_step("Quantize notes half way", function()
+    local step, swing = r.MIDI_GetGrid(take)
+    if not step or step <= 0 then
+      return false
+    end
+    local changed = false
+    for _, note in ipairs(selected_notes(take)) do
+      local place = r.MIDI_GetProjQNFromPPQPos(take, note.from)
+      local line = nearest_grid_line(place, step, swing or 0)
+      local distance = half_way(r.MIDI_GetPPQPosFromProjQN(take, line) - note.from)
+      if distance ~= 0 then
+        set_note_place(take, note, note.from + distance, note.to + distance)
+        changed = true
+      end
+    end
+    if not changed then
+      return false
+    end
+    r.MIDI_Sort(take)
+  end)
+end
+
+-- ---------------- The view of the piano roll ----------------
+
+-- MIDI Draw closes the velocity and controller lanes under the notes, and opens them again as high
+-- as they were. The lanes are lines "VELLANE <kind> <height> ..." in the state of the item, behind
+-- the line "TAKE" of their take (the first take has no such line)
+local LANE_WITH_REGIONS = "-2"
+local HIGHEST_CLOSED_LANE = 20 -- pixels
+
+-- setting the state would load the plug-ins of the takes again
+local function has_take_plugins(item)
+  for i = 0, r.CountTakes(item) - 1 do
+    local take = r.GetTake(item, i)
+    if take and r.TakeFX_GetCount(take) > 0 then
+      return true
+    end
+  end
+  return false
+end
+
+-- the lines of the state as {text, height}: height only for the lanes of this take. Also all
+-- heights
+local function read_lanes(state, take_index)
+  local lines, heights = {}, {}
+  local current_take = 0
+  for text in state:gmatch("[^\n]+") do
+    if text:match("^TAKE%f[%s\0]") then
+      current_take = current_take + 1
+    end
+    local line = { text = text }
+    local kind, height = text:match("^VELLANE (%S+) (%d+)")
+    if height and current_take == take_index and kind ~= LANE_WITH_REGIONS then
+      line.height = height
+      heights[#heights + 1] = tonumber(height)
+    end
+    lines[#lines + 1] = line
+  end
+  return lines, heights
+end
+
+-- the state with other heights for the lanes: new_height(number of the lane) returns a text
+local function state_with_heights(lines, new_height)
+  local texts, lane = {}, 0
+  for i, line in ipairs(lines) do
+    local text = line.text
+    if line.height then
+      lane = lane + 1
+      text = text:gsub("^(VELLANE %S+ )%d+", "%1" .. new_height(lane))
+    end
+    texts[i] = text
+  end
+  return table.concat(texts, "\n") .. "\n"
+end
+
+function L.midi_draw(section)
+  local take = midi_take(section)
+  if not take then
+    return
+  end
+  local item = r.GetMediaItemTake_Item(take)
+  if has_take_plugins(item) then
+    return
+  end
+  local ok, state = r.GetItemStateChunk(item, "", false)
+  if not ok then
+    return
+  end
+  local take_index = math.floor(r.GetMediaItemTakeInfo_Value(take, "IP_TAKENUMBER"))
+  local lines, heights = read_lanes(state, take_index)
+  if #heights == 0 then
+    return
+  end
+
+  local new_height
+  if math.max(table.unpack(heights)) > HIGHEST_CLOSED_LANE then
+    r.SetExtState(core.SAVED, "midi_draw", table.concat(heights, " "), false)
+    new_height = function()
+      return "0"
+    end
+  else
+    local old_heights = {}
+    for height in r.GetExtState(core.SAVED, "midi_draw"):gmatch("%d+") do
+      old_heights[#old_heights + 1] = height
+    end
+    new_height = function(lane)
+      return old_heights[lane] or "100"
+    end
+  end
+  without_undo_step(function()
+    r.SetItemStateChunk(item, state_with_heights(lines, new_height), false)
+  end)
+end
+
+-- Collapse Mode: only the rows that have notes or names, and back to all
+function L.midi_collapse()
+  local editor = r.MIDIEditor_GetActive()
+  if not editor then
+    return
+  end
+  local shows_all = r.GetToggleCommandStateEx(core.SECTION_MIDI_EDITOR, MIDI_ACTION_SHOW_ALL_ROWS)
+    == 1
+  if shows_all then
+    r.MIDIEditor_OnCommand(editor, MIDI_ACTION_HIDE_UNUSED_ROWS)
+  else
+    r.MIDIEditor_OnCommand(editor, MIDI_ACTION_SHOW_ALL_ROWS)
+  end
+end

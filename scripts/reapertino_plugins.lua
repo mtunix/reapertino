@@ -1,38 +1,13 @@
 -- What the panels know about plug-ins: the list of what REAPER has found, sorted into Logic's
--- categories by name, menus to choose from, and channel strip
--- settings (REAPER calls them FX chains: files in the folder FXChains).
+-- categories by name, menus to choose from, and channel strip settings (REAPER calls them FX
+-- chains: files in the folder FXChains). Used by the inspector, the library, the New Tracks window
+-- and others.
 local r = reaper
 dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
+
 local P = {}
 
--- "VST3i: Surge XT (Surge Synth Team) (22 out)" -> "Surge XT", "Surge Synth Team", "VST3", true
-function P.parse(name)
-  local kind, i, rest = name:match("^(%u[%u%d]*)(i?): ?(.+)$")
-  if not kind then
-    return name, "", "", false
-  end
-  rest = rest:gsub("%s*%(%d+ ?out%)$", ""):gsub("%s*%([%d%->]+ch%)$", ""):gsub("%s*%(mono%)$", "")
-  local short, vendor = rest:match("^(.-)%s*%(([^()]*)%)$")
-  if kind == "JS" then -- "Volume Adjustment [utility/volume]" or a path
-    short = rest:gsub("%s*%[.-%]$", "")
-    vendor = "JSFX"
-  end
-  if not short or short == "" then
-    short, vendor = rest, vendor or ""
-  end
-  return short, vendor, kind, i == "i"
-end
--- the name on a slot: renamed by the user, or the short one
-local names = {}
-function P.slot_name(t, i)
-  local _, n = r.TrackFX_GetFXName(t, i, "")
-  local s = names[n]
-  if not s then
-    s = P.parse(n):gsub("^.*/", "")
-    names[n] = s
-  end
-  return s
-end
+-- ---------------- Settings ----------------
 
 -- Logic's categories. The first line with a word in the name wins, so special words stand first.
 -- Words are plain text, "^" and "$" mark the ends of a word
@@ -79,72 +54,129 @@ local WORDS = {
   { "Imaging", "stereo width pan$ panner image mid/side m/s surround ambison binaural" },
   { "Multi Effects", "effects ^multi container glitch granular beat_ slicer ^artistic" },
 }
-local function has(name, words)
-  for w in words:gmatch("%S+") do
-    local a, b = w:sub(1, 1) == "^", w:sub(-1) == "$"
-    w = w:gsub("^%^", ""):gsub("%$$", ""):gsub("_", " ")
-    local p = 1
+
+-- The same plug-in in several formats comes once: the one with the lowest number here
+local FORMAT_RANK = { CLAP = 1, VST3 = 2, VST = 3, LV2 = 4, AU = 5, DX = 6, JS = 7 }
+local LAST_RANK = 9
+
+-- a longer menu is divided by vendor, and the plug-ins of one vendor into parts
+local LONGEST_MENU = 32
+local MENU_PART = 30
+
+-- links in the folder FXChains may lead back into a folder above or into a whole disk: this is
+-- enough
+local DEEPEST_FOLDER = 8
+local MOST_ENTRIES = 5000
+
+-- ---------------- Names ----------------
+
+-- "VST3i: Surge XT (Surge Synth Team) (22 out)" -> "Surge XT", "Surge Synth Team", "VST3", true (an
+-- instrument)
+function P.parse(name)
+  local kind, instrument, rest = name:match("^(%u[%u%d]*)(i?): ?(.+)$")
+  if not kind then
+    return name, "", "", false
+  end
+  rest = rest:gsub("%s*%(%d+ ?out%)$", ""):gsub("%s*%([%d%->]+ch%)$", ""):gsub("%s*%(mono%)$", "")
+  local short, vendor = rest:match("^(.-)%s*%(([^()]*)%)$")
+  if kind == "JS" then
+    -- "Volume Adjustment [utility/volume]" or a path
+    short = rest:gsub("%s*%[.-%]$", "")
+    vendor = "JSFX"
+  end
+  if not short or short == "" then
+    short, vendor = rest, vendor or ""
+  end
+  return short, vendor, kind, instrument == "i"
+end
+
+-- the name on a slot: renamed by the user, or the short one
+local slot_names = {} -- [name in REAPER] = name on the slot
+function P.slot_name(track, index)
+  local _, name = r.TrackFX_GetFXName(track, index, "")
+  if not slot_names[name] then
+    -- without the folders of a JSFX
+    slot_names[name] = P.parse(name):gsub("^.*/", "")
+  end
+  return slot_names[name]
+end
+
+-- ---------------- Categories ----------------
+
+-- is one of the words in this name? For the words see WORDS
+local function has_word(name, words)
+  for word in words:gmatch("%S+") do
+    local at_start, at_end = word:sub(1, 1) == "^", word:sub(-1) == "$"
+    word = word:gsub("^%^", ""):gsub("%$$", ""):gsub("_", " ")
+    local place = 1
     while true do
-      local s, e = name:find(w, p, true)
-      if not s then
+      local first, last = name:find(word, place, true)
+      if not first then
         break
       end
-      if
-        (not a or s == 1 or not name:sub(s - 1, s - 1):match("%a"))
-        and (not b or e == #name or not name:sub(e + 1, e + 1):match("%a"))
-      then
+      local starts_word = first == 1 or not name:sub(first - 1, first - 1):match("%a")
+      local ends_word = last == #name or not name:sub(last + 1, last + 1):match("%a")
+      if (starts_word or not at_start) and (ends_word or not at_end) then
         return true
       end
-      p = s + 1
+      place = first + 1
     end
   end
   return false
 end
-function P.category(short, instrument)
-  if instrument then
+
+function P.category(short, is_instrument)
+  if is_instrument then
     return "Instrument"
   end
-  local n = short:lower()
-  for _, w in ipairs(WORDS) do
-    if has(n, w[2]) then
-      return w[1]
+  local name = short:lower()
+  for _, line in ipairs(WORDS) do
+    if has_word(name, line[2]) then
+      return line[1]
     end
   end
   return "Utility"
 end
 
--- all plug-ins: {name = as REAPER adds it, short, vendor, kind, instrument, category}, sorted. The
--- same plug-in in several formats comes once: CLAP and VST3 first
-local all, count
-local RANK = { CLAP = 1, VST3 = 2, VST = 3, LV2 = 4, AU = 5, DX = 6, JS = 7 }
+-- ---------------- All plug-ins ----------------
+
+-- plug-ins of REAPER itself without a format
+local BUILT_IN = { ["Container"] = "Multi Effects", ["Video processor"] = "Utility" }
+
+local all_plugins
+
+-- All plug-ins, sorted: {name = as REAPER adds it, short, vendor, kind, instrument, ident,
+-- category}. anew: asks REAPER again, else what was found before
 function P.all(anew)
-  if all and not anew then
-    return all
+  if all_plugins and not anew then
+    return all_plugins
   end
-  local best, i = {}, 0
+  local best = {}
+  local index = 0
   while true do
-    local ok, name, ident = r.EnumInstalledFX(i)
+    local ok, name, ident = r.EnumInstalledFX(index)
     if not ok then
       break
     end
-    i = i + 1
-    local short, vendor, kind, inst = P.parse(name)
+    index = index + 1
+    local short, vendor, kind, is_instrument = P.parse(name)
     if short ~= "" and kind ~= "" then
-      local e = {
-        name = name,
-        short = short,
-        vendor = vendor,
-        kind = kind,
-        instrument = inst,
-        ident = ident,
-        category = P.category(short, inst),
-      }
-      local key = (short .. "/" .. (kind == "JS" and ident or tostring(inst))):lower()
-      local old = best[key]
-      if not old or (RANK[kind] or 9) < (RANK[old.kind] or 9) then
-        best[key] = e
+      -- JSFX may have the same name in two folders
+      local key = (short .. "/" .. (kind == "JS" and ident or tostring(is_instrument))):lower()
+      local other = best[key]
+      local rank = FORMAT_RANK[kind] or LAST_RANK
+      if not other or rank < (FORMAT_RANK[other.kind] or LAST_RANK) then
+        best[key] = {
+          name = name,
+          short = short,
+          vendor = vendor,
+          kind = kind,
+          instrument = is_instrument,
+          ident = ident,
+          category = P.category(short, is_instrument),
+        }
       end
-    elseif kind == "" and (name == "Container" or name == "Video processor") then
+    elseif kind == "" and BUILT_IN[name] then
       best[name] = {
         name = name,
         short = name,
@@ -152,285 +184,336 @@ function P.all(anew)
         kind = "",
         instrument = false,
         ident = ident,
-        category = name == "Container" and "Multi Effects" or "Utility",
+        category = BUILT_IN[name],
       }
     end
   end
-  all, count = {}, i
-  for _, e in pairs(best) do
-    all[#all + 1] = e
+
+  all_plugins = {}
+  for _, plugin in pairs(best) do
+    all_plugins[#all_plugins + 1] = plugin
   end
-  table.sort(all, function(a, b)
-    local x, y = a.short:lower(), b.short:lower()
-    if x ~= y then
-      return x < y
+  table.sort(all_plugins, function(a, b)
+    local name_a, name_b = a.short:lower(), b.short:lower()
+    if name_a ~= name_b then
+      return name_a < name_b
     end
     return a.name < b.name
   end)
-  return all
+  return all_plugins
 end
 
--- the menu of a plug-in slot. pick(e) gets the entry. Long groups are divided by vendor
-local function group(list, pick)
-  local o = {}
-  if #list <= 32 then
-    for _, e in ipairs(list) do
-      o[#o + 1] = {
-        e.short,
-        function()
-          pick(e)
-        end,
-      }
-    end
-    return o
+-- ---------------- The menu of a plug-in slot ----------------
+
+-- Menus are lists of {title, function} or {title, sub = menu}, see reapertino_ui.lua. pick(plugin)
+-- runs when one is chosen
+
+-- the plug-ins from first to last as entries
+local function plugin_entries(list, first, last, pick)
+  local entries = {}
+  for i = first, last do
+    local plugin = list[i]
+    entries[#entries + 1] = {
+      plugin.short,
+      function()
+        pick(plugin)
+      end,
+    }
   end
-  local by, order = {}, {}
-  for _, e in ipairs(list) do
-    local v = e.vendor ~= "" and e.vendor or "Other"
-    if not by[v] then
-      by[v] = {}
-      order[#order + 1] = v
+  return entries
+end
+
+local function menu_by_vendor(list, pick)
+  local by_vendor, vendors = {}, {}
+  for _, plugin in ipairs(list) do
+    local vendor = plugin.vendor ~= "" and plugin.vendor or "Other"
+    if not by_vendor[vendor] then
+      by_vendor[vendor] = {}
+      vendors[#vendors + 1] = vendor
     end
-    table.insert(by[v], e)
+    table.insert(by_vendor[vendor], plugin)
   end
-  table.sort(order, function(a, b)
+  table.sort(vendors, function(a, b)
     return a:lower() < b:lower()
   end)
-  for _, v in ipairs(order) do
-    local l = by[v]
-    if #l <= 32 then
-      local s = {}
-      for _, e in ipairs(l) do
-        s[#s + 1] = {
-          e.short,
-          function()
-            pick(e)
-          end,
-        }
-      end
-      o[#o + 1] = { v, sub = s }
+
+  local menu = {}
+  for _, vendor in ipairs(vendors) do
+    local plugins = by_vendor[vendor]
+    if #plugins <= LONGEST_MENU then
+      menu[#menu + 1] = { vendor, sub = plugin_entries(plugins, 1, #plugins, pick) }
     else
-      for a = 1, #l, 30 do
-        local s = {}
-        for i = a, math.min(a + 29, #l) do
-          local e = l[i]
-          s[#s + 1] = {
-            e.short,
-            function()
-              pick(e)
-            end,
-          }
-        end
-        o[#o + 1] = { v .. ": " .. l[a].short:sub(1, 12) .. " …", sub = s }
+      -- parts with the name of their first plug-in: "Waves: Abbey Road …"
+      for first = 1, #plugins, MENU_PART do
+        local last = math.min(first + MENU_PART - 1, #plugins)
+        local title = vendor .. ": " .. plugins[first].short:sub(1, 12) .. " …"
+        menu[#menu + 1] = { title, sub = plugin_entries(plugins, first, last, pick) }
       end
     end
   end
-  return o
-end
-function P.menu(instrument, pick)
-  local o = {}
-  if instrument then
-    local l = {}
-    for _, e in ipairs(P.all()) do
-      if e.instrument then
-        l[#l + 1] = e
-      end
-    end
-    return #l > 0 and group(l, pick) or { { "No instruments found", off = true } }
-  end
-  for _, c in ipairs(P.CATEGORIES) do
-    local l, js = {}, {}
-    for _, e in ipairs(P.all()) do
-      if e.category == c then
-        table.insert(e.kind == "JS" and js or l, e)
-      end
-    end
-    if #js > 0 then
-      if #l == 0 then
-        l = js
-      else
-        local s = group(l, pick)
-        s[#s + 1] = { "-" }
-        s[#s + 1] = { "REAPER JSFX", sub = group(js, pick) }
-        o[#o + 1] = { c, sub = s }
-        l = {}
-      end
-    end
-    if #l > 0 then
-      o[#o + 1] = { c, sub = group(l, pick) }
-    end
-  end
-  return o
+  return menu
 end
 
--- channel strip settings
--- ------------------------------------------------------------------------------------------------
-local DIR = r.GetResourcePath() .. "/FXChains"
+local function plugin_menu(list, pick)
+  if #list <= LONGEST_MENU then
+    return plugin_entries(list, 1, #list, pick)
+  end
+  return menu_by_vendor(list, pick)
+end
+
+local function instrument_menu(pick)
+  local instruments = {}
+  for _, plugin in ipairs(P.all()) do
+    if plugin.instrument then
+      instruments[#instruments + 1] = plugin
+    end
+  end
+  if #instruments == 0 then
+    return { { "No instruments found", off = true } }
+  end
+  return plugin_menu(instruments, pick)
+end
+
+-- the menu of one category, or nil when it is empty. REAPER's JSFX stand in a menu of their own
+-- below the others
+local function category_menu(category, pick)
+  local plugins, jsfx = {}, {}
+  for _, plugin in ipairs(P.all()) do
+    if plugin.category == category then
+      table.insert(plugin.kind == "JS" and jsfx or plugins, plugin)
+    end
+  end
+  if #plugins == 0 then
+    return #jsfx > 0 and plugin_menu(jsfx, pick) or nil
+  end
+  local menu = plugin_menu(plugins, pick)
+  if #jsfx > 0 then
+    menu[#menu + 1] = { "-" }
+    menu[#menu + 1] = { "REAPER JSFX", sub = plugin_menu(jsfx, pick) }
+  end
+  return menu
+end
+
+-- instrument: true for the instrument slot, else all effects by category
+function P.menu(instrument, pick)
+  if instrument then
+    return instrument_menu(pick)
+  end
+  local menu = {}
+  for _, category in ipairs(P.CATEGORIES) do
+    local sub = category_menu(category, pick)
+    if sub then
+      menu[#menu + 1] = { category, sub = sub }
+    end
+  end
+  return menu
+end
+
+-- ---------------- Channel strip settings ----------------
+
+local SETTINGS_FOLDER = r.GetResourcePath() .. "/FXChains"
+local SETTING_KEY = "P_EXT:reapertino_setting" -- the name of the setting that a track has
+
 -- why the plug-ins of this track cannot be changed now, or nil. Unfreezing puts the frozen ones
 -- back in front of whatever came since then
-function P.frozen(t)
-  return r.GetMediaTrackInfo_Value(t, "I_FREEZECOUNT") > 0
-      and "This track is frozen. Unfreeze it first."
-    or nil
+function P.frozen(track)
+  if r.GetMediaTrackInfo_Value(track, "I_FREEZECOUNT") > 0 then
+    return "This track is frozen. Unfreeze it first."
+  end
+  return nil
 end
--- {name, file (below FXChains)} and {name, sub = {...}} for folders. Links may lead back into a
--- folder above or into a whole disk: eight folders deep and 5000 entries are enough
-function P.settings(path, rel, depth, above, n)
-  path, rel, depth, above, n = path or DIR, rel or "", depth or 0, above or {}, n or { 0 }
-  local o, dirs, files, i = {}, {}, {}, 0
+
+-- All names that enumerate(folder, i) gives and accept(name) wants, sorted without regard to upper
+-- and lower case. counter: {how many entries were looked at so far}
+local function list_folder(enumerate, folder, accept, counter)
+  local names, i = {}, 0
+  while true do
+    local name = enumerate(folder, i)
+    if not name or counter[1] > MOST_ENTRIES then
+      break
+    end
+    if accept(name) then
+      names[#names + 1] = name
+    end
+    i = i + 1
+    counter[1] = counter[1] + 1
+  end
+  table.sort(names, function(a, b)
+    return a:lower() < b:lower()
+  end)
+  return names
+end
+
+-- The settings in a folder: {name, file (below FXChains)}, and {name, sub = {...}} for folders.
+-- Call it without arguments; it calls itself for the folders inside:
+--   relative  the folder below FXChains, "Bass/"
+--   above     a set with the look of all folders above this one
+function P.settings(folder, relative, depth, above, counter)
+  folder, relative, depth = folder or SETTINGS_FOLDER, relative or "", depth or 0
+  above, counter = above or {}, counter or { 0 }
   -- forget what REAPER remembers of this folder
-  r.EnumerateSubdirectories(path, -1)
-  r.EnumerateFiles(path, -1)
-  local look = table.concat(
-    {
-      r.EnumerateFiles(path, 0) or "",
-      r.EnumerateSubdirectories(path, 0) or "",
-      r.EnumerateSubdirectories(path, 1) or "",
-    },
-    "\n"
-  )
-  -- the same as a folder above it: a link that leads back
-  if depth > 8 or above[look] and #look > 2 and r.EnumerateSubdirectories(path, 0) then
-    return o
+  r.EnumerateSubdirectories(folder, -1)
+  r.EnumerateFiles(folder, -1)
+
+  -- Its first file and folders are the same as those of a folder above it: a link that leads back
+  local first_folder = r.EnumerateSubdirectories(folder, 0)
+  local look = table.concat({
+    r.EnumerateFiles(folder, 0) or "",
+    first_folder or "",
+    r.EnumerateSubdirectories(folder, 1) or "",
+  }, "\n")
+  if depth > DEEPEST_FOLDER or above[look] and #look > 2 and first_folder then
+    return {}
   end
   above = setmetatable({ [look] = true }, { __index = above })
-  while true do
-    local d = r.EnumerateSubdirectories(path, i)
-    if not d or n[1] > 5000 then
-      break
-    end
-    if d:sub(1, 1) ~= "." then
-      dirs[#dirs + 1] = d
-    end
-    i = i + 1
-    n[1] = n[1] + 1
-  end
-  i = 0
-  while true do
-    local f = r.EnumerateFiles(path, i)
-    if not f or n[1] > 5000 then
-      break
-    end
-    if f:lower():match("^[^.].*%.rfxchain$") then
-      files[#files + 1] = f
-    end
-    i = i + 1
-    n[1] = n[1] + 1
-  end
-  local function less(a, b)
-    return a:lower() < b:lower()
-  end
-  table.sort(dirs, less)
-  table.sort(files, less)
-  for _, d in ipairs(dirs) do
-    local s = P.settings(path .. "/" .. d, rel .. d .. "/", depth + 1, above, n)
-    if #s > 0 then
-      o[#o + 1] = { name = d, sub = s }
+
+  local folders = list_folder(r.EnumerateSubdirectories, folder, function(name)
+    return name:sub(1, 1) ~= "."
+  end, counter)
+  local files = list_folder(r.EnumerateFiles, folder, function(name)
+    return name:lower():match("^[^.].*%.rfxchain$") ~= nil
+  end, counter)
+
+  local settings = {}
+  for _, name in ipairs(folders) do
+    local sub =
+      P.settings(folder .. "/" .. name, relative .. name .. "/", depth + 1, above, counter)
+    if #sub > 0 then
+      settings[#settings + 1] = { name = name, sub = sub }
     end
   end
-  for _, f in ipairs(files) do
-    o[#o + 1] = { name = f:gsub("%.[^.]*$", ""), file = rel .. f }
+  for _, file in ipairs(files) do
+    settings[#settings + 1] = { name = file:gsub("%.[^.]*$", ""), file = relative .. file }
   end
-  return o
+  return settings
 end
--- puts the plug-ins of a setting on a track. keep: they come behind those that are there, else in
+
+-- Puts the plug-ins of a setting on a track. keep: they come behind those that are there, else in
 -- their place. false when REAPER cannot read it
-function P.load(t, file, keep)
-  if P.frozen(t) then
+function P.load(track, file, keep)
+  if P.frozen(track) then
     return false
   end
-  local n = r.TrackFX_GetCount(t)
-  local at = r.TrackFX_AddByName(t, file:gsub("/", package.config:sub(1, 1)), false, -1)
-  if at < 0 or r.TrackFX_GetCount(t) == n then
+  local old_count = r.TrackFX_GetCount(track)
+  local path = file:gsub("/", package.config:sub(1, 1))
+  local index = r.TrackFX_AddByName(track, path, false, -1)
+  if index < 0 or r.TrackFX_GetCount(track) == old_count then
     return false
   end
   if not keep then
-    for i = n - 1, 0, -1 do
-      r.TrackFX_Delete(t, i)
+    for i = old_count - 1, 0, -1 do
+      r.TrackFX_Delete(track, i)
     end
   end
-  r.GetSetMediaTrackInfo_String(
-    t,
-    "P_EXT:reapertino_setting",
-    file:gsub("^.*/", ""):gsub("%.[^.]*$", ""),
-    true
-  )
+  local name = file:gsub("^.*/", ""):gsub("%.[^.]*$", "")
+  r.GetSetMediaTrackInfo_String(track, SETTING_KEY, name, true)
   return true
 end
--- the inside of the track's FX chain as an .RfxChain file has it, without the automation of this song
-local function chain(t)
-  local ok, s = r.GetTrackStateChunk(t, "", false)
-  if not ok then
-    return nil
-  end
-  local o, depth, inside, curve = {}, 0, false, nil
-  for l in s:gmatch("[^\n]+") do
-    local first = l:match("^%s*(%S)")
-    if not inside then
-      if l:match("^%s*<") then
-        depth = depth + 1
-        if depth == 2 and l:match("^%s*<FXCHAIN%s*$") then
-          inside = true
-          depth = 0
-        end
-      elseif first == ">" then
-        depth = depth - 1
-      end
-    else
+
+-- lines of the FX chain of a track that belong to its window, not to a setting: SHOW, LASTSEL,
+-- DOCKED, WNDRECT
+local function is_window_line(line)
+  return line:match("^%s*[SLD][HAO][OSC]%u* ") or line:match("^%s*WNDRECT ")
+end
+
+-- the lines inside the block <FXCHAIN of a track's state
+local function fx_chain_lines(state)
+  local lines, depth, inside = {}, 0, false
+  for line in state:gmatch("[^\n]+") do
+    local first = line:match("^%s*(%S)")
+    if inside then
       if first == ">" and depth == 0 then
         break
       end
-      if first == "<" then
-        depth = depth + 1
-        if not curve and l:match("^%s*<PARMENV ") then
-          curve = depth
-        end
-      elseif first == ">" then
-        depth = depth - 1
+      lines[#lines + 1] = line
+    end
+    if first == "<" then
+      depth = depth + 1
+      if not inside and depth == 2 and line:match("^%s*<FXCHAIN%s*$") then
+        inside = true
+        depth = 0
       end
-      if curve then
-        if depth < curve then
-          curve = nil
-        end
-      elseif
-        depth > 0 or not l:match("^%s*[SLD][HAO][OSC]%u* ") and not l:match("^%s*WNDRECT ")
-      then
-        o[#o + 1] = l
-      end
+    elseif first == ">" then
+      depth = depth - 1
     end
   end
-  return #o > 0 and table.concat(o, "\n") .. "\n" or nil
+  return lines
 end
+
+-- The inside of the track's FX chain as an .RfxChain file has it, without the automation of this
+-- song (the blocks <PARMENV). nil without plug-ins
+local function chain_as_text(track)
+  local ok, state = r.GetTrackStateChunk(track, "", false)
+  if not ok then
+    return nil
+  end
+  local kept = {}
+  local depth = 0
+  local automation_depth -- set while we are inside of an automation block
+  for _, line in ipairs(fx_chain_lines(state)) do
+    local first = line:match("^%s*(%S)")
+    if first == "<" then
+      depth = depth + 1
+      if not automation_depth and line:match("^%s*<PARMENV ") then
+        automation_depth = depth
+      end
+    elseif first == ">" then
+      depth = depth - 1
+    end
+    if automation_depth then
+      if depth < automation_depth then
+        automation_depth = nil
+      end
+    elseif depth > 0 or not is_window_line(line) then
+      kept[#kept + 1] = line
+    end
+  end
+  if #kept == 0 then
+    return nil
+  end
+  return table.concat(kept, "\n") .. "\n"
+end
+
+-- the name without what a file name cannot have; nil when nothing is left
 function P.valid(name)
   name = name:gsub('[/\\:*?"<>|%c]', " "):gsub("%s+", " "):gsub("^[%s.]+", ""):gsub("[%s.]+$", "")
   return name ~= "" and #name < 150 and name or nil
 end
-function P.exists(name)
-  return r.file_exists(DIR .. "/" .. name .. ".RfxChain")
+
+local function setting_path(name)
+  return SETTINGS_FOLDER .. "/" .. name .. ".RfxChain"
 end
-function P.save(t, name) -- true, or false and why
+
+function P.exists(name)
+  return r.file_exists(setting_path(name))
+end
+
+-- true, or false and why
+function P.save(track, name)
   name = P.valid(name)
   if not name then
     return false, "This name cannot be used for a file."
   end
-  local s = chain(t)
-  if not s then
+  local text = chain_as_text(track)
+  if not text then
     return false, "There are no plug-ins on this track."
   end
-  r.RecursiveCreateDirectory(DIR, 0)
-  local path = DIR .. "/" .. name .. ".RfxChain"
-  local f, why = io.open(path .. ".tmp", "wb")
-  if not f then
-    return false, why
+  r.RecursiveCreateDirectory(SETTINGS_FOLDER, 0)
+  -- first beside it: when the disk is full, the old file is still whole
+  local path = setting_path(name)
+  local file, problem = io.open(path .. ".tmp", "wb")
+  if not file then
+    return false, problem
   end
-  local ok = f:write(s) and f:close()
+  local ok = file:write(text) and file:close()
   if not ok or not os.rename(path .. ".tmp", path) then
     os.remove(path .. ".tmp")
     return false, "The file could not be written."
   end
-  r.GetSetMediaTrackInfo_String(t, "P_EXT:reapertino_setting", name, true)
+  r.GetSetMediaTrackInfo_String(track, SETTING_KEY, name, true)
   -- the library reads the list again
   r.SetExtState("ReaPertinoLive", "SettingSaved", tostring(r.time_precise()), false)
   return true
 end
+
 return P

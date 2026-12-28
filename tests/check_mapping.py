@@ -2,7 +2,7 @@
 """Checks mapping.tsv, scripts.tsv and the built files without REAPER."""
 
 from common import *
-import re, subprocess
+import glob, re, subprocess
 
 
 def i3_keys():
@@ -51,7 +51,10 @@ def main():
     # only read
     so = os.path.expanduser("~/.config/REAPER/UserPlugins/reaper_sws-x86_64.so")
     sws = open(so, "rb").read() if os.path.exists(so) else None
-    core = open(ROOT + "/scripts/reapertino_core.lua").read()
+    # the parts of reapertino_core.lua hold the functions
+    core = "".join(
+        open(f).read() for f in sorted(glob.glob(ROOT + "/scripts/reapertino_core_*.lua"))
+    )
     keys = {(r["version"], r["page"], B.norm(r["chord"])) for r in logic}
     for n, r in enumerate(rows):
         w = f"{r['variant']} {r['section']} {r['chord']} {r['logic_function'][:40]}"

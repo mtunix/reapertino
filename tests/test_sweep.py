@@ -28,21 +28,32 @@ import argparse, collections, json, re, tempfile
 from project import *
 from project import KIT, SNAP
 
-CORE = open(ROOT + "/scripts/reapertino_core.lua").read()
+# which test part looks after the functions of each file scripts/reapertino_core_<name>.lua
+PART_OF_FILE = {
+    "transport": "transport",
+    "markers": "transport",
+    "tracks": "tracks",
+    "automation": "tracks",
+    "freeze": "tracks",
+    "marquee": "regions",
+    "region_select": "regions",
+    "region_edit": "regions",
+    "region_loop": "regions",
+    "region_place": "regions",
+    "views": "views",
+    "windows": "views",
+    "notes": "notes",
+    "setup": "settings",
+}
 
 
 def commands():
-    """[(name, call, title, part)]: the part is the section of reapertino_core.lua that holds the function"""
+    """[(name, call, title, part)]: the part follows from the file that holds the function"""
     where = {}
-    part = ""
-    for l in CORE.split("\n"):
-        m = re.match(r"-- (\w[\w ,]*)[ :-].*-{20,}$", l)
-        if m:
-            part = m[1].split()[0].strip(",")
-            continue
-        m = re.match(r"function L\.(\w+)", l)
-        if m:
-            where[m[1]] = {"piano": "notes", "marquee": "regions"}.get(part, part)
+    for file, part in PART_OF_FILE.items():
+        text = open(f"{ROOT}/scripts/reapertino_core_{file}.lua").read()
+        for function in re.findall(r"^function L\.(\w+)", text, re.M):
+            where[function] = part
     o = []
     for l in open(ROOT + "/keymap/scripts.tsv"):
         if l.startswith("#") or l.startswith("name\t") or not l.strip():
@@ -360,7 +371,7 @@ class Sweep:
         return o
 
     def parts(s, t):
-        """a snapshot. The cycle is a part of its own: like a selection it is no undo step (undomask 0, see SETTINGS in reapertino_core.lua)"""
+        """a snapshot. The cycle is a part of its own: like a selection it is no undo step (undomask 0, see SETTINGS in reapertino_core_setup.lua)"""
         o = dict(zip(KEYS_OF, t.split("\1")))
         l = o["project"].split("\n")
         o["cycle"] = l.pop()

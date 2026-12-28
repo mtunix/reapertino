@@ -1,22 +1,25 @@
 -- Track names -> symbols. This is the table behind "track icons by name": change it freely, REAPER
--- reads it again at its next start.
--- tests/test_track_icons.py checks it with a list of real names.
+-- reads it again at its next start. Used by reapertino_track_icons.lua, and by the sounds and the
+-- step sequencer, which want to know what a track is. tests/test_track_icons.py checks it with a
+-- list of real names.
 --
 -- How a name is read:
 -- * whole words, upper and lower case are the same, numbers and signs only separate words: "01_Kick
--- In", "GTR-L". So are capitals: "LeadVox"
---   * umlauts may be written ö, oe or o. A plural s is understood by itself ("kicks")
+--   In", "GTR-L". So do capitals: "LeadVox"
+-- * umlauts may be written ö, oe or o. A plural s is understood by itself ("kicks")
 -- * two known words written as one count as two ("Bassdrum" = bass drum), but only if both parts
--- are known: "Basstard" means nothing
---   * what stands in brackets only counts when the rest says nothing
+--   are known: "Basstard" means nothing
+-- * what stands in brackets only counts when the rest says nothing
 -- * when several words are known: EFFECTS win ("Vocal Reverb"), then WORDS, then WEAK ("Drum Bus"
--- shows drums). Among equals the last word wins,
---     as in the language: "Synth Bass" is a bass. An entry of several words ("bass guitar") is read as one word
+--   shows drums). Among equals the last word wins, as in the language: "Synth Bass" is a bass. An
+--   entry of several words ("bass guitar") is read as one word
 local M = {}
 
--- symbol, title in the menu. The place in this list is the number that the theme gets,
--- theme/parts/symbols.py reads it from here,
--- so a change of this list needs a new build of the theme. At most 63.
+-- ---------------- Symbols ----------------
+
+-- {symbol, title in the menu}. The place in this list is the number that the theme gets,
+-- theme/parts/symbols.py reads it from here, so a change of this list needs a new build of the
+-- theme. At most 63.
 M.SYMBOLS = {
   { "kick", "Kick" },
   { "snare", "Snare" },
@@ -60,6 +63,7 @@ M.SYMBOLS = {
   { "reference", "Reference" },
   { "audio", "Audio" },
 }
+
 -- the submenus of "Choose icon"
 M.GROUPS = {
   { "Drums", "kick snare clap hihat cymbal tom drums percussion shaker tambourine loop" },
@@ -70,10 +74,14 @@ M.GROUPS = {
   { "Other", "fx noise reverb delay bus click reference audio" },
 }
 
+-- ---------------- Words ----------------
+
+-- {symbol, all names that show it}. What the three levels mean is said at the top
 local EFFECTS = {
   { "reverb", "reverb, reverbs, verb, rvb, vrb, hall, plate, nachhall, faltungshall" },
   { "delay", "delay, dly, dela, echo, slapback, tape echo, ping pong" },
 }
+
 local WORDS = {
   { "kick", "kick, kik, kck, bd, kickdrum, kick drum, bass drum, sub kick, große trommel" },
   {
@@ -170,6 +178,7 @@ local WORDS = {
   { "click", "click, click track, klick, metronome, metronom" },
   { "reference", "reference, referenz, ref, rough mix" },
 }
+
 local WEAK = {
   { "synth", "synth, syn, synthesizer, saw, supersaw, square, moog, juno, stab, pluck, wavetable" },
   { "keys", "inst, instrument" }, -- the names of new tracks: "Inst 1"
@@ -186,15 +195,22 @@ local WEAK = {
   { "audio", "audio, sample, recording, aufnahme" },
   { "midi", "midi" },
 }
+
+-- Each of the next two lists stays on one line: site/make.py reads them from here, too.
 -- words that say nothing themselves but may be glued to a known one: "Kickin", "Snaretop",
 -- "Gitarrensolo", "Gesangsspur"
-local GLUE =
-  "in, out, top, bottom, bot, sub, lead, main, back, backing, solo, track, spur, room, amp, left, right, mic, take, dub, dbl"
--- German words with any beginning: "Hintergrundgesang", "Barockorgel"
-local ENDINGS =
-  "gesang, stimme, stimmen, gitarre, gitarren, orgel, klavier, flöte, flöten, trompete, trompeten, geige, geigen, glocken, streicher"
+-- stylua: ignore
+local GLUE = "in, out, top, bottom, bot, sub, lead, main, back, backing, solo, track, spur, room, amp, left, right, mic, take, dub, dbl"
 
--- ---------------------------------------------------------------------------------------------------------------------------
+-- German words with any beginning: "Hintergrundgesang", "Barockorgel"
+-- stylua: ignore
+local ENDINGS = "gesang, stimme, stimmen, gitarre, gitarren, orgel, klavier, flöte, flöten, trompete, trompeten, geige, geigen, glocken, streicher"
+
+-- ---------------- From a name to words ----------------
+
+local LONGEST_NAME = 200 -- letters that are read
+
+-- how letters with accents are read; all others that are not here count as "?"
 local LETTERS = {
   ["ä"] = "ae",
   ["ö"] = "oe",
@@ -240,135 +256,170 @@ local LETTERS = {
   ["Ç"] = "c",
   ["Ñ"] = "n",
 }
-local UTF8 = "[\xC2-\xF4][\x80-\xBF]*"
-local function plain(s)
+
+-- one letter that is not plain ASCII
+local UTF8_LETTER = "[\xC2-\xF4][\x80-\xBF]*"
+
+-- small letters without accents. "?" is a letter of another script: it is part of a word, so that
+-- no half of a foreign word is taken for a known one
+local function plain(text)
   -- letters with separate accents, as macOS writes them in file names
-  s = s:gsub("([aouAOU])\xCC\x88", "%1e"):gsub("[\xCC\xCD][\x80-\xBF]", "")
-  -- "?": a letter of another script
-  return (
-    s:gsub("(%l)(%u)", "%1 %2")
-      :gsub(UTF8, function(c)
-        return LETTERS[c] or (c:byte() > 0xC2 and c:byte() < 0xE2 and "?" or " ")
-      end)
-      :lower()
-  )
+  text = text:gsub("([aouAOU])\xCC\x88", "%1e"):gsub("[\xCC\xCD][\x80-\xBF]", "")
+  -- "LeadVox" -> "Lead Vox"
+  text = text:gsub("(%l)(%u)", "%1 %2")
+  text = text:gsub(UTF8_LETTER, function(letter)
+    local first_byte = letter:byte()
+    local is_letter = first_byte > 0xC2 and first_byte < 0xE2
+    return LETTERS[letter] or (is_letter and "?" or " ")
+  end)
+  return text:lower()
 end
--- words, numbers as words of their own; "?" is part of a word, so that no half of a foreign word is
--- taken for a known one
-local function words(s)
-  local o = {}
-  for w in plain(s):gsub("%d+", " %0 "):gmatch("[%l%d?]+") do
-    o[#o + 1] = w
+
+-- numbers are words of their own
+local function words_of(text)
+  local words = {}
+  for word in plain(text):gsub("%d+", " %0 "):gmatch("[%l%d?]+") do
+    words[#words + 1] = word
   end
-  return o
+  return words
 end
-local ENTRY, LONGEST, glue, endings = {}, 1, {}, {}
-local function each(list, fn)
-  for e in list:gmatch("[^,]+") do
-    fn(e:match("^%s*(.-)%s*$"))
+
+-- ---------------- The tables above, ready for the search ----------------
+
+local entries = {} -- [words of the entry] = {symbol, level}
+local longest_entry = 1 -- in words
+local glue = {} -- [word] = true
+local endings = {}
+
+-- "kick, kik" -> run(entry) for each entry of the list
+local function for_each_entry(list, run)
+  for entry in list:gmatch("[^,]+") do
+    run(entry:match("^%s*(.-)%s*$"))
   end
 end
+
 for level, rules in ipairs({ EFFECTS, WORDS, WEAK }) do
   for _, rule in ipairs(rules) do
-    each(rule[2], function(e)
-      local bare = e:gsub("ä", "a"):gsub("ö", "o"):gsub("ü", "u")
-      for _, v in ipairs({ e, bare }) do
-        local w = words(v)
-        LONGEST = math.max(LONGEST, #w)
-        w = table.concat(w, " ")
-        if ENTRY[w] and ENTRY[w][1] ~= rule[1] then
-          error('reapertino_track_names.lua: "' .. e .. '" stands for two symbols')
+    local symbol, names = rule[1], rule[2]
+    for_each_entry(names, function(entry)
+      local without_dots = entry:gsub("ä", "a"):gsub("ö", "o"):gsub("ü", "u")
+      for _, spelling in ipairs({ entry, without_dots }) do
+        local words = words_of(spelling)
+        local key = table.concat(words, " ")
+        longest_entry = math.max(longest_entry, #words)
+        if entries[key] and entries[key][1] ~= symbol then
+          error('reapertino_track_names.lua: "' .. entry .. '" stands for two symbols')
         end
-        ENTRY[w] = { rule[1], level }
+        entries[key] = { symbol, level }
       end
     end)
   end
 end
-each(GLUE, function(e)
-  glue[e] = true
+for_each_entry(GLUE, function(entry)
+  glue[entry] = true
 end)
-each(ENDINGS, function(e)
-  endings[#endings + 1] = words(e)[1]
-  endings[#endings + 1] = words((e:gsub("ö", "o")))[1]
+for_each_entry(ENDINGS, function(entry)
+  endings[#endings + 1] = words_of(entry)[1]
+  endings[#endings + 1] = words_of((entry:gsub("ö", "o")))[1]
 end)
 
+-- ---------------- The search ----------------
+
 -- the entry's own spelling of a word, also for its plural
-local function known(w)
-  if ENTRY[w] then
-    return w
+local function known(word)
+  if entries[word] then
+    return word
   end
-  local s = #w > 3 and w:match("^(.*%l)s$")
-  return s and ENTRY[s] and s or nil
+  local singular = #word > 3 and word:match("^(.*%l)s$")
+  return singular and entries[singular] and singular or nil
 end
--- "bassdrum" -> bass, drum; each part has three letters or more, or is "in"
-local function split(w)
+
+-- "bassdrum" -> bass, drum. Each part has three letters or more, or is "in"
+local function split(word)
   -- no word: a pasted text or a file name
-  if #w > 40 then
+  if #word > 40 then
     return
   end
-  for i = 3, #w - 2 do
-    local a, b = w:sub(1, i), w:sub(i + 1)
-    local ka, kb = known(a), #b > 2 and known(b) or nil
-    if (ka or glue[a]) and (kb or glue[b]) and (ka or kb) then
-      return ka or a, kb or b
+  for i = 3, #word - 2 do
+    local first, second = word:sub(1, i), word:sub(i + 1)
+    local known_first = known(first)
+    local known_second = #second > 2 and known(second) or nil
+    if
+      (known_first or glue[first])
+      and (known_second or glue[second])
+      and (known_first or known_second)
+    then
+      return known_first or first, known_second or second
     end
   end
-  for _, e in ipairs(endings) do
-    if #w > #e + 2 and w:sub(-#e) == e then
-      return e
+  for _, ending in ipairs(endings) do
+    if #word > #ending + 2 and word:sub(-#ending) == ending then
+      return ending
     end
   end
 end
-local function read(s)
-  local w = {}
-  for _, x in ipairs(words(s)) do
-    if known(x) or glue[x] then
-      w[#w + 1] = x
+
+-- the words of a text, those that are glued together separated
+local function separate_words(text)
+  local words = {}
+  for _, word in ipairs(words_of(text)) do
+    if known(word) or glue[word] then
+      words[#words + 1] = word
     else
-      local a, b = split(x)
-      w[#w + 1] = a or x
-      if b then
-        w[#w + 1] = b
-      end
+      local first, second = split(word)
+      words[#words + 1] = first or word
+      words[#words + 1] = second
     end
   end
-  local best, level, i = nil, 9, 1
-  while i <= #w do
-    local n = 1
-    for k = math.min(LONGEST, #w - i + 1), 1, -1 do
-      local e = ENTRY[known(table.concat(w, " ", i, i + k - 1)) or ""]
-      if e then
-        n = k
-        if e[2] <= level then
-          best, level = e[1], e[2]
+  return words
+end
+
+local function find_symbol(text)
+  local words = separate_words(text)
+  local best_symbol, best_level = nil, math.huge
+  local i = 1
+  while i <= #words do
+    local words_read = 1
+    -- the longest entry that begins with this word
+    for count = math.min(longest_entry, #words - i + 1), 1, -1 do
+      local entry = entries[known(table.concat(words, " ", i, i + count - 1)) or ""]
+      if entry then
+        words_read = count
+        local symbol, level = entry[1], entry[2]
+        if level <= best_level then
+          best_symbol, best_level = symbol, level
         end
         break
       end
     end
-    i = i + n
+    i = i + words_read
   end
-  return best
+  return best_symbol
 end
-local memo, size = {}, 0
+
+-- the panels ask for the same names again and again
+local found, found_count = {}, 0 -- [name] = symbol or false
+
 -- name of a track -> symbol or nil
 function M.match(name)
-  -- the first 200 letters, up to the last whole word
-  if #name > 200 then
-    name = name:sub(1, 200):gsub("%S*$", "")
+  -- up to the last whole word
+  if #name > LONGEST_NAME then
+    name = name:sub(1, LONGEST_NAME):gsub("%S*$", "")
   end
-  local k = memo[name]
-  if k == nil then
-    k = read((name:gsub("%b()", " "):gsub("%b[]", " "))) or read(name) or false
-    if size > 5000 then
-      memo, size = {}, 0
+  if found[name] == nil then
+    local without_brackets = name:gsub("%b()", " "):gsub("%b[]", " ")
+    if found_count > 5000 then
+      found, found_count = {}, 0
     end
-    memo[name] = k
-    size = size + 1
+    found[name] = find_symbol(without_brackets) or find_symbol(name) or false
+    found_count = found_count + 1
   end
-  return k or nil
+  return found[name] or nil
 end
+
+-- [symbol] = its number in the theme
 M.number = {}
-for i, s in ipairs(M.SYMBOLS) do
-  M.number[s[1]] = i
+for i, entry in ipairs(M.SYMBOLS) do
+  M.number[entry[1]] = i
 end
 return M

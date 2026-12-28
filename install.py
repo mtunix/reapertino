@@ -1177,10 +1177,10 @@ def dead_menus(fo, olds, undone):
 
 
 def mouse():
-    b = source("scripts/reapertino_core.lua")
+    b = source("scripts/reapertino_core_setup.lua")
     if b is None:
         raise Stop(
-            f"{HERE}/scripts/reapertino_core.lua is missing: install.py needs the whole project folder around it."
+            f"{HERE}/scripts/reapertino_core_setup.lua is missing: install.py needs the whole project folder around it."
         )
     t = b.decode()
     t = t[t.index("local MOUSE = {") :]

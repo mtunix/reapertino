@@ -1,71 +1,160 @@
--- ReaPertino: shows in the control bar which windows and modes are switched on (metronome and
--- count-in purple, mixer dark, solo yellow ...), the cycle strip in the ruler too,
--- and picks the big position digits while the transport shows bars and beats only.
--- A theme cannot ask REAPER for these states, so this script writes them into theme parameters.
--- Nothing is saved, and other themes are left alone.
--- It also ticks "Automation" in the View menu and lights its toolbar button: REAPER knows no state
--- for scripts, somebody has to tell it.
--- It also starts reapertino_track_icons.lua, which finds the symbols for the tracks, and opens the
--- panels that were open when REAPER was closed.
--- Runs in the background: start it once per REAPER session. Starting it again replaces the running copy.
+-- The helper: runs in the background as long as REAPER is open and does what neither a theme nor a
+-- command can do. Start it once per REAPER session. Starting it again replaces the running copy.
+--
+-- 1. It shows in the control bar which windows and modes are switched on (metronome and count-in
+--    purple, mixer dark, solo yellow ...). A theme cannot ask REAPER for these states, so this
+--    script writes them into theme parameters, see STATE. Nothing is saved, and other themes are
+--    left alone.
+-- 2. It ticks our own entries in the menus and lights our buttons: REAPER knows no state for
+--    scripts, somebody has to tell it.
+-- 3. It helps where REAPER behaves in another way than Logic: the piano roll shows all notes when
+--    it opens and keeps the keys, a range drawn in the ruler switches the cycle on, new tracks get
+--    a name, a recording goes on when another track is selected.
+-- 4. It notes the place of the mouse and of the playhead for the commands (reapertino_core_*.lua).
+-- 5. At the start it opens the panels that were open when REAPER was closed, and starts
+--    reapertino_track_icons.lua, which finds the symbols for the tracks.
+--
+-- Each job is one function here; the end of the file says which one runs how often.
 local r = reaper
-pcall(dofile, debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
-local SECTION, KEY = "ReaPertinoLive", "ControlBarState"
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+pcall(dofile, HERE .. "reapertino_compat.lua")
+
+-- seconds between two looks. Only a few jobs run more often: each time REAPER lets scripts run,
+-- about 30 times a second
+local PAUSE_BETWEEN_LOOKS = 0.15
+local ERRORS_BEFORE_END = 20 -- one after the other
+local OPEN_PANELS_AFTER = 0.6 -- seconds after the start, when REAPER's own windows stand
+
+-- what is saved with REAPER's settings, and what counts for this session only
+local SAVED, LIVE = "ReaPertino", "ReaPertinoLive"
+local LIVE_HELPER = "ControlBarState" -- which copy of this script runs
+
+local ACTION_SNAP = 1157
+local ACTION_CATCH_PLAYHEAD = 40036
+local ACTION_AUTO_CROSSFADE = 40041
+local ACTION_MIXER = 40078
+local ACTION_GRID_LINES = 40145
+local ACTION_RIPPLE_ONE_TRACK = 40310
+local ACTION_RIPPLE_ALL_TRACKS = 40311
+local ACTION_METRONOME = 40364
+local ACTION_ACTION_LIST = 40605
+local ACTION_ITEM_NAMES = 40651
+local ACTION_GRID_OF_BARS = 40725
+local ACTION_TRIM_BEHIND_ITEMS = 41117
+local ACTION_PROJECT_BAY = 41157
+local ACTION_TAPE_MODE = 41186
+local ACTION_TOOLBAR = 41297
+local ACTION_PREROLL = 41819
+local ACTION_GRID_OF_FRAMES = 41885
+local ACTION_MARQUEE_TOOL = 42616 -- mouse modifiers A, see MOUSE in reapertino_core_setup.lua
+local ACTION_RAZOR_TOOL = 42618 -- mouse modifiers B
+
+local MIDI_EDITOR = 32060 -- the section of the actions that follow
+local EDITOR_PIANO_ROLL_MODE = 40042
+local EDITOR_HIGHER_KEYS = 40111
+local EDITOR_LOWER_KEYS = 40112
+local EDITOR_SHOW_ALL_KEYS = 40452
+local EDITOR_ZOOM_TO_CONTENT = 40466
+local EDITOR_TIED_TO_ARRANGE = 40640
+
+-- the bits of GetPlayState
+local PLAYING, PAUSED, RECORDING = 1, 2, 4
+
+-- ---------------- One copy at a time ----------------
+
 -- started by hand from the action list while it runs: REAPER ends the old copy without asking. Not
--- when __startup.lua runs this file,
--- because the setting would then hold for the user's whole start script.
-if
-  r.set_action_options
-  and select(2, r.get_action_context()):match("reapertino_control_bar_state%.lua$")
-then
-  r.set_action_options(3)
+-- when __startup.lua runs this file, because the setting would then hold for the user's whole start
+-- script
+local started_by_hand =
+  select(2, r.get_action_context()):match("reapertino_control_bar_state%.lua$")
+if r.set_action_options and started_by_hand then
+  local END_AND_START_ANEW = 3
+  r.set_action_options(END_AND_START_ANEW)
 end
+
 local token = tostring(r.time_precise())
-r.SetExtState(SECTION, KEY, token, false)
+r.SetExtState(LIVE, LIVE_HELPER, token, false)
 
-local function num(name)
-  local ok, v = r.get_config_var_string(name)
-  return ok and math.tointeger(tonumber(v)) or nil
+local function another_copy_runs()
+  return r.GetExtState(LIVE, LIVE_HELPER) ~= token
 end
-local function on(id)
-  return id ~= 0 and r.GetToggleCommandState(id) == 1
-end
-local countin = r.NamedCommandLookup("_SWS_AWCOUNTRECTOG")
 
--- what the position display shows, UNITS in theme/parts/transport.py: 1 = "128.4.99" of which the
--- theme shows "128.4", 2 = all of that (Show Divisions in the menu
--- of the display), 3 to 6 = another unit, 0 = two units, or the state of the transport behind it
-local UNIT = { [0] = 3, [3] = 4, [4] = 5, [5] = 6 }
-local function short_position()
-  local transport, flags = num("projtimemode2"), num("transflags") or 0
-  if transport == -1 then
-    transport = num("projtimemode")
-  end
-  if flags & 2 == 0 then
-    return 0
-  end
-  return transport == 2 and (r.GetExtState("ReaPertino", "lcd_divisions") == "1" and 2 or 1)
-    or UNIT[transport]
-    or 0
+-- ---------------- Questions to REAPER ----------------
+
+local function number_setting(name)
+  local ok, value = r.get_config_var_string(name)
+  return ok and math.tointeger(tonumber(value)) or nil
 end
--- how many characters has the bar number there (6 = six or more), has it a minus, has the beat two
--- digits? The theme moves the text so that the bar always ends at the
--- same place, and puts dim zeros in front of it. These values change so rarely that the project can
--- play without the theme being laid out again all the time.
+
+local function is_on(action)
+  return action ~= 0 and r.GetToggleCommandState(action) == 1
+end
+
+-- one of our own commands: "LISTS"
+local function own_action(name)
+  return r.NamedCommandLookup("_RSREAPERTINO_" .. name)
+end
+
+local function is_recording()
+  return r.GetPlayState() & RECORDING ~= 0
+end
+
+local function current_project()
+  return (r.EnumProjects(-1))
+end
+
+-- ---------------- The position display ----------------
+
+-- What it shows, UNITS in theme/parts/transport.py
+local DISPLAY_TWO_UNITS = 0 -- or the state of the transport behind it
+local DISPLAY_BAR_AND_BEAT = 1 -- "128.4.99", of which the theme shows "128.4"
+local DISPLAY_ALL_OF_BARS = 2 -- Show Divisions in the menu of the display
+local DISPLAY_OF_TIME_MODE = { [0] = 3, [3] = 4, [4] = 5, [5] = 6 } -- [REAPER's setting] = another unit
+
+local function shows_divisions()
+  return r.GetExtState(SAVED, "lcd_divisions") == "1"
+end
+
+local function display_unit()
+  local time_mode = number_setting("projtimemode2")
+  if time_mode == -1 then -- the same as the ruler
+    time_mode = number_setting("projtimemode")
+  end
+  local shows_one_unit = (number_setting("transflags") or 0) & 2 ~= 0
+  if not shows_one_unit then
+    return DISPLAY_TWO_UNITS
+  end
+  local BARS_AND_BEATS = 2
+  if time_mode == BARS_AND_BEATS then
+    return shows_divisions() and DISPLAY_ALL_OF_BARS or DISPLAY_BAR_AND_BEAT
+  end
+  return DISPLAY_OF_TIME_MODE[time_mode] or DISPLAY_TWO_UNITS
+end
+
+-- How many characters has the bar number there, has it a minus, has the beat two digits? The theme
+-- moves the text so that the bar always ends at the same place, and puts dim zeros in front of it.
+-- These values change so rarely that the project can play without the theme being laid out again
+-- all the time.
 local bar_text, beat_text = "1", "1"
+
 local function read_position()
-  local unit = short_position()
-  if unit ~= 1 and unit ~= 2 then
-    bar_text, beat_text = "1", "1"
+  bar_text, beat_text = "1", "1"
+  local unit = display_unit()
+  if unit ~= DISPLAY_BAR_AND_BEAT and unit ~= DISPLAY_ALL_OF_BARS then
     return
   end
-  local pos = r.GetPlayState() & 1 ~= 0 and r.GetPlayPosition() or r.GetCursorPosition()
-  bar_text, beat_text = r.format_timestr_pos(pos, "", 2):match("^([^.]*)%.([^.]*)")
-  bar_text, beat_text = bar_text or "1", beat_text or "1"
+  local is_playing = r.GetPlayState() & PLAYING ~= 0
+  local position = is_playing and r.GetPlayPosition() or r.GetCursorPosition()
+  local BARS_AND_BEATS = 2
+  local text = r.format_timestr_pos(position, "", BARS_AND_BEATS)
+  local bar, beat = text:match("^([^.]*)%.([^.]*)")
+  bar_text, beat_text = bar or "1", beat or "1"
 end
 
--- the values that the row above the tracks shows: 0 = "Grid", then the names in GRIDS of theme/parts/transport.py
-local GRID = {
+-- ---------------- The values in the row above the tracks ----------------
+
+-- the grid, GRIDS in theme/parts/transport.py: [part of a whole note] = its place there
+local GRID_PLACE = {
   [1] = 2,
   [1 / 2] = 3,
   [1 / 4] = 4,
@@ -80,97 +169,127 @@ local GRID = {
   [1 / 24] = 13,
   [1 / 48] = 14,
 }
+local GRID_UNKNOWN, GRID_BAR, GRID_FRAMES, GRID_OTHER = 0, 1, 15, 16
+
 local function grid()
-  if on(40725) then
-    return 1
-  elseif on(41885) then
-    return 15
+  if is_on(ACTION_GRID_OF_BARS) then
+    return GRID_BAR
+  elseif is_on(ACTION_GRID_OF_FRAMES) then
+    return GRID_FRAMES
   end
   local _, division = r.GetSetProjectGrid(0, false)
   if not division then
-    return 0
+    return GRID_UNKNOWN
   end
-  for v, n in pairs(GRID) do
-    if math.abs(v - division) < 1e-6 then
-      return n
+  for value, place in pairs(GRID_PLACE) do
+    if math.abs(value - division) < 1e-6 then
+      return place
     end
   end
-  return 16
+  return GRID_OTHER
 end
--- what happens when a region is dragged over others: 0 Overlap, 1 No Overlap, 2 X-Fade, 3 Shuffle, 4 Shuffle All
-local function drag()
-  return on(40311) and 4 or on(40310) and 3 or on(41117) and 1 or on(40041) and 2 or 0
-end
-local function key()
-  local _, v = r.GetProjExtState(0, "ReaPertino", "key")
-  v = math.tointeger(tonumber(v))
-  return v and v >= 0 and v < 24 and v or 0
-end
-local tuner = false -- is there a tuner on any track? See show_automation
 
--- height of the scroll bar below the strips of the mixer: only the master is higher then. Its rows
+-- what happens when a region is dragged over others
+local function drag_mode()
+  local OVERLAP, NO_OVERLAP, CROSSFADE, SHUFFLE, SHUFFLE_ALL = 0, 1, 2, 3, 4
+  if is_on(ACTION_RIPPLE_ALL_TRACKS) then
+    return SHUFFLE_ALL
+  elseif is_on(ACTION_RIPPLE_ONE_TRACK) then
+    return SHUFFLE
+  elseif is_on(ACTION_TRIM_BEHIND_ITEMS) then
+    return NO_OVERLAP
+  elseif is_on(ACTION_AUTO_CROSSFADE) then
+    return CROSSFADE
+  end
+  return OVERLAP
+end
+
+-- ---------------- Other values for the theme ----------------
+
+-- the key of the song, 0 to 23
+local function song_key()
+  local _, text = r.GetProjExtState(0, SAVED, "key")
+  local key = math.tointeger(tonumber(text))
+  return key and key >= 0 and key < 24 and key or 0
+end
+
+-- Height of the scroll bar below the strips of the mixer: only the master is higher then. Its rows
 -- go up by as much (theme/parts/mcp.py)
-local function mixer_bar()
-  local m = r.GetMediaTrackInfo_Value(r.GetMasterTrack(0), "I_MCPH")
+local function mixer_scroll_bar()
+  local master_height = r.GetMediaTrackInfo_Value(r.GetMasterTrack(0), "I_MCPH")
   for i = 0, r.CountTracks(0) - 1 do
-    local t = r.GetTrack(0, i)
+    local track = r.GetTrack(0, i)
     if
-      r.GetMediaTrackInfo_Value(t, "B_SHOWINMIXER") > 0
-      and r.GetMediaTrackInfo_Value(t, "I_MCPW") > 0
+      r.GetMediaTrackInfo_Value(track, "B_SHOWINMIXER") > 0
+      and r.GetMediaTrackInfo_Value(track, "I_MCPW") > 0
     then
+      local difference = math.floor(master_height - r.GetMediaTrackInfo_Value(track, "I_MCPH"))
       -- more: the strips stand in several rows
-      local d = math.floor(m - r.GetMediaTrackInfo_Value(t, "I_MCPH"))
-      return d > 0 and d <= 40 and d or 0
+      return difference > 0 and difference <= 40 and difference or 0
     end
   end
   return 0
 end
-local function panel(name)
+
+-- not while it is behind the mixer
+local function piano_roll_visible()
+  local editor = r.MIDIEditor_GetActive()
+  return editor ~= nil and (not r.BR_Win32_IsWindowVisible or r.BR_Win32_IsWindowVisible(editor))
+end
+
+-- found by look_at_project
+local has_tuner = false
+
+-- the functions below for STATE: is this action, this command of ours on?
+local function action(id)
   return function()
-    return on(r.NamedCommandLookup("_RSREAPERTINO_" .. name))
+    return is_on(id)
   end
 end
+local function command(name)
+  return function()
+    return is_on(own_action(name))
+  end
+end
+
+local ACTION_COUNT_IN = r.NamedCommandLookup("_SWS_AWCOUNTRECTOG")
+
+-- What the theme gets: [theme parameter] = function that returns a number, or true or false
 local STATE = {
-  lgInspector = panel("INSPECTOR"),
-  lgLibrary = panel("LIBRARY"),
-  lgSmart = panel("SMART"),
-  lgActions = function()
-    return on(40605)
+  -- windows
+  lgInspector = command("INSPECTOR"),
+  lgLibrary = command("LIBRARY"),
+  lgSmart = command("SMART"),
+  lgLists = command("LISTS"),
+  lgLoops = command("LOOPS"),
+  lgActions = action(ACTION_ACTION_LIST),
+  lgToolbar = action(ACTION_TOOLBAR),
+  lgMixer = action(ACTION_MIXER),
+  lgBay = action(ACTION_PROJECT_BAY),
+  lgEditor = piano_roll_visible,
+  lgNotes = function()
+    return is_on(r.NamedCommandLookup("_S&M_SHOWNOTESHELP"))
   end,
-  lgToolbar = function()
-    return on(41297)
-  end,
-  lgMixer = function()
-    return on(40078)
-  end,
-  -- not while it is behind the mixer
-  lgEditor = function()
-    local ed = r.MIDIEditor_GetActive()
-    return ed ~= nil and (not r.BR_Win32_IsWindowVisible or r.BR_Win32_IsWindowVisible(ed))
-  end,
-  lgPreroll = function()
-    return on(41819)
-  end,
+
+  -- transport and modes
+  lgPreroll = action(ACTION_PREROLL),
+  lgCountIn = action(ACTION_COUNT_IN),
+  lgMetronome = action(ACTION_METRONOME),
+  lgReplace = action(ACTION_TAPE_MODE),
   lgSolo = function()
     return r.AnyTrackSolo(0)
   end,
-  lgCountIn = function()
-    return on(countin)
-  end,
-  lgMetronome = function()
-    return on(40364)
-  end,
-  lgLists = panel("LISTS"),
-  lgLoops = panel("LOOPS"),
-  lgBay = function()
-    return on(41157)
-  end,
   lgPaused = function()
-    return r.GetPlayState() & 2 ~= 0
+    return r.GetPlayState() & PAUSED ~= 0
   end,
-  lgShortPosition = short_position,
+  lgTuner = function()
+    return has_tuner
+  end,
+
+  -- the display
+  lgShortPosition = display_unit,
   lgBarDigits = function()
-    return math.max(1, math.min(6, #bar_text))
+    return math.max(1, math.min(6, #bar_text)) -- 6: six or more
   end,
   lgBarMinus = function()
     return bar_text:sub(1, 1) == "-"
@@ -178,89 +297,140 @@ local STATE = {
   lgBeatDigits = function()
     return #beat_text > 1
   end,
-  lgKey = key,
+  lgKey = song_key,
   lgTimebase = function()
-    return num("itemtimelock") == 0 and 1 or 0
+    return number_setting("itemtimelock") == 0 and 1 or 0
   end,
-  lgReplace = function()
-    return on(41186)
-  end,
-  lgTuner = function()
-    return tuner
-  end,
-  lgNotes = function()
-    return on(r.NamedCommandLookup("_S&M_SHOWNOTESHELP"))
-  end,
-  lgGridLines = function()
-    return on(40145)
-  end,
-  lgNames = function()
-    return on(40651)
-  end,
-  lgAutomation = function()
-    return on(r.NamedCommandLookup("_RSREAPERTINO_AUTOMATION_VIEW"))
-  end,
-  lgCrossfade = function()
-    return on(40041)
-  end,
-  lgCatch = function()
-    return on(40036)
-  end,
+
+  -- the row above the tracks
+  lgGridLines = action(ACTION_GRID_LINES),
+  lgNames = action(ACTION_ITEM_NAMES),
+  lgAutomation = command("AUTOMATION_VIEW"),
+  lgCrossfade = action(ACTION_AUTO_CROSSFADE),
+  lgCatch = action(ACTION_CATCH_PLAYHEAD),
+  lgSnap = action(ACTION_SNAP),
+  lgMarquee = action(ACTION_MARQUEE_TOOL),
+  lgRazor = action(ACTION_RAZOR_TOOL),
   lgPointer = function()
-    return not on(42616) and not on(42618)
-  end,
-  lgMarquee = function()
-    return on(42616)
-  end,
-  lgRazor = function()
-    return on(42618)
-  end,
-  lgSnap = function()
-    return on(1157)
+    return not is_on(ACTION_MARQUEE_TOOL) and not is_on(ACTION_RAZOR_TOOL)
   end,
   lgWave = function()
-    return (tonumber((select(2, r.get_config_var_string("projpeaksgain")))) or 1) > 1.01
+    local _, gain = r.get_config_var_string("projpeaksgain")
+    return (tonumber(gain) or 1) > 1.01
   end,
   lgGrid = grid,
-  lgDrag = drag,
-  lgBar = mixer_bar,
+  lgDrag = drag_mode,
+
+  -- the mixer
+  lgBar = mixer_scroll_bar,
 }
 
-local theme, index
+-- ---------------- Writing them into the theme ----------------
+
+-- the theme that was looked at, and where its parameters are: [name] = index. Empty with another
+-- theme
+local theme_file
+local parameter_index = {}
+
 local function find_parameters()
-  index = {}
+  parameter_index = {}
   for i = 0, 499 do
     local name = r.ThemeLayout_GetParameter(i)
     if not name then
       break
     end
     if STATE[name] then
-      index[name] = i
+      parameter_index[name] = i
     end
   end
 end
 
--- is any automation lane visible? That is what key A looks at too. Asked again only after a change
--- in the project, and every two seconds
-local project, count, again = nil, nil, 0
-local function lanes_visible()
+local function theme_is_ours()
+  return next(parameter_index) ~= nil
+end
+
+local function write_parameters()
+  local changed = false
+  for name, index in pairs(parameter_index) do
+    local value = STATE[name]()
+    if type(value) ~= "number" then
+      value = value and 1 or 0
+    end
+    local present_name, _, present_value = r.ThemeLayout_GetParameter(index)
+    if present_name ~= name then
+      theme_file = nil -- the theme is another one: look again the next time
+      break
+    end
+    if present_value ~= value then
+      r.ThemeLayout_SetParameter(index, value, false)
+      changed = true
+    end
+  end
+  if changed then
+    r.ThemeLayout_RefreshAll()
+  end
+end
+
+-- The cycle strip in the ruler is yellow while the cycle is on and grey while it is off, as in
+-- Logic. REAPER has one colour for both. The handle of the playhead takes the same colour for its
+-- outline
+local strip_colour
+
+local function colour_cycle_strip()
+  local COLOUR_OF_THEME = -1
+  local colour = COLOUR_OF_THEME
+  if theme_is_ours() and r.GetSetRepeat(-1) == 0 then
+    colour = r.ColorToNative(104, 104, 104)
+  end
+  if colour ~= strip_colour then
+    strip_colour = colour
+    r.SetThemeColor("col_tl_bgsel2", colour, 0)
+    r.UpdateTimeline()
+  end
+end
+
+-- ---------------- Ticks in menus, lights of buttons ----------------
+
+-- section: 0 = main window, or MIDI_EDITOR. true when that was a change
+local function set_light(section, command_id, on)
+  local state = on and 1 or 0
+  if command_id == 0 or r.GetToggleCommandStateEx(section, command_id) == state then
+    return false
+  end
+  r.SetToggleCommandState(section, command_id, state)
+  return true
+end
+
+-- the menus of the display
+local function tick_menus()
+  local item_timebase = number_setting("itemtimelock")
+  set_light(0, own_action("LCD_DIVISIONS"), shows_divisions())
+  set_light(0, own_action("TIMEBASE_BEATS"), item_timebase ~= 0)
+  set_light(0, own_action("TIMEBASE_TIME"), item_timebase == 0)
+end
+
+local function an_automation_lane_is_visible()
   local master = r.GetMasterTrack(0)
-  for n = -1, r.CountTracks(0) - 1 do
-    local t = n < 0 and master or r.GetTrack(0, n)
-    for i = 0, r.CountTrackEnvelopes(t) - 1 do
-      local _, v = r.GetSetEnvelopeInfo_String(r.GetTrackEnvelope(t, i), "VISIBLE", "", false)
-      if v == "1" then
+  for i = -1, r.CountTracks(0) - 1 do
+    local track = i < 0 and master or r.GetTrack(0, i)
+    for k = 0, r.CountTrackEnvelopes(track) - 1 do
+      local envelope = r.GetTrackEnvelope(track, k)
+      local _, visible = r.GetSetEnvelopeInfo_String(envelope, "VISIBLE", "", false)
+      if visible == "1" then
         return true
       end
     end
   end
   return false
 end
-local function tuner_there()
-  for n = 0, r.CountTracks(0) - 1 do
-    local t = r.GetTrack(0, n)
-    for i = 0, r.TrackFX_GetRecCount(t) - 1 do
-      local _, name = r.TrackFX_GetNamedConfigParm(t, 0x1000000 + i, "renamed_name")
+
+-- L.tuner puts it among the input effects
+local function a_track_has_a_tuner()
+  local FIRST_INPUT_EFFECT = 0x1000000
+  for i = 0, r.CountTracks(0) - 1 do
+    local track = r.GetTrack(0, i)
+    for k = 0, r.TrackFX_GetRecCount(track) - 1 do
+      local _, name = r.TrackFX_GetNamedConfigParm(track, FIRST_INPUT_EFFECT + k, "renamed_name")
       if name == "Tuner" then
         return true
       end
@@ -268,491 +438,569 @@ local function tuner_there()
   end
   return false
 end
--- ticks for scripts of ours in the menus of the display
-local TICKS = {
-  LCD_DIVISIONS = function()
-    return r.GetExtState("ReaPertino", "lcd_divisions") == "1"
-  end,
-  TIMEBASE_BEATS = function()
-    return num("itemtimelock") ~= 0
-  end,
-  TIMEBASE_TIME = function()
-    return num("itemtimelock") == 0
-  end,
-}
-local function ticks()
-  for name, f in pairs(TICKS) do
-    local id, v = r.NamedCommandLookup("_RSREAPERTINO_" .. name), f() and 1 or 0
-    if id ~= 0 and r.GetToggleCommandState(id) ~= v then
-      r.SetToggleCommandState(0, id, v)
-    end
-  end
-end
-local function show_automation(now) -- and look for a tuner
-  local id = r.NamedCommandLookup("_RSREAPERTINO_AUTOMATION_VIEW")
-  if id == 0 then
+
+-- Is any automation lane visible (that is what key A looks at too), is there a tuner? Asked again
+-- only after a change in the project, and every two seconds
+local looked_at = { project = nil, changes = nil }
+local next_look_at_project = 0
+
+local function look_at_project(now)
+  local automation = own_action("AUTOMATION_VIEW")
+  if automation == 0 then
     return
   end
-  local p = r.EnumProjects(-1)
-  local c = r.GetProjectStateChangeCount(p)
-  if p == project and c == count and now < again then
+  local project = current_project()
+  local changes = r.GetProjectStateChangeCount(project)
+  local is_known = project == looked_at.project and changes == looked_at.changes
+  if is_known and now < next_look_at_project then
     return
   end
-  project, count, again = p, c, now + 2
-  tuner = tuner_there()
-  local want = lanes_visible() and 1 or 0
-  if r.GetToggleCommandState(id) ~= want then
-    r.SetToggleCommandState(0, id, want)
-    r.RefreshToolbar2(0, id)
+  looked_at = { project = project, changes = changes }
+  next_look_at_project = now + 2
+  has_tuner = a_track_has_a_tuner()
+  if set_light(0, automation, an_automation_lane_is_visible()) then
+    r.RefreshToolbar2(0, automation)
   end
 end
 
--- the inspector is open until it is closed for the first time, as in Logic. Once per session: a
--- copy of this script that is started later must not close them again
-local function open_panels()
-  if r.GetExtState(SECTION, "PanelsOpened") ~= "" then
-    return
-  end
-  r.SetExtState(SECTION, "PanelsOpened", "1", false)
-  for _, p in ipairs({
-    { "inspector", "1" },
-    { "library", "0" },
-    { "lists", "0" },
-    { "smart", "0" },
-    { "steps", "0" },
-    { "flex", "0" },
-  }) do
-    local id, state =
-      r.NamedCommandLookup("_RSREAPERTINO_" .. p[1]:upper()),
-      r.GetExtState("ReaPertino", "panel_" .. p[1])
-    if id ~= 0 and (state == "" and p[2] or state) == "1" and not on(id) then
-      r.Main_OnCommand(id, 0)
-    end
-  end
-end
+-- ---------------- Piano roll: what it shows ----------------
 
--- The piano roll opens somewhere in the middle of the keys, and in a low window most notes are
--- outside. So when it opens on a region for the first
--- time in this session, it shows all notes: the keys at least 5 and at most 10 pixels high (Logic's
--- are 9). Selecting another region
--- takes the view along when that region would lie outside.
-local ed_open, ed_take, ed_seen = false, nil, {}
--- numbers of the view, from the state of the region
-local function editor_view(tk, name, n)
-  local _, s = r.GetItemStateChunk(r.GetMediaItemTake_Item(tk), "", false)
-  local k, v = r.GetMediaItemTakeInfo_Value(tk, "IP_TAKENUMBER"), nil
-  for x in s:gmatch("\n" .. name .. " ([^\n]+)") do
-    v = x
-    if k == 0 then
+-- The numbers behind the last line `name` of a take in the state of its region, or nil when there
+-- are fewer than four
+local function numbers_in_state(take, name)
+  local item = r.GetMediaItemTake_Item(take)
+  local _, state = r.GetItemStateChunk(item, "", false)
+  local takes_before = r.GetMediaItemTakeInfo_Value(take, "IP_TAKENUMBER")
+  local line = ""
+  for found in state:gmatch("\n" .. name .. " ([^\n]+)") do
+    line = found
+    if takes_before == 0 then
       break
     end
-    k = k - 1
+    takes_before = takes_before - 1
   end
-  local t = {}
-  for x in (v or ""):gmatch("%S+") do
-    t[#t + 1] = tonumber(x)
+  local numbers = {}
+  for word in line:gmatch("%S+") do
+    numbers[#numbers + 1] = tonumber(word)
   end
-  return t[n or 4] and t
+  return numbers[4] and numbers
 end
--- another region was selected and it lies beside the part that is shown
-local function out_of_sight(ed, tk)
+
+-- first place on the left (ppq), pixels per ppq, [4] = height of a key in pixels
+local function editor_view(take)
+  local numbers = numbers_in_state(take, "CFGEDITVIEW")
+  if not numbers then
+    return nil
+  end
+  return { left = numbers[1], pixels_per_ppq = numbers[2], key_height = numbers[4] }
+end
+
+-- does most of this region lie beside the part that is shown?
+local function is_out_of_sight(editor, take)
   if not r.BR_Win32_GetWindowRect then
     return false
   end
-  local v = editor_view(tk, "CFGEDITVIEW")
-  local ok, x1, _, x2 = r.BR_Win32_GetWindowRect(ed)
-  if not v or not ok or v[2] <= 0 then
+  local view = editor_view(take)
+  local ok, window_left, _, window_right = r.BR_Win32_GetWindowRect(editor)
+  if not view or not ok or view.pixels_per_ppq <= 0 then
     return false
   end
-  local it = r.GetMediaItemTake_Item(tk)
-  local p = r.GetMediaItemInfo_Value(it, "D_POSITION")
-  local a, b =
-    r.MIDI_GetPPQPosFromProjTime(tk, p),
-    r.MIDI_GetPPQPosFromProjTime(tk, p + r.GetMediaItemInfo_Value(it, "D_LENGTH"))
-  local from, to = v[1], v[1] + (x2 - x1 - 180) / v[2]
-  return math.min(b, to) - math.max(a, from) < math.min(b - a, to - from) * 0.4
+  local item = r.GetMediaItemTake_Item(take)
+  local start = r.GetMediaItemInfo_Value(item, "D_POSITION")
+  local stop = start + r.GetMediaItemInfo_Value(item, "D_LENGTH")
+  local from = r.MIDI_GetPPQPosFromProjTime(take, start)
+  local to = r.MIDI_GetPPQPosFromProjTime(take, stop)
+  local KEYBOARD_WIDTH = 180
+  local view_width = (window_right - window_left - KEYBOARD_WIDTH) / view.pixels_per_ppq
+  local view_from, view_to = view.left, view.left + view_width
+  local seen = math.min(to, view_to) - math.max(from, view_from)
+  return seen < math.min(to - from, view_to - view_from) * 0.4
 end
+
+-- The piano roll opens somewhere in the middle of the keys, and in a low window most notes are
+-- outside. So when it opens on a region for the first time in this session, it shows all notes: the
+-- keys at least 5 and at most 10 pixels high (Logic's are 9). Selecting another region takes the
+-- view along when that region would lie outside.
+local LOWEST_KEY, HIGHEST_KEY = 5, 10
+local editor_was_open = false
+local last_editor_take
+local fitted_takes = {} -- [GUID] = true
+
 local function fit_piano_roll()
-  local ed = r.MIDIEditor_GetActive()
-  local new = ed and not ed_open
-  ed_open = ed ~= nil
-  local tk = ed and r.MIDIEditor_GetTake(ed)
-  if not tk or not new and tk == ed_take then
+  local editor = r.MIDIEditor_GetActive()
+  local just_opened = editor and not editor_was_open
+  editor_was_open = editor ~= nil
+  local take = editor and r.MIDIEditor_GetTake(editor)
+  if not take or not just_opened and take == last_editor_take then
     return
   end
-  ed_take = tk
-  if not r.ValidatePtr(tk, "MediaItem_Take*") then
+  last_editor_take = take
+  if not r.ValidatePtr(take, "MediaItem_Take*") then
     return
   end
-  -- other views, or tied to the arrange window
-  if
-    r.GetToggleCommandStateEx(32060, 40042) ~= 1 or r.GetToggleCommandStateEx(32060, 40640) == 1
-  then
+  local is_piano_roll = r.GetToggleCommandStateEx(MIDI_EDITOR, EDITOR_PIANO_ROLL_MODE) == 1
+  local is_tied = r.GetToggleCommandStateEx(MIDI_EDITOR, EDITOR_TIED_TO_ARRANGE) == 1
+  if not is_piano_roll or is_tied then
     return
   end
-  local _, id = r.GetSetMediaItemTakeInfo_String(tk, "GUID", "", false)
-  local _, n = r.MIDI_CountEvts(tk)
-  if not (new and not ed_seen[id] and n > 0) and not out_of_sight(ed, tk) then
+
+  local _, guid = r.GetSetMediaItemTakeInfo_String(take, "GUID", "", false)
+  local _, note_count = r.MIDI_CountEvts(take)
+  local opens_first_time = just_opened and not fitted_takes[guid] and note_count > 0
+  if not opens_first_time and not is_out_of_sight(editor, take) then
     return
   end
-  ed_seen[id] = true
-  r.MIDIEditor_OnCommand(ed, 40466)
-  local v = editor_view(tk, "CFGEDITVIEW")
-  if not v then
+  fitted_takes[guid] = true
+  r.MIDIEditor_OnCommand(editor, EDITOR_ZOOM_TO_CONTENT)
+  local view = editor_view(take)
+  if not view then
     return
   end
-  for _ = v[4], 4 do
-    r.MIDIEditor_OnCommand(ed, 40111)
+  -- one pixel each time
+  for _ = view.key_height, LOWEST_KEY - 1 do
+    r.MIDIEditor_OnCommand(editor, EDITOR_HIGHER_KEYS)
   end
-  for _ = 11, math.min(v[4], 60) do
-    r.MIDIEditor_OnCommand(ed, 40112)
+  for _ = HIGHEST_KEY + 1, math.min(view.key_height, 60) do
+    r.MIDIEditor_OnCommand(editor, EDITOR_LOWER_KEYS)
   end
 end
 
--- The buttons Collapse Mode and MIDI Draw of the piano roll run scripts, so their light is switched
--- here. The height of the lanes is only in the state of the region
-local lane_take, lane_count, lane_again, lane_open = nil, nil, 0, false
-local function light(name, want)
-  local id = r.NamedCommandLookup("_RSREAPERTINO_MIDI_" .. name .. "_MIDI")
-  want = want and 1 or 0
-  if id ~= 0 and r.GetToggleCommandStateEx(32060, id) ~= want then
-    r.SetToggleCommandState(32060, id, want)
-    r.RefreshToolbar2(32060, id)
+-- ---------------- Piano roll: its buttons ----------------
+
+local function light_editor_button(name, on)
+  local command_id = own_action("MIDI_" .. name .. "_MIDI")
+  if set_light(MIDI_EDITOR, command_id, on) then
+    r.RefreshToolbar2(MIDI_EDITOR, command_id)
   end
-end
-local function show_editor(now)
-  local ed = r.MIDIEditor_GetActive()
-  local tk = ed and r.MIDIEditor_GetTake(ed)
-  if not tk or not r.ValidatePtr(tk, "MediaItem_Take*") then
-    return
-  end
-  light("COLLAPSE", r.GetToggleCommandStateEx(32060, 40452) == 0)
-  local c = r.GetProjectStateChangeCount(0)
-  if
-    tk == lane_take
-    and (now < lane_again or c == lane_count and select(2, r.MIDI_CountEvts(tk)) > 5000)
-  then
-    return
-  end
-  lane_take, lane_count, lane_again, lane_open = tk, c, now + 1, false
-  local _, s = r.GetItemStateChunk(r.GetMediaItemTake_Item(tk), "", false)
-  for _ = 1, r.GetMediaItemTakeInfo_Value(tk, "IP_TAKENUMBER") do
-    s = s:sub((s:find("\nTAKE[ \n]") or 0) + 1)
-  end
-  -- -2 is the lane with the regions
-  for kind, h in s:sub(1, s:find("\nTAKE[ \n]") or -1):gmatch("\nVELLANE (%S+) (%d+)") do
-    lane_open = lane_open or kind ~= "-2" and tonumber(h) > 20
-  end
-  light("DRAW", lane_open)
 end
 
--- The round + below the tracks and a double click there make a track without name and colour. It
--- gets both, like those of our own commands (L.dress_track).
--- That is no undo step of its own: Undo takes the track away as before.
-local here, of_project, core = debug.getinfo(1, "S").source:match("^@(.*[/\\])"), nil, nil
--- known: the tracks at the last look; ours: tracks that were dressed here
-local state_of, known, ours = nil, nil, {}
--- after every change, also when you undo back to this step: REAPER stored it before the track got
--- its name
-local function dress_new_track()
-  local p, n = r.EnumProjects(-1), r.GetProjectStateChangeCount(0)
-  if p == of_project and n == state_of then
-    return
+-- is a lane for velocity or controllers open below the keys? Their height is only in the state of
+-- the region
+local function has_open_lane(take)
+  local NEXT_TAKE = "\nTAKE[ \n]"
+  local LANE_WITH_REGIONS = "-2"
+  local _, state = r.GetItemStateChunk(r.GetMediaItemTake_Item(take), "", false)
+  for _ = 1, r.GetMediaItemTakeInfo_Value(take, "IP_TAKENUMBER") do
+    state = state:sub((state:find(NEXT_TAKE) or 0) + 1)
   end
-  -- first, so that an error is not repeated
-  local old = p == of_project and known
-  of_project, state_of, known = p, n, nil
-  local all = {}
-  for i = 0, r.CountTracks(0) - 1 do
-    all[r.GetTrackGUID(r.GetTrack(0, i))] = true
+  local state_of_take = state:sub(1, state:find(NEXT_TAKE) or -1)
+  for lane, height in state_of_take:gmatch("\nVELLANE (%S+) (%d+)") do
+    if lane ~= LANE_WITH_REGIONS and tonumber(height) > 20 then
+      return true
+    end
   end
-  known = all
-  if not old or r.Undo_CanUndo2(0) ~= "Add new track" then
-    return
-  end
-  local t = r.GetSelectedTrack(0, 0)
-  if not t or r.CountSelectedTracks(0) ~= 1 then
-    return
-  end
-  -- another track without a name, selected later
-  local g = r.GetTrackGUID(t)
-  if old[g] and not ours[g] then
-    return
-  end
-  local _, name = r.GetSetMediaTrackInfo_String(t, "P_NAME", "", false)
-  if
-    name ~= ""
-    or r.GetTrackColor(t) ~= 0
-    or r.CountTrackMediaItems(t) > 0
-    or r.TrackFX_GetCount(t) > 0
-  then
-    return
-  end
-  core = core or dofile(here .. "reapertino_core.lua")
-  core.dress_track(t, false)
-  ours[g] = true
+  return false
 end
 
--- "All tracks to automation off" bypasses all automation and moves the faders to the level of the
--- curves. Undo and Redo move the faders only: the bypass follows here
-local off_of, off_state, off_was = nil, nil, nil
-local function follow_bypass()
-  local p, n = r.EnumProjects(-1), r.GetProjectStateChangeCount(0)
-  if p == off_of and n == off_state then
+-- Collapse Mode and MIDI Draw run scripts, so their light is switched here
+local lanes_of = { take = nil, changes = nil }
+local next_look_at_lanes = 0
+
+local function light_editor_buttons(now)
+  local editor = r.MIDIEditor_GetActive()
+  local take = editor and r.MIDIEditor_GetTake(editor)
+  if not take or not r.ValidatePtr(take, "MediaItem_Take*") then
     return
   end
-  local _, off =
-    r.GetSetMediaTrackInfo_String(r.GetMasterTrack(0), "P_EXT:reapertino_all_off", "", false)
-  if p == off_of and off ~= off_was and (r.GetGlobalAutomationOverride() == 6) ~= (off == "1") then
-    r.SetGlobalAutomationOverride(off == "1" and 6 or -1)
+  local shows_all_keys = r.GetToggleCommandStateEx(MIDI_EDITOR, EDITOR_SHOW_ALL_KEYS) ~= 0
+  light_editor_button("COLLAPSE", not shows_all_keys)
+
+  local changes = r.GetProjectStateChangeCount(0)
+  if take == lanes_of.take then
+    if now < next_look_at_lanes then
+      return
+    end
+    -- the state of a region with many notes is long
+    local note_count = select(2, r.MIDI_CountEvts(take))
+    if changes == lanes_of.changes and note_count > 5000 then
+      return
+    end
   end
-  off_of, off_state, off_was = p, n, off
+  lanes_of = { take = take, changes = changes }
+  next_look_at_lanes = now + 1
+  light_editor_button("DRAW", has_open_lane(take))
 end
 
--- The place of the mouse, for the right-click menus "Create Empty MIDI Region", "Create Marker"
--- ...: the place where the menu was opened, not that of the entry
-local mx, my, moved = nil, nil, 0
-local function note_mouse(now)
-  local x, y = r.GetMousePosition()
-  if x == mx and y == my then
-    return
-  end
-  -- a menu is open
-  if
-    r.BR_Win32_FindWindowEx and r.BR_Win32_FindWindowEx("0", "0", "__SWELL_MENU", "", true, false)
-  then
-    return
-  end
-  mx, my, moved = x, y, now
-  r.SetExtState(SECTION, "Mouse", math.floor(x) .. " " .. math.floor(y), false)
-end
+-- ---------------- Piano roll: the keys stay with it ----------------
 
--- the place of the playhead, for a click on the cycle strip: see L.ruler_click
-local cursor_at
-local function note_cursor()
-  local c = r.GetCursorPosition()
-  if c ~= cursor_at then
-    cursor_at = c
-    r.SetExtState(SECTION, "Cursor", tostring(c), false)
+local function is_inside(window, outer)
+  for _ = 1, 9 do
+    if not window then
+      return false
+    end
+    if window == outer then
+      return true
+    end
+    window = r.BR_Win32_GetParent(window)
   end
+  return false
 end
 
 -- Keys go to the docked piano roll as long as it is on top and nothing else was clicked. Two cases
--- need help: a click in the control bar (Play, Stop ...) takes the keys
--- away, and closing the mixer brings the piano roll back without giving them to it. In both the
--- next Delete would take the whole region instead of the notes.
-local ed_focus, ed_visible, main_window = false, false, r.GetMainHwnd()
-local function keep_editor_focus()
-  local ed = r.MIDIEditor_GetActive()
-  if not ed or not r.BR_Win32_GetFocus or r.DockIsChildOfDock(ed) < 0 then
-    ed_focus, ed_visible = false, false
+-- need help: a click in the control bar (Play, Stop ...) takes the keys away, and closing the mixer
+-- brings the piano roll back without giving them to it. In both the next Delete would take the
+-- whole region instead of the notes.
+local main_window = r.GetMainHwnd()
+local editor_had_keys, editor_was_visible = false, false
+
+local function keep_keys_in_editor()
+  local editor = r.MIDIEditor_GetActive()
+  if not editor or not r.BR_Win32_GetFocus or r.DockIsChildOfDock(editor) < 0 then
+    editor_had_keys, editor_was_visible = false, false
     return
   end
-  local visible, f = r.BR_Win32_IsWindowVisible(ed), r.BR_Win32_GetFocus()
-  local inside, h = false, f
-  for _ = 1, 9 do
-    if not h then
-      break
-    end
-    if h == ed then
-      inside = true
-      break
-    end
-    h = r.BR_Win32_GetParent(h)
-  end
-  if visible and not inside then
+  local visible = r.BR_Win32_IsWindowVisible(editor)
+  local focus = r.BR_Win32_GetFocus()
+  local has_keys = is_inside(focus, editor)
+  if visible and not has_keys then
     -- not when a text field has the keys, for example the tempo
-    local _, title = r.BR_Win32_GetWindowText(f or main_window)
-    local free = f == nil
-      or f == main_window
+    local _, title = r.BR_Win32_GetWindowText(focus or main_window)
+    local nothing_else_has_them = focus == nil
+      or focus == main_window
       or title == "Transport"
       or title == "REAPER_dock"
-      or not r.BR_Win32_IsWindowVisible(f)
-    if free and (not ed_visible or ed_focus and r.BR_GetMouseCursorContext() == "transport") then
-      r.BR_Win32_SetFocus(ed)
-      inside = true
+      or not r.BR_Win32_IsWindowVisible(focus)
+    local came_back = not editor_was_visible
+    if
+      nothing_else_has_them
+      and (came_back or editor_had_keys and r.BR_GetMouseCursorContext() == "transport")
+    then
+      r.BR_Win32_SetFocus(editor)
+      has_keys = true
     end
   end
-  ed_focus, ed_visible = inside, visible
+  editor_had_keys, editor_was_visible = has_keys, visible
 end
 
--- Dragging a range in the ruler switches the cycle on, as in Logic. And the cycle always has a
--- range there: switched on without one it gets the first four bars
-local loop_a, loop_b, loop_project, loop_file, loop_set, loop_on
-local function cycle_by_ruler(now)
-  local p, file = r.EnumProjects(-1)
-  local a, b = r.GetSet_LoopTimeRange2(0, false, true, 0, 0, false)
-  local set = r.GetExtState(SECTION, "Locators")
-  -- not by a command or another project
-  local new = p == loop_project
-    and file == loop_file
-    and (a ~= loop_a or b ~= loop_b)
-    and set == loop_set
-    and now - moved < 0.6
-  local cycle = r.GetSetRepeatEx(0, -1)
-  local switched = p == loop_project and file == loop_file and loop_on == 0 and cycle == 1
-  loop_project, loop_file, loop_a, loop_b, loop_set, loop_on = p, file, a, b, set, cycle
-  if switched and b <= a and r.GetPlayState() & 4 == 0 then
-    r.GetSet_LoopTimeRange2(0, true, true, 0, r.TimeMap2_beatsToTime(0, 0, 4), false)
+-- ---------------- New tracks ----------------
+
+-- The round + below the tracks and a double click there make a track without name and colour. It
+-- gets both, like those of our own commands (L.dress_track). That is no undo step of its own: Undo
+-- takes the track away as before.
+local core -- reapertino_core.lua, loaded when it is needed
+local last_tracks = { project = nil, changes = nil, guids = nil } -- at the last look; guids: [GUID] = true
+local dressed = {} -- [GUID] = true: tracks that got their name here
+
+local function is_bare(track)
+  local _, name = r.GetSetMediaTrackInfo_String(track, "P_NAME", "", false)
+  return name == ""
+    and r.GetTrackColor(track) == 0
+    and r.CountTrackMediaItems(track) == 0
+    and r.TrackFX_GetCount(track) == 0
+end
+
+-- after every change, also when you undo back to this step: REAPER stored it before the track got
+-- its name
+local function dress_new_track()
+  local project, changes = current_project(), r.GetProjectStateChangeCount(0)
+  local same_project = project == last_tracks.project
+  if same_project and changes == last_tracks.changes then
+    return
   end
-  if
-    new
-    and b > a
-    and r.GetSetRepeatEx(0, -1) == 0
-    and r.BR_GetMouseCursorContext
-    and r.BR_GetMouseCursorContext() == "ruler"
-  then
+  local guids_before = same_project and last_tracks.guids
+  -- first, so that an error is not repeated
+  last_tracks = { project = project, changes = changes }
+  local guids = {}
+  for i = 0, r.CountTracks(0) - 1 do
+    guids[r.GetTrackGUID(r.GetTrack(0, i))] = true
+  end
+  last_tracks.guids = guids
+
+  if not guids_before or r.Undo_CanUndo2(0) ~= "Add new track" then
+    return
+  end
+  local track = r.GetSelectedTrack(0, 0)
+  if not track or r.CountSelectedTracks(0) ~= 1 then
+    return
+  end
+  local guid = r.GetTrackGUID(track)
+  local was_there = guids_before[guid] and not dressed[guid]
+  if was_there or not is_bare(track) then
+    return -- another track without a name, selected later
+  end
+  core = core or dofile(HERE .. "reapertino_core.lua")
+  core.dress_track(track, false)
+  dressed[guid] = true
+end
+
+-- ---------------- Automation off for all tracks ----------------
+
+-- "All tracks to automation off" bypasses all automation and moves the faders to the level of the
+-- curves. Undo and Redo move the faders only: the bypass follows here. L.automation_all writes the
+-- mark into the master track
+local last_bypass = { project = nil, changes = nil, mark = nil }
+
+local function follow_bypass()
+  local project, changes = current_project(), r.GetProjectStateChangeCount(0)
+  local same_project = project == last_bypass.project
+  if same_project and changes == last_bypass.changes then
+    return
+  end
+  local _, mark =
+    r.GetSetMediaTrackInfo_String(r.GetMasterTrack(0), "P_EXT:reapertino_all_off", "", false)
+  local BYPASS, NO_OVERRIDE = 6, -1
+  local is_bypassed = r.GetGlobalAutomationOverride() == BYPASS
+  local should_be_bypassed = mark == "1"
+  if same_project and mark ~= last_bypass.mark and is_bypassed ~= should_be_bypassed then
+    r.SetGlobalAutomationOverride(should_be_bypassed and BYPASS or NO_OVERRIDE)
+  end
+  last_bypass = { project = project, changes = changes, mark = mark }
+end
+
+-- ---------------- Places for the commands ----------------
+
+-- The place of the mouse, for the right-click menus "Create Empty MIDI Region", "Create Marker"
+-- ...: the place where the menu was opened, not that of the entry
+local mouse_x, mouse_y
+local mouse_moved_at = 0
+
+local function a_menu_is_open()
+  return r.BR_Win32_FindWindowEx
+    and r.BR_Win32_FindWindowEx("0", "0", "__SWELL_MENU", "", true, false)
+end
+
+local function note_mouse(now)
+  local x, y = r.GetMousePosition()
+  if x == mouse_x and y == mouse_y or a_menu_is_open() then
+    return
+  end
+  mouse_x, mouse_y, mouse_moved_at = x, y, now
+  r.SetExtState(LIVE, "Mouse", math.floor(x) .. " " .. math.floor(y), false)
+end
+
+-- the place of the playhead, for a click on the cycle strip: see L.ruler_click
+local last_cursor
+
+local function note_cursor()
+  local cursor = r.GetCursorPosition()
+  if cursor ~= last_cursor then
+    last_cursor = cursor
+    r.SetExtState(LIVE, "Cursor", tostring(cursor), false)
+  end
+end
+
+-- ---------------- The cycle ----------------
+
+-- Dragging a range in the ruler switches the cycle on, as in Logic. And the cycle always has a
+-- range there: switched on without one it gets the first four bars.
+-- commands: a text that our own commands change when they set the locators
+local last_cycle =
+  { project = nil, file = nil, from = nil, to = nil, commands = nil, repeats = nil }
+
+local function mouse_is_over_ruler()
+  return r.BR_GetMouseCursorContext and r.BR_GetMouseCursorContext() == "ruler"
+end
+
+local function follow_ruler(now)
+  local project, file = r.EnumProjects(-1)
+  local from, to = r.GetSet_LoopTimeRange2(0, false, true, 0, 0, false)
+  local last = last_cycle
+  local present = {
+    project = project,
+    file = file,
+    from = from,
+    to = to,
+    commands = r.GetExtState(LIVE, "Locators"),
+    repeats = r.GetSetRepeatEx(0, -1),
+  }
+  last_cycle = present
+
+  local same_project = project == last.project and file == last.file
+  local switched_on = same_project and last.repeats == 0 and present.repeats == 1
+  if switched_on and to <= from and not is_recording() then
+    local four_bars = r.TimeMap2_beatsToTime(0, 0, 4)
+    r.GetSet_LoopTimeRange2(0, true, true, 0, four_bars, false)
+  end
+
+  -- not by a command or another project
+  local moved_by_mouse = same_project
+    and (from ~= last.from or to ~= last.to)
+    and present.commands == last.commands
+    and now - mouse_moved_at < 0.6
+  if moved_by_mouse and to > from and r.GetSetRepeatEx(0, -1) == 0 and mouse_is_over_ruler() then
     r.GetSetRepeatEx(0, 1)
   end
 end
 
--- The cycle strip in the ruler is yellow while the cycle is on and grey while it is off, as in
--- Logic. REAPER has one colour for both. -1 = the colour of the theme.
--- The handle of the playhead takes the same colour for its outline
-local strip
-local function cycle_colour(ours)
-  local want = ours and r.GetSetRepeat(-1) == 0 and r.ColorToNative(104, 104, 104) or -1
-  if want ~= strip then
-    strip = want
-    r.SetThemeColor("col_tl_bgsel2", want, 0)
-    r.UpdateTimeline()
-  end
-end
+-- ---------------- Recording ----------------
 
 -- Software instrument tracks are armed while they are selected (REAPER's automatic record arm).
--- REAPER disarms them at once when another track is selected, also
--- while it records, and the take ends there. So the automatic is off as long as a recording runs.
--- autos: tracks whose automatic was switched off here
-local autos, rec_project, rec_state = {}, nil, nil
-local function keep_recording()
-  local p = r.EnumProjects(-1)
-  if not rec_project and r.GetPlayStateEx(p) & 4 == 4 then
-    rec_project = p
-    for i = 0, r.CountTracks(p) - 1 do
-      local t = r.GetTrack(p, i)
-      if
-        r.GetMediaTrackInfo_Value(t, "B_AUTO_RECARM") == 1
-        and r.GetMediaTrackInfo_Value(t, "I_RECARM") == 1
-      then
-        r.SetMediaTrackInfo_Value(t, "B_AUTO_RECARM", 0)
-        if r.GetMediaTrackInfo_Value(t, "I_RECARM") == 0 then
-          r.SetMediaTrackInfo_Value(t, "I_RECARM", 1)
-        end
-        autos[r.GetTrackGUID(t)] = true
+-- REAPER disarms them at once when another track is selected, also while it records, and the take
+-- ends there. So the automatic is off as long as a recording runs.
+local without_automatic = {} -- [GUID] = true: tracks whose automatic was switched off here
+local recording_project
+local changes_at_repair
+
+local function is_armed(track)
+  return r.GetMediaTrackInfo_Value(track, "I_RECARM") == 1
+end
+
+local function is_recording_in(project)
+  return r.GetPlayStateEx(project) & RECORDING ~= 0
+end
+
+local function switch_automatic_off(project)
+  for i = 0, r.CountTracks(project) - 1 do
+    local track = r.GetTrack(project, i)
+    if r.GetMediaTrackInfo_Value(track, "B_AUTO_RECARM") == 1 and is_armed(track) then
+      r.SetMediaTrackInfo_Value(track, "B_AUTO_RECARM", 0)
+      if r.GetMediaTrackInfo_Value(track, "I_RECARM") == 0 then
+        r.SetMediaTrackInfo_Value(track, "I_RECARM", 1)
       end
-    end
-    return
-  end
-  if
-    rec_project
-    and (not r.ValidatePtr(rec_project, "ReaProject*") or r.GetPlayStateEx(rec_project) & 4 == 0)
-  then
-    rec_project, rec_state = nil, nil
-  elseif rec_project then
-    return
-  end
-  -- on again after the recording, and after an Undo back to a step from the time of the recording
-  if not next(autos) then
-    return
-  end
-  local n = r.GetProjectStateChangeCount(p)
-  if n == rec_state or rec_state and not r.Undo_CanRedo2(p) then
-    return
-  end
-  rec_state = n
-  for i = 0, r.CountTracks(p) - 1 do
-    local t = r.GetTrack(p, i)
-    if
-      autos[r.GetTrackGUID(t)]
-      and r.GetMediaTrackInfo_Value(t, "B_AUTO_RECARM") == 0
-      and r.GetMediaTrackInfo_Value(t, "I_RECARM") == 1
-    then
-      if not r.IsTrackSelected(t) then
-        r.SetMediaTrackInfo_Value(t, "I_RECARM", 0)
-      end
-      r.SetMediaTrackInfo_Value(t, "B_AUTO_RECARM", 1)
+      without_automatic[r.GetTrackGUID(track)] = true
     end
   end
 end
 
--- a short hint of our commands ("Select a MIDI region first") goes after three seconds, REAPER
--- would leave it until the mouse moves
-local function clear_hint(now)
-  local t = tonumber(r.GetExtState(SECTION, "Tip"))
-  if not t or now >= t and now < t + 3 then
+local function switch_automatic_on(project)
+  for i = 0, r.CountTracks(project) - 1 do
+    local track = r.GetTrack(project, i)
+    if
+      without_automatic[r.GetTrackGUID(track)]
+      and r.GetMediaTrackInfo_Value(track, "B_AUTO_RECARM") == 0
+      and is_armed(track)
+    then
+      if not r.IsTrackSelected(track) then
+        r.SetMediaTrackInfo_Value(track, "I_RECARM", 0)
+      end
+      r.SetMediaTrackInfo_Value(track, "B_AUTO_RECARM", 1)
+    end
+  end
+end
+
+local function keep_recording()
+  local project = current_project()
+  if not recording_project and is_recording_in(project) then
+    recording_project = project
+    switch_automatic_off(project)
     return
   end
-  r.DeleteExtState(SECTION, "Tip", false)
+  if recording_project then
+    local is_open = r.ValidatePtr(recording_project, "ReaProject*")
+    if is_open and is_recording_in(recording_project) then
+      return
+    end
+    recording_project, changes_at_repair = nil, nil
+  end
+  -- on again after the recording, and after an Undo back to a step from the time of the recording
+  if not next(without_automatic) then
+    return
+  end
+  local changes = r.GetProjectStateChangeCount(project)
+  if changes == changes_at_repair or changes_at_repair and not r.Undo_CanRedo2(project) then
+    return
+  end
+  changes_at_repair = changes
+  switch_automatic_on(project)
+end
+
+-- ---------------- Hints ----------------
+
+-- A short hint of our commands ("Select a MIDI region first") goes after three seconds, REAPER
+-- would leave it until the mouse moves. The command writes when it was shown
+local HINT_SECONDS = 3
+
+local function clear_hint(now)
+  local shown_at = tonumber(r.GetExtState(LIVE, "Tip"))
+  if not shown_at or now >= shown_at and now < shown_at + HINT_SECONDS then
+    return
+  end
+  r.DeleteExtState(LIVE, "Tip", false)
   r.TrackCtl_SetToolTip("", 0, 0, true)
 end
 
-local due, panels = 0, r.time_precise() + 0.6 -- when REAPER's own windows stand
-local function update() -- returns true to go on
-  if r.GetExtState(SECTION, KEY) ~= token then
+-- ---------------- At the start ----------------
+
+-- {name, open when nothing was saved}. The inspector is open until it is closed for the first time,
+-- as in Logic
+local PANELS = {
+  { "inspector", true },
+  { "library", false },
+  { "lists", false },
+  { "smart", false },
+  { "steps", false },
+  { "flex", false },
+}
+
+-- once per session: a copy of this script that is started later must not close them again
+local function open_panels()
+  if r.GetExtState(LIVE, "PanelsOpened") ~= "" then
+    return
+  end
+  r.SetExtState(LIVE, "PanelsOpened", "1", false)
+  for _, panel in ipairs(PANELS) do
+    local name, open_by_default = panel[1], panel[2]
+    local panel_command = own_action(name:upper())
+    local saved = r.GetExtState(SAVED, "panel_" .. name)
+    local should_be_open = saved == "1" or saved == "" and open_by_default
+    if panel_command ~= 0 and should_be_open and not is_on(panel_command) then
+      r.Main_OnCommand(panel_command, 0)
+    end
+  end
+end
+
+-- ---------------- What runs when ----------------
+
+local next_look = 0
+local open_panels_at = r.time_precise() + OPEN_PANELS_AFTER -- nil: it is done
+
+local function look(now)
+  -- an error in one job does not stop the others
+  if open_panels_at and now > open_panels_at then
+    open_panels_at = nil
+    pcall(open_panels)
+  end
+  pcall(clear_hint, now)
+  pcall(follow_bypass)
+  pcall(look_at_project, now)
+  pcall(tick_menus)
+  pcall(fit_piano_roll)
+  pcall(light_editor_buttons, now)
+  pcall(follow_ruler, now)
+  if theme_is_ours() then
+    pcall(dress_new_track)
+  end
+
+  local file = r.GetLastColorThemeFile()
+  if file ~= theme_file then
+    theme_file, strip_colour = file, nil
+    find_parameters()
+  end
+  read_position()
+  pcall(colour_cycle_strip)
+  write_parameters()
+end
+
+-- true to go on
+local function update()
+  if another_copy_runs() then
     return false
   end
   local now = r.time_precise()
   pcall(note_mouse, now)
   pcall(note_cursor)
-  pcall(keep_editor_focus)
+  pcall(keep_keys_in_editor)
   pcall(keep_recording)
-  if now >= due then
-    due = now + 0.15
-    if panels and now > panels then
-      panels = nil
-      pcall(open_panels)
-    end
-    pcall(clear_hint, now)
-    pcall(follow_bypass)
-    pcall(show_automation, now)
-    pcall(ticks)
-    pcall(fit_piano_roll)
-    pcall(show_editor, now)
-    pcall(cycle_by_ruler, now)
-    if next(index or {}) then
-      pcall(dress_new_track)
-    end
-    local file = r.GetLastColorThemeFile()
-    if file ~= theme then
-      theme, strip = file, nil
-      find_parameters()
-    end
-    read_position()
-    pcall(cycle_colour, next(index) ~= nil)
-    local changed = false
-    for name, i in pairs(index) do
-      local want = STATE[name]()
-      if type(want) ~= "number" then
-        want = want and 1 or 0
-      end
-      local found, _, value = r.ThemeLayout_GetParameter(i)
-      if found ~= name then
-        theme = nil
-        break
-      end
-      if value ~= want then
-        r.ThemeLayout_SetParameter(i, want, false)
-        changed = true
-      end
-    end
-    if changed then
-      r.ThemeLayout_RefreshAll()
-    end
+  if now >= next_look then
+    next_look = now + PAUSE_BETWEEN_LOOKS
+    look(now)
   end
   return true
 end
+
 -- __startup.lua may start other scripts too, and all of them share one Lua state: an error in here
--- must never leave this function.
--- After an error it goes on, but not for ever.
-local bad = 0
+-- must never leave this function. After an error it goes on, but not for ever
+local errors = 0
+
 local function loop()
   local ok, go_on = pcall(update)
-  bad = ok and 0 or bad + 1
-  if ok and go_on or not ok and bad < 20 then
+  errors = ok and 0 or errors + 1
+  if ok and go_on or not ok and errors < ERRORS_BEFORE_END then
     r.defer(loop)
   end
 end
 loop()
+
 pcall(function()
-  dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_track_icons.lua").run()
+  dofile(HERE .. "reapertino_track_icons.lua").run()
 end)
