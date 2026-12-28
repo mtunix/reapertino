@@ -33,8 +33,11 @@
 --    names has several keys with a space between them.
 --    A group begins with its title, then come its controls.
 --
--- 3. Close the Smart Controls and open them again. python3 tests/test_smart.py plugins "My Synth"
---    turns every control of the layout in the real plug-in.
+-- 3. Run install.py, then close the Smart Controls and open them again.
+--
+-- 4. For a layout that shall come with ReaPertino: add the file of the plug-in to the list VST3 at the
+--    top of tests/test_smart.py. Then python3 tests/test_smart.py plugins "My Synth" turns every
+--    control of the layout in the real plug-in.
 --
 -- ---------------- A control ----------------
 --
