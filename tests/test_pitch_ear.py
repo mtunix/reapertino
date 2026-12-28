@@ -38,16 +38,16 @@ def mouth(x,vowel,sr):
         r=math.exp(-math.pi*b/sr);a,c=2*r*math.cos(PI2*f/sr),-r*r;g=2.2*(1-r*r)*.5*(1,-1.05,.675,-.45)[q];y=z=p=w=0.0
         for i,v in enumerate(x): t=v-w+a*y+c*z;w=p;p=v;z=y;y=t;o[i]+=g*t
     return o
-LONG=dict(s=.11,f=.09,t=.075,n=.07,h=.06)
+LONG=dict(s=.11,f=.09,t=.075,n=.07,l=.06,h=.06)
 def N(m,d,c=None,**k): return dict(m=m,d=d,c=c,**k)
 def sing(notes,sr=SR,seed=1,kind='voice',vowel='a',jitter=4,breath=.02,hiss=1e-4,portamento=.06):
-    """notes: N(pitch, seconds, what stands before it: s f t n h, a pause in seconds, or None: legato). vib: (semitones up and down, Hz), scoop: (semitones, seconds), drift: (semitones at the beginning, at the end), glide: seconds.
+    """notes: N(pitch, seconds, what stands before it: s f t n l h, a pause in seconds, or None: legato). vib: (semitones up and down, Hz), scoop: (semitones, seconds), drift: (semitones at the beginning, at the end), glide: seconds.
     Gives the samples, the notes [(from, to, pitch)], and the pitch of every 5 ms: MIDI, None where nothing is sung, -1 where it dies away or a voiced consonant stands"""
     R=random.Random(seed);n0=int(.3*sr);f=[0.0]*n0;amp=[0.0]*n0;truth=[];spans=[];last=None
     for q in notes:
         c=q['c'];m=q['m'];n=int((c if isinstance(c,float) else LONG.get(c,0))*sr);a=len(f)
-        if c=='n':                                             # voiced: the pitch goes on, the sound gets darker and quieter
-            p=m if last is None else last;f+=[p+(m-p)*(.5-.5*math.cos(math.pi*i/n)) for i in range(n)];amp+=[.28]*n;spans.append((c,a,a+n))
+        if c in('n','l'):                                      # voiced: the pitch goes on, the sound gets darker and quieter, with an l hardly quieter
+            p=m if last is None else last;f+=[p+(m-p)*(.5-.5*math.cos(math.pi*i/n)) for i in range(n)];amp+=[.28 if c=='n' else .8]*n;spans.append((c,a,a+n))
         elif c: f+=[0.0]*n;amp+=[0.0]*n;last=None;spans+=[(c,a,a+n)]*isinstance(c,str)
         a=len(f);n=int(q['d']*sr);depth,rate=q.get('vib',(0,5));far,sec=q.get('scoop',(0,.1));d0,d1=q.get('drift',(0,0));glide=q.get('glide',portamento) if last is not None and c is None else 0;ph=R.uniform(0,6)
         for i in range(n):
@@ -71,14 +71,14 @@ def sing(notes,sr=SR,seed=1,kind='voice',vowel='a',jitter=4,breath=.02,hiss=1e-4
             for i in range(a,b): x[i]+=R.gauss(0,.12)*min(1,(i-a)/(.01*sr),(b-i)/(.01*sr))
     if kind in('voice','thin','even'): x=mouth(x,vowel,sr)
     for c,a,b in spans:
-        if c=='n':
-            y=x[a]
-            for i in range(a,b): y+=(x[i]-y)*.12;x[i]=y
+        if c in 'nl':
+            y=x[a];g=.12 if c=='n' else .07
+            for i in range(a,b): y+=(x[i]-y)*g;x[i]=y
         elif c in 'sft':
             l=l2=0.0
             for i in range(a,b): v=R.gauss(0,1);u=(i-a)/(b-a);h=v-l;hh=h-l2;l=v;l2=h;x[i]+=(.175*hh if c=='s' else .09*v if c=='f' else .16*hh)*(min(1,u*8,(1-u)*8) if c!='t' else 0 if u<.6 else math.exp((.6-u)*9))
     for c,a,b in spans:
-        if c=='n': f[a:b]=[-1]*(b-a)
+        if c in 'nl': f[a:b]=[-1]*(b-a)
     return [.2*v+R.gauss(0,hiss) for v in x],truth,[(lambda p:p if p>0 else None if p==0 else -1)(f[int(i*.005*sr)]) for i in range(int(n/sr/.005))]
 def room(x,sr,wet,rt):
     o=[0.0]*len(x)
@@ -161,6 +161,10 @@ def notes(T):
         h=E.judge('drift',sing([N(60,1.2,'h',drift=(-.4,.3)),N(62.3,1.,'s',drift=(.3,-.5)),N(63.8,1.,'t',drift=(0,-.6))],seed=10));want=((-.4,.3),(.3,-.5),(0,-.6))
         T.check('drift at the beginning and the end within 0.2 semitones',len(h['notes'])==3 and all(abs(n[3]-a)<.2 and abs(n[4]-b)<.2 for n,(a,b) in zip(h['notes'],want)),[n[3:5] for n in h['notes']]);T.check('no vibrato where there is none',all(n[5]<.1 for n in h['notes']),[n[5] for n in h['notes']])
         E.judge('the same note again after each kind of consonant or a short pause',sing([N(60,.3,c) for c in('h','t','s','n','f','n','t','h',.08,.1,'n')]+[N(62,.25,c) for c in('t','n','n','s')],seed=14))
+        E.judge('the same note again after an l, which is hardly quieter',sing([N(60,.3,c) for c in('h','l','l','n','l')]+[N(55,.25,'l') for _ in range(5)],seed=21))
+        E.judge('a scoop of little more than a semitone is no note of its own',sing([N(m,.8,'h' if i==0 else 't',scoop=(-a,.15)) for i,(m,a) in enumerate(((60,1.2),(64,1.4),(59,1.),(62,1.3),(67,1.5)))],seed=22))
+        E.judge('two notes with a vibrato of two semitones up and down',sing([N(62,1.6,'h',vib=(2,5.6)),N(58,1.5,vib=(1.95,5.2))],seed=26),gross=2,fine=9,near=.1)
+        E.judge('a note of 75 ms at the edge of a phrase, legato, is one',sing([q for m in(57,62,55) for q in(N(m,.075,.3),N(m+3,.4),N(m+1,.075))],seed=23,portamento=.03))
         # a voice that breaks for a moment, without getting quieter: noise in place of 30 ms of the tone
         x,t,c=sing([N(57,1.5,'h')],seed=16);R=random.Random(1);a=int(1.*SR)
         for i in range(a,a+int(.03*SR)): x[i]=R.gauss(0,.06)
@@ -174,6 +178,11 @@ def hard(T):
         E=Ear(r,T);man=sing(MAN,seed=2,vowel='o');woman=sing(WOMAN,seed=3,vowel='e');again=lambda s,x:(x,s[1],s[2])
         E.judge('noise 20 dB below',again(man,noisy(man[0],20)));E.judge('noise 10 dB below',again(woman,noisy(woman[0],10)));E.judge('noise 5 dB below',again(man,noisy(man[0],5)),miss=3)
         E.judge('a room that rings for a second',again(woman,room(woman[0],SR,.2,1.1)),gross=2,fine=5,voicing=False,missed=1,extra=1);E.judge('a man in a room',again(man,room(man[0],SR,.25,1.)),gross=2,fine=5,voicing=False,missed=1,extra=1)
+        for seed,vowel,wet,rt in((26,'a',.3,2.),(27,'e',.4,1.5)):
+            x=sing([N(m,.5,c) for m,c in((52,'h'),(48,None),(55,'t'),(50,None),(47,'n'),(52,None))],seed=seed,vowel=vowel)[0];h=E.sound(room(x,SR,wet,rt));T.check('the last note in the echo and the new one do not make a third, much lower one',[round(n[2]) for n in h['notes']]==[52,48,55,50,47,52],h['notes'])
+        x=list(man[0]);x=[0.0]*SR+x+[0.0]*SR
+        for i in range(len(x)): x[i]+=.004*sum(a*math.sin(PI2*50*k*i/SR+k) for k,a in((1,1),(2,.5),(3,.6),(5,.3)))
+        h=E.sound(x);T.check('mains hum in the pauses is no note',len(h['notes'])==len(MAN) and all(abs(n[2]-31.35)>1 for n in h['notes']),h['notes'])
         ms,cs=(57,59,60,64,62,57,52,50),('h',None,'t','s',None,'n',None,'s')
         E.judge('hardly any first partial',sing(scale(ms,cs),seed=11,kind='thin',vowel='e'));E.judge('odd partials 16 dB weaker: no octave too high',sing(scale(ms,cs),seed=12,kind='even'),gross=1)
         E.judge('much breath, a rough voice',sing(scale((62,64,65,69,67,62,57,55),('h',None,'t','s',None,'h',None,'s'),.5),seed=13,breath=.35,jitter=8),fine=9);E.judge('60 dB quieter',again(man,[.004*v for v in man[0]]),scale=1,miss=3)

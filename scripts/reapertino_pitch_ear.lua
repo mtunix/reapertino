@@ -37,7 +37,7 @@ local HISS = .03                       -- for each dB by which the lows are more
 local ENOUGH = .97                     -- a frame that is so sure needs no longer one
 
 -- memory ----------------------------------------------------------------------------------------------------------------
--- What was heard, by file and section, so that a second look at a region costs nothing. Five bytes for each frame. Of the last ones also the finished track and its notes.
+-- What was heard, by file and section, so that a second look at a region costs nothing. Six bytes for each frame. Of the last ones also the finished track and its notes.
 -- The least used go when it gets too much
 local heard, used, KEEP, MOST, READY = {}, 0, 60, 4000000, 400000
 E.heard = heard
@@ -207,7 +207,7 @@ end
 local function frame(q, d)
   -- W: samples of a frame, N: with the silence behind it that a transform needs, M: after it was made finer
   local fs = q.fs; local v = {}
-  local W = floor(d.sec * fs / 2) * 2; local last = ceil(fs / d.lo) + 2; local N = 256; while N < W + last do N = N * 2 end
+  local W = floor(d.sec * fs / 2) * 2; local last = ceil(fs / d.lo) + 2; local N = 256; while N < W + last * .9 do N = N * 2 end
   v.W, v.N, v.M = W, N, N * d.fine; v.f = r.new_array(v.M)
   local t = {}; for i = 1, W do t[i] = .5 - .5 * math.cos(2 * pi * (i - .5) / W) end
   v.win = r.new_array(t)
@@ -222,14 +222,16 @@ local function frame(q, d)
   end
   local f = v.f; f.clear(); f.copy(v.win, 1, W, 1); v.self(f)
   local top = f[1]; t = f.table(v.from + 1, v.count); for i = 1, #t do t[i] = top / t[i] end v.norm = r.new_array(t); v.top = top
-  if d == SHORT then v.keep[1], v.keep[3], v.keep[5] = 0, 0, fs / N * 2 > 50 and 1 or 0 end         -- what rumbles below 50 Hz is not for the short one
+  if d == SHORT then v.keep[1], v.keep[3], v.keep[5] = 0, 0, fs / N * 2 > 45 and 1 or 0 end         -- what rumbles below 50 Hz is not for the short one
   return v
 end
--- the candidates of one frame, around sample c of q.low: adds {lag in seconds, how alike} to the list, gives the power of the frame
+-- the candidates of one frame, around sample c of q.low: adds {lag in seconds, how alike} to the list, gives the power of the frame, and how much of it is bright: that of the differences from one
+-- sample to the next, which an m, n, l or v takes away far more than loudness
 local function look(q, v, c, list)
   local f, W = v.f, v.W; f.clear(0, W + 1, v.N - W)
   f.copy(q.low, c - W // 2 + 1, W, 1); f.multiply(v.win, 1, W, 1); v.self(f)
-  local top = f[1]; if not (top > 1e-12) then return 0 end
+  local top = f[1]; if not (top > 1e-12) then return 0, 0 end
+  local bright = top - f[2]
   f.copy(f, v.from + 1, v.count, 1); f.multiply(v.norm, 1, v.count, 1)
   local t = f.table(1, v.count); local need = .3 * top
   local x, y = t[1], t[2]
@@ -245,21 +247,32 @@ local function look(q, v, c, list)
     end
     x, y = y, z
   end
-  return top / v.top
+  return top / v.top, bright / v.top
 end
 
 -- Two notes and more at once have a common period too, that of a much lower tone which nobody plays: C, E and G are its 4th, 5th and 6th partial, a fifth its 2nd and 3rd.
 -- But then hardly anything is at its 1st, 7th, 11th and 13th. Gives their share of the first 16 partials of the pitch f, and that of the 1st alone
+-- Gives their share of the first 16 partials of the pitch f, and that of the 1st alone. Then what a room does: the last note still rings under the new one, and both together
+-- have such a common period as well. If nearly all is at the multiples of two numbers, and each of them has far more than the rest, these are the two notes: gives them and the share of each.
+-- (With 2 it takes more: a voice with weak odd partials looks nearly like that)
 local HOLLOW = .0008
+local TWO = {}; for b = 4, 9 do for a = 2, b - 1 do if b % a > 0 and not (a == 4 and b == 6 or a == 6 and (b == 8 or b == 9)) then TWO[#TWO + 1] = {a, b} end end end
 local function partials(q, v, c, f)
   local g, W, N = v.f, v.W, v.N; g.clear(0, W + 1, N - W); g.copy(q.low, c - W // 2 + 1, W, 1); g.multiply(v.win, 1, W, 1); g.fft_real(N, true)
-  local all, rare, first = 1e-20, 0, 0
-  for k = 1, 16 do
+  local all, rare, first, loud, sum = 1e-20, 0, 0, {}, 1e-20
+  for k = 1, 20 do
     local x = k * f * N / q.fs; if x > N / 2 - 3 then break end
     local most = 0; for i = floor(x), floor(x) + 1 do local a, b = g[2 * i + 1], g[2 * i + 2]; a = a * a + b * b; if a > most then most = a end end
-    all = all + most; if k == 1 then first = most end if k == 1 or k == 7 or k == 11 or k == 13 then rare = rare + most end
+    if k < 17 then all = all + most; if k == 1 then first = most end if k == 1 or k == 7 or k == 11 or k == 13 then rare = rare + most end end
+    if k * f < 4100 then loud[k] = most; sum = sum + most end
   end
-  return rare / all, first / all
+  local least, two, one, other = .025, nil, 0, 0
+  for _, t in ipairs(#loud > 8 and TWO or {}) do
+    local a, b, both = 0, 0, 0
+    for k = t[1], #loud, t[1] do a = a + loud[k] end for k = t[2], #loud, t[2] do b = b + loud[k] end for k = t[1] * t[2], #loud, t[1] * t[2] do both = both + loud[k] end
+    local rest = 1 - (a + b - both) / sum; if rest < least and min(a, b) - both > (t[1] == 2 and 6 or 3) * rest * sum then least, two, one, other = rest, t, a / sum, b / sum end
+  end
+  return rare / all, first / all, two, one, other
 end
 
 -- the path ----------------------------------------------------------------------------------------------------------------
@@ -292,14 +305,15 @@ local function hear(q, a, b, rest)
   local first, last = max(0, a - WARM), min(q.frames - 1, b - 1 + WARM)
   local side = .06; local start = lower(q, first * DT - side, (last - first) * DT + 2 * side + .01, rest)
   local env, erate = q.env, q.sr / q.E
-  local cands, loud = {}, {}           -- of each frame: the candidates, how loud it is
+  local cands, loud, clear = {}, {}, {}          -- of each frame: the candidates, how loud it is, how loud what is bright in it
   for j = first, last do
     local t = j * DT; local c = floor((t - start) * q.fs + .5); local list = {}
     local x = (t - start) * erate; local k = floor(x); local u, v = env[k + 1] or 0, env[k + 2] or 0; local e = u + (v - u) * (x - k)
     local dB = DB * log(e + 1e-10); loud[j] = dB
     local under = around(q, t) - 3 - dB; local hiss = 0                    -- how far below the loudest around
+    clear[j] = -120
     if under < 50 and dB > -85 then
-      local low = look(q, q.short, c, list); hiss = max(0, -4 - DB * log(low / e + 1e-10)) * HISS
+      local low, bright = look(q, q.short, c, list); clear[j] = DB * log(max(bright, 1e-12)); hiss = max(0, -4 - DB * log(low / e + 1e-10)) * HISS
       local function sure() for i = 1, #list do if list[i][2] >= ENOUGH then return true end end end
       if not sure() then look(q, q.middle, c, list); if not sure() then look(q, q.long, c, list) end end
     end
@@ -320,30 +334,47 @@ local function hear(q, a, b, rest)
   end
   local way = path(cands, first, last, rest)
   -- where two notes at once were taken for a third one, that does not count any more, and the path is looked for once again
-  local seen, again = {}, false
+  local seen = {}
   local function pitch_at(j) return cands[j][way[j]].p end
   local function judged(j) local p = pitch_at(j); if not p then return 1, 0 end return partials(q, q.long, floor((j * DT - start) * q.fs + .5), 440 * 2 ^ ((p - 69) / 12)) end
-  for j = first + -first % SEEN, last, SEEN do
-    local few, one = judged(j); seen[j] = {few < HOLLOW and 1 or 0, floor(one * 200)}
-    if few < HOLLOW then
-      again = true
-      for i = max(first, j - SEEN + 1), min(last, j + SEEN - 1) do for _, h in ipairs(cands[i]) do if h.p and not h.out and abs(h.p - pitch_at(j)) < .6 then h.out = true; h.v = h.v - .4 end end end
+  local asked = {}
+  for round = 1, 3 do
+    local again = false
+    for j = first + -first % SEEN, last, SEEN do
+      local p = pitch_at(j)
+      if asked[j] ~= p then
+        asked[j] = p; local few, one, two, x, y = judged(j); if round == 1 then seen[j] = {few < HOLLOW and 1 or 0, floor(one * 200), floor(max(0, cands[j][way[j]].s) * 255 + .5)} end
+        if few < HOLLOW or two then
+          again = true
+          for i = max(first, j - SEEN + 1), min(last, j + SEEN - 1) do
+            local l, s = cands[i], nil
+            for _, h in ipairs(l) do if h.p and abs(h.p - p) < .6 then s = h.s; if not h.out then h.out = true; h.v = h.v - .4 end end end
+            if two and s then
+              for k = 1, 2 do
+                local m, w = p + OCT * log(two[k]), s * (k == 1 and x or y)
+                for _, h in ipairs(l) do if h.p and abs(h.p - m) < .5 and not h.out then if w > h.s then h.v = h.v + w - h.s; h.s = w end end end
+              end
+            end
+          end
+        end
+        rest()
+      end
     end
-    rest()
+    if not again then break end
+    way = path(cands, first, last, rest)
   end
-  if again then way = path(cands, first, last, rest) end
-  -- 5 bytes a frame: pitch (0: none), how sure, how loud. For each sixth also what the partials say
+  -- 6 bytes a frame: pitch (0: none), how sure, how loud, how bright. For each sixth also what the partials say
   local o, more = {}, {}
   for j = a, b - 1 do
     local h = cands[j][way[j]]
-    o[#o + 1] = ("<I2BI2"):pack(h.p and floor(h.p * PITCH + .5) or 0, floor(max(0, h.s) * 255 + .5), floor(max(0, loud[j] + 200) * 200 + .5))
-    if j % SEEN == 0 then local v = seen[j]; more[#more + 1] = string.char(v[1] + (v[1] == 1 and judged(j) < HOLLOW and 2 or 0), v[2]); rest() end
+    o[#o + 1] = ("<I2BI2B"):pack(h.p and floor(h.p * PITCH + .5) or 0, floor(max(0, h.s) * 255 + .5), floor(max(0, loud[j] + 200) * 200 + .5), floor(min(255, (clear[j] + 120) * 2) + .5))
+    if j % SEEN == 0 then local v = seen[j]; more[#more + 1] = string.char(v[1] + (v[1] == 1 and judged(j) < HOLLOW and 2 or 0), v[2], v[3]); rest() end
   end
   return {frames = table.concat(o), seen = table.concat(more)}
 end
 
 -- notes -------------------------------------------------------------------------------------------------------------------
--- The middle of the pitch of the frames a to b: where it swings like a vibrato (3.7 to 10 Hz, up to 1.8 semitones up and down) the middle between the turning points, else the pitch itself.
+-- The middle of the pitch of the frames a to b: where it swings like a vibrato (3.7 to 10 Hz, up to 2.2 semitones up and down) the middle between the turning points, else the pitch itself.
 -- Frames without a pitch give false. Also the swings that were taken for a vibrato: {from frame, to frame, how far}
 local function middle(p, a, b, rest)
   local m, turns, swings = {}, {}, {}; rest = rest or function() end
@@ -377,7 +408,7 @@ local function middle(p, a, b, rest)
   local function fits(j)               -- the swing from turn j to the next
     local x, y = turns[j], turns[j + 1]; if not x or not y or x == 0 or y == 0 then return end
     local far, len = abs(m[x] - m[y]), y - x
-    if far < .15 or far > 3.7 or len < 9 or len > 28 then return end
+    if far < .15 or far > 4.4 or len < 9 or len > 28 then return end
     return far, len
   end
   while k < #turns do
@@ -406,6 +437,11 @@ local function middle(p, a, b, rest)
           local x, y = k, z; if stays(z, 1) then y = z - 1 end if stays(k, -1) then x = k + 1 end
           q[#q + 1] = {x, y}
         end
+      elseif z - k == 2 then             -- one swing up and down only: the end of a note whose vibrato has just begun, when it goes around the pitch that was held before it
+        local x, y, w = turns[k], turns[k + 1], turns[z]; local c, one, two = (m[x] + 2 * m[y] + m[w]) / 4, y - x, w - y
+        local e = x - one * 3 // 4; local on = one >= 12 and two >= 12 and max(one, two) < 1.5 * min(one, two) and e - 14 >= a
+        for i = e, on and e - 14 or e, -1 do if not m[i] or abs(m[i] - c) > .3 then on = false; break end end
+        if on then q[#q + 1] = {k, z} end
       end
       k = max(z - 1, k + 1)
     end
@@ -462,11 +498,13 @@ end
 
 local SPLIT = 11                       -- frames without a pitch that always part two notes
 local GAP, DIP = 5, 7                  -- so many do when it also gets quieter by so many dB: a consonant. And a rise by so many dB is a new attack
+local DULL, CLEAR = 9, 7               -- the brightness falls and comes back by so many dB in a voiced consonant. In a new attack it rises by at least so many
 local CHANGE = 5.5                     -- what a new note costs, against 10 ms at a wrong pitch, which cost up to 1.5
+local QUICK, CREEP = 9, 25              -- frames from note to note that are a leap, and of the longest scoop or fall
 local LEAST = 12                       -- frames of the shortest note
 -- the notes of a track
 local function notes_of(track, rest)
-  local p, e, c, n = track.p, track.e, track.c, track.n; local o = {}
+  local p, e, c, h, n = track.p, track.e, track.c, track.h, track.n; local o = {}
   -- stretches with a pitch; what is shorter than 30 ms is none
   local runs = {}; local i = 1
   while i <= n do
@@ -475,6 +513,11 @@ local function notes_of(track, rest)
   end
   local function most(a, b) local v = -huge; for k = max(1, a), min(n, b) do if e[k] > v then v = e[k] end end return v end
   local function least(a, b) local v = huge; for k = max(1, a), min(n, b) do if e[k] < v then v = e[k] end end return v end
+  -- how bright it is within w frames before and behind k, the lesser of both
+  local function bright(k, w, before)
+    local x, y = -huge, -huge; for i = max(1, k - w), k do if h[i] > x then x = h[i] end end for i = k, min(n, k + w) do if h[i] > y then y = h[i] end end
+    return before and y or min(x, y)
+  end
   -- over a small gap the note goes on, unless the sound gets quiet there as in a consonant
   local joined = {}
   for _, x in ipairs(runs) do
@@ -487,12 +530,14 @@ local function notes_of(track, rest)
   end
   for _, x in ipairs(joined) do
     local a, b = x[1], x[2]; local line, swings = middle(p, a, b, rest); rest()
-    -- new attacks: the sound gets louder all at once after it got quieter
+    -- new attacks: the sound gets louder all at once after it got quieter, what is bright in it too. Or that alone gets quieter and comes back: an m, n, l or v
     local swing = {}; for _, w in ipairs(swings) do for i = w[1], w[2] do swing[i] = true end end
     local cuts = {}; local k = a + 12
     while k <= b - 10 do
       local rise = most(k + 1, k + 9) - e[k]
-      if e[k] <= e[k - 1] and e[k] < e[k + 1] and rise >= (swing[k] and 13 or DIP) and most(cuts[#cuts] or max(a, k - 60), k) - e[k] >= 4 then cuts[#cuts + 1] = k; k = k + 11 end
+      local dull = bright(k, 18) - h[k]
+      if e[k] <= e[k - 1] and e[k] < e[k + 1] and rise >= (swing[k] and 13 or DIP) and bright(k, 9, 0) - h[k] >= CLEAR and most(cuts[#cuts] or max(a, k - 60), k) - e[k] >= 4
+        or h[k] <= h[k - 1] and h[k] < h[k + 1] and dull >= (swing[k] and DULL + 3 or DULL) and min(most(k - 18, k), most(k, k + 18)) - e[k] >= 2 then cuts[#cuts + 1] = k; k = k + 11 end
       k = k + 1; if k % 256 == 0 then rest() end
     end
     cuts[#cuts + 1] = b + 1
@@ -522,10 +567,28 @@ local function notes_of(track, rest)
       local list = {}; for k = #parts, 1, -1 do local q = parts[k]; q.c = centre(line, e, q.a, q.z) or q.g; list[#list + 1] = q end
       -- a note stays at its pitch for a while. What does not is the way to the next one, or the end of the last one
       local function still(q, near) local most, now = 0, 0; for i = q.a, q.z do local v = line[i]; if v and abs(v - q.c) < near then now = now + 1; if now > most then most = now end elseif v then now = 0 end end return most end
+      -- a short one at the edge of a phrase is a note when it stands still and the voice then leaps. A scoop or a fall creeps
+      local function leaps(q, y)
+        local step = q.a < y.a and 1 or -1; local first, last = step > 0 and q.a or q.z, step > 0 and y.z or y.a
+        if abs(q.c - y.c) < 1.5 then return false end
+        for i = step > 0 and y.a or y.z - 12, step > 0 and y.a + 12 or y.z do
+          if swing[i] then               -- after a vibrato: its last swing never stands still
+            local now, lo, hi = 0, huge, -huge
+            for k = q.a, q.z do local v = p[k] or huge; lo, hi = min(lo, v), max(hi, v); if hi - lo > .2 then now, lo, hi = 0, v, v end now = now + 1; if now >= 10 then break end end
+            if now < 10 then return false end
+            break
+          end
+        end
+        local j = first; while j ~= last and not (line[j] and abs(line[j] - y.c) < .35) do j = j + step end
+        local i = j; while i ~= first and not (line[i] and abs(line[i] - q.c) < .3) do i = i - step end
+        local on = 0; for k = min(first, i), max(first, i) do if line[k] and abs(line[k] - q.c) < .3 then on = on + 1 end end
+        return abs(j - i) <= QUICK and on >= 9
+      end
       local k = 1
       while k <= #list do
         local q, before, after = list[k], list[k - 1], list[k + 1]
         local short = q.z - q.a < 18 and (not after or not before)            -- a scoop or a fall also when it is slow at its end
+        if short and #list > 1 and leaps(q, after or before) then short = false end
         local passing = before and after and q.z - q.a < 30 and (q.c - before.c) * (after.c - q.c) > 0          -- on the way up or down it has to stand still to be a note
         if #list > 1 and (short or still(q, passing and .3 or .4) < (passing and 13 or 10)) then
           if after and not (before and abs(before.c - q.c) < .7 and abs(after.c - q.c) > .7) then after.a = q.a else before.z = q.z end
@@ -539,6 +602,8 @@ local function notes_of(track, rest)
         while i > x.a + 10 and i > y.a - 40 and (not line[i - 1] or abs(line[i - 1] - x.c) > far and (i > y.a - 6 or not line[i - 4] or not line[i] or (line[i] - line[i - 4]) * (y.c - x.c) > .1 * abs(y.c - x.c) ^ .5)) do i = i - 1 end
         y.a = i; x.z = i - 1
       end
+      if #list > 1 and list[1].z - list[1].a < CREEP and not leaps(list[1], list[2]) then list[2].a = list[1].a; table.remove(list, 1) end
+      if #list > 1 and list[#list].z - list[#list].a < CREEP and not leaps(list[#list], list[#list - 1]) then list[#list - 1].z = list[#list].z; list[#list] = nil end
       for _, q in ipairs(list) do o[#o + 1] = q end
       from = to; rest()
     end
@@ -551,7 +616,9 @@ local function notes_of(track, rest)
     if z - a + 1 >= LEAST then
       local sure = 0; for i = a, z do sure = sure + (p[i] and c[i] or 0) end
       local v = centre(middle(p, a, z), e, a, z)
-      if v and sure / (z - a + 1) > .55 then notes[#notes + 1] = {s0 = track.t0 + (a - 1) * DT, s1 = track.t0 + z * DT, p = v} end
+      -- a very short one has to be surer, the more so the quieter it is than what is around it: else it is the last note in the echo of the room
+      local need = .55; if z - a < 25 then need = .70 + .03 * max(0, most(a - 60, z + 60) - 3 - most(a, z)) end
+      if v and sure / (z - a + 1) > need then notes[#notes + 1] = {s0 = track.t0 + (a - 1) * DT, s1 = track.t0 + z * DT, p = v} end
     end
   end
   return notes
@@ -560,14 +627,14 @@ end
 -- judging ------------------------------------------------------------------------------------------------------------------
 -- the blocks of a job as one track. seen: from frame number to {hollow at first sight, share of the first partial, still hollow in the end}
 local function track_of(job, rest)
-  local p, c, e, seen, n = {}, {}, {}, {}, 0; local first = job.a * BLOCK
+  local p, c, e, h2, seen, n = {}, {}, {}, {}, {}, 0; local first = job.a * BLOCK
   for b = job.a, job.b do
     local h = job.m.blocks[b]; local at = 1
-    for i = 1, #h.frames // 5 do local x, y, z; x, y, z, at = ("<I2BI2"):unpack(h.frames, at); n = n + 1; p[n] = x > 0 and x / PITCH; c[n] = y / 255; e[n] = z / 200 - 200 end
-    local k = -(-b * BLOCK // SEEN) * SEEN; for i = 1, #h.seen, 2 do local one, two = h.seen:byte(i, i + 1); if p[k - first + 1] then seen[k - first + 1] = {one > 0, two / 200, one > 1} end k = k + SEEN end
+    for i = 1, #h.frames // 6 do local x, y, z, w; x, y, z, w, at = ("<I2BI2B"):unpack(h.frames, at); n = n + 1; p[n] = x > 0 and x / PITCH; c[n] = y / 255; e[n] = z / 200 - 200; h2[n] = w / 2 - 120 end
+    local k = -(-b * BLOCK // SEEN) * SEEN; for i = 1, #h.seen, 3 do local one, two, c = h.seen:byte(i, i + 2); if p[k - first + 1] then seen[k - first + 1] = {one > 0, two / 200, one > 1, c / 255} end k = k + SEEN end
     rest()
   end
-  return {t0 = first * DT, dt = DT, n = n, p = p, c = c, e = e}, seen
+  return {t0 = first * DT, dt = DT, n = n, p = p, c = c, e = e, h = h2}, seen
 end
 -- More than one note at once? Then most of what is loud is hollow (see partials), or not much like itself after any time
 local function several(t, seen, rest)
@@ -575,9 +642,28 @@ local function several(t, seen, rest)
   local all, bad, count = 0, 0, 0
   for i, v in pairs(seen) do
     local k = i // sec; count = count + 1; if count % 256 == 0 then rest() end
-    if t.e[i] > max(loud[k], loud[k - 1] or -200, loud[k + 1] or -200) - 20 then all = all + 1; bad = bad + (v[1] and 1 or max(0, min(1, (.95 - t.c[i]) / .25))) end
+    if t.e[i] > max(loud[k], loud[k - 1] or -200, loud[k + 1] or -200) - 20 then all = all + 1; bad = bad + (v[1] and 1 or max(0, min(1, (.95 - v[4]) / .25))) end
   end
   return all >= 5 and bad / all > .43, all > 0 and bad / all or 0
+end
+-- The mains hum in the pauses: a pitch of exactly 50, 60, 100 or 120 Hz that never moves, far below the voice
+local HUM = {}; for i, f in ipairs{50, 60, 100, 120} do HUM[i] = 69 + OCT * log(f / 440) end
+local function hums(t, rest)
+  local p, e, n = t.p, t.e, t.n; local loud, first = {}, floor(t.t0 / DT + .5)                -- the loudest of each second
+  for i = 1, n do local k = (first + i) // 200; if e[i] > (loud[k] or -200) then loud[k] = e[i] end if i % 1024 == 0 then rest() end end
+  for _, h in ipairs(HUM) do
+    local i, stop = 1, 1024
+    while i <= n do
+      if i > stop then rest(); stop = i + 1024 end
+      local a, off = i, 0; while p[i] and abs(p[i] - h) < .12 do off = off + abs(p[i] - h); i = i + 1 end
+      if i - a >= 12 and off < .05 * (i - a) then
+        local top, k = -200, (first + a) // 200; for j = a, i - 1 do top = max(top, e[j]) end
+        local around = -200; for j = k - 2, k + 2 do around = max(around, loud[j] or -200) end
+        if top < around - 12 then for j = a, i - 1 do p[j] = false; t.c[j] = 0 end end
+      end
+      if i == a then i = i + 1 end
+    end
+  end
 end
 -- Short islands that lie far from what is around them and are hollow come from two notes at once: the end of one in the echo of the room and the next. What is shorter than 30 ms is nothing at all
 local function tidy(t, seen, rest)
@@ -616,7 +702,7 @@ local function work(job, rest)
     job.at = b + 1; rest()
   end
   local t, seen = track_of(job, rest); local poly, odd = several(t, seen, rest)
-  if not poly then tidy(t, seen, rest) end
+  if not poly then hums(t, rest); tidy(t, seen, rest) end
   rest(); m.last = {a = job.a, b = job.b, track = t, notes = poly and {} or drums(t, seen, notes_of(t, rest), rest), poly = poly, odd = odd}
 end
 local function finish(job)
