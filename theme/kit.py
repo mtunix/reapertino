@@ -45,6 +45,7 @@ What is in c (class Ctx)
     c.img(name, width, height, draw, nine)                 one picture:  draw(pen, scale)
     c.states(name, width, height, draw, count, ...)        states side by side:  draw(pen, scale, state)
     c.vstack(name, width, height, draw, count)             states one below the other
+    c.hidpi_states(name, width, height, draw)              the buttons on regions, they have other names
     c.empty(name, width, height, count)                    a picture with nothing in it. REAPER would take its own if it were missing
     c.files["150/my_lamp.png"]                             the finished pictures
 
@@ -53,6 +54,7 @@ What is in c (class Ctx)
     c.font("tl_font", 11)                                  a font there. user_font(n-1) is number n in theme/rtconfig, the sizes
                                                            are listed in theme/rtconfig/1-settings.txt"""
 
+import colorsys
 import difflib
 import io
 import os
@@ -105,6 +107,11 @@ def lighten(colour, amount):
 
 def darken(colour, amount):
     return mix(colour, BLACK, amount)
+
+
+def hsv(hue, saturation, value):
+    """a colour from its hue (0 to 360 degrees: red, yellow, green, blue), saturation and value (0 to 1)"""
+    return tuple(round(x * 255) for x in colorsys.hsv_to_rgb(hue % 360 / 360, saturation, value))
 
 
 def shade(colour, state, lighter=0.14, darker=0.18):
@@ -391,14 +398,23 @@ class Ctx:
     def states(self, name, width, height, draw, count=3, vertical=False, nine=None, folder=""):
         """several states in one file: draw(pen, scale, state). nine counts from the edges of the whole file"""
         for scale in SCALES:
-            images = [
-                self._render(width, height, scale, lambda im, f: draw(Pen(im, f), scale, state))
-                for state in range(count)
-            ]
-            image = join(images, vertical)
+            image = self._render_states(width, height, scale, draw, count, vertical)
             if nine:
                 image = border(image, nine, scale)
             self._put(name, scale, image, folder)
+
+    def _render_states(self, width, height, scale, draw, count, vertical=False):
+        images = [
+            self._render(width, height, scale, lambda im, f: draw(Pen(im, f), scale, state))
+            for state in range(count)
+        ]
+        return join(images, vertical)
+
+    def hidpi_states(self, name, width, height, draw, count=3):
+        """For the pictures that REAPER shows on regions. It wants them in two sizes: item_lock_on.png and item_lock_on_hidpi.png"""
+        stem = name.removesuffix(".png")
+        self.files[name] = self._render_states(width, height, 1, draw, count)
+        self.files[stem + "_hidpi.png"] = self._render_states(width, height, 2, draw, count)
 
     def vstack(self, name, width, height, draw, count=3):
         """the same, one below the other"""
