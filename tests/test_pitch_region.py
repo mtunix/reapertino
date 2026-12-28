@@ -51,6 +51,9 @@ def write(T,r):
     ok('one note by hand, its neighbours stay',g('local d=load(1) d.notes[2].to=62 write(d) return heard()'),'57.3 62 61.2 64.35 62 57.7')
     v=g('local d=load(1) d.changed=not R.same(d,E.curve(d.track,d.notes,d.set)) local a=d.changed local e=r.TakeFX_GetEnvelope(K(1),0,0,false) r.DeleteEnvelopePointRange(e,.9,1.2) r.InsertEnvelopePoint(e,1.05,-3,0,0,false,false) return tostring(a).." "..tostring(R.same(d,E.curve(d.track,d.notes,d.set)))');T.check('it sees that somebody drew in the envelope',v=='false false',v)
     v=g('local d=load(1) local ok=step("off",function() return R.clear(d) end) return tostring(ok).." "..'+FX);T.check('removed',v=='true 0 false',v);ok('as sung again',g('return heard()'),SUNG)
+    # a hole in the voice (a consonant) right beside the middle of each note is no change by somebody else
+    new(r);v=g('local o="" for side=0,1 do local d=load(1) d.set.correct=100 local p={table.unpack(d.track.p)} for _,n in ipairs(d.notes) do local i=floor(((n.a+n.b)/2-d.track.t0)/d.track.dt)+1 for k=1,6 do p[side==0 and i+k or i+1-k]=false end end d.track=setmetatable({p=p},{__index=d.track}) write(d) o=o..tostring(R.same(d,E.curve(d.track,d.notes,d.set),d.track)).." " end return o');T.check('holes in the voice: still ours',v=='true true ',v)
+    v=g('local e=r.TakeFX_GetEnvelope(K(1),0,1,false) return r.CountEnvelopePoints(e)');T.check('few points',int(v)<90,v)
     new(r,'r.SetMediaItemTakeInfo_Value(k,"D_PLAYRATE",1.25) r.SetMediaItemInfo_Value(it,"D_LENGTH",4.2/1.25)');ok('faster, the pitch kept',g('local d=load(1) d.set.correct=100 write(d) return heard()'),RIGHT)
     new(r,'r.SetMediaItemTakeInfo_Value(k,"D_PITCH",2.4)');ok('transposed: corrected to what is heard',g('local d=load(1) d.set.correct=100 write(d) return heard()'),'60 62 64 67 64 60')
     ok('and transposed again: the correction stays the same',g('r.SetMediaItemTakeInfo_Value(K(1),"D_PITCH",0) return heard()'),'57.6 59.6 61.6 64.6 61.6 57.6')

@@ -8,7 +8,9 @@ local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 return function(E, F)                          -- the engine of the pitch, the one of the timing: for the markers
 local R = {FORMANTS = true}
 local KEY, VOICE, IDENT = "P_EXT:reapertino_pitch", "JS:ReaPertino/reapertino_voice.jsfx", "reapertino_voice"
-local LANES = {{"shift", 0, .012}, {"pitch", 0, .06}, {"form", 0, .02}, {"gain", 0, .05}}          -- the controls of the effect in their order: name, value at rest, how far a line may be beside the curve
+-- the controls of the effect in their order: name, value at rest, how far a line may be beside the curve, steps of the values (short numbers make a small project).
+-- The pitch sung only tells the effect where to look for the next period, it finds that itself: a seventh of a semitone beside it changes nothing
+local LANES = {{"shift", 0, .012, 1000}, {"pitch", 0, .15, 100}, {"form", 0, .02, 1000}, {"gain", 0, .05, 100}}
 local SAME, ROOM = 1e-6, 2                     -- ROOM: seconds beside the region that are written too, for pulling its edges
 local function item(it, k) return r.GetMediaItemInfo_Value(it, k) end
 local function take(tk, k) return r.GetMediaItemTakeInfo_Value(tk, k) end
@@ -111,14 +113,15 @@ end
 -- writing ----------------------------------------------------------------------------------------------------------------------
 -- The points of one lane, in the time of the envelope: seconds of the region times its speed. At rest between two notes it takes two points, not a slope
 local function points(d, curve, track, k)
-  local name, rest, tol = LANES[k][1], LANES[k][2], LANES[k][3]; local v, first, final = {}, nil, nil
+  local name, rest, tol, fine = LANES[k][1], LANES[k][2], LANES[k][3], LANES[k][4]; local v, first, final = {}, nil, nil
+  if k > 2 then local any = false; for _, n in ipairs(d.notes) do any = any or n[name] end if not any then return {} end end
   for i = 1, track.n do local x = rest; local c = curve.owner[i]
     if c and curve.busy[c] then if name == "pitch" then x = track.p[i] or 0 else x = curve[name][i] or rest end end
     v[i] = x; if x ~= rest then first = first or i; final = i end end
   if not first then return {} end first, final = max(1, first - 1), min(track.n, final + 1); if name == "pitch" then for i = first + 1, final do if v[i] == 0 and v[i - 1] ~= 0 then v[i] = 0 end end end
   local o, a, b = {}, d.from - ROOM, d.to + ROOM
-  local function add(s, x) local p = F.place_of(d.now, d.start, s); local l = o[#o]; if not l or p > l[1] + 1e-7 then o[#o + 1] = {p, x} end end
-  for _, shift in ipairs(d.rounds) do local s0, v0; for _, q in ipairs(E.points(v, first, final, tol)) do
+  local function add(s, x) local p = F.place_of(d.now, d.start, s); local l = o[#o]; if not l or p > l[1] + 1e-7 then o[#o + 1] = {p, floor(x * fine + .5) / fine} end end
+  local l = E.points(v, first, final, tol); for _, shift in ipairs(d.rounds) do local s0, v0; for _, q in ipairs(l) do
     local s = track.t0 + (q[1] - 1) * track.dt + shift
     -- a long note may begin and end far beside the region: where the line crosses the limit it gets a point
     if s0 and s0 < a and s > a then add(a, v0 + (q[2] - v0) * (a - s0) / (s - s0)) end if s0 and s0 < b and s > b then add(b, v0 + (q[2] - v0) * (b - s0) / (s - s0)) end
@@ -155,10 +158,10 @@ function R.same(d, curve, track)
   if d.strange then return false end          -- another file
   local todo = busy(d.set, d.notes); local any = false; for _, b in pairs(todo) do any = any or b end local fx = find(d.tk); if not fx or not any then return not fx == not any end
   if not r.TakeFX_GetEnabled(d.tk, fx) then return true end          -- switched off by somebody: not ours to say
-  local size = d.len * d.rate; track = track or d.track
+  local size = d.len * d.rate; track = track or d.track; local function frame(s) return curve.t0 + floor((s - curve.t0) / curve.dt + .5) * curve.dt end          -- asked beside a frame, a hole in the voice next to it counts as well
   for k = 1, 4 do local e = lane(d.tk, fx, k); local v = k == 2 and track.p or curve[LANES[k][1]]          -- 2: the region was transposed
-    for _, o in ipairs(d.rounds) do for i, n in ipairs(d.notes) do local s = (n.a + n.b) / 2; local p = F.place_of(d.now, d.start, s + o)
-      if p < 0 or p > size then local a, b = max(0, F.place_of(d.now, d.start, n.a + o)), min(size, F.place_of(d.now, d.start, n.b + o)); if b - a > .2 then p = (a + b) / 2; s = F.source_at(d.now, d.start, p) - o end end          -- only a piece of it is seen
+    for _, o in ipairs(d.rounds) do for i, n in ipairs(d.notes) do local s = frame((n.a + n.b) / 2); local p = F.place_of(d.now, d.start, s + o)
+      if p < 0 or p > size then local a, b = max(0, F.place_of(d.now, d.start, n.a + o)), min(size, F.place_of(d.now, d.start, n.b + o)); if b - a > .2 then s = frame(F.source_at(d.now, d.start, (a + b) / 2) - o); p = F.place_of(d.now, d.start, s + o) end end          -- only a piece of it is seen
       if p >= 0 and p <= size then local at = v[floor((s - curve.t0) / curve.dt + .5) + 1]; local want = todo[i] and at or LANES[k][2]; local is = LANES[k][2]; if e then _, is = r.Envelope_Evaluate(e, p, 0, 0) end
         if not (k == 2 and todo[i] and not at) and abs(is - want) > (k == 1 and .06 or k == 2 and .5 or .2) then return false end end end end end
   return true
