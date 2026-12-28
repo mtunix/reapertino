@@ -12,6 +12,7 @@ PARTS = [
     ("mapping", "check_mapping.py"),
     ("layout", "check_layout.py"),
     ("theme files", "test_theme.py"),
+    *((f"layout warnings {v}", f"test_layout_warnings.py {v}") for v in ("classic", "dark13")),
     ("tools", "test_tools.py"),
     ("panels", "test_panels.py"),
     ("older REAPER", "test_old.py"),

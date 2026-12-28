@@ -20,6 +20,12 @@ header       = "#575757"    # a track
 header_sel   = "#737373"    # a selected track
 header_line  = "#3C3C3C"    # lines in the track list
 
+# Envelopes
+envelope_volume      = "#F7E330"    # name and value of a volume envelope
+envelope_pan         = "#28E84C"    # the same for pan
+envelope_volume_line = "#FFEE5F"    # the line in the arrange view
+envelope_pan_line    = "#60CD6E"
+
 # Texts and plain buttons everywhere
 text         = "#EBEBEB"    # texts
 text_dim     = "#A8A8A8"    # less important texts
@@ -36,9 +42,10 @@ rec          = "#E0302C"    # R, and everything about recording
 input        = "#E6821E"    # monitoring, phase
 play         = "#3FBF4B"    # a track that receives
 cycle        = "#D9A62B"    # cycle range
+cycle_bar    = "#D9A62B"    # the cycle range in the ruler
 metronome    = "#963CC8"    # MIDI hardware sends
 slot_instr   = "#2F8F3E"    # instrument slot of the inspector
-slot_fx      = "#1F6FC4"    # plug-in slots
+slot_fx      = "#1F6FC4"    # plug-in slots of the inspector
 slot_send    = "#1F6FC4"    # sends
 slot_read    = "#2F9E44"    # automation: Read
 
@@ -74,6 +81,15 @@ ring         = "#00000056"  # ring around the knob (the last two digits: opacity
 sep          = "#00000026"  # line between two buttons (with opacity)
 red          = "#AB1D13"    # record button in automatic mode
 orange       = "#F39D1A"    # monitoring button
+pan          = "#52D464"    # value of the pan knob
+fx           = "#1F6FC4"    # FX button when there are plug-ins
+read         = "#67E87D"    # automation Read
+touch        = "#B78E2C"    # automation Touch
+latch        = "#BD6617"    # automation Latch
+write        = "#BE2824"    # automation Write
+meter_low    = "#4BD964"    # level meter, from quiet ...
+meter_mid    = "#F0D430"
+meter_high   = "#F07824"    # ... to loud
 
 # ---------- Details of the mixer ----------
 
@@ -97,3 +113,6 @@ ring         = "#393939"    # ring around the knob
 pointer      = "#0A0A0A"    # its pointer
 name         = "#80868C"    # name bar of a track without a colour
 master       = "#A41A88"    # name bar of the master
+meter_low    = "#3CCD55"    # level meter, from quiet ...
+meter_mid    = "#FED400"
+meter_high   = "#EB5A28"    # ... to loud

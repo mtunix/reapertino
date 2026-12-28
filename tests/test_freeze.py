@@ -8,7 +8,6 @@ from PIL import Image
 
 sys.path.insert(0, ROOT + "/theme")
 from kit import Ctx
-from parts import tcp
 
 PART = (sys.argv + ["act"])[1] if len(sys.argv) > 1 else "act"
 VAR = (sys.argv + [""] * 2)[2] or "dark13"
@@ -168,7 +167,7 @@ def act(r, ck, run, button):
 
 def look(r, ck, run, place, button):
     C = Ctx(VAR)
-    blue = tcp.fx_blue(C)
+    blue = C.track["fx"]
     n = [0]
     near = lambda a, b, t=8: max(abs(p - q) for p, q in zip(a, b)) <= t
 

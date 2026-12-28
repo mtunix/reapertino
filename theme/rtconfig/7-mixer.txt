@@ -69,13 +69,18 @@ endmacro
 
 ; ---- Parts of a strip
 
-; An element of a row. shown and top are variables. Left and right edge are made whole one after the other, so that neighbours touch each other at 150 %, too.
-macro stripElement element shown left top width height
+; Left edge and width of something in a row. Both edges are made whole one after the other, so that neighbours touch each other at 150 %, too.
+macro stripPlace left width
 	set leftEdge		left
 	set rightEdge		+ leftEdge width
 	toPixels leftEdge
 	toPixels rightEdge
 	set elementWidth	- rightEdge leftEdge
+endmacro
+
+; An element of a row. shown and top are variables.
+macro stripElement element shown left top width height
+	stripPlace left 'width'
 	pixels elementHeight height
 	show element '?shown{0} [leftEdge top elementWidth elementHeight] [0]'
 endmacro
@@ -90,8 +95,8 @@ macro stripBackground panel
 endmacro
 
 macro slotLists panel
-	stripElement panel##.extmixer.position showLists stripLeft listsTop '+ stripRow 2' 0
-	set panel##.extmixer.position	?showLists{0} + . [0 0 0 listsHeight] [0]
+	stripPlace stripLeft '+ stripRow 2'
+	set panel##.extmixer.position	?showLists{0} [leftEdge listsTop elementWidth listsHeight] [0]
 	set panel##.extmixer.mode		[1]
 	front panel##.extmixer
 	set panel##.fxlist.font			+ [2] [fontSet]

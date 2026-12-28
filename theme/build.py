@@ -3,6 +3,7 @@
 
     python3 theme/build.py                  both looks
     python3 theme/build.py dark13           only one (classic or dark13)
+    python3 theme/build.py my-theme.toml    your own theme, see theme/my-theme.example.toml
     python3 theme/build.py dark13 --fast    without the pictures for 150 % and 200 %, to try something out
 
 A theme consists of three things:
@@ -18,6 +19,7 @@ import importlib
 import os
 import re
 import sys
+import tomllib
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -67,13 +69,13 @@ def reaper_theme(c, name):
     return "\n".join(lines)
 
 
-def build(variant, out=None):
-    """builds one look and returns the path of its file"""
-    c = kit.Ctx(variant)
+def build(variant, out=None, name=None, own_colours=None):
+    """builds one look and returns the path of its file. name and own_colours: for a theme of a user"""
+    c = kit.Ctx(variant, own_colours)
     for part in PARTS:
         importlib.import_module("parts." + part).build(c)
 
-    name = NAMES[variant]
+    name = name or NAMES[variant]
     folder = out or f"{ROOT}/dist/ColorThemes"
     os.makedirs(folder, exist_ok=True)
     path = f"{folder}/{name}.ReaperThemeZip"
@@ -88,9 +90,32 @@ def build(variant, out=None):
     return path
 
 
-if __name__ == "__main__":
-    looks = [a for a in sys.argv[1:] if not a.startswith("-")]
+def build_own(path):
+    """builds a theme from a file such as my-theme.example.toml"""
+    with open(path, "rb") as f:
+        own = tomllib.load(f)
+    name = own.pop("name", "")
+    look = own.pop("look", "")
+    if not re.fullmatch(r"[\w .()+-]+", name) or name in NAMES.values():
+        raise ValueError('name = "..." must be a name of its own, with letters, digits and blanks')
+    if look not in NAMES:
+        raise ValueError(f'look = "..." must be one of: {", ".join(NAMES)}')
+    return build(look, name=name, own_colours=own)
+
+
+def main():
+    wanted = [a for a in sys.argv[1:] if not a.startswith("-")]
     if "--fast" in sys.argv:
         kit.SCALES = (1,)
-    for look in looks or NAMES:
-        build(look)
+    for look in wanted or NAMES:
+        if look in NAMES:
+            build(look)
+            continue
+        try:
+            build_own(look)
+        except (OSError, ValueError) as e:  # a mistake in TOML is a ValueError, too
+            sys.exit(f"{look}: {e}")
+
+
+if __name__ == "__main__":
+    main()

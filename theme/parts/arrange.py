@@ -3,9 +3,7 @@
 import colorsys
 from PIL import Image
 from kit import Pen, mix, lighten, darken, PINK
-from parts.tcp import fx_blue
 
-CYCLE = (155, 128, 0)  # Logic 13's cycle strip
 FONTS = (9, 10, 11, 12, 14)  # px of WALTER font 1-5; 6-10 and 11-15 are the 150% and 200% copies
 
 
@@ -92,7 +90,7 @@ def build(c):
     # grey while Cycle is off
     C("col_tl_bgsel", W)
     R("timesel_drawmode", dm(0.03))
-    C("col_tl_bgsel2", CYCLE if dark else p["cycle"])
+    C("col_tl_bgsel2", p["cycle_bar"])
     C("marquee_fill", W)
     R("marquee_drawmode", dm(0.15))
     C("marquee_outline", (210, 210, 210))
@@ -201,7 +199,7 @@ def build(c):
     R("locked_overlay_mode", dm(0.12))
     C("auto_item_unsel", (120, 120, 120))
     # envelopes: volume yellow, pan green, mute blue as on Logic's lanes
-    vol, pan = (255, 238, 95), (96, 205, 110)
+    vol, pan = p["envelope_volume_line"], p["envelope_pan_line"]
     for k in ("col_env1", "col_env2", "env_trim_vol", "env_item_vol", "col_env7", "col_env9"):
         C(k, vol)
     for k in ("col_env3", "col_env4", "env_item_pan", "col_env8", "col_env10"):
@@ -435,7 +433,7 @@ def item_icons(c):
         ("note_off", note, None),
         ("note_on", note, p["accent"]),
         ("fx_off", word("FX", 8), None),
-        ("fx_on", word("FX", 8), fx_blue(c)),
+        ("fx_on", word("FX", 8), c.track["fx"]),
         ("env_off", env, None),
         ("env_on", env, p["slot_read"]),
         ("group", link, None),

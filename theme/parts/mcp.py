@@ -169,7 +169,6 @@ def images(c, L, W, sub, put):
     button("mcp_solodefeat_on.png", half, BH, "S", B, T, 11.5, glyph=sd)
     a = half // 2 + 1
     b = half - a
-    lc = ["top-left"]
     LEFT = (True, False, False, True)
     RIGHT = (False, True, True, False)
 
@@ -204,7 +203,6 @@ def images(c, L, W, sub, put):
     def phase(on):
         def g(d, u, i):
             q = (p["input"] + (255,)) if on else L["text"] + ((62, 130, 170)[i],)
-            w = 17
             y = BH / 2
             d.oval(4, y - 4.5, 13, y + 4.5, None, q, 1.3)
             d.line([(4.2, y + 4.7), (12.8, y - 4.7)], q, 1.3)
@@ -546,11 +544,7 @@ def images(c, L, W, sub, put):
     # The top 32 rows of a picture are the part above 0 dB, the rest are the bars (measured). REAPER
     # takes one place per screen pixel (its left edge) and blends
     # about two image pixels around it. So each screen pixel gets several image pixels, half of them before that place.
-    top, mid, g = (
-        ((235, 90, 40), (254, 212, 0), (60, 205, 85))
-        if L["edge"]
-        else ((255, 140, 0), (254, 212, 0), L["green"])
-    )
+    top, mid, g = L["meter_high"], L["meter_mid"], L["meter_low"]
     box = L["well"]
     S = L["strip"]
     file = lambda n, k: (sub if k == 1 else f"{sub.rstrip('/')}{round(k * 100)}/") + n

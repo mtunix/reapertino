@@ -9,13 +9,10 @@ from parts.tcp import (
     buttons,
     cap,
     fade,
-    fx_blue,
     key,
     knob,
     look,
 )
-
-YELLOW, GREEN = (247, 227, 48), (40, 232, 76)  # Logic's colours for volume and pan
 
 
 def images(c):
@@ -24,7 +21,7 @@ def images(c):
     txt = p["text"]
     dim = p["text_dim"]
     off = L["off"]
-    blue = fx_blue(c)
+    blue = c.track["fx"]
     W = (255, 255, 255)
 
     def power(on):

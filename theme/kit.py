@@ -18,6 +18,8 @@ Ctx:
   c.vstack(name, w, h, draw3, n=3)    the same, stacked vertically (FX and send list images).
 """
 
+import difflib
+import re
 import io, os, tomllib
 from PIL import Image, ImageDraw, ImageFont
 
@@ -38,6 +40,36 @@ def rgb(h):
     """ "#RRGGBB" -> (r, g, b), "#RRGGBBAA" -> (r, g, b, opacity)"""
     h = h.lstrip("#")
     return tuple(int(h[i : i + 2], 16) for i in range(0, len(h), 2))
+
+
+PALETTE_SECTIONS = ("colors", "track", "mixer")
+
+
+def read_palette(variant, own_colours):
+    """The colours of a look as {section: {name: (r, g, b)}}. own_colours has the same form, with texts such as "#FF8800",
+    and needs only the colours that shall be different."""
+    with open(f"{HERE}/palettes/{variant}.toml", "rb") as f:
+        texts = tomllib.load(f)
+    palette = {
+        section: {k: rgb(v) for k, v in texts[section].items()} for section in PALETTE_SECTIONS
+    }
+    for section, colours in own_colours.items():
+        if section not in palette:
+            raise ValueError(f"there is no section [{section}], only [{'], ['.join(palette)}]")
+        for name, text in colours.items():
+            if name not in palette[section]:
+                near = difflib.get_close_matches(name, palette[section], 1)
+                hint = (
+                    f'. Do you mean "{near[0]}"?'
+                    if near
+                    else f", see theme/palettes/{variant}.toml"
+                )
+                raise ValueError(f'there is no colour "{name}" in [{section}]{hint}')
+            digits = len(texts[section][name]) - 1
+            if not re.fullmatch(rf"#[0-9A-Fa-f]{{{digits}}}", str(text)):
+                raise ValueError(f'{name} = "{text}": a colour looks like "{texts[section][name]}"')
+            palette[section][name] = rgb(text)
+    return palette
 
 
 def native(c):
@@ -157,13 +189,10 @@ def border(im, n, k):
 
 
 class Ctx:
-    def __init__(s, variant):
+    def __init__(s, variant, own_colours=None):
         s.variant = variant
-        with open(f"{HERE}/palettes/{variant}.toml", "rb") as f:
-            palette = tomllib.load(f)
-        s.p = {k: rgb(v) for k, v in palette["colors"].items()}
-        s.track = {k: rgb(v) for k, v in palette["track"].items()}
-        s.mixer = {k: rgb(v) for k, v in palette["mixer"].items()}
+        palette = read_palette(variant, own_colours or {})
+        s.p, s.track, s.mixer = (palette[section] for section in PALETTE_SECTIONS)
         s.files = {}
         s.colors = {}
         s.fonts = {}

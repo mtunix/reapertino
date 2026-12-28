@@ -19,8 +19,8 @@ def TRACK_TEXT				@text 255
 def TRACK_MASTER_STRIPE		176 0 138 255
 
 ; name and value of a volume envelope
-def ENVELOPE_VOLUME			247 227 48 255
-def ENVELOPE_PAN			40 232 76 255
+def ENVELOPE_VOLUME			@envelope_volume 255
+def ENVELOPE_PAN			@envelope_pan 255
 
 def STRIP_BACKGROUND		@mixer.strip 255
 def STRIP_HIGHLIGHT		@mixer.sel 255

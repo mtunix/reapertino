@@ -40,11 +40,6 @@ def pill(c):
     return look(c)["well"]
 
 
-# dark13: the blue of the mixer
-def fx_blue(c):
-    return (0, 100, 179) if c.variant == "dark13" else c.p["slot_fx"]
-
-
 NOCOLOR = (128, 134, 140)  # stripe and tile of tracks without a colour, the same as in the mixer
 
 
@@ -122,7 +117,7 @@ def images(c):
     txt = p["text"]
     ink = (24, 24, 24)
     W = (255, 255, 255)
-    blue = fx_blue(c)
+    blue = c.track["fx"]
     off = L["off"]
     for s, n in (("off", None), ("on", p["mute"])):
         key(c, f"track_mute_{s}", "M", side="l", sep=not n, fill=n, fg=n and W)
@@ -179,14 +174,13 @@ def images(c):
         buttons(c, f"track_fxoff_{o}", 16, BH, power(p["text_dim"], None))
         buttons(c, f"track_fxempty_{o}", 16, BH, power(p["text_dim"], None))
     # automation modes: the same colours as in the mixer (mcp.py), taken from Apple's pictures
-    green = (103, 232, 125)
     for n, t, q, g in (
         ("", "Trim", None, None),
-        ("_read", "Read", None, green),
-        ("_touch", "Touch", (183, 142, 44), W),
-        ("_latch", "Latch", (189, 102, 23), W),
+        ("_read", "Read", None, L["read"]),
+        ("_touch", "Touch", L["touch"], W),
+        ("_latch", "Latch", L["latch"], W),
         ("_preview", "Preview", mix(p["mute"], p["button"], 0.3), W),
-        ("_write", "Write", (190, 40, 36), W),
+        ("_write", "Write", L["write"], W),
     ):
         key(c, "track_env" + n, t, 60, BH, "lr", q, g, 10, updown=True)
     for a in ("", "_r", "_s", "_s_r"):
@@ -271,7 +265,7 @@ def images(c):
     c.img("tcp_volbg.png", 24, BH, lambda d, u: None)
     c.img("tcp_volthumb.png", T, BH, lambda d, u: cap(c, d, u))
     # meter: strip of 8 bands (unlit, lit | unlit, lit second colour | record armed | clipped), drawn along the pill
-    g, y, r = (75, 217, 100), (240, 212, 48), (240, 120, 36)
+    g, y, r = L["meter_low"], L["meter_mid"], L["meter_high"]
 
     def strip(d, u):
         for b in range(8):
@@ -417,9 +411,10 @@ def grounds(c):
 KNOB = 22
 
 
-def knob(c, name, arc=(82, 212, 100), n=49, s=KNOB, pad=0):
+def knob(c, name, arc=None, n=49, s=KNOB, pad=0):
     """dark open ring, in it the value from the centre; the knob with a pointer"""
     L = look(c)
+    arc = arc or L["pan"]
     m = s / 2
     z = (s - 2 * pad) / 22
 
@@ -498,13 +493,13 @@ def slot_images(c):
 
         return f
 
-    for n, q in (("norm", fx_blue(c)), ("byp", by), ("off", off), ("empty", None)):
+    for n, q in (("norm", c.track["fx"]), ("byp", by), ("off", off), ("empty", None)):
         slots(c, "tcp_fxlist_" + n, 18, full(q), (4, 4, 4, 4))
         slots(c, "tcp_fxparm_fx_" + n, 18, full(q), (4, 4, 4, 4))
         slots(c, "tcp_fxparm_" + n, 18, full(q and mix(q, p["header"], 0.55)), (4, 4, 22, 4))
     for t in ("", "2"):
         for n, q in (
-            ("norm", fx_blue(c)),
+            ("norm", c.track["fx"]),
             ("mute", by),
             ("midihw", mix(p["metronome"], p["header"], 0.2)),
             ("empty", None),

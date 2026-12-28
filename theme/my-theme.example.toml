@@ -1,0 +1,22 @@
+# Your own version of ReaPertino, with other colours. How to use it: CUSTOMIZING.md in the main folder.
+#
+# Copy this file, change the copy, and build your theme:
+#
+#     python3 theme/build.py my-theme.toml
+
+name = "My ReaPertino"      # the name in REAPER's list of themes
+look = "dark13"             # the look to begin with: "dark13" or "classic"
+
+# Write down only what shall be different. The names of all colours, and what they are for,
+# are in theme/palettes/dark13.toml and classic.toml.
+
+[colors]
+accent      = "#E8752A"     # for things that are selected or active, blue in ReaPertino
+tb_on       = "#C2571A"     # a button that is on, in the toolbars and below the control bar
+header_sel  = "#5A4A40"     # a selected track
+
+[track]
+thumb       = "#8A7A70"     # the round thumb of the volume
+
+[mixer]
+fx          = "#B35A1E"     # plug-ins

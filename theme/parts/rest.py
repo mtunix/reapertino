@@ -480,7 +480,6 @@ def colours(c):
     p = c.p
     C, R = c.color, c.raw
     K = (0, 0, 0)
-    acc = p["accent"]
     green = p["slot_read"]
     red = p["rec"]
     R("col_nodarkmodemiscwnd", 1)
