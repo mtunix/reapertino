@@ -1186,7 +1186,7 @@ def mouse():
     t = t[t.index("local MOUSE = {") :]
     return [
         [c, "mm_" + f, v, "set"]
-        for c, f, v in re.findall(r'\{"(MM_CTX_\w+)", (\d+), "([^"]+)"', t[: t.index("\n}")])
+        for c, f, v in re.findall(r'\{\s*"(MM_CTX_\w+)",\s*(\d+),\s*"([^"]+)"', t[: t.index("\n}")])
     ]
 
 
