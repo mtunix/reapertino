@@ -1842,9 +1842,9 @@ def busy(var="dark13"):
     r = installed(0, variant=var, ini={"dockheight": 398, "undomask": 0, "projmaxlen": 0})
     p = f"{r.dir}/{SCR_DIR}/reapertino_ui.lua"
     s = open(p).read()
-    a = "function U.say(text, bad, seconds) "
+    a = "function U.say(text, bad, seconds)"
     assert s.count(a) == 1
-    open(p, "w").write(s.replace(a, a + 'if text then r.SetExtState("NT","said",text,false) end '))
+    open(p, "w").write(s.replace(a, a + ' if text then r.SetExtState("NT","said",text,false) end '))
     with r:
         w = Window(r, T)
         K = w.K
