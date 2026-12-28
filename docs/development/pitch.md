@@ -78,11 +78,11 @@ The formants of the synthetic voices are poles, which is what our effect expects
 Where REAPER is better:
 
 - Pitch of speech, measured with other recordings: Pro and Soloist mono are about as close as ours at larger shifts, sometimes closer.
-- Load: Soloist mono takes less. Mono, 48 kHz, while it shifts, percent of a core: ours 5.5, Soloist mono 4.6, Rubber Band 6.8, Pro 7.0. While there is nothing to do 0.9. (An earlier figure of 13 % counted REAPER's waiting thread twice.)
+- Load: Soloist mono takes less. Mono, 48 kHz, while it shifts, percent of a core at +2: ours 5.5 (measured before the changes for going down, which hardly count there), Soloist mono 4.6, Rubber Band 6.8, Pro 7.0. Going down the mixed periods add about 0.7. While there is nothing to do 0.9. (An earlier figure of 13 % counted REAPER's waiting thread twice.)
 
 What made it clear going down: resonances 60 Hz wider (a line through few harmonics gives peaks that are too sharp, they ring beside the harmonics of the new pitch), distances from a smooth period instead of the one that happens to be there, and a mix of the two neighbouring periods. Mixing going up as well takes the breath out of a voice.
 
-One mode only, no choice between quality and performance: leaving things out saves at most 0.7 % of a core, spending twice the load gains nothing that can be told apart. A JSFX cannot tell a render from playing, so a better sound for the bounce alone is not possible either.
+One mode only, no choice between quality and performance: leaving things out saves at most 0.7 % of a core, and as much again going down without the mixed periods, spending twice the load gains nothing that can be told apart. A JSFX cannot tell a render from playing, so a better sound for the bounce alone is not possible either.
 
 Limits of the effect: one voice, 50 Hz and above. An untouched note that is joined to a changed one can change in its first 40 ms or so. 60 ms of latency, made up for by REAPER.
 
