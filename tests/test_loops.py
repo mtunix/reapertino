@@ -1709,11 +1709,11 @@ def probe(r):
     """the installed panel also says what it shows: page | loops, one-shots or both | what plays | what is chosen | rows | text searched for | what is carried"""
     p = r.dir + "/" + SCR_DIR + "/reapertino_panel_library.lua"
     s = open(p).read()
-    a = "step = step}"
+    a = "step = step,\n})"
     assert s.count(a) == 1
     s = s.replace(
         a,
-        """step = function(u) step(u) local e=B.playing() local k=V[page].key or "-" r.SetExtState("LoopTest","s",table.concat({page,what,e and e.name or "-",k:match("([^/]+)%.%w+$") or k,#items,query,carried and carried.e.name or "-",B.version,items[1] and items[1].name or "-",r.GetExtState("ReaPertino","library_page"),loop_sort..(loop_down and "-" or "+"),tostring(tabled),tostring(B.opt.tempo),tostring(B.opt.key),("%.2f"):format(loudness),U.said() and "said" or "-",sort..(down and "-" or "+"),U.pop and "pop" or "-"},"|"),false) local dock=r.GetExtState("LoopTest","dock") if dock~="" then r.DeleteExtState("LoopTest","dock",false) gfx.dock(tonumber(dock)) end r.SetExtState("LoopTest","state",tostring(gfx.dock(-1)),false) r.SetExtState("LoopTest","covered",tostring(U.covered or false),false) r.SetExtState("LoopTest","where",where_text(nil,8):match("bar (%-?%d+)"),false) end}""",
+        """step = function(u) step(u) local B,U,q=Library.Loops,Library.ui,Library.state local items,carried=q.items,q.carried local e=B.playing() local k=Library.views[q.page].chosen or "-" r.SetExtState("LoopTest","s",table.concat({q.page,q.loop_type,e and e.name or "-",k:match("([^/]+)%.%w+$") or k,#items,q.query,carried and carried.loop.name or "-",B.version,items[1] and items[1].name or "-",r.GetExtState("ReaPertino","library_page"),q.loop_sort..(q.loop_sort_down and "-" or "+"),tostring(q.loop_table),tostring(B.opt.tempo),tostring(B.opt.key),("%.2f"):format(q.loudness),U.said() and "said" or "-",q.sort..(q.sort_down and "-" or "+"),U.pop and "pop" or "-"},"|"),false) local dock=r.GetExtState("LoopTest","dock") if dock~="" then r.DeleteExtState("LoopTest","dock",false) gfx.dock(tonumber(dock)) end r.SetExtState("LoopTest","state",tostring(gfx.dock(-1)),false) r.SetExtState("LoopTest","covered",tostring(U.covered or false),false) r.SetExtState("LoopTest","where",Library.place_text(nil,8):match("bar (%-?%d+)"),false) end})""",
     )
     s = (
         'setmetatable(_G,{__index=function(_,k) if k~="reapertino_started" then error("unknown name "..tostring(k),2) end end})\n'
@@ -1723,9 +1723,9 @@ def probe(r):
     # a fault inside the panel is caught there and tried again: here it is written down
     p = r.dir + "/" + SCR_DIR + "/reapertino_ui.lua"
     s = open(p).read()
-    a = "faults = faults + 1;"
+    a = "faults = faults + 1\n"
     assert s.count(a) == 1
-    open(p, "w").write(s.replace(a, a + ' r.SetExtState("LoopTest","fault",tostring(res),false);'))
+    open(p, "w").write(s.replace(a, a + ' r.SetExtState("LoopTest","fault",tostring(res),false)\n'))
 
 
 def ready(r):
