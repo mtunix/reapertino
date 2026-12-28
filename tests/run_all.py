@@ -4,41 +4,406 @@
   python3 tests/run_all.py [-j N] [--display N] [part of a name ...]
 
 Uses the displays N to N+9 for the first and N+10 to N+19 for the second REAPER (default 160 to 179), your own display and REAPER stay untouched."""
-import argparse,concurrent.futures as F,os,queue,subprocess,sys,time
-HERE=os.path.dirname(os.path.abspath(__file__))
-PARTS=[('mapping','check_mapping.py'),('theme files','test_theme.py'),('tools','test_tools.py'),('panels','test_panels.py'),('older REAPER','test_old.py'),('menus files','check_menus.py files'),('menus lab','check_menus.py lab'),('installer files','test_install.py files'),('installer systems','test_install.py systems'),('installer lab','test_install.py lab'),('installer trouble','test_install.py trouble'),('installer upgrade','test_install.py upgrade'),('installer new name','test_install.py named'),('installer again','test_install.py again'),('installer menu bar','test_install.py menubar'),('installer older','test_install.py older'),('installer startup','test_install.py startup'),
- *((f'inspector {n}',f'test_inspector.py {n}') for n in('start','mouse','slots','odd','quantize','values','pieces','settings','parts','look','look classic')),
- *((f'freeze {n}',f'test_freeze.py {n}') for n in('act','look','look classic')),
- *((f'new tracks {n}',f'test_newtracks.py {n}') for n in('engine','load','meanwhile','busy','sounds','library','window','modal','handover','look','look classic','wm','bare')),
- *((f'library {n}',f'test_library.py {n}') for n in('files','lab','look','look classic','plugins')),*((f'loops {n}',f'test_loops.py {n}') for n in('files','many','place','tempo','sound','heard','saved','panel','hands','drag','edges','look','look classic')),
- *((f'smart {n}',f'test_smart.py {n}') for n in('engine','records','panel','more','fine','hold','edges','look','look dark13 1.5','look dark13 2','look classic','look classic 1.5','samplers','plugins','late Surge','late Six Vital','heard Diva','heard Hive','heard Dexed','heard Odin2','heard ReaSynth','heard TAL','heard Surge','heard Vital','heard Six')),
- *((f'lists {n}',f'test_lists.py {n}') for n in('events','meanwhile','order','places','tempo','dialog','panel','hands','follow','big','look','look classic','ink','ink dark13 1.5','ink classic','ink classic 1.5','ink classic 2')),
- *((f'steps {n}',f'test_steps.py {n}') for n in('engine','regions','modes','life','convert','panel','panel classic','buttons','buttons classic','sound','sound classic','edges','keys','keys dark13 odd','delete','waits','live','losses','view','menus','menus all','render','big')),
- *((f'flex ear {n}',f'test_flex_ear.py {n}') for n in('drums','tones','files','sections','steps','wave','rules')),*((f'flex {n}',f'test_flex.py {n}') for n in('places','plan','rules','heard','members','life','write','sets','changes','fit','random1','random2','takes','feel','kits','shift','tempo')),*((f'flex panel {n}',f'test_flex_panel.py {n}') for n in('hands','hands classic','settings','settings classic','keys','menus','regions','others','clicks','long','several','several classic','along','along classic','fits','fits classic','tabs','feel','players','playing','cost','look','look classic','look dark13 1.5','look dark13 2')),
- *((f'together {n}',f'test_together.py {n}') for n in('covered','redo','stall')),
- *((f'shortcuts {v}',f'test_keys.py {v} names') for v in('classic','dark13')),*((f'press {v} {s}',f'test_keys.py {v} {s}') for v in('classic','dark13') for s in('main','midi','list')),
- *((f'behaviour {n}',f'test_behaviour.py {n}') for n in('main','midi','docked','dark13','wheel','safety','details','piano','area','flow','record','harm','logic','session')),*((f'scripts {n}',f'test_scripts.py {n}') for n in('arrange','tracks','regions','midi','marquee','edit','notes','review')),
- *((f'results regions {n}',f'test_results_regions.py {n}') for n in('delete','cut','overwrite','flatten','trim','nudge','move','repeat','select','rest','held')),
- *((f'results tracks {n}',f'test_results_tracks.py {n}') for n in('cut','move','auto','lines','tracks','cycle','playhead','notes','pick','views','dialogs','undo','screensets','export','bare')),
- *((f'sweep {n}',f'test_sweep.py {c}') for n,c in(('regions 1','regions 1/3'),('regions 2','regions 2/3'),('regions 3','regions 3/3'),('transport','transport'),('tracks 1','tracks 1/2'),('tracks 2','tracks 2/2'),('views','views settings'),('notes','notes'))),
- *((f'sessions {n}',f'test_sessions.py {n}') for n in('song','takes','regions','piano','mix','library','newtracks','regression')),*((f'region colours {v}',f'test_region_colors.py {v}') for v in('classic','dark13')),('windows dark13','test_windows.py dark13'),('windows classic','test_windows.py classic'),('mixer dark13','test_mixer.py dark13'),('mixer classic','test_mixer.py classic'),('piano dark13','test_piano.py dark13'),('piano classic','test_piano.py classic'),('arrange dark13','test_arrange.py dark13'),('arrange classic','test_arrange.py classic'),*((f'bars {n}',f'test_bars.py {n}') for n in('look','click','narrow')),('headers dark13','test_headers.py dark13'),('headers classic','test_headers.py classic'),('setup','test_setup.py'),*((f'setup window {n}',f'test_window.py {n}') for n in('pages','index','reaper')),('icons names','test_track_icons.py names'),('icons lab','test_track_icons.py lab')]
+
+import argparse, concurrent.futures as F, os, queue, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PARTS = [
+    ("mapping", "check_mapping.py"),
+    ("theme files", "test_theme.py"),
+    ("tools", "test_tools.py"),
+    ("panels", "test_panels.py"),
+    ("older REAPER", "test_old.py"),
+    ("menus files", "check_menus.py files"),
+    ("menus lab", "check_menus.py lab"),
+    ("installer files", "test_install.py files"),
+    ("installer systems", "test_install.py systems"),
+    ("installer lab", "test_install.py lab"),
+    ("installer trouble", "test_install.py trouble"),
+    ("installer upgrade", "test_install.py upgrade"),
+    ("installer new name", "test_install.py named"),
+    ("installer again", "test_install.py again"),
+    ("installer menu bar", "test_install.py menubar"),
+    ("installer older", "test_install.py older"),
+    ("installer startup", "test_install.py startup"),
+    *(
+        (f"inspector {n}", f"test_inspector.py {n}")
+        for n in (
+            "start",
+            "mouse",
+            "slots",
+            "odd",
+            "quantize",
+            "values",
+            "pieces",
+            "settings",
+            "parts",
+            "look",
+            "look classic",
+        )
+    ),
+    *((f"freeze {n}", f"test_freeze.py {n}") for n in ("act", "look", "look classic")),
+    *(
+        (f"new tracks {n}", f"test_newtracks.py {n}")
+        for n in (
+            "engine",
+            "load",
+            "meanwhile",
+            "busy",
+            "sounds",
+            "library",
+            "window",
+            "modal",
+            "handover",
+            "look",
+            "look classic",
+            "wm",
+            "bare",
+        )
+    ),
+    *(
+        (f"library {n}", f"test_library.py {n}")
+        for n in ("files", "lab", "look", "look classic", "plugins")
+    ),
+    *(
+        (f"loops {n}", f"test_loops.py {n}")
+        for n in (
+            "files",
+            "many",
+            "place",
+            "tempo",
+            "sound",
+            "heard",
+            "saved",
+            "panel",
+            "hands",
+            "drag",
+            "edges",
+            "look",
+            "look classic",
+        )
+    ),
+    *(
+        (f"smart {n}", f"test_smart.py {n}")
+        for n in (
+            "engine",
+            "records",
+            "panel",
+            "more",
+            "fine",
+            "hold",
+            "edges",
+            "look",
+            "look dark13 1.5",
+            "look dark13 2",
+            "look classic",
+            "look classic 1.5",
+            "samplers",
+            "plugins",
+            "late Surge",
+            "late Six Vital",
+            "heard Diva",
+            "heard Hive",
+            "heard Dexed",
+            "heard Odin2",
+            "heard ReaSynth",
+            "heard TAL",
+            "heard Surge",
+            "heard Vital",
+            "heard Six",
+        )
+    ),
+    *(
+        (f"lists {n}", f"test_lists.py {n}")
+        for n in (
+            "events",
+            "meanwhile",
+            "order",
+            "places",
+            "tempo",
+            "dialog",
+            "panel",
+            "hands",
+            "follow",
+            "big",
+            "look",
+            "look classic",
+            "ink",
+            "ink dark13 1.5",
+            "ink classic",
+            "ink classic 1.5",
+            "ink classic 2",
+        )
+    ),
+    *(
+        (f"steps {n}", f"test_steps.py {n}")
+        for n in (
+            "engine",
+            "regions",
+            "modes",
+            "life",
+            "convert",
+            "panel",
+            "panel classic",
+            "buttons",
+            "buttons classic",
+            "sound",
+            "sound classic",
+            "edges",
+            "keys",
+            "keys dark13 odd",
+            "delete",
+            "waits",
+            "live",
+            "losses",
+            "view",
+            "menus",
+            "menus all",
+            "render",
+            "big",
+        )
+    ),
+    *(
+        (f"flex ear {n}", f"test_flex_ear.py {n}")
+        for n in ("drums", "tones", "files", "sections", "steps", "wave", "rules")
+    ),
+    *(
+        (f"flex {n}", f"test_flex.py {n}")
+        for n in (
+            "places",
+            "plan",
+            "rules",
+            "heard",
+            "members",
+            "life",
+            "write",
+            "sets",
+            "changes",
+            "fit",
+            "random1",
+            "random2",
+            "takes",
+            "feel",
+            "kits",
+            "shift",
+            "tempo",
+        )
+    ),
+    *(
+        (f"flex panel {n}", f"test_flex_panel.py {n}")
+        for n in (
+            "hands",
+            "hands classic",
+            "settings",
+            "settings classic",
+            "keys",
+            "menus",
+            "regions",
+            "others",
+            "clicks",
+            "long",
+            "several",
+            "several classic",
+            "along",
+            "along classic",
+            "fits",
+            "fits classic",
+            "tabs",
+            "feel",
+            "players",
+            "playing",
+            "cost",
+            "look",
+            "look classic",
+            "look dark13 1.5",
+            "look dark13 2",
+        )
+    ),
+    *((f"together {n}", f"test_together.py {n}") for n in ("covered", "redo", "stall")),
+    *((f"shortcuts {v}", f"test_keys.py {v} names") for v in ("classic", "dark13")),
+    *(
+        (f"press {v} {s}", f"test_keys.py {v} {s}")
+        for v in ("classic", "dark13")
+        for s in ("main", "midi", "list")
+    ),
+    *(
+        (f"behaviour {n}", f"test_behaviour.py {n}")
+        for n in (
+            "main",
+            "midi",
+            "docked",
+            "dark13",
+            "wheel",
+            "safety",
+            "details",
+            "piano",
+            "area",
+            "flow",
+            "record",
+            "harm",
+            "logic",
+            "session",
+        )
+    ),
+    *(
+        (f"scripts {n}", f"test_scripts.py {n}")
+        for n in ("arrange", "tracks", "regions", "midi", "marquee", "edit", "notes", "review")
+    ),
+    *(
+        (f"results regions {n}", f"test_results_regions.py {n}")
+        for n in (
+            "delete",
+            "cut",
+            "overwrite",
+            "flatten",
+            "trim",
+            "nudge",
+            "move",
+            "repeat",
+            "select",
+            "rest",
+            "held",
+        )
+    ),
+    *(
+        (f"results tracks {n}", f"test_results_tracks.py {n}")
+        for n in (
+            "cut",
+            "move",
+            "auto",
+            "lines",
+            "tracks",
+            "cycle",
+            "playhead",
+            "notes",
+            "pick",
+            "views",
+            "dialogs",
+            "undo",
+            "screensets",
+            "export",
+            "bare",
+        )
+    ),
+    *(
+        (f"sweep {n}", f"test_sweep.py {c}")
+        for n, c in (
+            ("regions 1", "regions 1/3"),
+            ("regions 2", "regions 2/3"),
+            ("regions 3", "regions 3/3"),
+            ("transport", "transport"),
+            ("tracks 1", "tracks 1/2"),
+            ("tracks 2", "tracks 2/2"),
+            ("views", "views settings"),
+            ("notes", "notes"),
+        )
+    ),
+    *(
+        (f"sessions {n}", f"test_sessions.py {n}")
+        for n in ("song", "takes", "regions", "piano", "mix", "library", "newtracks", "regression")
+    ),
+    *((f"region colours {v}", f"test_region_colors.py {v}") for v in ("classic", "dark13")),
+    ("windows dark13", "test_windows.py dark13"),
+    ("windows classic", "test_windows.py classic"),
+    ("mixer dark13", "test_mixer.py dark13"),
+    ("mixer classic", "test_mixer.py classic"),
+    ("piano dark13", "test_piano.py dark13"),
+    ("piano classic", "test_piano.py classic"),
+    ("arrange dark13", "test_arrange.py dark13"),
+    ("arrange classic", "test_arrange.py classic"),
+    *((f"bars {n}", f"test_bars.py {n}") for n in ("look", "click", "narrow")),
+    ("headers dark13", "test_headers.py dark13"),
+    ("headers classic", "test_headers.py classic"),
+    ("setup", "test_setup.py"),
+    *((f"setup window {n}", f"test_window.py {n}") for n in ("pages", "index", "reaper")),
+    ("icons names", "test_track_icons.py names"),
+    ("icons lab", "test_track_icons.py lab"),
+]
 # what older REAPERs do differently (scripts/reapertino_compat.lua): CI runs these with some of them
-OLD=('older REAPER','installer files','menus lab','freeze act','lists events','lists places','lists tempo','lists panel','smart engine','steps modes','inspector mouse','results tracks auto','results tracks lines','behaviour main')
+OLD = (
+    "older REAPER",
+    "installer files",
+    "menus lab",
+    "freeze act",
+    "lists events",
+    "lists places",
+    "lists tempo",
+    "lists panel",
+    "smart engine",
+    "steps modes",
+    "inspector mouse",
+    "results tracks auto",
+    "results tracks lines",
+    "behaviour main",
+)
+
+
 def main():
-    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);p.add_argument('-j',type=int,default=2);p.add_argument('--display',type=int,default=160);p.add_argument('--shard',default='1/1',help='2/16: only the second of 16 shares, for tests on several machines');p.add_argument('--old',action='store_true',help='only the parts for an older REAPER');p.add_argument('names',nargs='*');a=p.parse_args();i,n=map(int,a.shard.split('/'))
-    parts=[x for x in PARTS if (not a.old or x[0] in OLD) and (not a.names or any(w in x[0] for w in a.names))][i-1::n];slots=queue.Queue();[slots.put(i) for i in range(a.j)];t0=time.time()
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument("-j", type=int, default=2)
+    p.add_argument("--display", type=int, default=160)
+    p.add_argument(
+        "--shard",
+        default="1/1",
+        help="2/16: only the second of 16 shares, for tests on several machines",
+    )
+    p.add_argument("--old", action="store_true", help="only the parts for an older REAPER")
+    p.add_argument("names", nargs="*")
+    a = p.parse_args()
+    i, n = map(int, a.shard.split("/"))
+    parts = [
+        x
+        for x in PARTS
+        if (not a.old or x[0] in OLD) and (not a.names or any(w in x[0] for w in a.names))
+    ][i - 1 :: n]
+    slots = queue.Queue()
+    [slots.put(i) for i in range(a.j)]
+    t0 = time.time()
+
     def run(part):
-        n,cmd=part;s=slots.get();t=time.time()
+        n, cmd = part
+        s = slots.get()
+        t = time.time()
         try:
-            try: r=subprocess.run([sys.executable,'-B',*cmd.split()],cwd=HERE,capture_output=True,text=True,timeout=900,env=dict(os.environ,REAPERTINO_TEST_DISPLAY=str(a.display+10*s)));ok,out=r.returncode==0,r.stdout+r.stderr
-            except subprocess.TimeoutExpired as e: ok,out=False,'took longer than 900 s\n'+(e.stdout or b'').decode()
-        finally: slots.put(s)
-        last=[l for l in out.strip().split('\n') if ' ok, ' in l][-1:] or out.strip().split('\n')[-1:]
-        print(f'{"ok  " if ok else "FAIL"} {n:22} {time.time()-t:5.0f} s  {last[0] if last else ""}',flush=True)
-        if not ok: print('\n'.join('       '+l for l in out.strip().split('\n')[-15:]),flush=True)
+            try:
+                r = subprocess.run(
+                    [sys.executable, "-B", *cmd.split()],
+                    cwd=HERE,
+                    capture_output=True,
+                    text=True,
+                    timeout=900,
+                    env=dict(os.environ, REAPERTINO_TEST_DISPLAY=str(a.display + 10 * s)),
+                )
+                ok, out = r.returncode == 0, r.stdout + r.stderr
+            except subprocess.TimeoutExpired as e:
+                ok, out = False, "took longer than 900 s\n" + (e.stdout or b"").decode()
+        finally:
+            slots.put(s)
+        last = [l for l in out.strip().split("\n") if " ok, " in l][-1:] or out.strip().split("\n")[
+            -1:
+        ]
+        print(
+            f"{'ok  ' if ok else 'FAIL'} {n:22} {time.time() - t:5.0f} s  {last[0] if last else ''}",
+            flush=True,
+        )
+        if not ok:
+            print("\n".join("       " + l for l in out.strip().split("\n")[-15:]), flush=True)
         return ok
-    with F.ThreadPoolExecutor(a.j) as ex: res=list(ex.map(run,parts))
-    bad=[x for x,ok in zip(parts,res) if not ok]
-    if bad: print('Once more, one at a time:');bad=[x for x in bad if not run(x)]
-    print(f'{len(parts)-len(bad)} of {len(parts)} parts passed in {time.time()-t0:.0f} s'+(': failed: '+', '.join(x[0] for x in bad) if bad else ''));return bool(bad)
-if __name__=='__main__': sys.exit(main())
+
+    with F.ThreadPoolExecutor(a.j) as ex:
+        res = list(ex.map(run, parts))
+    bad = [x for x, ok in zip(parts, res) if not ok]
+    if bad:
+        print("Once more, one at a time:")
+        bad = [x for x in bad if not run(x)]
+    print(
+        f"{len(parts) - len(bad)} of {len(parts)} parts passed in {time.time() - t0:.0f} s"
+        + (": failed: " + ", ".join(x[0] for x in bad) if bad else "")
+    )
+    return bool(bad)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

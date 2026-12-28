@@ -1,0 +1,10 @@
+# Only settings for tools. There is nothing to install with pip: run the scripts as the README says.
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# an old installer, kept as it was so that the tests can check the way from it to the present one
+extend-exclude = ["tests/old"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
