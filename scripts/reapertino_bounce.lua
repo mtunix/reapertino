@@ -196,26 +196,35 @@ local function shorten(from, to, seconds)
 end
 local STOPPED, UNABLE = "The bounce was stopped.", "The regions could not be bounced."
 -- one file from a to b. Returns {path, len (what has sound), whole (is there a tail behind b)}, or nil and why. All that is left behind then is in "made"
+local function rate_of() return r.GetSetProjectInfo(0, "PROJECT_SRATE_USE", 0, false) > 0 and r.GetSetProjectInfo(0, "PROJECT_SRATE", 0, false) or tonumber((select(2, r.GetAudioDeviceInfo("SRATE", "")))) or 44100 end
 local function render(j, dir, name, a, b, o, made)
-  local long = b - a
-  for k, v in pairs {RENDER_SRATE = 0, RENDER_CHANNELS = 2, RENDER_ADDTOPROJ = 0, RENDER_BOUNDSFLAG = 0, RENDER_STARTPOS = a, RENDER_ENDPOS = b, RENDER_DITHER = 0, RENDER_NORMALIZE_TARGET = 1,
+  -- the bounds of a render are cut to whole milliseconds, those of the time selection are exact. A region that begins between two samples
+  -- is heard from the second one on: there the file begins, and "front" (0 or less) is what lies between
+  local rate = rate_of(); local function sample(t) return math.ceil(t * rate - 1e-3) / rate end
+  local start, stop = sample(a), sample(b); local front, long = min(0, a - start), stop - start
+  local x, y = r.GetSet_LoopTimeRange2(0, false, false, 0, 0, false); local u, v = r.GetSet_LoopTimeRange2(0, false, true, 0, 0, false)
+  j:add(function() r.GetSet_LoopTimeRange2(0, true, false, x, y, false); r.GetSet_LoopTimeRange2(0, true, true, u, v, false) end); r.GetSet_LoopTimeRange2(0, true, false, start, stop, false)
+  for k, v in pairs {RENDER_SRATE = 0, RENDER_CHANNELS = 2, RENDER_ADDTOPROJ = 0, RENDER_BOUNDSFLAG = 2, RENDER_DITHER = 0, RENDER_NORMALIZE_TARGET = 1,
     RENDER_NORMALIZE = ({off = 0, over = 1 | 4 | 256, on = 1 | 4})[o.normalize], RENDER_SETTINGS = 3 | floor(r.GetSetProjectInfo(0, "RENDER_SETTINGS", 0, false)) & 16 << 16} do j:project(k, v) end          -- the last bit: time for plug-ins to load their samples
   j:text("RENDER_FILE", dir); j:text("RENDER_FORMAT", "ZXZhdxgAAQ=="); j:text("RENDER_FORMAT2", "")          -- WAV with 24 bits, as Logic
   for i, tail in ipairs(o.tail and TAILS or {0}) do
     local final = free(dir, name); local raw = tail > 0 and free(dir, name .. " with tail") or final; local path = dir .. SEP .. raw .. ".wav"
-    j:project("RENDER_TAILFLAG", tail > 0 and 1 or 0); j:project("RENDER_TAILMS", tail * 1000); j:text("RENDER_PATTERN", raw)
-    made[#made + 1] = path; r.Main_OnCommand(42230, 0)          -- renders with these settings and closes its window
+    j:project("RENDER_TAILFLAG", tail > 0 and 4 or 0); j:project("RENDER_TAILMS", tail * 1000); j:text("RENDER_PATTERN", raw)
+    made[#made + 1] = path
+    local extra = {}; for _, x in ipairs {raw .. ".wav.RPP", raw .. ".render_stats.html"} do x = dir .. SEP .. x; if not r.file_exists(x) then extra[#extra + 1] = x end end          -- preferences of REAPER: a copy of the project and a report beside each file
+    r.Main_OnCommand(42230, 0)                 -- renders with these settings and closes its window
+    for _, x in ipairs(extra) do if r.file_exists(x) then os.remove(x) end end
     if not r.file_exists(path) then return nil, STOPPED end
     local src = r.PCM_Source_CreateFromFile(path); local len = src and r.GetMediaSourceLength(src) or 0
-    local whole = math.abs(len - long - tail) < .02; local e = whole and last_sound(src, len) or 0; if src then r.PCM_Source_Destroy(src) end
+    local whole = math.abs(len - long - tail) < .001; local e = whole and last_sound(src, len) or 0; if src then r.PCM_Source_Destroy(src) end
     if not whole then return nil, len < long + tail and STOPPED or "The file has another length than the regions." end
     if tail == 0 or i == #TAILS or e < len - REST then
-      if tail == 0 then return {path = path, len = long, sound = e > 0} end
+      if tail == 0 then return {path = path, len = long, sound = e > 0, front = front} end
       local want, to = max(long, min(len, e + .05)), dir .. SEP .. final .. ".wav"          -- the silence at the end goes
       made[#made + 1] = to
       if want < len and shorten(path, to, want) then os.remove(path); path = to
       elseif os.rename(path, to) then path = to end
-      return {path = path, len = want, sound = e > 0, more = e > long + .001}
+      return {path = path, len = want, front = front, sound = e > 0, more = e > long + .001}
     end
     os.remove(path)
   end
@@ -226,7 +235,7 @@ local function without_effects(j, t)           -- the instrument and what stands
   for i = instrument(t) + 1, r.TrackFX_GetCount(t) - 1 do
     local p = r.TrackFX_GetParamFromIdent(t, i, ":bypass"); local e = p >= 0 and r.GetFXEnvelope(t, i, p, false)          -- automation would switch it on again
     if e and select(2, r.GetSetEnvelopeInfo_String(e, "ACTIVE", "", false)) == "1" then r.GetSetEnvelopeInfo_String(e, "ACTIVE", "0", true); j:add(function() r.GetSetEnvelopeInfo_String(e, "ACTIVE", "1", true) end) end
-    if r.TrackFX_GetEnabled(t, i) then r.TrackFX_SetEnabled(t, i, false); j:add(function() r.TrackFX_SetEnabled(t, i, true) end) end
+    if r.TrackFX_GetEnabled(t, i) then assert(p >= 0); r.TrackFX_SetParam(t, i, p, 1); j:add(function() r.TrackFX_SetParam(t, i, p, 0) end) end          -- not TrackFX_SetEnabled: that is a step of its own in the history, with the regions as they are now
   end
 end
 -- pass: {tracks = {{t =, pieces =}, ...}, a, b, post (behind the fader)}. Everything but the pieces falls silent on the way to our track
@@ -235,7 +244,7 @@ local function prepare(j, pass, o)
   local from, take, playing, only = {}, {}, {}, {}          -- the tracks with the regions; those and their further outputs; the regions; instruments that are heard through their outputs only
   for _, e in ipairs(pass.tracks) do from[e.t] = true; take[e.t] = true; for _, p in ipairs(e.pieces) do playing[p.it] = true end end
   if o.outs then for _, e in ipairs(pass.tracks) do local l, all = outputs(e.t); only[e.t] = all or nil; for _, d in ipairs(l) do take[d] = true end end end
-  if o.bypass then for _, e in ipairs(pass.tracks) do without_effects(j, e.t) end end          -- before everything else: to switch an effect off makes REAPER note the track for Undo, as it is then
+  if o.bypass then for _, e in ipairs(pass.tracks) do without_effects(j, e.t) end end
   for _, t in ipairs(all) do
     j:track(t, "I_SOLO", 0)
     local p = r.GetParentTrack(t); if p and take[p] and get(t, "C_MAINSEND_OFFS") < 2 then j:track(t, "B_MAINSEND", 0) end          -- a stack with regions of its own: without what is in it
@@ -309,7 +318,7 @@ local function line(t, kind, i, k)             -- the automation of a send as te
   local _, s = r.GetEnvelopeStateChunk(e, "", false); return s:gsub("EGUID {[^}]*}\r?\n", ""), e
 end
 local function wire(t, list, o)
-  local post, first, main, heard = o.automation, list[1].t, 0, {}; for _, e in ipairs(list) do if get(e.t, "B_MAINSEND") > 0 then main = 1 end end
+  local post, first, main, heard, kept = o.automation, list[1].t, 0, {}, {}; for _, e in ipairs(list) do if get(e.t, "B_MAINSEND") > 0 then main = 1 end end
   if o.outs then for _, e in ipairs(list) do local l, all = outputs(e.t); if all then main = 1; for _, d in ipairs(l) do heard[#heard + 1] = d end end end end          -- what comes back through these is in the file
   r.SetMediaTrackInfo_Value(t, "B_MAINSEND", main); if #list == 1 then r.SetMediaTrackInfo_Value(t, "C_MAINSEND_OFFS", get(first, "C_MAINSEND_OFFS")) end
   for _, kind in ipairs {0, 1} do
@@ -328,12 +337,18 @@ local function wire(t, list, o)
         if kind == 0 then r.SetTrackSendInfo_Value(t, 0, n, "I_MIDIFLAGS", 31) end
         for _, q in ipairs(LINES) do local s = line(first, kind, i, q); if s ~= "" then local _, e = line(t, kind, n, q); if e then r.SetEnvelopeStateChunk(e, s, false) end end end
         local v = get(first, "D_VOL"); if post and #list == 1 and send(first, kind, i, "I_SENDMODE") > 0 and v > 1e-4 then r.SetTrackSendInfo_Value(t, kind, n, "D_VOL", send(first, kind, i, "D_VOL") / v) end          -- it takes its signal before the fader, which is in the file now
+        if to then kept[to] = true end
       end
     end
   end
+  -- the others cannot be on one track: a reverb of only one of the tracks, one behind a further output of the instrument, a send of channels that are not in the file
+  local from, inside = {}, {}; for _, e in ipairs(list) do from[#from + 1] = e.t; inside[e.t] = true; for _, d in ipairs(o.outs and outputs(e.t) or {}) do from[#from + 1] = d; inside[d] = true end end
+  for _, s in ipairs(from) do for i = 0, r.GetTrackNumSends(s, 0) - 1 do local to = send(s, 0, i, "P_DESTTRACK")
+    if send(s, 0, i, "I_SRCCHAN") >= 0 and send(s, 0, i, "B_MUTE") == 0 and send(s, 0, i, "D_VOL") > 0 and not inside[to] and not kept[to] then kept[to] = true; B.lost[#B.lost + 1] = select(2, r.GetTrackName(to)) end end end
 end
 -- volume and pan with their automation, when they are not in the file
 local function fader(t, from)
+  for _, k in ipairs {"VOLUME_VCA_FOLLOW", "VOLUME_VCA_FOLLOW_ISPREFX"} do for _, get_set in ipairs {r.GetSetTrackGroupMembership, r.GetSetTrackGroupMembershipHigh} do get_set(t, k, -1, get_set(from, k, 0, 0)) end end
   for _, k in ipairs {"D_VOL", "I_PANMODE", "D_PAN", "D_WIDTH", "D_DUALPANL", "D_DUALPANR", "D_PANLAW", "I_PANLAW_FLAGS", "B_PHASE", "I_AUTOMODE"} do r.SetMediaTrackInfo_Value(t, k, get(from, k)) end
   local lines = {}
   for _, n in ipairs {"VOLENV2", "PANENV2", "WIDTHENV2", "DUALPANENV2", "DUALPANENVL2", "VOLENV3", "MUTEENV"} do
@@ -351,7 +366,7 @@ local function put(t, f, a, long, name, o, at)
   local it = r.AddMediaItemToTrack(t); local tk = r.AddTakeToMediaItem(it); local src = assert(r.PCM_Source_CreateFromFile(f.path)); if r.PCM_Source_BuildPeaks(src, 0) ~= 0 then while r.PCM_Source_BuildPeaks(src, 1) > 0 do end r.PCM_Source_BuildPeaks(src, 2) end
   r.SetMediaItemTake_Source(tk, src); r.GetSetMediaItemTakeInfo_String(tk, "P_NAME", name, true)
   if at then r.SetMediaItemInfo_Value(it, "I_FIXEDLANE", at) end
-  local whole, skip = o.tail_region and f.more, max(0, -a); a, long = a + skip, long - skip; if skip > 0 then r.SetMediaItemTakeInfo_Value(tk, "D_STARTOFFS", skip) end          -- what lies before the start of the project
+  local whole, skip = o.tail_region and f.more, max(0, -a); a, long = a + skip, long - skip; skip = skip + f.front; r.SetMediaItemTakeInfo_Value(tk, "D_STARTOFFS", skip)          -- what lies before the start of the project
   for k, v in pairs {D_POSITION = a, D_LENGTH = whole and f.len - skip or long, B_LOOPSRC = 0, D_FADEINLEN = 0, D_FADEOUTLEN = f.more and not whole and min(.01, long) or 0} do r.SetMediaItemInfo_Value(it, k, v) end          -- the fade: a tail that is cut off would click
   return it
 end
@@ -369,7 +384,7 @@ end
 -- everything together --------------------------------------------------------------------------------------------------------------------------
 local function delay(t)                        -- of the track, in seconds
   local how, v = floor(get(t, "I_PLAY_OFFSET_FLAG")), get(t, "D_PLAY_OFFSET"); if how & 1 == 1 then return 0 end
-  if how & 2 == 2 then v = v / (r.GetSetProjectInfo(0, "PROJECT_SRATE_USE", 0, false) > 0 and r.GetSetProjectInfo(0, "PROJECT_SRATE", 0, false) or tonumber((select(2, r.GetAudioDeviceInfo("SRATE", "")))) or 44100) end return v
+  if how & 2 == 2 then v = v / rate_of() end return v
 end
 local function passes(s, o, name)
   local l = {}
@@ -388,6 +403,7 @@ local function passes(s, o, name)
 end
 -- o: the choices, name: of the bounce. Returns true, or false and why; then nothing has changed
 function B.go(o, name)
+  B.lost = {}                                  -- the names of the tracks that got a send which the new track cannot have
   if r.GetPlayState() & 4 == 4 then return false, "Not while recording." end
   local s, why = B.look(); if not s then return false, why .. "." end
   for _, e in ipairs(s.tracks) do if elsewhere(e) then return false, ("The notes of “%s” play an instrument that is not on this track, so they cannot be bounced. Nothing was changed."):format(select(2, r.GetTrackName(e.t))) end end

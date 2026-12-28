@@ -92,7 +92,7 @@ end
 local function ok()
   if not s then return end
   U.finish(true); U.say(); local want, called = {}, name; for k, v in pairs(o) do want[k] = v end
-  U.away(function() local fine, fault = B.go(want, called); if fine then B.write(want) else return fault end end)
+  U.away(function() local fine, fault = B.go(want, called); if not fine then return fault end B.write(want); if #B.lost > 0 then B.core.tell("The new track has no send to " .. table.concat(B.lost, ", ")) end end)
 end
 local function restore() o = B.normal(); own = false; if s then name = B.name(s) end; if U.edit then U.edit = nil end; U.dirty = true end
 local function walk(d)
