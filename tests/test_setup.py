@@ -5,10 +5,11 @@ from common import *
 from test_scripts import KIT
 import re
 
-core = open(ROOT + "/scripts/reapertino_core.lua").read()
+core = open(ROOT + "/scripts/reapertino_core_setup.lua").read()
 MOUSE = re.findall(r'\{\s*"(MM_CTX_\w+)",\s*(\d+),\s*"([^"]+)"', core)
 SETTINGS = re.findall(
-    r'\{\s*"(\w+)",\s*(-?\d+),\s*-?\d+,\s*"', core[core.index("local SETTINGS") : core.index("local MOUSE")]
+    r'\{\s*"(\w+)",\s*(-?\d+),\s*-?\d+,\s*"',
+    core[core.index("local SETTINGS") : core.index("local MOUSE")],
 )
 
 

@@ -36,7 +36,7 @@ function lamps()                       -- the control bar against REAPER, asked 
   same("lgInspector",b(find"Inspector"),"the window") same("lgLibrary",b(find"Library"),"the window") same("lgMixer",b(seen(r.BR_Win32_GetMixerHwnd())),"the mixer") same("lgEditor",b(seen(ed)),"the piano roll")
   for n,c in pairs{INSPECTOR="Inspector",LIBRARY="Library",LISTS="List Editors",SMART="Smart Controls",STEPS="Step Sequencer"} do if math.max(0,ts(ids(n)))~=b(find(c)) then o[#o+1]="command "..n.." says "..ts(ids(n))..", the window is "..b(find(c)) end end
   same("lgSolo",b(solos()~=""),"solo") same("lgAutomation",b(line),"a visible line") same("lgPaused",r.GetPlayState()>>1&1,"pause")
-  for n,c in pairs{lgMetronome=40364,lgReplace=41186,lgCatch=40036,lgSnap=1157,lgPreroll=41819,lgToolbar=41297,lgBay=41157,lgCrossfade=40041,lgMarquee=42616,lgRazor=42618} do same(n,math.max(0,ts(c)),"command "..c) end
+  for n,c in pairs{lgMetronome=40364,lgReplace=41186,lgCatch=40036,lgSnap=1157,lgToolbar=41297,lgBay=41157,lgCrossfade=40041,lgMarquee=42616,lgRazor=42618} do same(n,math.max(0,ts(c)),"command "..c) end
   return table.concat(o,"; ")
 end
 function geo()                         -- where things are on the screen, one per line

@@ -253,16 +253,16 @@ def theme_for_system(theme):
 # [[section, key, action, "set"]] for reaper-mouse.ini: the table MOUSE of
 # scripts/reapertino_core.lua
 def mouse():
-    b = source("scripts/reapertino_core.lua")
+    b = source("scripts/reapertino_core_setup.lua")
     if b is None:
         raise Stop(
-            f"{HERE}/scripts/reapertino_core.lua is missing: install.py needs the whole project folder around it."
+            f"{HERE}/scripts/reapertino_core_setup.lua is missing: install.py needs the whole project folder around it."
         )
     t = b.decode()
     t = t[t.index("local MOUSE = {") :]
     return [
         [c, "mm_" + f, v, "set"]
-        for c, f, v in re.findall(r'\{"(MM_CTX_\w+)", (\d+), "([^"]+)"', t[: t.index("\n}")])
+        for c, f, v in re.findall(r'\{\s*"(MM_CTX_\w+)",\s*(\d+),\s*"([^"]+)"', t[: t.index("\n}")])
     ]
 
 
