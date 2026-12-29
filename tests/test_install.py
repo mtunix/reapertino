@@ -1817,6 +1817,12 @@ def before_the_name():
                             b if f.endswith((".png", "Zip")) else back(b.decode()).encode()
                         )
             shutil.copy(ROOT + "/tests/old/install-logic.py", p + "/install.py")
+            # its installer reads the mouse settings from this file, one line for each
+            core = p + "/scripts/logic_core.lua"
+            lines = [f'  {{"{c}", {key[3:]}, "{v}"}},' for c, key, v, _ in I.mouse()]
+            table = "\n".join(["local MOUSE = {", *lines, "}", ""]).encode()
+            code = rd(p, "scripts/logic_core.lua")
+            open(core, "wb").write(table + code)
             # the menus of that time, those of today have more in them
             for f in ("reaper-menu", "reaper-menu-nokeys"):
                 open(f"{p}/dist/{f}.ini", "wb").write(
