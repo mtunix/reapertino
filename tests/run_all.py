@@ -67,27 +67,6 @@ PARTS = [
         )
     ),
     *(
-        (f"bounce {n}", f"test_bounce.py {n}")
-        for n in (
-            *(f"heard {i}/6" for i in range(1, 7)),
-            "options",
-            "marquee",
-            "places",
-            "files",
-            "safe",
-            *(f"odd {i}/8" for i in range(1, 9)),
-            "window 1",
-            "window 2",
-            "window 3",
-            "window 3 classic",
-            "modal",
-            "look",
-            "look classic",
-            "wm",
-            "bare",
-        )
-    ),
-    *(
         (f"search {n}", f"test_search.py {n}")
         for n in ("loops", "windows", "sounds", "panel", "classic")
     ),
@@ -192,91 +171,6 @@ PARTS = [
             "menus all",
             "render",
             "big",
-        )
-    ),
-    *(
-        (f"flex ear {n}", f"test_flex_ear.py {n}")
-        for n in ("drums", "tones", "files", "sections", "steps", "wave", "rules")
-    ),
-    *((f"pitch {n}", f"test_pitch.py {n}") for n in ("notes", "curve", "line")),
-    *(
-        (f"pitch ear {n}", f"test_pitch_ear.py {n}")
-        for n in ("voices", "notes", "hard", "players", "several", "drums", "files", "steps")
-    ),
-    *(
-        (f"pitch voice {n}", f"test_pitch_voice.py {n}")
-        for n in ("pass", "pitch", "notes", "clear", "vibrato", "formants", "rates", "odd", "play")
-    ),
-    *(
-        (f"pitch region {n}", f"test_pitch_region.py {n}")
-        for n in ("write", "later", "turned", "sound")
-    ),
-    *(
-        (f"pitch panel {n}", f"test_pitch_panel.py {n}")
-        for n in (
-            "hands",
-            "keys",
-            "settings",
-            "regions",
-            "echo",
-            "tabs",
-            "look",
-            "look classic",
-            "look dark13 1.5",
-            "look classic 2",
-        )
-    ),
-    *(
-        (f"flex {n}", f"test_flex.py {n}")
-        for n in (
-            "places",
-            "plan",
-            "rules",
-            "heard",
-            "members",
-            "life",
-            "write",
-            "sets",
-            "changes",
-            "fit",
-            "random1",
-            "random2",
-            "takes",
-            "feel",
-            "kits",
-            "shift",
-            "tempo",
-        )
-    ),
-    *(
-        (f"flex panel {n}", f"test_flex_panel.py {n}")
-        for n in (
-            "hands",
-            "hands classic",
-            "settings",
-            "settings classic",
-            "keys",
-            "menus",
-            "regions",
-            "others",
-            "clicks",
-            "long",
-            "several",
-            "several classic",
-            "along",
-            "along classic",
-            "fits",
-            "fits classic",
-            "tabs",
-            "feel",
-            "players",
-            "notes",
-            "playing",
-            "cost",
-            "look",
-            "look classic",
-            "look dark13 1.5",
-            "look dark13 2",
         )
     ),
     *((f"together {n}", f"test_together.py {n}") for n in ("covered", "redo", "stall")),

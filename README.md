@@ -25,10 +25,8 @@ It is more than a colour theme, and it can be undone: one click brings your old 
 | Loop Browser | | plays your loops in the tempo of the project, drag them into the tracks |
 | Smart Controls | `Y` | the most important knobs of a track, without opening the plug-in |
 | Step Sequencer | `Ctrl+3` | patterns for drums, bass and melodies |
-| Flex | `F` | shows how early or late each hit is, and moves drums, guitars and keys into time. Its Pitch side shows the notes of a voice and tunes them |
 | List Editors | `D` | notes, markers and tempo as exact numbers |
 | New Tracks | `Ctrl+Alt+N` | several tracks at once, with instrument and input |
-| Bounce Regions in Place | `Super+B` | turns regions into an audio file, with their effects, at the same place |
 
 These are the keys of the Dark 13 version. `Ctrl` is Logic's Command key, `Alt` is Option, `Super` is Control.
 
@@ -52,14 +50,6 @@ With the keys of Logic 12.3 six are different in Classic: Undo History and the z
 | ![Piano roll and Browser](docs/dark13-piano-roll.png) | ![Loop Browser](docs/loops.png) |
 | **List Editors** | **New Tracks** |
 | ![List Editors](docs/list-editors.png) | ![New Tracks](docs/new-tracks.png) |
-
-**Flex:** four drum microphones, moved to the grid together. The numbers are milliseconds, `+5` is late, `-4` is early.
-
-![Flex with four drum microphones](docs/flex.png)
-
-**Flex Pitch:** a sung line, moved to the notes of F minor. The shadows are where it was sung, vibrato and glides stay.
-
-![Flex Pitch with a sung line](docs/flex-pitch.png)
 
 There are two versions: **Dark 13** with the colours and keys of Logic 13 (all pictures above), and **Classic** after Logic 11 and 12, with the keys of Logic 11.2 or 12.3 as you choose:
 
@@ -159,7 +149,7 @@ This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.
 ## Good to know
 
 - **It changes more than colours:** keys, mouse actions, menus, toolbars and some settings. The [manual](MANUAL.md#what-it-changes) lists all of it.
-- **Not everything from Logic exists here.** There are no Live Loops or Session Players. [All differences](MANUAL.md#not-like-logic)
+- **Not everything from Logic exists here.** There are no Live Loops, Flex or Session Players. [All differences](MANUAL.md#not-like-logic)
 - **Window managers such as i3** use the Super key themselves. Press Super+Alt instead.
 
 ## Read more

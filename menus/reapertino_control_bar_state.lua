@@ -917,7 +917,6 @@ local PANELS = {
   { "lists", false },
   { "smart", false },
   { "steps", false },
-  { "flex", false },
 }
 
 -- once per session: a copy of this script that is started later must not close them again

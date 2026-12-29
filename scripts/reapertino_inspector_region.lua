@@ -9,8 +9,6 @@
 -- groups with their lines.
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
--- transposes and turns around what Flex Pitch has corrected, too
-local pitch_envelopes = dofile(HERE .. "reapertino_pitch_tune.lua")
 local floor, max, min = math.floor, math.max, math.min
 
 local ACTION_REVERSE_TAKES = 41051 -- Item properties: Toggle take reverse
@@ -427,7 +425,7 @@ return function(inspector)
           return false
         end
         local old = take_value(take, "D_PITCH")
-        pitch_envelopes.to(take, floor(value + 0.5) + old - floor(old + 0.5))
+        set_take(take, "D_PITCH", floor(value + 0.5) + old - floor(old + 0.5))
       end,
       tip = "Semitones, the arrows go by octaves. The notes or the recording themselves stay as they are",
     })
@@ -459,7 +457,7 @@ return function(inspector)
         end
         -- half a semitone would already count for the next one
         local cents = min(49.9, max(-49.9, value))
-        pitch_envelopes.to(take, semitones(take) + cents / 100)
+        set_take(take, "D_PITCH", semitones(take) + cents / 100)
       end,
       tip = "Hundredths of a semitone",
     })
@@ -715,9 +713,6 @@ return function(inspector)
       settings.check("region_reverse", "Reverse", reversed, function()
         U.change("Reverse regions", function()
           r.Main_OnCommand(ACTION_REVERSE_TAKES, 0)
-          for i = 0, r.CountSelectedMediaItems(0) - 1 do
-            pitch_envelopes.mirror(r.GetSelectedMediaItem(0, i))
-          end
         end)
       end, "Play the region backwards")
     end

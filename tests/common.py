@@ -140,7 +140,6 @@ class Keys:
             {
                 **({"cmd+3": "STEPS"} if "test_steps" in sys.argv[0] else {}),
                 "cmd+alt+n": "NEW_TRACKS",
-                "ctrl+b": "BOUNCE_REGIONS",
                 "smart": "SMART",
             }.get(ch)
             if s.lab

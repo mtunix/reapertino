@@ -1,5 +1,5 @@
 -- Where regions are and how long: nudge, shuffle, quantize, to the playhead, trim, stretch,
--- transpose, reverse. Part of reapertino_core.lua. Adds to core, for reapertino_core_notes.lua: nudged_time.
+-- transpose. Part of reapertino_core.lua. Adds to core, for reapertino_core_notes.lua: nudged_time.
 local L, core = ...
 local r = reaper
 
@@ -20,7 +20,6 @@ local read_marquee, reshape_marquee = core.read_marquee, core.reshape_marquee
 local ACTION_TOGGLE_ITEM_GROUPING = 1156
 local ACTION_CURSOR_TO_NEXT_TRANSIENT = 40375
 local ACTION_CURSOR_TO_PREVIOUS_TRANSIENT = 40376
-local ACTION_REVERSE_TAKES = 41051
 local ACTION_ENVELOPE_POINTS_UP = 41180
 local ACTION_ENVELOPE_POINTS_DOWN = 41181
 local ACTION_MOVE_ITEM_TO_CURSOR = 41205
@@ -55,10 +54,10 @@ local function places_of(items)
   return table.concat(parts, " ")
 end
 
--- Calls a function that runs REAPER's actions, with only these items selected and the edit cursor at
--- the playhead. REAPER would do nothing at all as soon as one of the selected or grouped items is
--- locked or cannot do it. false: there are no items
-local function only_with(items, fn)
+-- Runs one of REAPER's actions on these items only, with the edit cursor at the playhead. REAPER
+-- would do nothing at all as soon as one of the selected or grouped items is locked or cannot do
+-- it. false: there are no items
+local function run_action_at_playhead_on(items, action)
   if #items == 0 then
     return false
   end
@@ -70,7 +69,9 @@ local function only_with(items, fn)
     run_action(ACTION_TOGGLE_ITEM_GROUPING)
   end
   local ok, problem = xpcall(function()
-    core.with_cursor_at_playhead(fn)
+    core.with_cursor_at_playhead(function()
+      run_action(action)
+    end)
   end, debug.traceback)
   if grouping then
     run_action(ACTION_TOGGLE_ITEM_GROUPING)
@@ -80,12 +81,6 @@ local function only_with(items, fn)
   if not ok then
     error(problem, 0)
   end
-end
-
-local function run_action_at_playhead_on(items, action)
-  return only_with(items, function()
-    run_action(action)
-  end)
 end
 
 -- ---------------- Nudge ----------------
@@ -228,41 +223,18 @@ function L.transpose(semitones)
     return
   end
   -- not with REAPER's command: that one transposes locked regions too
-  local pitch_envelopes = core.load_script("reapertino_pitch_tune.lua")
   undo_step("Transpose regions", function()
     local changed = false
     for _, item in ipairs(with_group(unlocked_selected_items())) do
       local take = r.GetActiveTake(item)
       if take then
         local pitch = r.GetMediaItemTakeInfo_Value(take, "D_PITCH")
-        pitch_envelopes.to(take, pitch + semitones)
+        r.SetMediaItemTakeInfo_Value(take, "D_PITCH", pitch + semitones)
         r.UpdateItemInProject(item)
         changed = true
       end
     end
     return changed
-  end)
-end
-
--- Control-Shift-R: plays the regions backwards. REAPER leaves the envelopes as they are, so what
--- Flex Pitch has corrected is turned around here
-function L.reverse()
-  local pitch_envelopes = core.load_script("reapertino_pitch_tune.lua")
-  undo_step("Reverse regions", function()
-    local items = {}
-    for _, item in ipairs(with_group(unlocked_selected_items())) do
-      local take = r.GetActiveTake(item)
-      -- REAPER cannot turn MIDI around
-      if take and not r.TakeIsMIDI(take) then
-        items[#items + 1] = item
-      end
-    end
-    return only_with(items, function()
-      run_action(ACTION_REVERSE_TAKES)
-      for _, item in ipairs(items) do
-        pitch_envelopes.mirror(item)
-      end
-    end)
   end)
 end
 

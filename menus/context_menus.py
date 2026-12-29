@@ -57,7 +57,7 @@ REGION = """
 >Processing
     42460                         Normalize Region Gain...
     42461                         Normalize Again
-    @reverse/41051                Reverse On/Off
+    41051                         Reverse On/Off
     -
     40315                         Remove Silence...
     41059                         Crossfade Overlaps
@@ -83,7 +83,7 @@ REGION = """
     @stretch_to_bar/-             To Nearest Bar
 <
 -
-@bounce_regions/41999         Bounce Regions in Place...
+41999                         Bounce Regions in Place
 >Convert
     @join/40362                   Convert to New Audio File
     @loops_to_regions/-           Convert Loops to Regions

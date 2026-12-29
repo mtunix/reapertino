@@ -19,7 +19,6 @@ import shutil
 import subprocess
 import sys
 import time
-import unicodedata
 import wave
 
 import desktop
@@ -67,7 +66,6 @@ PANELS = {
     "loops": "_RSREAPERTINO_LOOPS",
     "smart": "_RSREAPERTINO_SMART",
     "steps": "_RSREAPERTINO_STEPS",
-    "flex": "_RSREAPERTINO_FLEX",
     "lists": "_RSREAPERTINO_LISTS",
     "newtracks": "_RSREAPERTINO_NEW_TRACKS",
 }
@@ -353,85 +351,6 @@ def check_loops():
     shot("loops")
 
 
-def check_bounce(reaper):
-    """Bounce Regions in Place: the window opens, and the file is made, with umlauts in its name"""
-    command = "_RSREAPERTINO_BOUNCE_REGIONS"
-    folder = OUT + "/bounced"
-    # of the run before: CI does this once for each look
-    shutil.rmtree(folder, ignore_errors=True)
-    reaper.lua(
-        f"""
-        local folder = [=[{folder.replace(chr(92), "/")}]=]
-        reaper.GetSetProjectInfo_String(0, "RECORD_PATH", folder, true)
-        reaper.InsertTrackAtIndex(reaper.CountTracks(0), false)
-        local track = reaper.GetTrack(0, reaper.CountTracks(0) - 1)
-        reaper.SetOnlyTrackSelected(track)
-        local region = reaper.AddMediaItemToTrack(track)
-        local sound = reaper.PCM_Source_CreateFromFile([=[{OUT}/my loops/Drum Beat 120bpm.wav]=])
-        reaper.SetMediaItemTake_Source(reaper.AddTakeToMediaItem(region), sound)
-        reaper.SetMediaItemLength(region, 2, false)
-        reaper.SelectAllMediaItems(0, false)
-        reaper.SetMediaItemSelected(region, true)
-        return 1
-        """
-    )
-    reaper.command(command)
-    time.sleep(3)
-    shot("bounce")
-    faults = read_text(FAULTS)
-    check("the window Bounce Regions in Place: no error", not faults, faults)
-    reaper.command(command)
-    time.sleep(2)
-
-    answer = reaper.lua(
-        """
-        local folder = reaper.GetResourcePath() .. "/Scripts/ReaPertino/"
-        local Bounce = dofile(folder .. "reapertino_bounce.lua")
-        local tracks = reaper.CountTracks(0)
-        local ok, why = Bounce.go(Bounce.normal(), "Bounce ümlaut")
-        local region = reaper.GetSelectedMediaItem(0, 0)
-        local sound = reaper.GetMediaItemTake_Source(reaper.GetActiveTake(region))
-        return table.concat({
-          tostring(ok) .. tostring(why or Bounce.raw),
-          reaper.CountTracks(0) - tracks,
-          ("%.2f"):format(reaper.GetMediaSourceLength(sound)),
-          reaper.GetMediaSourceFileName(sound, ""),
-        }, "|")
-        """,
-        90,
-    )
-    check(
-        "Bounce Regions in Place makes the file",
-        answer.startswith("truenil|1|2.0") and answer.endswith("Bounce ümlaut.wav"),
-        answer,
-    )
-    path = answer.split("|")[-1]
-    content = read(path)
-    # behind the word "fmt " the number of bits stands at 22
-    settings = content.find(b"fmt ")
-    check(
-        "... it is a WAV file with 24 bits",
-        content[:4] == b"RIFF"
-        and settings > 0
-        and content[settings + 22 : settings + 24] == b"\x18\0",
-        (path, content[:64]),
-    )
-    # macOS may write the umlaut as two characters
-    sounds = [
-        unicodedata.normalize("NFC", os.path.basename(file))
-        for file in glob.glob(folder + "/*")
-        if file.lower().endswith(".wav")
-    ]
-    check("... and nothing else is left in the folder", sounds == ["Bounce ümlaut.wav"], sounds)
-    reaper.lua(
-        """
-        reaper.Undo_DoUndo2(0)
-        reaper.DeleteTrack(reaper.GetTrack(0, reaper.CountTracks(0) - 1))
-        return 1
-        """
-    )
-
-
 def check_playing(reaper):
     for command in ("_RSREAPERTINO_PLAY", "_RSREAPERTINO_STOP"):
         reaper.command(command)
@@ -479,7 +398,6 @@ def check_running_reaper():
         print_fonts_and_key_names(reaper)
         make_demo_project(reaper)
         check_panels(reaper)
-        check_bounce(reaper)
         check_playing(reaper)
         desktop.close_notices()
         check_keys(reaper)

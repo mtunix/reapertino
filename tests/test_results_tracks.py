@@ -361,16 +361,6 @@ CASES["move"] = [
         "3",
     ),
     (
-        "Reverse: the sound backwards",
-        "several",
-        "",
-        "REVERSE",
-        'eq(tostring(select(4,r.PCM_Source_GetSectionInfo(r.GetMediaItemTake_Source(r.GetActiveTake(I(12,1)))))),"true")',
-        "Reverse regions",
-        "12",
-    ),
-    ("Reverse leaves locked regions", "locked", "", "REVERSE", "", "", ""),
-    (
         "Transpose leaves locked regions",
         "locked",
         "",

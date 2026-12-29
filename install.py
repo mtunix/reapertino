@@ -91,7 +91,6 @@ from installer.names import (
     BACKUPS,
     CLASSIC_KEY_MAPS,
     DATA,
-    EFFECTS,
     FILE,
     HELPER,
     ID,
@@ -107,7 +106,6 @@ from installer.names import (
     THEMES,
     TMP,
     VARIANTS,
-    VOICE,
     Before,
     is_our_command,
     renamed,
@@ -470,9 +468,6 @@ def add_menus(parts, args):
 def add_scripts(parts, args):
     for name in names_ending(".lua", "scripts"):
         parts.copy("scripts/" + name, f"{SCRIPTS}/{name}")
-    # when the folder is missing, the message should name the file
-    for name in names_ending(".jsfx", "effects") or [VOICE]:
-        parts.copy("effects/" + name, f"{EFFECTS}/{name}")
     for name in ("look.lua", "sheet-100.png", "sheet-150.png", "sheet-200.png"):
         parts.copy(f"{PANELS[args.variant]}/{name}", f"{SCRIPTS}/panels/{name}")
     helper = parts.copy("menus/" + HELPER, f"{SCRIPTS}/{HELPER}")
@@ -1506,7 +1501,6 @@ def uninstall_without_backup(args):
             SCRIPTS + "/panels",
             Before.SCRIPTS,
             Before.SCRIPTS + "/panels",
-            EFFECTS,
             "Data/toolbar_icons/150",
             "Data/toolbar_icons/200",
             "Data/" + PICTURES,
@@ -1679,7 +1673,7 @@ class Cleaner:
             for name in self.folder.names(folder):
                 if self.is_our_file(name):
                     self.remove(f"{folder}/{name}")
-        for folder in (EFFECTS, SCRIPTS, Before.SCRIPTS):
+        for folder in (SCRIPTS, Before.SCRIPTS):
             for name in self.folder.names(folder):
                 if self.is_our_file(name):
                     self.remove(f"{folder}/{name}")
@@ -1688,7 +1682,7 @@ class Cleaner:
 
     @staticmethod
     def is_our_file(name):
-        return name.startswith(FILE) and name.endswith((".lua", ".png", ".jsfx"))
+        return name.startswith(FILE) and name.endswith((".lua", ".png"))
 
     def name_dead_menus(self):
         """one message for each menu that keeps entries which no longer work"""

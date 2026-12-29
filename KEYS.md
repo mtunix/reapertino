@@ -225,7 +225,7 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Super+\ | Set Optimal Region Lengths Rounded by Bar | ≈ audio regions grow only as far as their file goes |
 | Shift+\ | Trim Region End to Next Region |  |
 | Ctrl+\ | Crop regions to locators or marquee |  |
-| Super+B | Bounce Regions in Place |  |
+| Super+B | Bounce Regions in Place | ≈ as a new take in the same region |
 | Super+Alt+G | Normalize Region Gain |  |
 | Super+G | Apply Normalize Region Gain Again |  |
 | Super+Alt+Shift+X | Remove Silence from Audio Region |  |
@@ -243,8 +243,6 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Ctrl+Super+I | Insert Silence Between Locators | also divides and moves locked regions, like the other section commands |
 | Ctrl+Super+R | Repeat Section Between Locators | the section commands (cut, silence, repeat) also cut and move locked regions |
 | Super+Alt+Shift+T | Create Time Signature Change |  |
-| Super+Alt+Shift+F | Flex On/Off *(Dark 13)* | ≈ opens the Flex panel first when it is closed |
-| Super+Alt+Shift+F | Flex/Follow Tempo On/Off *(Classic)* | ≈ opens the Flex panel first when it is closed; the tempo part is missing |
 
 ## Takes
 
@@ -358,8 +356,6 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Y | Show/Hide Smart Controls *(Dark 13)* |  |
 | B | Show/Hide Smart Controls *(Classic)* |  |
 | Ctrl+3 | Open Step Sequencer |  |
-| F | Show/Hide Flex Pitch/Time *(Dark 13)* | ≈ in a panel at the bottom, not in the tracks |
-| Ctrl+F | Show/Hide Flex Pitch/Time *(Classic)* | ≈ in a panel at the bottom, not in the tracks |
 | Alt+Shift+T | Open Tempo List |  |
 | Ctrl+F | Search in Browser *(Dark 13)* | ≈ opens the library and types into its search field |
 | O | Show/Hide Project Files *(Dark 13)* | ≈ project bay |
@@ -523,7 +519,6 @@ i3 uses Super+letter for itself, so some of Logic's Control keys never reach REA
 | Super+H | Super+Alt+H | Hide/Show Selected Tracks |
 | Super+X | Super+Alt+Shift+X | Remove Silence from Audio Region |
 | Super+A | Super+Alt+A | Convert Alias to a Region Copy |
-| Super+F | Super+Alt+Shift+F | Flex On/Off *(Dark 13)*, Flex/Follow Tempo On/Off *(Classic)* |
 | Super+S | Super+Alt+Shift+S | Engage Solo Tracks (Channel Strips) of Selected Regions |
 | Super+Shift+T | Ctrl+Super+Alt+Shift+T | Move Selected Regions to Focused Track |
 

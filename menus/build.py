@@ -67,7 +67,6 @@ from toolbars import MENUS, SECTIONS  # noqa: E402
 ALWAYS = {
     # panels
     "automation_view",
-    "flex",
     "inspector",
     "library",
     "lists",
@@ -76,7 +75,6 @@ ALWAYS = {
     "loops",
     "marker_list",
     "new_tracks",
-    "bounce_regions",
     "project_bay",
     "smart",
     "steps",

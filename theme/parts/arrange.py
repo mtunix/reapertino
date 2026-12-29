@@ -267,13 +267,11 @@ def items_in_detail(c):
     c.color("selitem_tag", WHITE)
     c.color("selitem_dot", WHITE)
     c.color("activetake_tag", p["accent"])
-    # Stretch markers, also those of the Flex panel: quiet, a quantized region has one at each hit. The handles stay to be dragged, the
-    # numbers are dark so that they do not mix with the waveform
-    c.color("col_stretchmarker", WHITE)
-    for ending in ("h0", "h1", "h2", "b"):
-        c.color("col_stretchmarker_" + ending, (200, 204, 210))
-    c.raw("col_stretchmarkerm", draw_mode(0.3))
-    c.color("col_stretchmarker_text", (60, 64, 70))
+    for ending in ("", "_h0", "_b", "_text"):
+        c.color("col_stretchmarker" + ending, WHITE)
+    c.color("col_stretchmarker_h1", p["accent"])
+    c.color("col_stretchmarker_h2", p["rec"])
+    c.raw("col_stretchmarkerm", draw_mode(0.6))
     c.color("col_stretchmarker_tm", p["cycle"])
     c.color("take_marker", p["cycle"])
     c.color("take_marker_sel", p["accent"])

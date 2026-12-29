@@ -27,7 +27,6 @@ WINDOWS = sys.platform == "win32"
 DATA = [
     ("dist", "dist"),
     ("scripts", "scripts"),
-    ("effects", "effects"),
     ("menus/reapertino_control_bar_state.lua", "menus"),
     ("setup/icon.png", "setup"),
     *(

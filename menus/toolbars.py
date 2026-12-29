@@ -193,7 +193,7 @@ FUNCTIONS = """
 -
 @quantize/40316               Quantize Regions
 42460                         Normalize Region Gain...
-@reverse/41051                Reverse On/Off
+41051                         Reverse On/Off
 40315                         Remove Silence...
 @remove_overlaps/40930        Remove Overlaps
 41059                         Crossfade Overlaps
@@ -202,7 +202,7 @@ FUNCTIONS = """
 @start_to_playhead/41305      Region Start to Playhead
 @end_to_playhead/41311        Region End to Playhead
 -
-@bounce_regions/41999         Bounce Regions in Place...
+41999                         Bounce Regions in Place
 @piano_roll_open/40153        Open in Piano Roll
 -
 40704                         Region Color...
@@ -220,12 +220,11 @@ VIEW = """
 40078                   Mixer
 @smart/-                Smart Controls
 @steps/-                Step Sequencer
-@flex/-                 Flex
 -
 40036                   Catch Playhead
 40145                   Grid
--
 40651                   Region Names
+-
 @automation_view/40926  Automation
 41046                   Tempo Track
 40075                   Master Track

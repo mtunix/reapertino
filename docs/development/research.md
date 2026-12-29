@@ -286,7 +286,7 @@ The names were compared, the behaviour of each action was not tried one by one. 
 | Rename Track | Shift-Return (↩) | Shift+enter | 40696 Track: Rename last touched track | same | last touched track |
 | Waveform Vertical Zoom Out | Command-Hyphen (-) | Ctrl+minus | 40156 Peaks: Decrease peaks display zoom for project | same |  |
 | Waveform Vertical Zoom In | Command-Equal Sign (=) | Ctrl+equal | 40155 Peaks: Increase peaks display zoom for project | same |  |
-| Bounce Regions/Cells in Place | Control-B | Super+b | our own window, `scripts/reapertino_bounce.lua` | same | was 41999, Item: Render items to new take |
+| Bounce Regions/Cells in Place | Control-B | Super+b | 41999 Item: Render items to new take | close | renders to a new take |
 | Cut Section Between Locators (Global) | Control-Command-X | Ctrl+Super+x | 40201 Time selection: Remove contents of time selection (moving later items) | same | time selection |
 | Insert Silence Between Locators (Global) | Control-Command-I | Ctrl+Super+i | 40200 Time selection: Insert empty space at time selection (moving later items) | same | time selection |
 | Show/Hide Tempo Track | Shift-Command-T | Ctrl+Shift+t | 41046 Toggle show master tempo envelope | same | tempo envelope |

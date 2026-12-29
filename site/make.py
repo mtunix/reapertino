@@ -31,7 +31,6 @@ PICTURES = {
     "dark": ("hero", None, (2560, 1280)),
     "classic": ("classic", None, (2560, 1280)),
     "steps": ("steps", LOW_PANEL, (2400, 1200)),
-    "flex": ("flex", LOW_PANEL, (2400, 1200)),
     "smart": ("smart", LOW_PANEL, (2400, 1200)),
     "piano": ("piano", LOW_PANEL, (2400, 1200)),
     "mixer": ("hero", "2330x590+471+1532", (2330, 1165)),
@@ -127,7 +126,6 @@ def keys():
         if not parts or "*(Classic)*" in action:
             continue
         action = re.sub(r"\s*\*\(.*?\)\*", "", action)
-        action = action.replace("Flex Pitch/Time", "Flex")  # pitch is not in it
         found[parts[1] or ""].setdefault(parts[2], action)
     return found
 

@@ -50,7 +50,7 @@
 --   Undo                U.change
 --   Meters              U.meter, U.reduction, U.level   (reapertino_ui_meters.lua)
 --   Keys for REAPER     U.to_reaper, U.own_key          (reapertino_ui_shortcuts.lua)
---   The window          U.run, U.close, U.away, U.middle
+--   The window          U.run, U.close, U.middle
 --   The keyboard focus  U.keep, U.focused, U.covered, U.focus, U.front, U.show, U.grab
 --                                                       (reapertino_ui_focus.lua)
 --
@@ -1096,13 +1096,6 @@ function U.close()
   U.ending = true
 end
 
--- Closes a dialog for something that opens windows of REAPER, and calls fn then. When fn returns a
--- text, the dialog comes back with it as a message, else it ends
-local away -- {fn, wait = rounds to wait, closed = true when the window is gone}
-function U.away(fn)
-  away = { fn = fn, wait = 2 }
-end
-
 -- brings the panel to the front and gives it the keyboard, for a key pressed elsewhere
 function U.focus()
   Focus.take()
@@ -1462,57 +1455,10 @@ local function paint()
   end
 end
 
--- ---------------- One step: a dialog that is away ----------------
-
--- the dialog comes back with a message, as if it was opened for the first time
-local function return_from_away(text)
-  gfx.ext_retina = 1
-  U.sheet, window.fitted, window.has_page, window.signature = nil, nil, false, nil
-  Focus.panel = nil -- the old window is gone
-  M.held, M.down, M.rdown = nil, false, false
-  open_dialog()
-  U.say(text, true)
-end
-
--- see U.away
-local function step_away()
-  if gfx.w > 0 and not away.closed then
-    away.closed = true
-    U.edit, U.pop = nil, nil
-    gfx.quit()
-    Focus.give_back()
-    return
-  end
-  -- REAPER takes the window away and paints what was behind it
-  away.wait = away.wait - 1
-  if away.wait > 0 then
-    return
-  end
-  local fn = away.fn
-  away = nil
-  local ok, problem = xpcall(fn, debug.traceback)
-  if ok and not problem then
-    U.ending = true
-    return
-  end
-  return_from_away(ok and problem or "That did not work.")
-  if not ok then
-    error(problem, 0)
-  end
-end
-
 -- ---------------- One step ----------------
 
 -- false when the panel was closed
 local function step()
-  if away then
-    step_away()
-    if U.ending then
-      window.open = false
-      return false
-    end
-    return true
-  end
   local before = M.now
   M.now = r.time_precise()
   M.gap = M.now - (before or M.now)

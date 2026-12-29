@@ -79,21 +79,6 @@ function L.library_search()
   open_panel("LIBRARY")
 end
 
--- Flex of the selected regions on or off. The panel does it, it knows their hits; closed, it opens
--- first and only shows them
-function L.flex_power()
-  suppress_undo_step()
-  local flex = own_action("FLEX")
-  if flex == 0 then
-    return
-  end
-  if action_is_on(flex) then
-    r.SetExtState(LIVE, "FlexPower", tostring(r.time_precise()), false)
-  else
-    run_action(flex)
-  end
-end
-
 -- ---------------- Windows of REAPER ----------------
 
 -- Shows or hides one of REAPER's windows (its action). The marker list and the project bay take the

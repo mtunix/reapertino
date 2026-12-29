@@ -129,7 +129,6 @@ WINDOWS = {
     "freeze_on": "Rendering to file|Building Peaks",
     "freeze_off": "Building Peaks",
     "new_tracks": "New Tracks",
-    "bounce_regions": "Bounce Regions in Place|Rendering to file|Building Peaks",
     "join": "Consolidating",
     "flatten_merge": "Consolidating",
     "export_tracks": "Render to File",
@@ -161,13 +160,10 @@ LATE = (
     "loops",
     "new_inst",
     "new_tracks",
-    "bounce_regions",
     "lists",
     "lists_tempo",
     "lists_marker",
     "steps",
-    "flex",
-    "flex_power",
 )
 # three times the limit: a panel reads its files first, REAPER writes an audio file
 LONG = LATE + ("join", "flatten_merge", "freeze_on", "freeze_off")
@@ -195,12 +191,6 @@ CLEAN = {
 CLEAN["smart"] = 'run"SMART"'
 CLEAN.update(dict.fromkeys(("steps",), 'run"STEPS"'))
 CLEAN.update(dict.fromkeys(("lists", "lists_tempo", "lists_marker"), 'run"LISTS"'))
-CLEAN.update(
-    dict.fromkeys(
-        ("flex", "flex_power"),
-        'if r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_FLEX"))==1 then run"FLEX" end',
-    )
-)
 # commands that do nothing without a preparation: they run twice, as they are and after this Lua
 PREP = {
     "paste_replace": "local o={} for i=0,r.CountSelectedMediaItems(0)-1 do o[#o+1]=r.GetSelectedMediaItem(0,i) end sel(I(3,1)) r.SetCursorContext(1,nil) r.Main_OnCommand(40057,0) sel(table.unpack(o))",
@@ -239,7 +229,6 @@ ANSWER = {
     "marker_rename": "b",
     "marker_rename_here": "b",
     "new_tracks": "3",
-    "bounce_regions": "b",
 }
 MPREP = {
     "midi_paste": "r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),40010)",
@@ -458,7 +447,7 @@ class Sweep:
             wait(
                 lambda: (
                     s.L(
-                        f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c == "inspector" else "LISTS" if c[:5] == "lists" else "STEPS" if c == "steps" else "NEW_TRACKS" if c == "new_tracks" else "BOUNCE_REGIONS" if c == "bounce_regions" else "LIBRARY"}"))'
+                        f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c == "inspector" else "LISTS" if c[:5] == "lists" else "STEPS" if c == "steps" else "NEW_TRACKS" if c == "new_tracks" else "LIBRARY"}"))'
                     )
                     == "1"
                 ),
@@ -1094,13 +1083,6 @@ RIGHT = [
     ),
     ("smart", "options", "", "docker", "Smart Controls open in a docker"),
     ("steps", "options", "", "docker", "the panel opens in a docker"),
-    (
-        "flex flex_power",
-        "options",
-        "",
-        "docker",
-        "the panel opens in a docker, the power button opens it when it is closed",
-    ),
     ("lists lists_tempo lists_marker", "options", "", "docker", "the panel opens in a docker"),
     ("marker_list project_bay", "options", "", "manager|project bay", "this is what it is for"),
     (
