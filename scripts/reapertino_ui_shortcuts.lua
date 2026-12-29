@@ -125,8 +125,14 @@ function Shortcuts.is_super_letter(key, mouse)
   return key >= 1 and key <= 26 and modifiers & (CTRL | SUPER) == SUPER
 end
 
+-- Ctrl or Super with H, I or M: they arrive as Backspace, Tab and Enter
+function Shortcuts.is_ambiguous_letter(key)
+  local special = key == KEY.backspace or key == KEY.tab or key == KEY.enter
+  return special and floor(gfx.mouse_cap) & (CTRL | SUPER) ~= 0
+end
+
 -- is this key the shortcut of a command of ReaPertino? command: "NEW_TRACKS". Only shortcuts with
--- Ctrl or Alt and a letter are looked at
+-- Ctrl, Alt or Super and a letter are looked at
 function Shortcuts.opens(key, command)
   local modifiers = floor(gfx.mouse_cap)
   local id = r.NamedCommandLookup("_RSREAPERTINO_" .. command)
@@ -134,7 +140,7 @@ function Shortcuts.opens(key, command)
     return false
   end
   local letter = letter_of(key) or key
-  if letter < 65 or letter > 90 or modifiers & (CTRL | ALT) == 0 then
+  if letter < 65 or letter > 90 or modifiers & (CTRL | ALT | SUPER) == 0 then
     return false
   end
   for i = 0, r.CountActionShortcuts(0, id) - 1 do

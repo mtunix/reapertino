@@ -1,6 +1,8 @@
 -- Small helpers for the sounds of the library: this computer, names and texts, files, base64.
 -- Used by reapertino_sounds.lua and its parts.
 local r = reaper
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local Files = dofile(HERE .. "reapertino_files.lua")
 
 local Helpers = {}
 
@@ -138,23 +140,22 @@ local function read_file(path, byte_count)
 end
 Helpers.read_file = read_file
 
+Helpers.Files = Files
+
 -- Writes a file into the data folder, whole or not at all.
 local function write_data(name, text)
   r.RecursiveCreateDirectory(Helpers.DATA_FOLDER:sub(1, -2), 0)
-  local path = Helpers.DATA_FOLDER .. name
-  local file = io.open(path .. ".tmp", "wb")
-  if not file then
-    return false
-  end
-  local ok = file:write(text) and file:close()
-  return ok and os.rename(path .. ".tmp", path) or false
+  local ok = Files.write(Helpers.DATA_FOLDER .. name, text)
+  return ok
 end
 Helpers.write_data = write_data
 
 -- The lines of a file in the data folder; none if there is no such file.
 function Helpers.read_lines(name)
+  local path = Helpers.DATA_FOLDER .. name
+  Files.mend(path)
   local lines = {}
-  for line in (read_file(Helpers.DATA_FOLDER .. name) or ""):gmatch("[^\n]+") do
+  for line in (read_file(path) or ""):gmatch("[^\n]+") do
     lines[#lines + 1] = line
   end
   return lines
@@ -163,7 +164,9 @@ end
 -- A list that is there but cannot be read must not be written anew: everything in it would be gone.
 function Helpers.can_replace(name)
   local NO_SUCH_FILE = 2
-  local file, _, code = io.open(Helpers.DATA_FOLDER .. name, "rb")
+  local path = Helpers.DATA_FOLDER .. name
+  Files.mend(path)
+  local file, _, code = io.open(path, "rb")
   if file then
     file:close()
     return true

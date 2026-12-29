@@ -8,7 +8,7 @@ local MARGIN = 9
 
 -- From these widths of the window on there is room for ...
 local FOR_SETTINGS, FOR_SNAP = 520, 480
-local FOR_FLEX_LABEL, FOR_SNAP_LABEL = 560, 700
+local FOR_SNAP_LABEL = 700
 local FOR_SNAP_GRID, FOR_WIDE_SNAP_GRID = 620, 860
 local FOR_QUANTIZE_TEXT = 760 -- or else only a picture
 local FOR_WIDE_ZOOM = 900
@@ -167,6 +167,16 @@ return function(panel)
     })
   end
 
+  -- without the label beside it the switch says itself what it is
+  local function draw_snap(x, y, h, has_label)
+    local tip = "A line you drag jumps to the grid. Hold Ctrl for the opposite"
+    local button = see_button("snap", "power", 27, tip)
+    if not has_label then
+      button.pic, button.text, button.w = nil, "Snap", px(42)
+    end
+    return buttons(x, y, h, { button })
+  end
+
   local function draw_snap_grid(x, y, h, w)
     local grid = panel.snap_grid
     local text = grid == "" and "As Quantize" or widgets.grid_name(grid)
@@ -238,7 +248,7 @@ return function(panel)
     if window_w >= FOR_SETTINGS then
       x = buttons(x, y, h, { see_button("side", "sq_settings", 27, "Settings") }) + px(16)
     end
-    x = label("Flex:", x, y, h, window_w >= FOR_FLEX_LABEL)
+    x = panel.Modes.draw_switch(x, y, h, window_w) + px(8)
     x = draw_power(x, y, h) + px(12)
 
     local has_text = window_w >= FOR_QUANTIZE_TEXT
@@ -247,9 +257,9 @@ return function(panel)
       x = draw_quantize(x, y, h, quantize_w, has_text) + px(16)
     end
     if window_w >= FOR_SNAP then
-      x = label("Snap:", x, y, h, window_w >= FOR_SNAP_LABEL)
-      local tip = "A line you drag jumps to the grid. Hold Ctrl for the opposite"
-      x = buttons(x, y, h, { see_button("snap", "power", 27, tip) }) + px(2)
+      local has_label = window_w >= FOR_SNAP_LABEL
+      x = label("Snap:", x, y, h, has_label)
+      x = draw_snap(x, y, h, has_label) + px(2)
       if window_w >= FOR_SNAP_GRID then
         x = draw_snap_grid(x, y, h, px(window_w >= FOR_WIDE_SNAP_GRID and 128 or 96))
       end

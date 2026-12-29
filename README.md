@@ -25,9 +25,10 @@ It is more than a colour theme, and it can be undone: one click brings your old 
 | Loop Browser | | plays your loops in the tempo of the project, drag them into the tracks |
 | Smart Controls | `Y` | the most important knobs of a track, without opening the plug-in |
 | Step Sequencer | `Ctrl+3` | patterns for drums, bass and melodies |
-| Flex | `F` | shows how early or late each hit is, and moves drums, guitars and keys into time |
+| Flex | `F` | shows how early or late each hit is, and moves drums, guitars and keys into time. Its Pitch side shows the notes of a voice and tunes them |
 | List Editors | `D` | notes, markers and tempo as exact numbers |
 | New Tracks | `Ctrl+Alt+N` | several tracks at once, with instrument and input |
+| Bounce Regions in Place | `Super+B` | turns regions into an audio file, with their effects, at the same place |
 
 These are the keys of the Dark 13 version. `Ctrl` is Logic's Command key, `Alt` is Option, `Super` is Control.
 
@@ -54,6 +55,10 @@ The everyday keys on two pages, all the others on six more. Take the one for you
 
 ![Flex with four drum microphones](docs/flex.png)
 
+**Flex Pitch:** a sung line, moved to the notes of F minor. The shadows are where it was sung, vibrato and glides stay.
+
+![Flex Pitch with a sung line](docs/flex-pitch.png)
+
 There are two versions: **Dark 13** with the colours and keys of Logic 13 (all pictures above), and **Classic** after Logic 11 and 12:
 
 ![The Classic version](docs/classic.png)
@@ -62,7 +67,7 @@ There are two versions: **Dark 13** with the colours and keys of Logic 13 (all p
 
 You need [REAPER](https://www.reaper.fm/download.php) 7, started at least once. Best is version 7.78 or newer. Everything important also works with 7.61 or newer, and most things with older versions of REAPER 7: [what is different there](MANUAL.md#older-versions-of-reaper). There are two ways, both end in the same window. Your old settings are saved first.
 
-![The setup window: choose a look, press Install](docs/setup.png)
+![The setup window: choose a look and what comes along, press Install](docs/setup.png)
 
 ### With the setup program
 
@@ -79,7 +84,7 @@ You need [REAPER](https://www.reaper.fm/download.php) 7, started at least once. 
    - **Windows** says "Windows protected your PC": click *More info*, then *Run anyway*.
    - **Mac** says that it cannot check the app: close the message, open *System Settings > Privacy & Security*, scroll down and click *Open Anyway*.
    - **Linux:** right-click the file, *Properties*, allow *Executable as Program*. Then open it.
-3. **Choose a look and press Install.** Then start REAPER and press `Shift+/` for the list of all keys.
+3. **Choose a look and what comes along, then press Install.** The picture shows what you get. Then start REAPER and press `Shift+/` for the list of all keys.
 
 ### With ReaPack, from inside REAPER
 
@@ -93,7 +98,7 @@ Usually without any warning, and ReaPack tells you about new versions. You need 
 2. Open *Extensions > ReaPack > Browse packages*, search for **ReaPertino**, right-click "ReaPertino: look, keys and panels" and choose *Install*. Press *OK*.
 3. Open *Actions > Show action list*, search for **ReaPertino Setup** and press *Run*. REAPER closes and the setup window opens.
 
-After an update in ReaPack, run *ReaPertino Setup* once more.
+After an update in ReaPack, run *ReaPertino Setup* once more. It remembers what you chose.
 
 ### Good to have
 
@@ -101,7 +106,13 @@ A few keys need the free [SWS extension](https://www.sws-extension.org). The set
 
 ### Only the look, please
 
-In the setup window switch off the key commands and the mouse actions. If you want nothing but the colours and graphics, take the package **ReaPertino Look** in ReaPack instead.
+The setup window has three starting points, and you can switch every part on or off:
+
+- **Like Logic:** everything, also the keys, mouse actions, menus and settings.
+- **Look and panels:** all buttons and panels work, your own keys, mouse actions, menus and settings stay.
+- **Only the look:** just the theme, without scripts. The buttons that need scripts are left out.
+
+The package **ReaPertino Look** in ReaPack is the theme file alone: it looks almost the same, but all settings of REAPER stay as you have them. The names of regions, for example, stand above them, where *Only the look* writes them into the region.
 
 ### Your own version
 
@@ -122,7 +133,7 @@ python3 install.py install --variant dark13
 python3 install.py uninstall
 ```
 
-`classic` is the other look, `--no-keys` and `--no-mouse` leave parts out, `--dry-run` only shows what would happen. [All options](MANUAL.md#install)
+`classic` is the other look, `--no-keys`, `--no-mouse`, `--no-menus`, `--no-prefs` and `--no-panels` leave parts out, `--dry-run` only shows what would happen. [All options](MANUAL.md#install)
 
 ### Build it yourself
 
@@ -146,7 +157,7 @@ This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.
 ## Good to know
 
 - **It changes more than colours:** keys, mouse actions, menus, toolbars and some settings. The [manual](MANUAL.md#what-it-changes) lists all of it.
-- **Not everything from Logic exists here.** There are no Live Loops, Flex Pitch or Session Players. [All differences](MANUAL.md#not-like-logic)
+- **Not everything from Logic exists here.** There are no Live Loops or Session Players. [All differences](MANUAL.md#not-like-logic)
 - **Window managers such as i3** use the Super key themselves. Press Super+Alt instead.
 
 ## Read more

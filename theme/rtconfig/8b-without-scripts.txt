@@ -1,0 +1,122 @@
+;================================================================ 8B  BUTTONS, WITHOUT SCRIPTS ==============================================
+
+; For a REAPER that has only the theme: just the buttons that REAPER can do itself, and nothing that shows what a script would have to tell.
+; 8b-with-scripts.txt has the same macros with everything.
+
+; regions in the colour of their track. With our scripts install.py sets it in REAPER
+tinttcp 1832
+
+; ---- Tracks
+
+macro roomForFreezeButton
+	set freezeWidth		0
+endmacro
+
+macro freezeButton
+endmacro
+
+; ---- Control bar
+
+macro buttonCounts
+	set viewCount		2
+	set editorCount		2
+	set modeCount		1
+	set clickCount		1
+	set windowCount		0
+endmacro
+
+macro transportCommands
+	pausedPlayButton
+	set trans.play				?lgPaused{0} [0] .
+endmacro
+
+macro controlBar
+	groupPlate trans.custom.viewsGroup viewsLeft viewCount showOuter
+	barButton trans.custom.help cb_help 40605 'Action list, key commands' lgActions viewsLeft 0 showOuter
+	barButton trans.custom.toolbar cb_toolbar 41297 'Show or hide the toolbar' lgToolbar viewsLeft 1 showOuter
+
+	; in the order of the look, without the Smart Controls that are first or in the middle
+	set mixerPlace		- PLACE_MIXER 1
+	set pencilPlace		- 1 mixerPlace
+	groupPlate trans.custom.editorsGroup editorsLeft editorCount showAll
+	barButton trans.custom.mixer cb_mixer 40078 'Mixer' lgMixer editorsLeft mixerPlace showAll
+	barButton trans.custom.pencil cb_pencil 40153 'Open the MIDI editor' lgEditor editorsLeft pencilPlace showAll
+
+	transportButtons
+
+	groupPlate trans.custom.modesGroup modesLeft modeCount showAll
+	barButton trans.custom.solo cb_solo 40340 'Clear all solos' lgSolo modesLeft 0 showAll
+
+	groupPlate trans.custom.clickGroup clickLeft clickCount always
+	barButton trans.custom.metro cb_metro 40364 'Metronome' lgMetronome clickLeft 0 always
+endmacro
+
+; ---- Display
+
+macro displayWidths
+	set widthOfUnknown		290													; room for any kind of position
+	set widthBehindPosition	116													; tempo and time signature
+endmacro
+
+macro displayMenus
+	timeSignature 6 10 13
+	displayText trans.custom.wordSignature 'TIME' '+ [tempoLeft] * scale [59 34.5 51 11]' 1 'LCD_TEXT_DIM' 0.5
+endmacro
+
+; ---- The row below
+
+; First the zoom buttons go, then the tools, then the rest at the right. snapLeft: where the part from "Snap" on begins.
+macro measureRow
+	set showZoom		width100{0}<480 0 1
+	set showTools		width100{0}<340 0 1
+	set showFit			width100{0}<276 0 1
+	set snapLeft		- w * scale ?showZoom{0} 270 ?showFit{0} 130 68
+	set zoomLeft		- w * scale 142
+	setPerScale halfTools 27 41 54
+	set toolsLeft		- * 0.5 w halfTools											; in the middle of the window,
+	set toolsLeft		width100{0}<614 - * 0.5 + snapLeft * scale 136 halfTools .		; or of the room between the other groups
+endmacro
+
+; Grid and names, crossfades, catch.
+macro rowViewButtons
+	rowPlate trans.custom.viewPlate rowLeft 0 54 always
+	rowButton trans.custom.row_grid cb_t_grid 40145 'Show the grid' lgGridLines rowLeft 0 27 always
+	rowButton trans.custom.row_rows cb_t_rows 40651 'Show names on regions' lgNames rowLeft 27 27 always
+	rowDivider trans.custom.viewLine rowLeft 27 lgGridLines lgNames always
+
+	rowPlate trans.custom.automationPlate rowLeft 62 27 always
+	rowButton trans.custom.row_crossfade cb_t_crossfade 40041 'Crossfade regions that overlap' lgCrossfade rowLeft 62 27 always
+
+	rowPlate trans.custom.catchPlate rowLeft 97 30 always
+	rowButton trans.custom.row_catch cb_t_catch 40036 'Catch playhead: the view follows during playback' lgCatch rowLeft 97 30 always
+endmacro
+
+macro rowTools
+	rowPlate trans.custom.toolsPlate toolsLeft 0 54 showTools
+	rowButton trans.custom.row_marquee cb_t_marquee 42616 'Marquee tool: drag in the arrange view selects' lgMarquee toolsLeft 0 27 showTools
+	rowButton trans.custom.row_razor cb_t_razor 42618 'Razor tool: drag in the arrange view marks a range' lgRazor toolsLeft 27 27 showTools
+	rowDivider trans.custom.toolsLine toolsLeft 27 lgMarquee lgRazor showTools
+endmacro
+
+macro rowSnap
+	rowText trans.custom.snapWord 'Snap:' always snapLeft 0 30 0 'MENU_ROW_TEXT_DIM'
+	rowPlate trans.custom.snapPlate snapLeft 32 26 always
+	rowButton trans.custom.row_power cb_t_power 1157 'Snap on or off' lgSnap snapLeft 32 26 always
+endmacro
+
+; Lowest tracks and whole project.
+macro rowFit
+	rowPlate trans.custom.fitPlate snapLeft 66 54 showFit
+	rowButton trans.custom.row_fitv cb_t_fitv 40110 'Tracks as low as possible, again: back' never snapLeft 66 27 showFit
+	rowButton trans.custom.row_fith cb_t_fith 40295 'Show the whole project' never snapLeft 93 27 showFit
+	rowDivider trans.custom.fitLine snapLeft 93 never never showFit
+endmacro
+
+macro rowBelow
+	set rowLeft			* scale 9
+	rowViewButtons
+	rowTools
+	rowSnap
+	rowFit
+	rowZoom
+endmacro

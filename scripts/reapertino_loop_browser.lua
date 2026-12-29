@@ -342,7 +342,7 @@ local function save_list()
   end
   flush()
   if file:close() and ok then
-    os.rename(LIST_FILE .. ".tmp", LIST_FILE)
+    Sounds.files.replace(LIST_FILE .. ".tmp", LIST_FILE)
   end
 end
 
@@ -411,7 +411,10 @@ end
 -- those of drum kits.
 local INSTRUMENT_TYPES = { sfz = true, dspreset = true, nki = true, exs = true, xml = true }
 
--- the search that is going on: {result_file, coroutine}
+-- The search that is going on, or nil:
+--   coroutine, result_file
+--   is_stopped               it ends as soon as it can, with what it has found
+--   read_count, file_count   how many of the files that were found have been read; nil before that
 local search
 local search_count = 0
 -- how many files were found so far
@@ -476,7 +479,7 @@ local function find_with_reaper(roots)
   for i, root in ipairs(roots) do
     todo[i] = { path = root, depth = 1 }
   end
-  while #todo > 0 do
+  while #todo > 0 and not search.is_stopped do
     local folder = table.remove(todo)
     local files, subfolders = files_and_folders_in(folder.path)
     folder.content = table.concat(files, "\0") .. "\1" .. table.concat(subfolders, "\0")
@@ -487,6 +490,9 @@ local function find_with_reaper(roots)
     end
     if not same or #files == 0 then
       for _, name in ipairs(files) do
+        if search.is_stopped then
+          break
+        end
         local file = is_wanted_file(name) and io.open(folder.path .. "/" .. name, "rb")
         if file then
           local size = file:seek("end") or 0
@@ -512,12 +518,12 @@ local function find_with_reaper(roots)
     end
     pause()
   end
-  found_count = 0
   return table.concat(found)
 end
 
 -- The script that writes what it finds into result_file. That file appears at the very end: it says
--- that the search has ended.
+-- that all went well. The script looks whether its own file is still there: when we take it away,
+-- the search is over.
 local function search_script(roots, result_file)
   local quoted_roots, names = {}, {}
   for i, root in ipairs(roots) do
@@ -535,6 +541,7 @@ local function search_script(roots, result_file)
     print_files = "-exec stat -L -f '%z %m%t%N' {} + 2>/dev/null | tr '\\n' '\\0'"
   end
   local part_file = shell_quote(result_file .. ".part")
+  local script_file = shell_quote(result_file .. ".sh")
   return table.concat({
     "LC_ALL=C; export LC_ALL",
     -- what is left from a REAPER that was ended in between
@@ -542,6 +549,9 @@ local function search_script(roots, result_file)
       shell_quote(DATA_FOLDER:sub(1, -2)),
       OLD_SEARCH_MINUTES
     ),
+    -- in the background: ends the "find" below when the script is taken away
+    "(while [ -e " .. script_file .. " ]; do sleep 1; done; pkill -P $$ find) >/dev/null 2>&1 &",
+    "watcher=$!",
     "nice -n 10 find -L "
       .. table.concat(quoted_roots, " ")
       .. (" -mindepth 1 -maxdepth %d"):format(MAX_DEPTH)
@@ -552,10 +562,33 @@ local function search_script(roots, result_file)
       .. " > "
       .. part_file
       .. " 2>/dev/null",
-    "mv " .. part_file .. " " .. shell_quote(result_file),
-    "rm -f " .. shell_quote(result_file .. ".sh"),
+    "kill $watcher",
+    ("if [ -e %s ]; then mv %s %s; else rm -f %s; fi"):format(
+      script_file,
+      part_file,
+      shell_quote(result_file),
+      part_file
+    ),
+    "rm -f " .. script_file,
     "",
   }, "\n")
+end
+
+-- Counts the files in what the script has written since the last time: how many so far. Returns the
+-- place in the file up to which they are counted.
+local function count_found(part_file, place)
+  local MOST_BYTES = 1 << 20
+  local file = io.open(part_file, "rb")
+  if not file then
+    return place
+  end
+  file:seek("set", place)
+  local text = file:read(MOST_BYTES) or ""
+  file:close()
+  for _ in text:gmatch("%z") do
+    found_count = found_count + 1
+  end
+  return place + #text
 end
 
 local function find_with_shell(roots, result_file)
@@ -564,19 +597,23 @@ local function find_with_shell(roots, result_file)
     error("the folder " .. DATA_FOLDER .. " cannot be written", 0)
   end
   r.ExecProcess('/bin/sh "' .. script_file .. '"', -2)
-  local started, next_look = r.time_precise(), 0
-  while true do
+  local started, next_look, counted_to = r.time_precise(), 0, 0
+  while not search.is_stopped do
     local now = r.time_precise()
     if now > next_look then
       next_look = now + 0.1
       if r.file_exists(result_file) then
         break
       end
+      counted_to = count_found(result_file .. ".part", counted_to)
       if now - started > SEARCH_TIMEOUT then
         error("the search took too long", 0)
       end
     end
     coroutine.yield(true) -- nothing to do now
+  end
+  if search.is_stopped then
+    os.remove(script_file)
   end
   local found = read_file(result_file) or ""
   os.remove(result_file)
@@ -634,10 +671,16 @@ local function find_root(folder, is_root)
 end
 
 -- Reads the files that are new or have changed. side_root: this root holds only files for the view
--- of the project. Returns the list, its stamps and whether nothing had to be read.
+-- of the project. Ends early when the search is stopped. Returns the list, its stamps and whether
+-- nothing had to be read.
 local function read_found_files(files, belongs_to_instrument, is_root, side_root)
   local list, new_stamps, nothing_new = {}, {}, true
+  search.file_count = #files
   for i, file in ipairs(files) do
+    if search.is_stopped then
+      break
+    end
+    search.read_count = i
     local path, stamp = file.path, file.stamp
     local folder = folder_of(path)
     local is_duplicate = new_stamps[path]
@@ -668,6 +711,25 @@ local function read_found_files(files, belongs_to_instrument, is_root, side_root
   return list, new_stamps, nothing_new
 end
 
+-- After a search that was stopped: what was not looked at any more stays as it was, except in
+-- folders that are no longer in the list. The next search reads only what is missing.
+local function keep_unseen(list, new_stamps, is_root)
+  local count = 0
+  for path, loop in pairs(loop_by_path or {}) do
+    local is_unseen = not new_stamps[path]
+    if is_unseen and is_root[find_root(folder_of(path), is_root)] then
+      new_stamps[path] = stamps[path]
+      if loop then
+        list[#list + 1] = loop
+      end
+    end
+    count = count + 1
+    if count % 500 == 0 then
+      pause()
+    end
+  end
+end
+
 -- ---------------- The search ----------------
 
 local function run_search(quick, side_folder, result_file)
@@ -693,10 +755,17 @@ local function run_search(quick, side_folder, result_file)
   else
     found = find_with_shell(roots, result_file)
   end
+  if search.is_stopped then
+    found = ""
+  end
+  found_count = 0
   local files, instrument_folders = parse_found(found, is_root)
   local belongs_to_instrument = instrument_test(instrument_folders, is_root)
   local list, new_stamps, nothing_new =
     read_found_files(files, belongs_to_instrument, is_root, side_root)
+  if search.is_stopped then
+    keep_unseen(list, new_stamps, is_root)
+  end
   if not nothing_new or #list ~= #LoopBrowser.list or LoopBrowser.version == 0 then
     use_list(sort_in_steps(list), new_stamps)
     pause()
@@ -704,6 +773,7 @@ local function run_search(quick, side_folder, result_file)
   end
 end
 
+-- Without its script file "find" ends as well.
 local function remove_search_files()
   os.remove(search.result_file)
   os.remove(search.result_file .. ".sh")
@@ -730,6 +800,24 @@ end
 -- How many files were found so far, nil when no search is going on.
 function LoopBrowser.scanning()
   return search and found_count or nil
+end
+
+-- How far the search is: how many files were found so far; later how many of them have been read,
+-- and how many there are. nil when no search is going on.
+function LoopBrowser.progress()
+  if not search then
+    return nil
+  elseif search.read_count then
+    return search.read_count, search.file_count
+  end
+  return found_count
+end
+
+-- Stops the search: LoopBrowser.step ends it then, with what it has found.
+function LoopBrowser.halt()
+  if search then
+    search.is_stopped = true
+  end
 end
 
 -- The search goes on for so many seconds. false when there is nothing to do. When it fails,

@@ -14,6 +14,8 @@ local plans = part("plan")
 local hand = {}
 local abs = math.abs
 local GAP, HAND = plans.GAP, plans.HAND
+-- seconds: a hit so near is the beginning of this note, the ear for hits knows it better
+local SAME_NOTE = 0.07
 
 local function delete_entry(doc, entry)
   for i, other in ipairs(doc.hand) do
@@ -114,6 +116,39 @@ function hand.add(doc, plan, t1)
   end
   doc.hand[#doc.hand + 1] = { t = t0 - doc.pos, to = t1 - doc.pos, own = true }
   return true
+end
+
+local function is_near_point(plan, time)
+  for _, point in ipairs(plan.points) do
+    if abs(point.t0 - time) < SAME_NOTE then
+      return true
+    end
+  end
+  return false
+end
+
+local function is_near_entry(doc, time)
+  for _, entry in ipairs(doc.hand) do
+    if abs(doc.pos + entry.t - time) < SAME_NOTE then
+      return true
+    end
+  end
+  return false
+end
+
+-- Places where the singer goes to another note, project times in the base. They become points like
+-- hits: Quantize moves them. Not where there is a hit already, or where one was taken away. Gives how
+-- many there are now
+function hand.mark(doc, plan, times)
+  local count = 0
+  for _, time in ipairs(times) do
+    local is_inside = time > doc.pos + SAME_NOTE and time < doc.stop - SAME_NOTE
+    if is_inside and not is_near_point(plan, time) and not is_near_entry(doc, time) then
+      doc.hand[#doc.hand + 1] = { t = time - doc.pos, own = true }
+      count = count + 1
+    end
+  end
+  return count
 end
 
 -- Takes a point away: a hit is not looked at any more, a place added by hand is gone

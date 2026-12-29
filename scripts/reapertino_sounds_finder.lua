@@ -483,8 +483,11 @@ end
 -- The sound of a line in the list, or nil if the line is damaged or the plug-in is gone.
 local function parse_line(line)
   local kind, category, name, by, voice, product, path =
-    line:match("^(%w+)\t([%w_]+)\t([^\t]+)\t([^\t]*)\t(%d*)\t([^\t]*)\t(/.+)$")
-  if not kind or not SoundPlugins.KINDS[kind] or not Categories.by_key[category] then
+    line:match("^(%w+)\t([%w_]+)\t([^\t]+)\t([^\t]*)\t(%d*)\t([^\t]*)\t(.+)$")
+  if not kind or not Helpers.absolute(path) then
+    return nil
+  end
+  if not SoundPlugins.KINDS[kind] or not Categories.by_key[category] then
     return nil
   end
   if kind == "plugin" or kind == "uhe" and product == "" or kind == "dexed" and voice == "" then
@@ -525,7 +528,7 @@ end
 
 -- ---------------- The search ----------------
 
--- the search that is going on: {coroutine, file_count}, or nil
+-- the search that is going on, or nil: {coroutine, file_count, is_stopped}
 local search
 
 -- Reads the files in one folder. add: see READERS
@@ -533,7 +536,7 @@ local function read_folder(root, path, folders, seen, add)
   local i = 0
   while true do
     local file_name = r.EnumerateFiles(path, i)
-    if not file_name then
+    if not file_name or search.is_stopped then
       return
     end
     i = i + 1
@@ -586,7 +589,7 @@ end
 --   above     the appearances of the folders above
 local function walk(root, path, folders, above, seen, add)
   local depth = #folders
-  if depth > MOST_DEPTH or search.file_count > MOST_FILES then
+  if depth > MOST_DEPTH or search.file_count > MOST_FILES or search.is_stopped then
     return
   end
   -- REAPER remembers what it has found in a folder: -1 makes it look again
@@ -648,6 +651,29 @@ local function is_same_list(a, b)
   return true
 end
 
+local function is_below_any(path, roots)
+  for _, root in ipairs(roots) do
+    local folder = root[1] .. "/"
+    if path:sub(1, #folder) == folder then
+      return true
+    end
+  end
+  return false
+end
+
+-- After a search that was stopped: what was not looked at any more stays as it was, except in
+-- folders that are no longer in the list.
+local function keep_unseen(sounds, seen, roots)
+  for i, sound in ipairs(Sounds.list) do
+    if sound.kind ~= "plugin" and not seen[sound.path] and is_below_any(sound.path, roots) then
+      sounds[#sounds + 1] = sound
+    end
+    if i % 500 == 0 then
+      pause()
+    end
+  end
+end
+
 local function search_all()
   local sounds, seen = {}, {}
   local function add(sound)
@@ -655,9 +681,13 @@ local function search_all()
   end
   add_plugins(add)
   pause()
-  for _, root in ipairs(Sounds.roots()) do
+  local roots = Sounds.roots()
+  for _, root in ipairs(roots) do
     local path, arrangement = root[1], root[2]
     walk({ path = path, arrangement = arrangement }, path, {}, {}, seen, add)
+  end
+  if search.is_stopped then
+    keep_unseen(sounds, seen, roots)
   end
   sounds = with_installed_plugin(sounds)
   pause()
@@ -688,6 +718,13 @@ end
 -- How many files the search has seen, or nil when there is no search.
 function Sounds.scanning()
   return search and search.file_count or nil
+end
+
+-- Stops the search: Sounds.step ends it then, with what it has found.
+function Sounds.halt()
+  if search then
+    search.is_stopped = true
+  end
 end
 
 -- Goes on for so many seconds. false when there is nothing more to do.

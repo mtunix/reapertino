@@ -79,7 +79,7 @@ return function(panel)
   end
 
   -- Does something with each entry, as one undo step. fn(doc, plan, entry) gives true, false for
-  -- nothing to do, or false and why not. plan only for the shown one
+  -- nothing to do, or false and why not. plan only for the shown one. True when none was left out
   function changes.each(name, fn)
     local left_out, is_done = {}, false
     U.change(name, function()
@@ -100,6 +100,7 @@ return function(panel)
     end, ITEMS_CHANGED)
     panel.signature = nil
     say_left_out(left_out)
+    return #left_out == 0
   end
 
   -- ---------------- Writing ----------------
@@ -281,10 +282,26 @@ return function(panel)
   -- Another project is in front, or another file was opened in the same tab. Two versions of a song
   -- have regions with the same GUID, and REAPER even gives them the same addresses: so nothing is
   -- taken along, above all no command that waits
-  local function leave_project(reason)
+  function changes.leave_project(reason)
     listen.drop_pending(reason)
+    panel.Notes.drop(reason)
     drop_everything()
     listen.forget_all()
+  end
+
+  -- Does one of these functions when another project is in front, or another file in the same tab
+  local file_name
+  function changes.watch_project(on_other_project, on_other_file)
+    local front, new_name = r.EnumProjects(THIS_PROJECT, "")
+    local old_name = file_name
+    file_name = new_name
+    if panel.project and panel.project ~= front then
+      on_other_project()
+    elseif panel.project and new_name ~= old_name and old_name ~= "" then
+      -- when the old name was empty it was only saved for the first time
+      on_other_file()
+    end
+    panel.project = front
   end
 
   -- ---------------- What is selected in REAPER ----------------
@@ -303,19 +320,13 @@ return function(panel)
 
   -- Looks at the project and shows what is selected there. Gives a text with all that is shown: when
   -- it changes the window is drawn again. is_command: see regions.find
-  local file_name
   function changes.look(is_command)
-    local front, new_name = r.EnumProjects(THIS_PROJECT, "")
-    local old_name = file_name
-    file_name = new_name
-    if panel.project and panel.project ~= front then
+    changes.watch_project(function()
       changes.settle()
-      leave_project("Another project came to the front")
-    elseif panel.project and new_name ~= old_name and old_name ~= "" then
-      -- when the old name was empty it was only saved for the first time
-      leave_project("Another project file was opened")
-    end
-    panel.project = front
+      changes.leave_project("Another project came to the front")
+    end, function()
+      changes.leave_project("Another project file was opened")
+    end)
 
     -- while the user is doing something these regions stay, unless somebody takes them away or
     -- changes them

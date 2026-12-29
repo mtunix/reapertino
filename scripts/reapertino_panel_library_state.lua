@@ -154,6 +154,8 @@ local state = {
   current = {},
   -- the loop that the mouse carries, see reapertino_panel_library_carry.lua
   carried = nil,
+  -- how far a long search is, as text, see reapertino_panel_library_progress.lua
+  progress = nil,
 }
 Library.state = state
 

@@ -118,9 +118,8 @@ def main():
         )
         | {
             x.lower()
-            for f in ("5-tracks.txt", "8-transport.txt")
             for x in re.findall(
-                r"\b_RSREAPERTINO_(\w+)", open(ROOT + "/theme/rtconfig/" + f).read()
+                r"\b_RSREAPERTINO_(\w+)", open(ROOT + "/theme/rtconfig/8b-with-scripts.txt").read()
             )
         }
         | {x.lower() for x in re.findall(r'"_RSREAPERTINO_(\w+)",\s*"', core)}

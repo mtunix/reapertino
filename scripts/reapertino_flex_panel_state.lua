@@ -14,12 +14,16 @@ local panel = {
 -- They are kept in REAPER as ReaPertino/flex_<name>
 local EXT = "ReaPertino"
 
-function panel.save_setting(name, value)
-  r.SetExtState(EXT, "flex_" .. name, tostring(value), true)
+-- reads a setting, or saves it when there is a value. Gives it as text, "" when there is none
+function panel.setting(name, value)
+  if value ~= nil then
+    r.SetExtState(EXT, "flex_" .. name, tostring(value), true)
+  end
+  return r.GetExtState(EXT, "flex_" .. name)
 end
 
 local function saved_switch(name)
-  local value = r.GetExtState(EXT, "flex_" .. name)
+  local value = panel.setting(name)
   return value == "" or value == "1" -- all of them are on in the beginning
 end
 
@@ -34,12 +38,12 @@ panel.see = {
 function panel.switch(name)
   local see = panel.see
   see[name] = not see[name]
-  panel.save_setting(name, see[name] and 1 or 0)
+  panel.setting(name, see[name] and 1 or 0)
   panel.ui.dirty = true
 end
 
 -- the grid for dragging. "": the same as Quantize
-panel.snap_grid = r.GetExtState(EXT, "flex_snap_grid")
+panel.snap_grid = panel.setting("snap_grid")
 
 -- ---------------- What is selected ----------------
 -- What is selected in REAPER, as the engine sorts it: a list of lists of regions, or nil
@@ -110,6 +114,10 @@ panel.drag = nil
 -- all is heard, but only for what is selected now, in this project
 panel.pending = nil
 
+-- While Flex listens to where notes begin: how far it is and what it needs, see
+-- reapertino_flex_panel_notes.lua
+panel.note_search = nil
+
 -- true while the window is drawn: then the selection is not looked at again
 panel.is_drawing = false
 
@@ -118,6 +126,7 @@ panel.view = {
   start = 0, -- project time at the left edge of the picture
   scale = 100, -- pixels in a second
   shows_all = true, -- all of the region is shown, also when the window gets another size
+  is_handed_over = nil, -- true: Flex Pitch showed a part of it, and that part stays in view
 }
 -- the sizes of this pass, see layout in reapertino_panel_flex.lua
 panel.size = {}

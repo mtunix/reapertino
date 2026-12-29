@@ -96,6 +96,16 @@ F.hits = document.hits
 F.src = members.source_at
 F.base = members.time_of
 
+-- For Flex Pitch (reapertino_pitch_region.lua), whose curves run in the time of the region:
+--
+-- F.markers(take, length): the stretch markers as they are now, as a map. length: of the region, times
+-- its speed. Second value: true when they play a piece of it backwards
+-- F.source_at(map, start, place): a place in the region -> seconds in the source. start: D_STARTOFFS
+-- F.place_of(map, start, source): and back
+F.markers = maps.read_take
+F.source_at = maps.source_at
+F.place_of = maps.place_of
+
 -- Microphones of one take, or several players? set: one of F.sets. lists: for each of its regions
 -- what F.hits gives. Gives a list of sets, {set} itself when all is one take; one with `maybe` (a
 -- list of sets) could be several players as well.
@@ -146,6 +156,7 @@ F.move = hand.move -- (doc, plan, i, time): gives the place it got, or false
 F.free = hand.free -- (doc, plan, i): forgets where the hand put it
 F.add = hand.add -- (doc, plan, time): a new point there
 F.remove = hand.remove -- (doc, plan, i): takes the point away
+F.mark = hand.mark -- (doc, plan, times): new points where notes begin, gives how many
 
 -- ---------------- Writing ----------------
 -- why nothing can be written, a sentence, or nil

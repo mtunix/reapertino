@@ -17,10 +17,8 @@ local RED_AFTER = 30
 return function(panel)
   local U, C, px = panel.ui, panel.ui.c, panel.ui.px
   local widgets, round = panel.Widgets, panel.round
-  local WHITE, mix = widgets.WHITE, widgets.mix
+  local WHITE, CALM, mix = widgets.WHITE, widgets.CALM, widgets.mix
   local timing = {}
-
-  local CALM = mix(C.sq_green, WHITE, 0.12)
 
   -- does this hit go to where its beat usually lies, not to the line?
   function timing.has_feel(point)

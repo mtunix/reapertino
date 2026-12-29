@@ -50,7 +50,7 @@
 --   Undo                U.change
 --   Meters              U.meter, U.reduction, U.level   (reapertino_ui_meters.lua)
 --   Keys for REAPER     U.to_reaper, U.own_key          (reapertino_ui_shortcuts.lua)
---   The window          U.run, U.close, U.middle
+--   The window          U.run, U.close, U.away, U.middle
 --   The keyboard focus  U.keep, U.focused, U.covered, U.focus, U.front, U.show, U.grab
 --                                                       (reapertino_ui_focus.lua)
 --
@@ -304,6 +304,31 @@ local widths, shortened, remembered = {}, {}, 0
 
 local function font(size)
   gfx.setfont(FONT[size])
+end
+
+-- The font of all panels. REAPER brings Inter 4 along. On Windows an "Inter Medium" that is installed
+-- in the system goes before it, and in the panels the letters of version 3 are broken there: a t
+-- looks like a wave. Its letters have other widths, so four signs, compared with the figure 0, tell
+-- which one it is: 0.86 in version 4, 0.74 in version 3, 0.89 and more in the fonts that Windows
+-- takes when there is no Inter. Measured in a large size, in a small one the widths are rounded to
+-- the same
+local INTER_4_RATIO, RATIO_TOLERANCE = 0.858, 0.015
+local MEASURING_FONT, MEASURING_SIZE = 16, -400
+local face
+function U.face()
+  if face then
+    return face
+  end
+  face = "Inter Medium"
+  local system = os.getenv("REAPERTINO_OS") or r.GetOS()
+  if system:lower():find("^win") then
+    gfx.setfont(MEASURING_FONT, face, MEASURING_SIZE)
+    local signs, zeros = gfx.measurestr("%\"1'"), gfx.measurestr("0000")
+    if zeros <= 0 or math.abs(signs / zeros - INTER_4_RATIO) > RATIO_TOLERANCE then
+      face = "Segoe UI" -- every Windows has it
+    end
+  end
+  return face
 end
 
 local function forget_texts()
@@ -1018,7 +1043,7 @@ function U.to_reaper(key)
 end
 
 -- is the key the shortcut of this command ("NEW_TRACKS")? For a dialog, whose own key closes it. Only
--- shortcuts with Ctrl or Alt and a letter
+-- shortcuts with Ctrl, Alt or Super and a letter
 function U.own_key(key, command)
   return Shortcuts.opens(key, command)
 end
@@ -1069,6 +1094,13 @@ end
 -- ends a dialog
 function U.close()
   U.ending = true
+end
+
+-- Closes a dialog for something that opens windows of REAPER, and calls fn then. When fn returns a
+-- text, the dialog comes back with it as a message, else it ends
+local away -- {fn, wait = rounds to wait, closed = true when the window is gone}
+function U.away(fn)
+  away = { fn = fn, wait = 2 }
 end
 
 -- brings the panel to the front and gives it the keyboard, for a key pressed elsewhere
@@ -1165,7 +1197,7 @@ local function update_scale()
   -- a negative size is that of the letters, a positive one that of the line
   local sign = U.em and -1 or 1
   for size, number in pairs(FONT) do
-    gfx.setfont(number, "Inter Medium", sign * floor(size * scale + 0.5))
+    gfx.setfont(number, U.face(), sign * floor(size * scale + 0.5))
   end
 end
 
@@ -1187,8 +1219,6 @@ local function fit_dialog()
 end
 
 local function open_dialog()
-  Focus.before = r.BR_Win32_GetFocus and r.BR_Win32_GetFocus() or nil
-  U.keep = true
   local w, h = panel.size()
   local x, y = U.middle(w, h)
   gfx.init(panel.title, w > 80 and w or panel.w, h > 80 and h or panel.h, 0, x, y)
@@ -1266,6 +1296,16 @@ local function panel_key(key)
   pass_to_reaper(key)
 end
 
+local function dialog_key(key)
+  -- not the Backspace, Tab or Enter it looks like
+  if Shortcuts.is_ambiguous_letter(key) and not U.own_key(key, panel.command) then
+    return
+  end
+  if Shortcuts.is_super_letter(key, M) or not typing_key(key) then
+    panel.key(key)
+  end
+end
+
 local function answer_key(key)
   if window.behind then
     -- covered, but the keyboard was left here: nothing in this panel, and no key for deleting goes on
@@ -1281,7 +1321,7 @@ local function answer_key(key)
       swallow_since = M.now
     end
   elseif panel.dialog then
-    panel.key(key)
+    dialog_key(key)
     U.dirty = true
   else
     panel_key(key)
@@ -1422,10 +1462,57 @@ local function paint()
   end
 end
 
+-- ---------------- One step: a dialog that is away ----------------
+
+-- the dialog comes back with a message, as if it was opened for the first time
+local function return_from_away(text)
+  gfx.ext_retina = 1
+  U.sheet, window.fitted, window.has_page, window.signature = nil, nil, false, nil
+  Focus.panel = nil -- the old window is gone
+  M.held, M.down, M.rdown = nil, false, false
+  open_dialog()
+  U.say(text, true)
+end
+
+-- see U.away
+local function step_away()
+  if gfx.w > 0 and not away.closed then
+    away.closed = true
+    U.edit, U.pop = nil, nil
+    gfx.quit()
+    Focus.give_back()
+    return
+  end
+  -- REAPER takes the window away and paints what was behind it
+  away.wait = away.wait - 1
+  if away.wait > 0 then
+    return
+  end
+  local fn = away.fn
+  away = nil
+  local ok, problem = xpcall(fn, debug.traceback)
+  if ok and not problem then
+    U.ending = true
+    return
+  end
+  return_from_away(ok and problem or "That did not work.")
+  if not ok then
+    error(problem, 0)
+  end
+end
+
 -- ---------------- One step ----------------
 
 -- false when the panel was closed
 local function step()
+  if away then
+    step_away()
+    if U.ending then
+      window.open = false
+      return false
+    end
+    return true
+  end
   local before = M.now
   M.now = r.time_precise()
   M.gap = M.now - (before or M.now)
@@ -1553,7 +1640,8 @@ end
 --   step       function that is called each time round, for work in the background
 --   dialog     true: a window like New Tracks. It has the size that the function size returns (w, h),
 --              stands in the middle of the main window, is never opened by itself, has the whole
---              keyboard (key gets everything, nothing goes to REAPER) and ends with U.close()
+--              keyboard (key gets what is not typed into a line, nothing goes to REAPER) and ends
+--              with U.close()
 function U.run(definition)
   panel = definition
   Focus.title = panel.title
@@ -1567,6 +1655,8 @@ function U.run(definition)
   set_button(true)
   gfx.ext_retina = 1
   if panel.dialog then
+    Focus.before = r.BR_Win32_GetFocus and r.BR_Win32_GetFocus() or nil
+    U.keep = true
     open_dialog()
   else
     open_panel()

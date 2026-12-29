@@ -61,6 +61,7 @@ REAPER stretch markers, so a project opens without this project too.
 | `changes.lua` | `panel.Changes` | from the first move of the mouse to the undo step |
 | `view.lua` | `panel.Timeline` | the time line: zoom, scrolling, what is where |
 | `commands.lua` | `panel.Commands` | what menus, buttons and keys do |
+| `notes.lua` | `panel.Notes` | "Set Hits Where Notes Begin": asks the ear for notes |
 | `widgets.lua` | `panel.Widgets` | buttons, sliders, colours, words |
 | `menus.lua` | `panel.Menus` | what stands in the menus |
 | `waveform.lua` | `panel.Waveform` | draws the waveforms |
@@ -71,6 +72,9 @@ REAPER stretch markers, so a project opens without this project too.
 | `settings.lua` | `panel.Settings` | the settings at the left |
 | `overlay.lua` | `panel.Overlay` | what lies over the picture, and the playhead |
 | `mouse.lua` | `panel.Mouse` | the mouse on the ruler and the lanes |
+| `modes.lua` | `panel.Modes` | the switch Time / Pitch, and what Flex Pitch gets from here (`modes.shared`, listed at its top) |
+
+The other side of the window, Pitch, is `reapertino_panel_pitch.lua` with parts of its own, see [pitch.md](pitch.md). It is loaded when it is opened for the first time.
 
 What happens when a slider is dragged: `Settings` sees the mouse, `Changes.begin` remembers the settings, `Changes.preview` changes the document and makes a new plan, everything draws that plan. When the button goes up, `Changes.commit` writes the stretch markers of all regions as one undo step. Escape is `Changes.cancel`.
 
@@ -123,6 +127,8 @@ What happens when a slider is dragged: `Settings` sees the mouse, `Changes.begin
     ear.wave(source, from, to, n)             -- n columns between two source times: two plain Lua lists, maxima and minima over all channels (a sum would hide sides that cancel out), not to be changed; quick enough for each frame while zooming, with a small memory. A third value: false while REAPER still makes the peaks, ask again then
 
 `s` is where the attack begins, not where it is loudest: a marker there keeps the attack whole. Where a quiet hit is followed by one at least 12 dB louder within 18 ms (hat before a snare), the loud one gives the place. Samples that are no numbers or huge count as silence.
+
+A line that goes from note to note without a break gets louder nowhere, so this ear hears one hit. On demand (Functions > Set Hits Where Notes Begin) the panel asks `reapertino_pitch_ear.lua` and gives the beginnings of the notes to `F.mark`: points of their own without a place, so they are quantized like hits. Never by itself: the timing of a finished project must not change.
 
 Known limits: bowed and sung starts are 3 to 16 ms uncertain, tremolo gives false hits, and some basses with much finger noise do not get tighter.
 

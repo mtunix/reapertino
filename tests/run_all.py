@@ -16,11 +16,13 @@ PARTS = [
     ("tools", "test_tools.py"),
     ("panels", "test_panels.py"),
     ("older REAPER", "test_old.py"),
+    ("saved files", "test_files.py"),
     ("menus files", "check_menus.py files"),
     ("menus lab", "check_menus.py lab"),
     ("installer files", "test_install.py files"),
     ("installer systems", "test_install.py systems"),
     ("installer lab", "test_install.py lab"),
+    *((f"installer parts {n}", f"test_install.py parts {n}/4") for n in (1, 2, 3, 4)),
     ("installer trouble", "test_install.py trouble"),
     ("installer upgrade", "test_install.py upgrade"),
     ("installer new name", "test_install.py named"),
@@ -62,6 +64,31 @@ PARTS = [
             "wm",
             "bare",
         )
+    ),
+    *(
+        (f"bounce {n}", f"test_bounce.py {n}")
+        for n in (
+            *(f"heard {i}/6" for i in range(1, 7)),
+            "options",
+            "marquee",
+            "places",
+            "files",
+            "safe",
+            *(f"odd {i}/8" for i in range(1, 9)),
+            "window 1",
+            "window 2",
+            "window 3",
+            "window 3 classic",
+            "modal",
+            "look",
+            "look classic",
+            "wm",
+            "bare",
+        )
+    ),
+    *(
+        (f"search {n}", f"test_search.py {n}")
+        for n in ("loops", "windows", "sounds", "panel", "classic")
     ),
     *(
         (f"library {n}", f"test_library.py {n}")
@@ -118,6 +145,7 @@ PARTS = [
     *(
         (f"lists {n}", f"test_lists.py {n}")
         for n in (
+            "own",
             "events",
             "meanwhile",
             "order",
@@ -169,6 +197,34 @@ PARTS = [
         (f"flex ear {n}", f"test_flex_ear.py {n}")
         for n in ("drums", "tones", "files", "sections", "steps", "wave", "rules")
     ),
+    *((f"pitch {n}", f"test_pitch.py {n}") for n in ("notes", "curve", "line")),
+    *(
+        (f"pitch ear {n}", f"test_pitch_ear.py {n}")
+        for n in ("voices", "notes", "hard", "players", "several", "drums", "files", "steps")
+    ),
+    *(
+        (f"pitch voice {n}", f"test_pitch_voice.py {n}")
+        for n in ("pass", "pitch", "notes", "clear", "vibrato", "formants", "rates", "odd", "play")
+    ),
+    *(
+        (f"pitch region {n}", f"test_pitch_region.py {n}")
+        for n in ("write", "later", "turned", "sound")
+    ),
+    *(
+        (f"pitch panel {n}", f"test_pitch_panel.py {n}")
+        for n in (
+            "hands",
+            "keys",
+            "settings",
+            "regions",
+            "echo",
+            "tabs",
+            "look",
+            "look classic",
+            "look dark13 1.5",
+            "look classic 2",
+        )
+    ),
     *(
         (f"flex {n}", f"test_flex.py {n}")
         for n in (
@@ -213,6 +269,7 @@ PARTS = [
             "tabs",
             "feel",
             "players",
+            "notes",
             "playing",
             "cost",
             "look",
@@ -317,13 +374,17 @@ PARTS = [
     ("headers dark13", "test_headers.py dark13"),
     ("headers classic", "test_headers.py classic"),
     ("setup", "test_setup.py"),
-    *((f"setup window {n}", f"test_window.py {n}") for n in ("pages", "index", "reaper")),
+    *(
+        (f"setup window {n}", f"test_window.py {n}")
+        for n in ("pages", "screens", "index", "reaper", "look dark13", "look classic")
+    ),
     ("icons names", "test_track_icons.py names"),
     ("icons lab", "test_track_icons.py lab"),
 ]
 # what older REAPERs do differently (scripts/reapertino_compat.lua): CI runs these with some of them
 OLD = (
     "older REAPER",
+    "lists own",
     "installer files",
     "menus lab",
     "freeze act",

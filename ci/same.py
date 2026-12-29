@@ -23,13 +23,13 @@ MOST_FAULTS_SHOWN = 40
 
 
 def read_build(root):
-    """{path: content} of all files; a theme counts as a folder with files"""
+    """{path: content} of all files; a theme or zip file counts as a folder with files"""
     files = {}
     for folder, _, names in os.walk(root):
         for name in names:
             path = os.path.join(folder, name)
             rel = os.path.relpath(path, root).replace(os.sep, "/")
-            if name.endswith(".ReaperThemeZip"):
+            if name.endswith((".ReaperThemeZip", ".zip")):
                 with zipfile.ZipFile(path) as theme:
                     files.update({f"{rel}/{n}": theme.read(n) for n in theme.namelist()})
             else:

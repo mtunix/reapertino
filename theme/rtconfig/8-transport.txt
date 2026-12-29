@@ -1,6 +1,7 @@
 ;================================================================ 8  TRANSPORT ===============================================================
 
 ; Two rows: the control bar, and below it the row that Logic has above the tracks. When the window gets smaller, the outer groups disappear first.
+; This file has the display and the macros that draw buttons. Which buttons there are stands in 8b, once with our scripts and once without them.
 ;
 ;	+------------------------------------------------------------------------------------------------------------+
 ;	| (views) (editors)         (transport) [ position | tempo | key ] (modes) (count-in, metronome)   (windows) |	controlBar, display
@@ -52,6 +53,7 @@ define_parameter lgTallDigits 'Set by install.py on Windows, where the digits ha
 ; ---- Measures
 
 macro measureDisplay
+	displayWidths																	; part 8b
 	set always			1
 	set never			0
 	set showsBars		lgShortPosition{0}==1 1 lgShortPosition{0}==2 1 0
@@ -63,49 +65,48 @@ macro measureDisplay
 	set extraBar		* extraBarDigits digitWidth
 	set extraBeat		* extraBeatDigit digitWidth
 	set missingWidth	* missingDigits digitWidth
-	set positionWidth	lgShortPosition{0}==0 236 \
+	set positionWidth	lgShortPosition{0}==0 widthOfUnknown \
 						lgShortPosition{0}==1 104 \
 						lgShortPosition{0}==2 152 \
 						lgShortPosition{0}==3 144 \
 						lgShortPosition{0}==6 144 \
 						128
 	set positionWidth	+ + * positionWidth scale extraBar extraBeat
-	set displayWidth	+ positionWidth * scale 127
+	set displayWidth	+ positionWidth * scale widthBehindPosition
 endmacro
 
 ; Which groups there is room for, and their left edges. The display stands in the middle, further right when the groups beside it need that.
+; The measures in part 2 are those with all buttons, so each one that is missing without our scripts saves its width.
 macro measureBar
+	buttonCounts																	; part 8b
+	set savedByViews	* BAR_BUTTON_WIDTH - 4 viewCount
+	set savedByEditors	* BAR_BUTTON_WIDTH - 3 editorCount
+	set savedByModes	* BAR_BUTTON_WIDTH - 3 modeCount
+	set savedAtRight	* BAR_BUTTON_WIDTH - 6 + clickCount windowCount
+	set savedOuter		+ savedByViews savedAtRight
+	set savedAll		+ + savedOuter savedByEditors savedByModes
+
 	set roomBeside		/ - w displayWidth scale
-	set showAll			roomBeside{0}<ROOM_ALL 0 1
-	set showLong		roomBeside{0}<ROOM_LONG 0 1									; the transport with pause and capture
-	set showOuter		roomBeside{0}<ROOM_SHORT 0 1
+	set showAll			+ roomBeside savedAll
+	set showAll			showAll{0}<ROOM_ALL 0 1
+	set roomForOuter	+ roomBeside savedOuter
+	set showLong		roomForOuter{0}<ROOM_LONG 0 1								; the transport with pause and capture
+	set showOuter		roomForOuter{0}<ROOM_SHORT 0 1
 
 	set displayLeft		* roomBeside 0.5
-	set displayLeast	?showAll{0} LEFT_ALL \
-						?showLong{0} LEFT_LONG \
-						?showOuter{0} LEFT_SHORT \
+	set displayLeast	?showAll{0} - LEFT_ALL + savedByViews savedByEditors \
+						?showLong{0} - LEFT_LONG savedByViews \
+						?showOuter{0} - LEFT_SHORT savedByViews \
 						LEFT_LEAST
 	set displayLeft		!showOuter{0} displayLeast displayLeft{0}<displayLeast{0} displayLeast .
 	set displayLeft		* displayLeft scale
 
 	set viewsLeft		* scale VIEWS_LEFT
-	set editorsLeft		* scale EDITORS_LEFT
+	set editorsLeft		* scale - EDITORS_LEFT savedByViews
 	set transportLeft	- displayLeft * scale ?showLong{0} TRANSPORT_LONG TRANSPORT_SHORT
 	set modesLeft		+ + displayLeft displayWidth * scale BESIDE_DISPLAY
-	set clickLeft		+ modesLeft * scale ?showAll{0} CLICK_AFTER_MODES 0
+	set clickLeft		+ modesLeft * scale ?showAll{0} - CLICK_AFTER_MODES savedByModes 0
 	set windowsLeft		- w * scale WINDOWS_RIGHT
-endmacro
-
-; The row below. First the zoom buttons go, then the tools, then drag and the rest at the right. snapLeft: where the part from "Snap" on begins.
-macro measureRow
-	set showZoom		width100{0}<1024 0 1
-	set showTools		width100{0}<884 0 1
-	set showDrag		width100{0}<793 0 1
-	set snapLeft		- w * scale ?showZoom{0} 556 ?showDrag{0} 416 185
-	set zoomLeft		- w * scale 142
-	setPerScale halfTools 41 61 81
-	set toolsLeft		- * 0.5 w halfTools											; in the middle of the window,
-	set toolsLeft		width100{0}<1212 - * 0.5 + snapLeft * scale 367 halfTools .		; or of the room between the other groups
 endmacro
 
 ; ---- Control bar
@@ -131,10 +132,10 @@ macro transportButton element longNumber shortNumber
 	show element '+ [transportLeft] * scale + [BAR_BUTTON_SIZE] * ?showLong{0} [longNumber] [shortNumber] BAR_BUTTON_WIDTH'
 endmacro
 
-; REAPER's own buttons show the state, but some work differently from Logic's. So an area with our command lies on top of them.
-macro transportCommand element command text button
-	custom element '' command 'text' 'cb_over'
-	show element button
+; While paused, a picture of our own that is not lit lies in the place of the play button.
+macro pausedPlayButton
+	custom trans.custom.playPaused '' 1007 'Play' 'cb_play'
+	show trans.custom.playPaused '?lgPaused{0} trans.play [0]'
 endmacro
 
 macro transportButtons
@@ -152,45 +153,7 @@ macro transportButtons
 	set trans.pause				?showLong{0} . [0]
 	set trans.custom.capture	?showLong{0} . [0]
 
-	transportCommand trans.custom.rewind _RSREAPERTINO_REWIND 'Rewind by a bar' trans.rew
-	transportCommand trans.custom.forward _RSREAPERTINO_FORWARD 'Forward by a bar' trans.fwd
-	transportCommand trans.custom.stop _RSREAPERTINO_STOP 'Stop, again: go to the start' trans.stop
-	; While paused, a picture of our own that is not lit lies in the place of the play button.
-	custom trans.custom.playPaused '' 1007 'Play' 'cb_play'
-	show trans.custom.playPaused '?lgPaused{0} trans.play [0]'
-	transportCommand trans.custom.play _RSREAPERTINO_PLAY_ONLY 'Play' trans.play
-	set trans.play				?lgPaused{0} [0] .
-	transportCommand trans.custom.record _RSREAPERTINO_RECORD 'Record' trans.rec
-endmacro
-
-macro controlBar
-	groupPlate trans.custom.viewsGroup viewsLeft 4 showOuter
-	barButton trans.custom.library cb_library _RSREAPERTINO_LIBRARY 'Library: sounds, plug-ins, channel strip settings' lgLibrary viewsLeft 0 showOuter
-	barButton trans.custom.inspector cb_inspector _RSREAPERTINO_INSPECTOR 'Inspector: region, track and channel strips' lgInspector viewsLeft 1 showOuter
-	barButton trans.custom.help cb_help 40605 'Action list, key commands' lgActions viewsLeft 2 showOuter
-	barButton trans.custom.toolbar cb_toolbar 41297 'Show or hide the toolbar' lgToolbar viewsLeft 3 showOuter
-
-	groupPlate trans.custom.editorsGroup editorsLeft 3 showAll
-	barButton trans.custom.smart cb_smart _RSREAPERTINO_SMART 'Smart Controls: the most important knobs of the track' lgSmart editorsLeft PLACE_SMART showAll
-	barButton trans.custom.mixer cb_mixer 40078 'Mixer' lgMixer editorsLeft PLACE_MIXER showAll
-	barButton trans.custom.pencil cb_pencil 40153 'Open the MIDI editor' lgEditor editorsLeft PLACE_PENCIL showAll
-
-	transportButtons
-
-	groupPlate trans.custom.modesGroup modesLeft 3 showAll
-	barButton trans.custom.replace cb_replace _RSREAPERTINO_REPLACE 'Replace: new recordings cut away what lies under them' lgReplace modesLeft 0 showAll
-	barButton trans.custom.tuner cb_tuner _RSREAPERTINO_TUNER 'Tuner for the selected audio track' lgTuner modesLeft 1 showAll
-	barButton trans.custom.solo cb_solo 40340 'Clear all solos' lgSolo modesLeft 2 showAll
-
-	groupPlate trans.custom.clickGroup clickLeft 2 always
-	barButton trans.custom.count cb_count _SWS_AWCOUNTRECTOG 'Count-in before recording' lgCountIn clickLeft 0 always
-	barButton trans.custom.metro cb_metro 40364 'Metronome' lgMetronome clickLeft 1 always
-
-	groupPlate trans.custom.windowsGroup windowsLeft 4 showOuter
-	barButton trans.custom.list cb_list _RSREAPERTINO_LISTS 'List editors: events, markers, tempo, time signatures' lgLists windowsLeft 0 showOuter
-	barButton trans.custom.notes cb_notes _S&M_SHOWNOTESHELP 'Note pad: notes of the project' lgNotes windowsLeft 1 showOuter
-	barButton trans.custom.loop cb_loop _RSREAPERTINO_LOOPS 'Loops' lgLoops windowsLeft 2 showOuter
-	barButton trans.custom.files cb_files _RSREAPERTINO_PROJECT_BAY 'Project bay' lgBay windowsLeft 3 showOuter
+	transportCommands																; part 8b
 endmacro
 
 ; ---- Display
@@ -237,8 +200,11 @@ macro positionWords
 	displayText trans.custom.wordDiv 'DIV' 'lgShortPosition{0}==2 + [divWordLeft] * scale [104 34.5 40 11] [0]' 1 'LCD_TEXT_DIM' 0.5
 endmacro
 
-macro keyText text number
-	displayText trans.custom.key##number 'text' 'lgKey{0}==number + [tempoLeft] * scale [60 26 49 15] [0]' 4 'LCD_TEXT_BRIGHT' 0.5
+; The tops are written out for 100, 150 and 200 %: at 100 % REAPER draws it one pixel lower than the tempo.
+macro timeSignature top100 top150 top200
+	setPerScale signatureTop top100 top150 top200
+	show trans.curtimesig '+ [tempoLeft signatureTop] * scale [59 0 51 15]'
+	textStyle trans.curtimesig 4 'LCD_TEXT_BRIGHT' '[0 0 0 0 0.5]'
 endmacro
 
 macro display
@@ -246,7 +212,7 @@ macro display
 	position
 	positionWords
 
-	; tempo, time signature and key, and what a click on them opens
+	; tempo and what stands beside it
 	set tempoLeft		+ displayLeft positionWidth
 	box trans.custom.displayLine1 '+ [tempoLeft] * scale [0 11 1 28]' 'LCD_LINE'
 	box trans.custom.displayLine2 '+ [tempoLeft] * scale [56 11 1 28]' 'LCD_LINE'
@@ -255,43 +221,7 @@ macro display
 	show trans.bpm.edit '+ [tempoLeft] * scale [3 6.5 51 15]'
 	textStyle trans.bpm.edit 4 'LCD_TEXT_BRIGHT' '[0 0 0 0 0.5]'
 	displayText trans.custom.wordTempo 'TEMPO' '+ [tempoLeft] * scale [3 34.5 51 11]' 1 'LCD_TEXT_DIM' 0.5
-	displayText trans.custom.baseBeats 'BEATS' 'lgTimebase{0}==0 + [tempoLeft] * scale [4 23 49 12] [0]' 1 'LCD_TEXT_BRIGHT' 0.5
-	displayText trans.custom.baseTime 'TIME' 'lgTimebase{0}==1 + [tempoLeft] * scale [4 23 49 12] [0]' 1 'LCD_TEXT_BRIGHT' 0.5
-	custom trans.custom.tempoMenu '' _RSREAPERTINO_MENU_TEMPO 'Tempo: tap, time base of the project' 'cb_lcdfield'
-	show trans.custom.tempoMenu '+ [tempoLeft] * scale [4 21 49 24]'
-
-	setPerScale signatureTop 9 15 20											; at 100 % REAPER draws it one pixel lower than the tempo
-	show trans.curtimesig '+ [tempoLeft signatureTop] * scale [59 0 51 15]'
-	textStyle trans.curtimesig 4 'LCD_TEXT_BRIGHT' '[0 0 0 0 0.5]'
-	keyText 'Cmaj' 0
-	keyText 'Dbmaj' 1
-	keyText 'Dmaj' 2
-	keyText 'Ebmaj' 3
-	keyText 'Emaj' 4
-	keyText 'Fmaj' 5
-	keyText 'F#maj' 6
-	keyText 'Gmaj' 7
-	keyText 'Abmaj' 8
-	keyText 'Amaj' 9
-	keyText 'Bbmaj' 10
-	keyText 'Bmaj' 11
-	keyText 'Cmin' 12
-	keyText 'C#min' 13
-	keyText 'Dmin' 14
-	keyText 'Ebmin' 15
-	keyText 'Emin' 16
-	keyText 'Fmin' 17
-	keyText 'F#min' 18
-	keyText 'Gmin' 19
-	keyText 'G#min' 20
-	keyText 'Amin' 21
-	keyText 'Bbmin' 22
-	keyText 'Bmin' 23
-	custom trans.custom.keyMenu '' _RSREAPERTINO_LCD_KEY 'Key of the project' 'cb_lcdfield'
-	show trans.custom.keyMenu '+ [tempoLeft] * scale [60 24 49 18]'
-
-	custom trans.custom.displayMenu '' _RSREAPERTINO_MENU_LCD 'What the display shows, big clock, project settings' 'cb_chevron'
-	show trans.custom.displayMenu '+ [tempoLeft] * scale [112 4 15 42]'
+	displayMenus																	; part 8b
 endmacro
 
 ; ---- The row below. All its elements begin at 53 and are ROW_BUTTON high.
@@ -319,23 +249,6 @@ macro rowText element text shown left x width indent colour
 	textStyle element 3 'colour' '* scale [indent]'
 endmacro
 
-; The words that open a menu, and the picture that lights up below the mouse.
-macro rowMenu label button word command image x width
-	rowText label 'word' always rowLeft x width 10 'MENU_ROW_TEXT_BRIGHT'
-	custom button '' command 'word menu' 'image'
-	show button '+ [rowLeft] * scale [x ROW_TOP width ROW_BUTTON]'
-endmacro
-
-macro snapText text number
-	set isChosen		lgGrid{0}==number 1 0
-	rowText trans.custom.snap##number 'text' isChosen snapLeft 61 114 10 'MENU_ROW_TEXT_BRIGHT'
-endmacro
-
-macro dragText text number
-	set isChosen		lgDrag{0}==number showDrag 0
-	rowText trans.custom.drag##number 'text' isChosen snapLeft 215 92 10 'MENU_ROW_TEXT_BRIGHT'
-endmacro
-
 macro zoomButtons element x image outCommand inCommand text
 	picture element image '?showZoom{0} + [zoomLeft] * scale + [x] [3 ROW_TOP 16 ROW_BUTTON] [0]'
 	custom element##_out '' outCommand 'Zoom out (text)' 'cb_z_minus'
@@ -344,107 +257,11 @@ macro zoomButtons element x image outCommand inCommand text
 	show element##_in '?showZoom{0} + [zoomLeft] * scale + [x] [42 ROW_TOP 22 ROW_BUTTON] [0]'
 endmacro
 
-macro rowMenus
-	rowPlate trans.custom.menuPlate rowLeft 0 196 always
-	rowMenu trans.custom.wordEdit trans.custom.menuEdit Edit _RSREAPERTINO_MENU_EDIT cb_m_edit 0 53
-	rowMenu trans.custom.wordFunctions trans.custom.menuFunctions Functions _RSREAPERTINO_MENU_FUNCTIONS cb_m_functions 53 85
-	rowMenu trans.custom.wordView trans.custom.menuView View _RSREAPERTINO_MENU_VIEW cb_m_view 138 58
-	rowDivider trans.custom.menuLine1 rowLeft 53 never never always
-	rowDivider trans.custom.menuLine2 rowLeft 138 never never always
-endmacro
-
-; Grid and names, automation and crossfades, catch.
-macro rowViewButtons
-	rowPlate trans.custom.viewPlate rowLeft 204 54 always
-	rowButton trans.custom.row_grid cb_t_grid 40145 'Show the grid' lgGridLines rowLeft 204 27 always
-	rowButton trans.custom.row_rows cb_t_rows 40651 'Show names on regions' lgNames rowLeft 231 27 always
-	rowDivider trans.custom.viewLine rowLeft 231 lgGridLines lgNames always
-
-	rowPlate trans.custom.automationPlate rowLeft 266 54 always
-	rowButton trans.custom.row_automation cb_t_automation _RSREAPERTINO_AUTOMATION_VIEW 'Show automation of all tracks' lgAutomation rowLeft 266 27 always
-	rowButton trans.custom.row_crossfade cb_t_crossfade 40041 'Crossfade regions that overlap' lgCrossfade rowLeft 293 27 always
-	rowDivider trans.custom.automationLine rowLeft 293 lgAutomation lgCrossfade always
-
-	rowPlate trans.custom.catchPlate rowLeft 328 30 always
-	rowButton trans.custom.row_catch cb_t_catch 40036 'Catch playhead: the view follows during playback' lgCatch rowLeft 328 30 always
-endmacro
-
-macro rowTools
-	rowPlate trans.custom.toolsPlate toolsLeft 0 81 showTools
-	rowButton trans.custom.row_pointer cb_t_pointer _RSREAPERTINO_TOOL_POINTER 'Pointer tool' lgPointer toolsLeft 0 27 showTools
-	rowButton trans.custom.row_marquee cb_t_marquee 42616 'Marquee tool: drag in the arrange view selects' lgMarquee toolsLeft 27 27 showTools
-	rowButton trans.custom.row_razor cb_t_razor 42618 'Razor tool: drag in the arrange view marks a range' lgRazor toolsLeft 54 27 showTools
-	rowDivider trans.custom.toolsLine1 toolsLeft 27 lgPointer lgMarquee showTools
-	rowDivider trans.custom.toolsLine2 toolsLeft 54 lgMarquee lgRazor showTools
-endmacro
-
-; All values lie on the same place, and only the chosen one is shown. The picture on top of them opens the menu.
-macro rowSnap
-	rowText trans.custom.snapWord 'Snap:' always snapLeft 0 30 0 'MENU_ROW_TEXT_DIM'
-	rowPlate trans.custom.snapPlate snapLeft 32 26 always
-	rowButton trans.custom.row_power cb_t_power 1157 'Snap on or off' lgSnap snapLeft 32 26 always
-	rowPlate trans.custom.snapValuePlate snapLeft 61 114 always
-	snapText 'Grid' 0
-	snapText 'Bar' 1
-	snapText '1/1 Note' 2
-	snapText '1/2 Note' 3
-	snapText '1/4 Note' 4
-	snapText '1/8 Note' 5
-	snapText '1/16 Note' 6
-	snapText '1/32 Note' 7
-	snapText '1/64 Note' 8
-	snapText '1/128 Note' 9
-	snapText '1/2 Triplet' 10
-	snapText '1/4 Triplet' 11
-	snapText '1/8 Triplet' 12
-	snapText '1/16 Triplet' 13
-	snapText '1/32 Triplet' 14
-	snapText 'Frames' 15
-	snapText 'Own Value' 16
-	custom trans.custom.snapMenu '' _RSREAPERTINO_MENU_SNAP 'Snap value' 'cb_m_snap'
-	show trans.custom.snapMenu '+ [snapLeft] * scale [61 ROW_TOP 114 ROW_BUTTON]'
-endmacro
-
-; As with snap.
-macro rowDrag
-	rowText trans.custom.dragWord 'Drag:' showDrag snapLeft 185 30 0 'MENU_ROW_TEXT_DIM'
-	rowPlate trans.custom.dragPlate snapLeft 215 92 showDrag
-	dragText 'Overlap' 0
-	dragText 'No Overlap' 1
-	dragText 'X-Fade' 2
-	dragText 'Shuffle' 3
-	dragText 'Shuffle All' 4
-	custom trans.custom.dragMenu '' _RSREAPERTINO_MENU_DRAG 'What happens when regions overlap' 'cb_m_drag'
-	show trans.custom.dragMenu '?showDrag{0} + [snapLeft] * scale [215 ROW_TOP 92 ROW_BUTTON] [0]'
-endmacro
-
-; Waveform zoom, lowest tracks and whole project.
-macro rowFit
-	rowPlate trans.custom.wavePlate snapLeft 315 29 showDrag
-	rowButton trans.custom.row_wave cb_t_wave _RSREAPERTINO_WAVEFORM_ZOOM 'Waveform zoom: show quiet audio larger' lgWave snapLeft 315 29 showDrag
-
-	rowPlate trans.custom.fitPlate snapLeft 352 54 showDrag
-	rowButton trans.custom.row_fitv cb_t_fitv 40110 'Tracks as low as possible, again: back' never snapLeft 352 27 showDrag
-	rowButton trans.custom.row_fith cb_t_fith 40295 'Show the whole project' never snapLeft 379 27 showDrag
-	rowDivider trans.custom.fitLine snapLeft 379 never never showDrag
-endmacro
-
 macro rowZoom
 	picture trans.custom.zoomPlate cb_t_well '?showZoom{0} + [zoomLeft] * scale [0 ROW_TOP 132 ROW_BUTTON] [0]'
 	zoomButtons trans.custom.zoomTracks 0 cb_zoomv 40112 40111 'tracks'
 	zoomButtons trans.custom.zoomTime 66 cb_zoomh 1011 1012 'time'
 	box trans.custom.zoomLine '?showZoom{0} + [zoomLeft] * scale [66 62 1 11] [0]' 'MENU_ROW_ZOOM_DIVIDER'
-endmacro
-
-macro rowBelow
-	set rowLeft			* scale 9
-	rowMenus
-	rowViewButtons
-	rowTools
-	rowSnap
-	rowDrag
-	rowFit
-	rowZoom
 endmacro
 
 ; ---- Both rows

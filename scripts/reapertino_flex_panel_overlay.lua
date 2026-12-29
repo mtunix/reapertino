@@ -181,10 +181,14 @@ return function(panel)
   end
 
   local function draw_listening()
-    local text = "Listening … " .. panel.percent .. " %"
-    local w = px(190)
+    local search = panel.note_search
+    local percent = search and search.percent or panel.percent
+    local text, w = "Listening … " .. percent .. " %", px(190)
     if panel.pending then
       text = text .. ", then " .. panel.pending.name
+      w = px(270)
+    elseif search then
+      text = text .. " to the notes"
       w = px(270)
     end
     local x = size.x + (size.w - w) // 2
@@ -193,7 +197,7 @@ return function(panel)
     U.text(text, x, y + px(2), w, px(20), 12, C.sq_text, "c")
     local bar_w = w - px(28)
     U.box(x + px(14), y + px(24), bar_w, px(3), px(1), C.sq_btn2)
-    U.box(x + px(14), y + px(24), bar_w * panel.percent // 100, px(3), px(1), C.sq_blue)
+    U.box(x + px(14), y + px(24), bar_w * percent // 100, px(3), px(1), C.sq_blue)
   end
 
   local function draw_no_hits()
@@ -250,7 +254,7 @@ return function(panel)
     if not panel.is_ready then
       draw_unheard()
     end
-    if not panel.is_ready or panel.pending then
+    if not panel.is_ready or panel.pending or panel.note_search then
       draw_listening()
     elseif #points == 0 then
       draw_no_hits()

@@ -17,6 +17,7 @@ at which the hits are heard after REAPER has stretched the region.
   python3 tests/test_flex_panel.py tabs                two versions of a song in two tabs or one after the other in one, while a command waits for the ear
   python3 tests/test_flex_panel.py cost                a long recording: listening, at rest, playing, dragging
   python3 tests/test_flex_panel.py look [classic] [1.5]     what is seen agrees with what is heard, sizes from wide to narrow
+  python3 tests/test_flex_panel.py notes               a voice that sings from note to note without a break gets a point where each note begins
   python3 tests/test_flex_panel.py playing             the playhead, Catch, a change while it plays"""
 
 import math, re, struct, wave
@@ -269,10 +270,10 @@ class Panel:
         s.L(f'r.SetExtState("ReaPertinoTest","hold","{"yes" if on else ""}",false)')
 
     def quantize(s):
-        s.k.click(X0 + 360, Y0 + 18)
+        s.k.click(X0 + 430, Y0 + 18)
 
     def power(s):
-        s.k.click(X0 + 299, Y0 + 18)
+        s.k.click(X0 + 369, Y0 + 18)
 
 
 def lab_(menu=False):
@@ -957,14 +958,14 @@ def menus(T):
         )
         # the grid for dragging is another one: hit 0 near 1/16 lines only
         p.region()
-        pick(X0 + 540, Y0 + 18, "1/4 Note")
+        pick(X0 + 610, Y0 + 18, "1/4 Note")
         k.drag(X(0), p.y(), p.x(POS + 0.25) + 1, p.y())
         T.until(
             "Snap 1/4 Note: the line at an eighth does not pull",
             lambda: p.at(HITS[0]) and p.at(HITS[0]) != 0.25,
             p.marks,
         )
-        pick(X0 + 540, Y0 + 18, "As Quantize")
+        pick(X0 + 610, Y0 + 18, "As Quantize")
         k.drag(X(2), p.y(), X(2) - 2, p.y())
         time.sleep(0.3)
         k.drag(X(2), p.y(), X(2) - 6, p.y())
@@ -1465,10 +1466,10 @@ def look(T):
         # on the screen, not only as a text for the toolkit: it has to come although nothing is
         # drawn while the mouse rests
         if SCALE == 1:
-            box = (X0 + 360, Y0 + 18, X0 + 760, Y0 + 70)
+            box = (X0 + 430, Y0 + 18, X0 + 760, Y0 + 70)
             pic = lambda: picture(r, box).convert("L").tobytes()
             new = lambda: sum(abs(a - b) > 40 for a, b in zip(pic(), was))
-            k.move(X0 + 299, Y0 + 18)
+            k.move(X0 + 369, Y0 + 18)
             time.sleep(0.35)
             was = pic()
             time.sleep(1.6)
@@ -1909,7 +1910,7 @@ def several(T):
         h2 = [0.31, 0.72, 1.02, 1.53, 2.03, 2.27, 2.72, 3.21, 3.52]
         g = clicks(r.dir + "/b.wav", h2, 4.05)
         p.open()
-        NEXT, BEFORE = X0 + 790, X0 + 626
+        NEXT, BEFORE = X0 + 860, X0 + 696
         Y = Y0 + 18
         flag = lambda i: (
             int(float(p.L(f'return r.GetMediaItemTakeInfo_Value(K({i}),"I_STRETCHFLAGS")'))) & 7
@@ -2917,7 +2918,7 @@ def players(T):
             and not any("selected" in x for x in w),
             list(w),
         )
-        tip = p.tip(X0 + 690, Y0 + 18)
+        tip = p.tip(X0 + 760, Y0 + 18)
         T.check(
             "the tip has the names of the regions of this player",
             re.match(r"Player 1 of 2:\nKick\nOverhead\n", tip) and "Bass" not in tip,
@@ -3299,6 +3300,154 @@ def tabs(T):
         p.clean()
 
 
+def notes(T):
+    """somebody sings from note to note without a break: nothing gets louder there, and still each note becomes a point"""
+    from test_pitch_region import voice
+
+    B = [0.3, 0.78, 1.24, 1.79, 2.23, 2.77, 3.26, 3.7]
+    N = [
+        (a, b, p) for a, b, p in zip(B, B[1:], [57, 59, 61, 62, 64, 62, 59])
+    ]  # the notes begin here, up to 40 ms beside the eighths
+    with lab_(True) as r:
+        p = Panel(T, r)
+        k = p.k
+        p.region()
+        f = voice(r.dir + "/sung.wav", N, LEN + 0.05)
+        add = lambda pos: f"add([[{f}]],{pos},{LEN})"
+
+        def fn(e):
+            p.L(
+                f'r.SetExtState("ReaPertinoTest","menu","",false) r.SetExtState("ReaPertinoTest","pick","{e}",false)'
+            )
+            k.move(X0 + 95, Y0 + 18)
+            time.sleep(0.25)
+            k.button(1, 1)
+            k.seen()
+            k.button(1, 0)
+            k.seen()
+            time.sleep(0.3)
+            return p.L('return r.GetExtState("ReaPertinoTest","menu")')
+
+        near_ = lambda m, b: [x for _, x in m if abs(x - b) < 0.045]
+        SET = "Set Hits Where Notes Begin"
+        p.L(f"clear() {add(POS)} done()")
+        time.sleep(0.6)
+        p.open()
+        time.sleep(1)
+        p.quantize()
+        T.until(
+            "quantized: without the notes most of them are missed",
+            lambda: (
+                p.setting("quantize") == "yes"
+                and sum(bool(near_(p.marks(), b)) for b in B[1:-1]) <= 2
+            ),
+            p.marks,
+        )
+        m = fn(SET)
+        T.until(
+            "the command is one undo step",
+            lambda: p.undo() == "Hits from notes",
+            lambda: (p.undo(), m),
+            timeout=30,
+        )
+        T.until(
+            "every note has a point where it begins",
+            lambda: all(near_(p.marks(), b) for b in B[1:-1]),
+            p.marks,
+        )
+        q = [next(a for a, x in p.marks() if abs(x - b) < 0.045) for b in B[1:-1]]
+        T.check(
+            "and they are quantized, but for those that are close enough already",
+            all(abs(a - round(a / 0.125) * 0.125) <= LEAVE / 1000 + 0.0005 for a in q)
+            and sum(abs(a - round(a / 0.125) * 0.125) < 0.0005 for a in q) >= 4,
+            q,
+        )
+        p.one("notes", "Hits from notes", "Quantize audio")
+        fn(SET)
+        T.until(
+            "once more: nothing to add, no undo step",
+            lambda: any("Every note has a hit" in w for w in p.words()),
+            lambda: list(p.words())[-12:],
+        )
+        T.check("still the same step", p.undo() == "Hits from notes", p.undo())
+        p.L("r.Undo_DoUndo2(0) r.Undo_DoUndo2(0)")
+        T.until("undo takes all of it back", lambda: not p.marks(), p.marks)
+        p.region()
+        time.sleep(0.5)
+        fn(SET)
+        T.until(
+            "clicks are no notes, and it says so",
+            lambda: any("No single voice" in w for w in p.words()),
+            lambda: list(p.words())[-12:],
+        )
+        T.check("nothing was written", not p.marks() and p.undo() == "base", p.undo())
+        p.L(
+            f'clear() {add(POS)} {add(POS + 8)} r.SetMediaItemInfo_Value(I(2),"C_LOCK",1) done() r.SelectAllMediaItems(0,true) r.UpdateArrange()'
+        )
+        time.sleep(1)
+        fn(SET)
+        T.until(
+            "one of two is locked: it says so",
+            lambda: (
+                p.undo() == "Hits from notes"
+                and any("Left out" in w and "locked" in w for w in p.words())
+            ),
+            lambda: (p.undo(), list(p.words())[-12:]),
+            timeout=20,
+        )
+        # four seconds of a long file, "loop source" on as REAPER does it: only what is seen is listened to
+        with wave.open(f) as w:
+            q, d = w.getparams(), w.readframes(w.getnframes())
+        with wave.open(r.dir + "/long.wav", "wb") as w:
+            w.setparams(q)
+            [w.writeframes(d) for _ in range(150)]
+        p.L(
+            f'clear() add([[{r.dir}/long.wav]],{POS},{LEN}) r.SetMediaItemInfo_Value(I(1),"B_LOOPSRC",1) done()'
+        )
+        time.sleep(1)
+        a = time.time()
+        fn(SET)
+        T.until(
+            "ten minutes of file behind four seconds: no waiting",
+            lambda: p.undo() == "Hits from notes",
+            p.undo,
+            timeout=60,
+        )
+        T.check("  under 15 seconds", time.time() - a < 15, round(time.time() - a, 1))
+        p.L(
+            f"clear() {add(POS)} {add(POS + 8)} done() r.SelectAllMediaItems(0,true) r.UpdateArrange()"
+        )
+        time.sleep(1)
+        fn(SET)
+        T.until(
+            "two regions, one step, both have the points",
+            lambda: (
+                p.undo() == "Hits from notes"
+                and all(
+                    (
+                        p.L(
+                            f'return select(2,r.GetSetMediaItemTakeInfo_String(K({i}),"P_EXT:reapertino_flex","",false))'
+                        )
+                    ).count("own")
+                    >= 5
+                    or p.setting("quantize", i)
+                    for i in (1, 2)
+                )
+            ),
+            lambda: (
+                [p.undo()]
+                + [
+                    p.L(
+                        f'return select(2,r.GetSetMediaItemTakeInfo_String(K({i}),"P_EXT:reapertino_flex","",false))'
+                    )[:300]
+                    for i in (1, 2)
+                ]
+            ),
+            timeout=30,
+        )
+        p.clean()
+
+
 def playing(T):
     with lab_() as r:
         p = Panel(T, r)
@@ -3412,6 +3561,7 @@ def main():
         tabs=tabs,
         feel=feel,
         players=players,
+        notes=notes,
     )[PART](T)
     return T.end()
 

@@ -60,7 +60,8 @@ def check_macros(look, text):
 
 
 REAPER_WORDS = set(
-    """def macro endmacro set clear custom front define_parameter Layout EndLayout layout_dpi_translate""".split()
+    """def macro endmacro set clear custom front define_parameter Layout EndLayout layout_dpi_translate
+    tinttcp""".split()
 )
 with open(ROOT + "/theme/rtconfig/1-settings.txt") as f:  # the global switches
     REAPER_WORDS |= set(re.findall(r"(?m)^\w+", f.read()))
@@ -142,13 +143,17 @@ def check_parameters(look, text):
     ck(f"{look}: scripts use only parameters that exist", wanted <= here, sorted(wanted - here))
 
 
-for variant, look in build.LOOKS.items():
-    text = build.rtconfig(kit.Ctx(variant))
-    check_names(look, text)
-    check_macros(look, text)
-    check_arguments(look, text)
-    check_elements(look, text)
-    check_symbols(look, text)
-    check_meters(look, text, variant)
-    check_parameters(look, text)
+for variant, name in build.LOOKS.items():
+    for scripts in (True, False):
+        look = name if scripts else name + " without scripts"
+        text = build.rtconfig(kit.Ctx(variant), scripts)
+        check_names(look, text)
+        check_macros(look, text)
+        check_arguments(look, text)
+        check_elements(look, text)
+        check_symbols(look, text)
+        check_meters(look, text, variant)
+        check_parameters(look, text)
+        if not scripts:
+            ck(f"{look}: calls no script", "_RS" not in text and "_SWS" not in text)
 sys.exit(report.end())

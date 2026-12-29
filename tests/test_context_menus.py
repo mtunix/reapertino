@@ -146,7 +146,7 @@ CASES = {
                 both(field(LEN), field(RATE)),
                 "r.SetMediaItemLength(r.GetSelectedMediaItem(0,0),4.3,true) ",
             ),
-            "Bounce Regions in Place": (field(TAKES),),
+            "Bounce Regions in Place...": (win("Bounce Regions in Place"),),
             "Convert>Convert to New Audio File": (num("items", -1), halves),
             "Convert>Convert Loops to Regions": (
                 num("items", 1),

@@ -25,12 +25,15 @@ Then install it, in a terminal in that folder:
 
 The first installation is Classic. For the Logic 13 look and keys add `--variant dark13`.
 
-**Installing again** keeps the variant and the options you chose. To change the look, name the other variant. To add a part you left out, use `--keys`, `--mouse` or `--startup`.
+**Installing again** keeps the variant and the options you chose. To change the look, name the other variant. To add a part you left out, use its name without `no-`, for example `--keys`.
 
 | Option | Meaning |
 |---|---|
-| `--no-keys` | only the look, REAPER keeps its keys |
+| `--no-panels` | only the theme, without scripts. The buttons that need them are left out, and so are the keys, mouse actions and menus |
+| `--no-keys` | REAPER keeps its keys |
 | `--no-mouse` | the mouse stays as it is |
+| `--no-menus` | your menus and toolbars stay as they are |
+| `--no-prefs` | REAPER behaves as before when it plays, records and edits. Only the settings that the look and the panels need are changed |
 | `--no-startup` | nothing is added to `Scripts/__startup.lua`. The control bar buttons then never light up, and track icons only appear after you use one of the icon commands. The inspector does not open with REAPER, key `I` opens it |
 | `--wait` | wait until no REAPER is running |
 
@@ -79,7 +82,7 @@ After updating REAPER, start and close it once, then install ReaPertino again. T
 - **Tuner:** puts ReaTune on the input of the selected audio track and record enables it. Click again and the track is as before.
 - **Snap:** the blue button switches it, the field beside it sets the value. A value of REAPER that is not in the menu shows as "Own Value".
 - The numbers of the display use the font Noto Mono (`fonts-noto-mono`), on macOS Menlo and on Windows Lucida Console.
-- All other texts use the font Inter, which REAPER brings along from 7.70 on. Older versions on Linux take a font of the system and write the names of the tracks a little smaller. To have Inter there too, copy the two `Inter` files from the folder `fonts` of this project to `~/.local/share/fonts` and start REAPER again.
+- All other texts use the font Inter, which REAPER brings along from 7.70 on. Older versions on Linux take a font of the system and write the names of the tracks a little smaller. To have Inter there too, copy the two `Inter` files from the folder `fonts` of this project to `~/.local/share/fonts` and start REAPER again. On Windows the panels use Segoe UI when there is no Inter, or when an old Inter (version 3) is installed in Windows: it goes before the one of REAPER, and some of its letters are broken there. Remove "Inter Medium" in the Windows settings under Fonts, or install version 4, and the panels use Inter again.
 
 ## Inspector
 
@@ -124,6 +127,7 @@ In Dark 13 it is the Browser of Logic 13, in Classic the Library of Logic 11.
 - **Two blue buttons at the top** (Dark 13): with Link to Selection an audio track shows the effects, an instrument track the instruments. With Replace Mode a click loads the sound. Without it a click only chooses, and a double click makes a new track with the sound.
 - **Below the list** (Dark 13) are the track and its sound. The arrow loads the sound again, without your changes to it. The other button keeps the track's plug-ins as your own setting. In Classic they are called Revert and Save... For the sound before, use Undo.
 - **The three dots** hold the rest: one list instead of columns, plug-in names, sorting, more sound folders (Add Location...), and a list of the views at the side.
+- **A large folder** takes a while the first time. REAPER goes on working, and a line at the bottom of the Library counts the files. **Stop** ends the search: what it has found stays in the list, and so does everything from before. "Search for Sounds Again" and "Search for Loops Again" in the three dots look for the rest, as does opening the Library again. Loops that have been read already are not read again.
 - Tracks with audio regions refuse sounds, because an instrument would silence the audio. Right-click the sound and choose New Track with Patch. Frozen tracks refuse sounds and effects.
 - Decent Sampler presets with key switches ("KS") are left out, they crash the plug-in.
 - Favourites and folders are in `~/.config/REAPER/Data/ReaPertino`. They stay after an uninstall.
@@ -207,6 +211,7 @@ What you see and can change:
 - **Leave alone** does not touch hits that are closer to the grid than this. **Strength** decides how far the others move. You see the result while you drag a slider, the region changes when you let go. Each change is one Undo step.
 - **Keep the feel** is for a drummer who always plays some beats a little late or early, often 2 and 4. When Flex notices that, the panel offers `2 and 4 are 13 ms late: keep it`. Then Quantize brings these hits to their usual place, not to the line, and only takes away what is loose.
 - **Hits**: to the right the panel also counts quiet hits, to the left only the clear ones.
+- **Singing without a break** has no hits between the notes. Functions > Set Hits Where Notes Begin listens for the notes and gives each one a hit, so Quantize can move them. When Quantize is on already, they move at once. Hits you removed stay away.
 - **By hand:** drag a line. It jumps to the grid while Snap is on, `Ctrl` does the opposite, `Shift` is for small steps. Double-click between the lines to set a point of your own, double-click a line to take back what you did with it. Drag a frame over several lines to move them together. Right-click for more. Quantize never moves what you placed by hand.
 - **Colors:** blue parts are played faster than recorded, pale green ones slower, small arrows show the same. A dashed line shows where a hit was.
 - **Several regions:** Quantize and the settings change all selected regions in one Undo step. The panel shows the hits of one, the arrows beside `1 of 20 selected` go to the others.
@@ -217,7 +222,41 @@ What you see and can change:
 - **After you move a region** or change the tempo, the panel offers `Update`. It does not move anything by itself.
 - **Functions > Remove Flex** takes everything back. The results are REAPER's own stretch markers, so the project also opens without ReaPertino. When you change the markers in the tracks, the panel says so and goes on from there.
 
-Not as in Logic: pitch cannot be changed here, and there is no slicing. The lines are in the panel, not on the tracks.
+### Flex Pitch
+
+[Picture](docs/flex-pitch.png)
+
+Flex Pitch shows the notes of a singer, or of an instrument that plays one note at a time, and moves them. Open Flex and click **Pitch** at the top. Opening it changes nothing.
+
+1. Select the region. Each note is a bar beside the piano. The white line is the pitch as it was sung, with its vibrato and glides. The number below a note says how many cents (hundredths of a semitone) it is off: `+20` is sharp, `-20` is flat.
+2. Choose a **Scale**. When the notes have a clear key, the panel offers it: `Sounds like A minor: use it`.
+3. Click **Correct** (`Q`), or drag the slider to the left for less. The click also sets **Steady** to 30 %, which calms the notes a little. Vibrato, glides and breath stay as they were sung. Compare with **the power button** (`Super+F`).
+4. Change single notes by hand. Where a note was sung stays visible as a shadow.
+
+| To | Do this |
+|---|---|
+| move a note | drag it up or down, or select it and press Up or Down. With Shift, 10 cents; with Alt, 1 cent |
+| fine-tune it | drag the point above its middle. Hold Shift for smaller steps |
+| bend its beginning or end | drag the point above its left or right end |
+| calm one note more or less than the others | select it and drag **Steady** below `Note`. Alt-click: as all others again |
+| change its vibrato | drag the point below its middle. All the way down there is none left |
+| change its loudness, or make the voice bigger or smaller (formants) | drag the point below its left or right end |
+| select several | Shift-click, or drag a frame around them. Click beside the notes to deselect |
+| take back what you did to a note | double-click it, or press Delete |
+| keep a note exactly as it was sung, also with Correct and Steady | right-click it > Leave as Sung |
+| cut a note in two, or join two | right-click it |
+
+- **All 39 cents flat: allow for it** appears when a whole line lies beside the pitch. Click it, and each note goes to the one that was meant, not to the one that happens to be nearest. `Sounds like A minor: use it` does this too. The Scale menu switches it on and off.
+- **Steady** calms a note: it takes out how it wanders, wavers, or goes too far at its beginning. A regular vibrato stays, from about two full swings on. **Correct** alone moves each note as a whole. The upper slider is for all notes, the one below `Note` for those you selected. 30 to 50 % sounds natural, 100 % is flat as a ruler and sounds robotic.
+- Notes you moved by hand stay where you put them, whatever the Correct slider does.
+- **Several regions** selected: the settings change all of them, as one undo step.
+- **Time and Pitch** work on the same region, in any order.
+- **Transpose and Reverse** take the corrected notes and the scale along. When something else has changed the region, for example a script or the item properties of REAPER, the panel says so and offers `Update`.
+- **Functions > Create MIDI Track from Notes** writes the notes as a MIDI region on a new track, for example to double a voice with a synth.
+- Flex Pitch cannot separate chords. The panel says so. A voice in a room with much echo can sound like several notes too: click **It is one voice: show its notes**. Look over the notes then, echo hides some and joins others. The drier the recording, the better.
+- **Functions > Remove Flex Pitch** takes everything back. The sound is made by the effect `ReaPertino Voice` on the region. On a computer without ReaPertino that effect is missing and you hear the notes as they were sung, so bounce the region first: Item > Bounce Regions in Place.
+
+Not as in Logic: there is no slicing. The lines are in the panel, not on the tracks.
 
 ## New Tracks
 
@@ -234,6 +273,32 @@ Not as in Logic: pitch cannot be changed here, and there is no slicing. The line
 - **External MIDI**: the output and channel of your synthesizer. Its sound comes back over an audio track of its own.
 - Your choices are remembered when you press Create, not when you cancel. The number always starts at 1.
 - **Pattern** makes an instrument track and opens the Step Sequencer.
+
+## Bounce Regions in Place
+
+[Picture](docs/bounce.png)
+
+`Super+B` (Logic's `Control-B`), or Bounce Regions in Place... in the right-click menu of a region and in the Functions menu. It makes an audio file out of the selected regions, with everything the track does to them, and puts it at the same place. With a marquee only what lies inside it is bounced, the regions are cut there. Muted and locked regions are left out.
+
+- **By keys**: what you type becomes the name, `Enter` is OK, `Esc` or `Super+B` closes. `Tab` walks through the fields, the arrows choose, `Space` presses the one with the blue ring.
+- **Destination**: a new track below the old one, in the same stack, with the same output, sends, track delay and solo. Or the selected track, when that one plays audio: there the file runs through fader and effects once more. For the same sound as before, switch Bypass Effect Plug-ins on and Include Volume/Pan Automation off.
+- **Destination File**: one file for everything, one for each track (all of the same length), or one for each region.
+- **Source**: the old regions stay, are muted, or are deleted. On the destination track the new region always takes their place.
+- **Include Instrument Multi-Outputs**: the drums of a sampler that go to tracks of their own are in the file too.
+- **Add Effects Tail to File**: the file goes on until reverb and echoes are silent, 30 seconds at most. **To Region**: you hear the tail too. Without it the region ends where the old one did, and you can drag its end to the right.
+- **Include Volume/Pan Automation**: off means that fader, pan and their automation are not in the file. The new track gets a copy, so you can still change them.
+- **Normalize**: Overload Protection Only makes the file softer when it would be too loud, On makes it as loud as possible. Off: what is louder than 0 dB is cut off.
+- The file is a stereo WAV with 24 bits in the recording folder of the project. An older file is never overwritten, the new one gets a number. The effects of a stack and of the output are not in the file, they still work on the new track.
+- Your regions are touched only when the whole file is there. After Cancel, or when the bounce would be silent, everything is as before and no file is left. One Undo takes all of it back, only the file stays.
+- Reverbs, echoes and compressors start anew with the file: what sounded before the first region is not in it. Regions out of different stacks come together below both, without the effects of those stacks.
+- Several tracks in one file: the new track keeps only the sends that all of them have in the same way. With a file for each track every one keeps its own. What a further output of an instrument sends to a reverb cannot be kept either, nor sends of channel 3 and up. A hint names the sends that are missing.
+- Several tracks in one file, one of them ducks another one: it does that only with the regions that are bounced. With a file for each track it does it with all of them.
+- A marquee edge inside a fade: the regions are cut as REAPER cuts them, and it does not go on with the fade behind the cut. The volume there changes. Put the edges outside of fades.
+- A region on a muted track is bounced too, and the new track is not muted.
+- Only when you have switched REAPER to let regions replace the ones they lie on: a region under a bounced one is heard again when that one is muted.
+- With volume and pan in the file, a send that takes its signal before the fader gets it behind the fader from now on. You hear that when the pan is not in the middle or the volume is automated.
+- A MIDI region whose instrument is on another track cannot be bounced, its own track is silent. The window says so, and nothing is changed.
+- `Ctrl+Super+B` still bounces whole tracks, without a window.
 
 ## List editors
 
@@ -299,8 +364,8 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 
 - Dark 13: the header of a selected track is brighter than the header of a stack. In Logic 13 both have the same grey and are hard to tell apart.
 - The menus of the row above the tracks and of the piano roll open at the pointer, not below their button.
-- No Live Loops, Flex Pitch or Session Players. Smart Controls have one look for all plug-ins, no scaling graphs and no arpeggiator. Input FX are not shown.
-- Notes and waveforms use the full height of a region, so high notes and loud sounds can run through its name.
+- No Live Loops or Session Players. Flex Pitch works with single notes, not with chords. Smart Controls have one look for all plug-ins, no scaling graphs and no arpeggiator. Input FX are not shown.
+- Notes and waveforms use the full height of a region. Behind the name a field in the colour of the region hides them.
 - A region that starts left of the view shows its name with `<<` in front. No stereo or loop sign follows a name.
 - The lanes for markers and regions are above the bar numbers, Logic's are below. All lines in the ruler have the colour of the bar numbers.
 - Mute and solo buttons: Ctrl-click on M switches all mutes off and Alt-click mutes all other tracks, Ctrl-click on S switches all solos off. In Logic, Alt-click is for this track alone and Ctrl-click for all tracks. REAPER has these built in.

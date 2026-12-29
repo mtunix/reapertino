@@ -3,7 +3,9 @@
 -- chains: files in the folder FXChains). Used by the inspector, the library, the New Tracks window
 -- and others.
 local r = reaper
-dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+dofile(HERE .. "reapertino_compat.lua")
+local files = dofile(HERE .. "reapertino_files.lua")
 
 local P = {}
 
@@ -499,16 +501,9 @@ function P.save(track, name)
     return false, "There are no plug-ins on this track."
   end
   r.RecursiveCreateDirectory(SETTINGS_FOLDER, 0)
-  -- first beside it: when the disk is full, the old file is still whole
-  local path = setting_path(name)
-  local file, problem = io.open(path .. ".tmp", "wb")
-  if not file then
-    return false, problem
-  end
-  local ok = file:write(text) and file:close()
-  if not ok or not os.rename(path .. ".tmp", path) then
-    os.remove(path .. ".tmp")
-    return false, "The file could not be written."
+  local ok, problem = files.write(setting_path(name), text)
+  if not ok then
+    return false, "The file could not be written: " .. tostring(problem)
   end
   r.GetSetMediaTrackInfo_String(track, SETTING_KEY, name, true)
   -- the library reads the list again

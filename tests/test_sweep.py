@@ -129,6 +129,7 @@ WINDOWS = {
     "freeze_on": "Rendering to file|Building Peaks",
     "freeze_off": "Building Peaks",
     "new_tracks": "New Tracks",
+    "bounce_regions": "Bounce Regions in Place|Rendering to file|Building Peaks",
     "join": "Consolidating",
     "flatten_merge": "Consolidating",
     "export_tracks": "Render to File",
@@ -160,6 +161,7 @@ LATE = (
     "loops",
     "new_inst",
     "new_tracks",
+    "bounce_regions",
     "lists",
     "lists_tempo",
     "lists_marker",
@@ -237,6 +239,7 @@ ANSWER = {
     "marker_rename": "b",
     "marker_rename_here": "b",
     "new_tracks": "3",
+    "bounce_regions": "b",
 }
 MPREP = {
     "midi_paste": "r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),40010)",
@@ -455,7 +458,7 @@ class Sweep:
             wait(
                 lambda: (
                     s.L(
-                        f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c == "inspector" else "LISTS" if c[:5] == "lists" else "STEPS" if c == "steps" else "NEW_TRACKS" if c == "new_tracks" else "LIBRARY"}"))'
+                        f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c == "inspector" else "LISTS" if c[:5] == "lists" else "STEPS" if c == "steps" else "NEW_TRACKS" if c == "new_tracks" else "BOUNCE_REGIONS" if c == "bounce_regions" else "LIBRARY"}"))'
                     )
                     == "1"
                 ),

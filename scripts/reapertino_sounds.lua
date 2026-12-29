@@ -40,6 +40,7 @@ local FAVORITES_FILE = "favorites.txt"
 local Sounds = {
   plugins = Plugins,
   names = Categories.names,
+  files = Helpers.Files, -- writes files whole or not at all, see reapertino_files.lua
   -- this computer
   os = Helpers.os, -- "win", "mac" or "linux"
   slash = Helpers.slash,

@@ -13,7 +13,7 @@ local ABOUT_SOUND = {
 return function(panel)
   local U, F = panel.ui, panel.engine
   local listen, changes, commands = panel.Listen, panel.Changes, panel.Commands
-  local widgets, timeline = panel.Widgets, panel.Timeline
+  local widgets, timeline, notes = panel.Widgets, panel.Timeline, panel.Notes
   local run, is_empty, must_wait = commands.run, panel.is_empty, panel.must_wait
   local menus = {}
   local LINE = { "-" }
@@ -71,7 +71,7 @@ return function(panel)
   function menus.snap_grids()
     local function choose(grid)
       panel.snap_grid = grid
-      panel.save_setting("snap_grid", grid)
+      panel.setting("snap_grid", grid)
       U.dirty = true
     end
     return menus.grids(panel.snap_grid, choose, {
@@ -118,6 +118,12 @@ return function(panel)
       LINE,
       { "Flex Separately", run.separate, off = is_one_region },
       { "Flex Together", run.together, off = is_alone },
+      LINE,
+      {
+        panel.note_search and "Stop Listening for Notes" or "Set Hits Where Notes Begin",
+        notes.toggle,
+        off = is_off,
+      },
       LINE,
       {
         panel.plural(count, "Remove Flex from Region", "Remove Flex from Regions"),

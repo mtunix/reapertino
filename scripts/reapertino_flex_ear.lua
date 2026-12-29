@@ -95,10 +95,19 @@ local function is_valid(source)
   return source and r.ValidatePtr2(0, source, "PCM_source*")
 end
 
--- a name for a source object, only good while REAPER runs
+-- A name for a source object, only good while REAPER runs. Which part of the file it is and which way
+-- round belongs to it: after Reverse the new source may stand where the old one stood
 local function source_name(source, length, channels)
   local file = r.GetMediaSourceFileName(source, "")
-  return ("%s %s %.9f %d"):format(tostring(source), file, length, channels)
+  local _, from, _, is_reversed = r.PCM_Source_GetSectionInfo(source)
+  return ("%s %s %.9f %d %.9f %s"):format(
+    tostring(source),
+    file,
+    length,
+    channels,
+    from or 0,
+    is_reversed
+  )
 end
 
 -- REAPER's peaks. A file that has none yet, or only those of what it was before, gets them here, a

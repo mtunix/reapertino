@@ -11,6 +11,7 @@
 ;	6  Envelopes	envcp.*
 ;	7  Mixer		mcp.* and master.mcp.*
 ;	8  Transport	trans.*, the control bar and the menu row below it
+;	8b Buttons		which buttons those two rows have. There are two versions of this part: with our scripts, and without them
 ;	9  Layouts		calls the macros of 5 to 8 for 100, 150 and 200 %
 ;
 ; HOW TO FIND SOMETHING

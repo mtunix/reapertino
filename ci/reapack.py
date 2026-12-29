@@ -59,7 +59,9 @@ To remove ReaPertino, run "ReaPertino Setup" and press "Remove ReaPertino" BEFOR
         "ReaPertino Look: only the colours and graphics, no keys and no panels",
         """Only the theme files, for people who want to keep their keys, menus and settings.
 
-After installing choose it in Options > Themes. Colours of regions, the place of the control bar and the order of the mixer are settings of REAPER, so they stay as you have them. You do not need this package if you use ReaPertino Setup.""",
+After installing choose it in Options > Themes. The place of the control bar and the order of the mixer are settings of REAPER, so they stay as you have them. The control bar has only the buttons that REAPER can do itself: Library, Inspector, Smart Controls and the other panels need scripts.
+
+Would you like to have them and keep your own keys? Install the other package, run ReaPertino Setup and choose "Look and panels". Then you do not need this one.""",
     ),
 ]
 
@@ -80,7 +82,8 @@ def themes():
         for system, name_in_python in SYSTEMS.items():
             sys.platform = name_in_python
             for look in LOOKS:
-                content = install.source(f"dist/ColorThemes/ReaPertino{look}.ReaperThemeZip")
+                file = f"dist/ColorThemes/ReaPertino{look}.ReaperThemeZip"
+                content = install.source(file, alone=True)
                 with open(f"{ROOT}/package/{theme(look, system)}", "wb") as f:
                     f.write(content)
     finally:

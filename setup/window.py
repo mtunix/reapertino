@@ -4,14 +4,15 @@
   python3 setup/window.py
 
 All the work is done by install.py. ci/setup_app.py makes a program out of this that needs no
-Python.
+Python. choices.py has what can be chosen and the texts about it, style.py the colours and the
+controls, drawings.py draws them.
 
   --resource DIR   REAPER's resource folder
   --reaper PATH    REAPER, or the folder it is in, for the button "Start REAPER"
-  --ready FILE     is written as soon as the window can be seen: setup/reapertino_setup.lua waits for
-                   it before it closes REAPER
-  --check FILE     for the tests: installs into an empty folder and out again, opens the window for a
-                   moment, writes the result to FILE
+  --ready FILE     is written as soon as the window can be seen: setup/reapertino_setup.lua waits
+                   for it before it closes REAPER
+  --check FILE     for the tests: installs into an empty folder and out again, opens the window for
+                   a moment, writes the result to FILE
 """
 
 import argparse
@@ -29,34 +30,53 @@ import traceback
 import webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from choices import (  # noqa: E402
+    CHANGES,
+    LOOKS,
+    PARTS,
+    SETS,
+    follow,
+    meaning,
+    picture_of,
+    set_of,
+)
+from drawings import drawing, round_corners  # noqa: E402
+from style import (  # noqa: E402
+    AMBER,
+    BACKGROUND,
+    BLUE,
+    CARD,
+    MARK_SIZE,
+    TEXT,
+    Style,
+    info_sign,
+    warning_sign,
+)
+
 import install as I  # noqa: E402
 
 PICTURES = os.path.join(I.HERE, "setup")
 SITE = "https://github.com/mtunix/reapertino"
 SWS_SITE = "https://www.sws-extension.org"
 
-LOOKS = {
-    "dark13": ("Dark 13", "Colours and keys of Logic 13"),
-    "classic": ("Classic", "After Logic 11 and 12"),
-}
-
-# Colours
-BACKGROUND = "#1b1b1e"
-CARD = "#26262a"
-LINE = "#3a3a40"
-TEXT = "#f2f2f4"
-SOFT_TEXT = "#a0a0a8"
-DISABLED_TEXT = "#6c6c74"
-WHITE = "#ffffff"
-BLUE = "#3e7ce8"
-RED = "#ff8a80"
-BUTTON_UNDER_MOUSE = "#4a4a52"
-BLUE_BUTTON_UNDER_MOUSE = "#5b92f0"
-
 # Sizes in points. Window.px() makes pixels of them
 PAGE_WIDTH = 700
 ICON_SIZE = 44
 ICON_FILE_SIZE = 512
+
+# The first page needs this much room, and next to it the title bar and the taskbar need some. On a
+# smaller screen everything gets smaller, so that the buttons at the bottom can be reached
+FIRST_PAGE_WIDTH = 960
+FIRST_PAGE_HEIGHT = 688
+TASKBAR_HEIGHT = 80
+MAC_BARS_HEIGHT = 120
+SMALLEST_ZOOM = 0.7
+
+# The previews exist in these sizes: (ending of the file name, from which zoom it may be used)
+PREVIEW_SIZES = (("@200", 1.75), ("@150", 1.2), ("", 0), ("@75", 0))
+
+# How long a frame shows what comes or goes in the preview; milliseconds
+FRAME_MS = 1100
 
 # How long the window stands in front of all others after it opened, and how often it looks for news
 # from the thread that installs; milliseconds
@@ -218,82 +238,6 @@ def start_reaper(program, root):
 # ---------------- The window ----------------
 
 
-def set_style(style, fonts, px):
-    """how the widgets look. style: a ttk.Style"""
-    style.theme_use("clam")
-    style.configure(
-        ".",
-        background=BACKGROUND,
-        foreground=TEXT,
-        font=fonts["text"],
-        bordercolor=LINE,
-        focuscolor=BLUE,
-    )
-    style.configure("Soft.TLabel", foreground=SOFT_TEXT)
-    style.configure("Red.TLabel", foreground=RED)
-    style.configure("Small.TLabel", foreground=SOFT_TEXT, font=fonts["small"])
-    style.configure("Big.TLabel", font=fonts["big"])
-    style.configure("Bold.TLabel", font=fonts["bold"])
-
-    for name, colour, under_mouse in (
-        ("TButton", LINE, BUTTON_UNDER_MOUSE),
-        ("Go.TButton", BLUE, BLUE_BUTTON_UNDER_MOUSE),
-    ):
-        style.configure(
-            name,
-            background=colour,
-            foreground=WHITE,
-            borderwidth=0,
-            relief="flat",
-            padding=(px(16), px(8)),
-            lightcolor=colour,
-            darkcolor=colour,
-            bordercolor=colour,
-        )
-        style.map(
-            name,
-            background=[("disabled", CARD), ("active", under_mouse)],
-            foreground=[("disabled", DISABLED_TEXT)],
-            lightcolor=[("focus", WHITE)],
-            darkcolor=[("focus", WHITE)],
-            bordercolor=[("focus", WHITE)],
-        )
-    for name in ("TRadiobutton", "TCheckbutton"):
-        style.configure(
-            name,
-            background=BACKGROUND,
-            foreground=TEXT,
-            indicatorbackground=CARD,
-            indicatorforeground=WHITE,
-            indicatorsize=px(14),
-            padding=px(3),
-        )
-        style.map(
-            name,
-            background=[("active", BACKGROUND)],
-            foreground=[("disabled", DISABLED_TEXT)],
-            indicatorbackground=[("selected", BLUE)],
-        )
-    style.configure(
-        "TScrollbar",
-        background=LINE,
-        troughcolor=CARD,
-        bordercolor=CARD,
-        arrowcolor=TEXT,
-        lightcolor=LINE,
-        darkcolor=LINE,
-    )
-    style.map("TScrollbar", background=[("active", BUTTON_UNDER_MOUSE)])
-    style.configure(
-        "TProgressbar",
-        background=BLUE,
-        troughcolor=CARD,
-        bordercolor=CARD,
-        lightcolor=BLUE,
-        darkcolor=BLUE,
-    )
-
-
 class Window:
     """Three pages: main() with the choices, work() while install.py works, result() at the end"""
 
@@ -308,6 +252,9 @@ class Window:
         self.ready = ready
         self.page = None
         self.found = None  # the manifest of what is installed
+        self.shown = None  # (look, picture) in the preview
+        self.later = None  # the timer that ends the frames in the preview
+        self.preview_size = None  # the ending of the file names, see PREVIEW_SIZES
         self.busy = False  # install.py works, or waits for REAPER to close
         self.news = queue.Queue()  # from the thread that installs, see poll()
         self.stop = threading.Event()  # tells that thread not to begin
@@ -318,16 +265,20 @@ class Window:
         self.w.title("ReaPertino Setup")
         self.w.configure(bg=BACKGROUND)
         self.w.resizable(False, False)
-        self.zoom = 1  # macOS scales windows itself
-        if sys.platform != "darwin":
-            self.zoom = min(3, max(1, self.w.winfo_fpixels("1i") / 96))
-        self.load_images()
+        self.choose_zoom()
+        self.load_icon()
         self.choose_fonts()
-        set_style(ttk.Style(self.w), self.fonts, self.px)
+        self.drawn = []  # Tk forgets a picture that nobody keeps
+        Style(ttk.Style(self.w), self.fonts, self.px, self.new_picture)
+        self.signs = {
+            True: self.new_picture(warning_sign(), MARK_SIZE, MARK_SIZE),
+            False: self.new_picture(info_sign(), MARK_SIZE, MARK_SIZE),
+        }
         self.w.protocol("WM_DELETE_WINDOW", self.close)
         self.variant = tkinter.StringVar(self.w)
-        self.keys = tkinter.BooleanVar(self.w)
-        self.mouse = tkinter.BooleanVar(self.w)
+        self.set = tkinter.StringVar(self.w)
+        self.parts = {part: tkinter.BooleanVar(self.w) for part, *_ in PARTS}
+        self.keys, self.mouse = self.parts["keys"], self.parts["mouse"]
         self.main()
         self.open_in_front()
         self.poll()
@@ -347,18 +298,33 @@ class Window:
     def px(self, points):
         return round(points * self.zoom)
 
-    def load_images(self):
-        self.images = {
-            name: self.tk.PhotoImage(file=os.path.join(PICTURES, name + ".png"))
-            for name in ("dark13", "classic", "icon")
-        }
-        self.w.iconphoto(True, self.images["icon"])
-        # the pictures are made for a zoom of 2
-        smaller = 2 if self.zoom < 1.5 else 1
-        for name in LOOKS:
-            self.images[name] = self.images[name].subsample(smaller)
+    def choose_zoom(self):
+        """as large as the scale of the screen, but the whole first page must fit"""
+        width, height = self.w.winfo_screenwidth(), self.w.winfo_screenheight()
+        if sys.platform == "darwin":
+            self.zoom = 1  # macOS scales windows itself
+            self.room = (width, height - MAC_BARS_HEIGHT)
+            return
+        wanted = min(3, max(1, self.w.winfo_fpixels("1i") / 96))
+        self.room = (width, height - round(TASKBAR_HEIGHT * wanted))
+        fits = min(self.room[1] / FIRST_PAGE_HEIGHT, self.room[0] / FIRST_PAGE_WIDTH)
+        self.zoom = max(SMALLEST_ZOOM, min(wanted, fits))
+        if self.zoom < wanted:
+            # the fonts too
+            scaling = float(self.w.tk.call("tk", "scaling"))
+            self.w.tk.call("tk", "scaling", scaling * self.zoom / wanted)
+
+    def load_icon(self):
+        icon = self.tk.PhotoImage(file=os.path.join(PICTURES, "icon.png"))
+        self.w.iconphoto(True, icon)
         smaller = max(1, round(ICON_FILE_SIZE / self.px(ICON_SIZE)))
-        self.images["icon"] = self.images["icon"].subsample(smaller)
+        self.images = {"icon": icon.subsample(smaller)}
+
+    def new_picture(self, layers, width, height):
+        """see drawings.py"""
+        png = drawing(width, height, self.zoom, layers)
+        self.drawn.append(self.tk.PhotoImage(master=self.w, data=png))
+        return self.drawn[-1]
 
     def choose_fonts(self):
         from tkinter import font
@@ -396,7 +362,7 @@ class Window:
     def new_page(self):
         if self.page:
             self.page.destroy()
-        self.page = self.ttk.Frame(self.w, padding=self.px(24))
+        self.page = self.ttk.Frame(self.w, padding=self.px(22))
         self.page.pack(fill="both", expand=True)
         self.w.unbind("<Return>")
         return self.page
@@ -428,90 +394,305 @@ class Window:
     def left_button(self, on, text, action):
         return self.button(on, text, action, side="left", padx=0)
 
+    def card(self, on, inset, inset_above=None):
+        """returns (the card, the room inside of it)"""
+        card = self.ttk.Frame(on, style="Card.TFrame")
+        inside = self.ttk.Frame(card, style="In.TFrame")
+        above = inset if inset_above is None else inset_above
+        inside.pack(fill="both", expand=True, padx=self.px(inset), pady=self.px(above))
+        return card, inside
+
+    def choice_cards(self, on, variable, choices, action):
+        """cards side by side, one of them is chosen. choices: [(value, name)].
+        Returns {value: card}"""
+        row = self.row(on)
+        cards = {}
+        for column, (value, name) in enumerate(choices):
+            row.columnconfigure(column, weight=1)
+            card, inside = self.card(row, 10, 7)
+            left = self.px(4) if column else 0
+            right = self.px(4) if column < len(choices) - 1 else 0
+            card.grid(row=0, column=column, sticky="nswe", padx=(left, right))
+            cards[value] = card
+            button = self.ttk.Radiobutton(
+                inside,
+                text=name,
+                variable=variable,
+                value=value,
+                style="Card.TRadiobutton",
+                command=action,
+            )
+            button.pack(side="left")
+            # the whole card can be clicked
+            for part in (card, inside):
+                part.bind("<Button-1>", lambda event, button=button: button.invoke())
+            self.light_up(card, card)
+        return cards
+
+    @staticmethod
+    def light_up(widget, target):
+        """target looks as under the mouse while the mouse is over widget"""
+        widget.bind("<Enter>", lambda event: target.state(["active"]))
+        widget.bind("<Leave>", lambda event: target.state(["!active"]))
+
+    def part_rows(self, on):
+        """a card with one line for each part: a check box, its name, what it does"""
+        card, inside = self.card(on, 14, 5)
+        inside.columnconfigure(0, weight=1)
+        for number, (part, name, description) in enumerate(PARTS):
+            if number:
+                line = self.ttk.Frame(inside, style="Line.TFrame", height=1)
+                line.grid(row=3 * number - 1, column=0, sticky="we")
+            check_box = self.ttk.Checkbutton(
+                inside,
+                text=name,
+                variable=self.parts[part],
+                style="Row.Card.TCheckbutton",
+                command=lambda part=part: self.part_clicked(part),
+            )
+            check_box.grid(row=3 * number, column=0, sticky="we", pady=(self.px(5), 0))
+            text = self.ttk.Label(inside, text=description, style="Card.Small.TLabel")
+            text.grid(
+                row=3 * number + 1,
+                column=0,
+                sticky="we",
+                padx=(self.px(30), 0),
+                pady=(0, self.px(6)),
+            )
+            # the description belongs to the check box
+            text.bind("<Button-1>", lambda event, check_box=check_box: check_box.invoke())
+            self.light_up(text, check_box)
+        return card
+
     # ---------------- The first page ----------------
 
     def main(self):
+        """with the largest preview that fits on the screen"""
+        endings = [ending for ending, zoom in PREVIEW_SIZES if self.zoom >= zoom]
+        if self.preview_size in endings:
+            # a larger one did not fit before
+            endings = endings[endings.index(self.preview_size) :]
+        for self.preview_size in endings:
+            self.first_page()
+            self.w.update_idletasks()
+            width, height = self.w.winfo_reqwidth(), self.w.winfo_reqheight()
+            if width <= self.room[0] and height <= self.room[1]:
+                break
+
+    def first_page(self):
         page = self.new_page()
         self.found, options, problem = state(self.resource)
         self.variant.set(options["variant"] if self.found else "dark13")
-        self.keys.set(options["keys"])
-        self.mouse.set(options["mouse"])
-        self.add_title(page)
-        self.add_looks(page)
-        for text, choice in (
-            (
-                "Key commands of Logic. Your own keys come back when you remove ReaPertino",
-                self.keys,
-            ),
-            ("Mouse actions of Logic", self.mouse),
-        ):
-            self.ttk.Checkbutton(page, text=text, variable=choice).pack(anchor="w")
-        self.add_folder(page)
-        if problem:
-            self.label(page, problem, "Red.TLabel", pady=(self.px(12), 0))
-        elif self.found:
-            look = LOOKS.get(self.found["variant"], (self.found["variant"],))[0]
-            text = f"{look} is installed, since {self.found['time'][:16]}."
-            self.label(page, text, "Soft.TLabel", pady=(self.px(12), 0))
+        lost_backup = '"Remove without the backup"' in problem
+        # to update an older REAPER
         advice = "" if problem else I.advice(self.resource)
-        if advice:
-            self.label(page, advice, "Soft.TLabel", pady=(self.px(12), 0))
+        self.add_title(page, "" if lost_backup else problem, advice)
+        if lost_backup:
+            self.add_lost_backup(page, problem)
+            return
+        for part, variable in self.parts.items():
+            variable.set(options[part])
+        columns = self.row(page, pady=(self.px(6 if advice else 14), 0))
+        left, right = self.ttk.Frame(columns), self.ttk.Frame(columns)
+        left.pack(side="left", fill="both", expand=True)
+        right.pack(side="right", fill="y", padx=(self.px(20), 0))
+        self.add_choices(left)
+        self.add_preview(right)
+        self.show_choice()
         self.add_main_buttons(page, problem)
 
-    def add_title(self, page):
+    def add_title(self, page, problem, advice):
         head = self.row(page)
         icon = self.ttk.Label(head, image=self.images["icon"])
         icon.pack(side="left", padx=(0, self.px(14)))
         texts = self.ttk.Frame(head)
         texts.pack(side="left")
         self.label(texts, f"ReaPertino {version()}".strip(), "Big.TLabel")
+        # beside the icon there is room for two lines
+        if problem:
+            self.label(texts, problem, "Red.TLabel", 900)
+            return
         text = (
             "Makes REAPER look and work in the style of Logic Pro. "
             "You can remove it again at any time."
         )
-        self.label(texts, text, "Soft.TLabel")
+        if self.found:
+            look = LOOKS.get(self.found["variant"], self.found["variant"])
+            since = self.found["time"][:16]
+            text = f"{look} is installed, since {since}. You can change or remove it here."
+        if advice:
+            self.label(texts, f"{text} {advice}", "Soft.TLabel", 900)
+        else:
+            self.label(texts, text, "Soft.TLabel", 700)
 
-    def add_looks(self, page):
-        """a picture and a radio button for each look"""
-        row = self.row(page, pady=(self.px(20), self.px(12)))
-        self.cards = {}
-        for column, (look, (name, description)) in enumerate(LOOKS.items()):
-            card = self.tk.Frame(row, bg=CARD, highlightthickness=self.px(2))
-            card.grid(row=0, column=column, padx=0 if column else (0, self.px(16)))
-            self.cards[look] = card
-            picture = self.tk.Label(card, image=self.images[look], bg=CARD, bd=0)
-            picture.pack()
-            picture.bind("<Button-1>", lambda event, look=look: self.variant.set(look))
-            self.ttk.Radiobutton(
-                card,
-                text=f"{name}:  {description}",
-                variable=self.variant,
-                value=look,
-                style="TRadiobutton",
-            ).pack(anchor="w", fill="x")
-        # the page may be built again: only one trace
-        for trace in self.variant.trace_info():
-            self.variant.trace_remove(*trace)
-        self.variant.trace_add("write", lambda *_: self.mark_look())
-        self.mark_look()
+    def add_choices(self, column):
+        self.label(column, "Look", "Head.TLabel", pady=(0, self.px(5)))
+        looks = list(LOOKS.items())
+        self.look_cards = self.choice_cards(column, self.variant, looks, self.show_choice)
+        self.label(column, "What comes along", "Head.TLabel", pady=(self.px(14), self.px(5)))
+        sets = [(value, name) for value, name, _ in SETS]
+        self.set_cards = self.choice_cards(column, self.set, sets, self.set_clicked)
+        self.ttk.Frame(column, height=self.px(8)).pack()
+        self.part_rows(column).pack(fill="x")
 
-    def mark_look(self):
-        """a blue frame around the chosen one"""
-        for look, card in self.cards.items():
-            if card.winfo_exists():
-                colour = BLUE if look == self.variant.get() else CARD
-                card.configure(highlightbackground=colour, highlightcolor=colour)
+    def add_preview(self, column):
+        """the picture, and under it what the choice means"""
+        self.shown = None
+        self.later = None
+        card, inside = self.card(column, 7)
+        card.pack(fill="x")
+        picture = self.preview("dark13", "look")
+        self.canvas = self.tk.Canvas(
+            inside,
+            width=picture.width(),
+            height=picture.height(),
+            bg=CARD,
+            highlightthickness=0,
+            bd=0,
+        )
+        self.canvas.pack()
 
-    def add_folder(self, page):
-        row = self.row(page, pady=(self.px(12), 0))
+        card, inside = self.card(column, 14, 9)
+        card.pack(fill="both", expand=True, pady=(self.px(8), 0))
+        width = picture.width() / self.zoom - 60
+        self.meaning_sign = self.ttk.Label(inside, style="Card.TLabel")
+        self.meaning_sign.pack(side="left", anchor="n", padx=(0, self.px(10)))
+        texts = self.ttk.Frame(inside, style="In.TFrame")
+        texts.pack(side="left", fill="both", expand=True)
+        self.meaning_title = self.label(texts, "", "Card.Bold.TLabel", width)
+        self.meaning_text = self.label(texts, "", "Card.Small.TLabel", width, pady=(self.px(2), 0))
+        height = self.longest_meaning() + self.meaning_title.winfo_reqheight() + self.px(3)
+        self.ttk.Frame(inside, style="In.TFrame", width=1, height=height).pack(side="right")
+
+    def longest_meaning(self):
+        """the height of the longest text, so that the window does not jump when it changes"""
+        heights = []
+        for parts in (
+            {"look"},
+            {"panels", "keys", "mouse"},
+            {"panels", "keys", "mouse", "menus", "prefs"},
+        ):
+            self.meaning_text.configure(text=meaning(parts)[2])
+            self.w.update_idletasks()
+            heights.append(self.meaning_text.winfo_reqheight())
+        return max(heights)
+
+    def add_main_buttons(self, page, problem):
+        row = self.row(page, pady=(self.px(14), 0))
+        text = "Install again or change" if self.found else "Install"
+        go = self.button(row, text, self.install, "Go.TButton")
+        self.button(row, "Close", self.close)
+        if self.found:
+            self.button(row, "Remove ReaPertino", self.remove)
         folder = self.resource
         home = os.path.expanduser("~")
         if folder.startswith(home + os.sep):
             folder = "~" + folder[len(home) :]
-        self.label(row, f"REAPER settings:  {folder}", "Small.TLabel", 560, side="left")
-        padding = (self.px(8), self.px(3))
-        change = self.ttk.Button(row, text="Change...", command=self.choose_folder, padding=padding)
-        change.pack(side="right")
+        self.label(row, f"REAPER settings:  {folder}", "Small.TLabel", 330, side="left")
+        change = self.ttk.Button(
+            row, text="Change...", command=self.choose_folder, style="Slim.TButton"
+        )
+        change.pack(side="left", padx=(self.px(10), 0))
+        if problem:
+            go.state(["disabled"])
+        else:
+            go.focus_set()
+
+    def add_lost_backup(self, page, problem):
+        """what that means and the one thing to do, the exact words only on request"""
+        card, inside = self.card(page, 16)
+        card.pack(fill="x", pady=(self.px(20), 0))
+        title = "The backup of your old settings is missing"
+        self.label(inside, title, "Card.Bold.TLabel", 650)
+        text = (
+            "ReaPertino is installed, but the folder with your REAPER settings from before is gone "
+            "or damaged.\n\nYou can still remove ReaPertino. Only your old keys, menus and "
+            "settings do not come back. After that you can install it again."
+        )
+        self.label(inside, text, "Card.TLabel", 650, pady=(self.px(6), 0))
+        row = self.row(page, pady=(self.px(20), 0))
+        go = self.button(row, "Remove without the backup", self.remove_without_backup, "Go.TButton")
+        self.button(row, "Close", self.close)
+        go.focus_set()
+
+        def show_details():
+            details.destroy()
+            self.label(inside, problem, "Card.Small.TLabel", 650, pady=(self.px(12), 0))
+
+        details = self.left_button(row, "Details", show_details)
+
+    # ---------------- The choice and its preview ----------------
+
+    def chosen(self):
+        return {part for part, variable in self.parts.items() if variable.get()}
+
+    def choose(self, parts):
+        for part, variable in self.parts.items():
+            variable.set(part in parts)
+
+    def set_clicked(self):
+        """one of the three starting points"""
+        self.choose(next(parts for name, _, parts in SETS if name == self.set.get()))
+        self.show_choice()
+
+    def part_clicked(self, part):
+        parts, also_changed = follow(part, self.chosen())
+        self.choose(parts)
+        self.show_choice(also_changed)
+
+    def show_choice(self, also_changed=None):
+        """also_changed: (a title, a text) in place of what the choice means"""
+        parts = self.chosen()
+        self.set.set(set_of(parts))
+        for variable, cards in ((self.variant, self.look_cards), (self.set, self.set_cards)):
+            for value, card in cards.items():
+                card.state(["selected" if value == variable.get() else "!selected"])
+        warning, title, text = (True, *also_changed) if also_changed else meaning(parts)
+        self.meaning_sign.configure(image=self.signs[warning])
+        self.meaning_title.configure(text=title, foreground=AMBER if warning else TEXT)
+        self.meaning_text.configure(text=text)
+        self.show_preview(self.variant.get(), picture_of(parts))
+
+    def preview(self, look, kind):
+        """a picture. kind: all, panels or look, see picture_of()"""
+        name = f"{look}-{kind}{self.preview_size}"
+        if name not in self.images:
+            file = os.path.join(PICTURES, name + ".png")
+            self.images[name] = self.tk.PhotoImage(master=self.w, file=file)
+            round_corners(self.images[name], self.px(5), CARD)
+        return self.images[name]
+
+    def show_preview(self, look, kind):
+        """What comes gets a frame for a moment. What goes gets one before it is gone. So nobody has
+        to search for the difference"""
+        before, self.shown = self.shown, (look, kind)
+        if self.later:
+            self.w.after_cancel(self.later)
+            self.later = None
+        if not before or before[0] != look or before == self.shown:
+            self.draw_preview()
+            return
+        with_scripts = "look" in (before[1], kind)
+        areas = CHANGES[look]["panels" if with_scripts else "menus"]
+        if kind == "look":
+            self.canvas.delete("frame")
+            self.draw_frames(areas, AMBER)
+            self.later = self.w.after(FRAME_MS, self.draw_preview)
+        else:
+            self.draw_preview()
+            self.draw_frames(areas, BLUE)
+            self.later = self.w.after(FRAME_MS, lambda: self.canvas.delete("frame"))
+
+    def draw_preview(self):
+        self.canvas.delete("all")
+        self.canvas.create_image(0, 0, image=self.preview(*self.shown), anchor="nw")
+
+    def draw_frames(self, areas, colour):
+        thousandth = self.preview(*self.shown).width() / 1000
+        for area in areas:
+            corners = [side * thousandth for side in area]
+            width = max(2, self.px(2))
+            self.canvas.create_rectangle(*corners, outline=colour, width=width, tags="frame")
 
     def choose_folder(self):
         from tkinter import filedialog
@@ -527,26 +708,12 @@ class Window:
             self.resource = os.path.abspath(folder)
             self.main()
 
-    def add_main_buttons(self, page, problem):
-        row = self.row(page, pady=(self.px(20), 0))
-        text = "Install again or change" if self.found else "Install"
-        go = self.button(row, text, self.install, "Go.TButton")
-        self.button(row, "Close", self.close)
-        if self.found:
-            self.left_button(row, "Remove ReaPertino", self.remove)
-        if '"Remove without the backup"' in problem:
-            self.left_button(row, "Remove without the backup", self.remove_without_backup)
-        if problem:
-            go.state(["disabled"])
-        else:
-            go.focus_set()
-
     # ---------------- The work, in a thread of its own ----------------
 
     def install(self):
         arguments = ["install", "--variant", self.variant.get()]
-        arguments.append("--keys" if self.keys.get() else "--no-keys")
-        arguments.append("--mouse" if self.mouse.get() else "--no-mouse")
+        for part, variable in self.parts.items():
+            arguments.append(("--" if variable.get() else "--no-") + part)
         self.work(arguments, "Installing ...")
 
     def remove(self):
@@ -697,8 +864,8 @@ class Window:
     def add_messages(self, page, messages):
         """returns the box and its scroll bar, which is not shown yet"""
         self.label(page, "Good to know", "Bold.TLabel", pady=(self.px(16), self.px(6)))
-        frame = self.ttk.Frame(page)
-        frame.pack(fill="both")
+        card, frame = self.card(page, 4)
+        card.pack(fill="both")
         box = self.tk.Text(
             frame,
             height=min(9, 2 * len(messages)),
@@ -709,8 +876,8 @@ class Window:
             font=self.fonts["small"],
             bd=0,
             highlightthickness=0,
-            padx=self.px(12),
-            pady=self.px(8),
+            padx=self.px(10),
+            pady=self.px(6),
             spacing3=self.px(4),
         )
         bar = self.ttk.Scrollbar(frame, command=box.yview)

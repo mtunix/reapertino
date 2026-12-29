@@ -1797,6 +1797,44 @@ X = dict(
 )
 
 
+def test_own(T):
+    """somebody who keeps the own keys and settings, so REAPER counts selecting as an undo step: Undo after an edit stays in the notes, and the next Delete does not hit the region"""
+    r = panel_lab(more=("--no-keys", "--no-mouse", "--no-menus", "--no-prefs"))
+    k = Keys(r.d, r)
+    L = r.lua
+    row = lambda i: EV + 20 * i
+    now = lambda: (
+        len(re.findall(" p", L("return NOTES()"))),
+        L('return r.CountMediaItems(0).." "..r.CountSelectedMediaItems(0)'),
+    )
+    try:
+        T.check(
+            "selecting is an undo step here",
+            int(L('return select(2,r.get_config_var_string("undomask"))')) & 1 == 1,
+        )
+        k.click(1720, row(1))
+        k.seen(8)
+        T.check(
+            "chosen in the list: a step, as in REAPER itself",
+            L("return tostring(r.Undo_CanUndo2(0))") == "Change media item selection",
+        )
+        panel_double(k, 1720, row(0))
+        k.seen(12)
+        for i in (1, 2):
+            k.click(1720, row(1))
+            k.press("delete")
+            T.until(f"{i}: Delete takes a note", lambda: now() == (3, "3 1"), now)
+            k.press("cmd+z")
+            T.until(
+                f"{i}: Ctrl+Z brings it back, the region stays chosen",
+                lambda: now() == (4, "3 1"),
+                now,
+            )
+            k.seen(6)
+    finally:
+        r.stop()
+
+
 def test_panel(T):
     r = panel_lab()
     k = Keys(r.d, r)

@@ -12,7 +12,10 @@ A theme consists of three things:
     pictures            parts/*.py draw them. Nothing is taken from REAPER's own theme
     layout              rtconfig/*.txt, written by hand in WALTER, REAPER's language for layouts
 
-The colours of both looks are in palettes/*.toml."""
+The colours of both looks are in palettes/*.toml.
+
+Beside each theme stand two more files, for people who do not install everything: NAME.look.txt is the layout without the buttons that need
+our scripts, NAME.alone.zip has what differs when somebody gets only the theme from ReaPack."""
 
 import glob
 import importlib
@@ -32,10 +35,13 @@ LOOKS = {"classic": "Classic", "dark13": "Dark 13"}
 PARTS = ["arrange", "tcp", "envcp", "mcp", "transport", "toolbar", "rest"]
 
 
-def layout_files(variant):
-    """the files of theme/rtconfig in the order of their numbers, without those of the other look"""
-    others = tuple(f"-{v}.txt" for v in NAMES if v != variant)
-    return [f for f in sorted(glob.glob(f"{HERE}/rtconfig/*.txt")) if not f.endswith(others)]
+def layout_files(variant, scripts=True):
+    """the files of theme/rtconfig in the order of their numbers, without those of the other look. scripts: whether our scripts are
+    installed, or only the theme"""
+    others = [f"-{v}.txt" for v in NAMES if v != variant]
+    others.append("-without-scripts.txt" if scripts else "-with-scripts.txt")
+    files = sorted(glob.glob(f"{HERE}/rtconfig/*.txt"))
+    return [f for f in files if not f.endswith(tuple(others))]
 
 
 def layout_values(c):
@@ -49,24 +55,37 @@ def layout_values(c):
     return values
 
 
-def rtconfig(c):
+def rtconfig(c, scripts=True):
     """the layout: joins the files and fills in the @names"""
     texts = []
-    for path in layout_files(c.variant):
+    for path in layout_files(c.variant, scripts):
         with open(path, encoding="utf-8") as f:
             texts.append(f.read())
     values = layout_values(c)
     return re.sub(r"@([a-z][a-z0-9_.]*)", lambda m: values[m[1]], "\n".join(texts))
 
 
-def reaper_theme(c, name):
-    """the .ReaperTheme file: colours, draw modes and fonts"""
+def reaper_theme(c, name, alone=False):
+    """the .ReaperTheme file: colours, draw modes and fonts. alone: see Ctx.alone_files"""
+    colours = {**c.colors, **c.alone_colors} if alone else c.colors
     lines = ["[color theme]"]
-    lines += [f"{key}={value}" for key, value in c.colors.items()]
+    lines += [f"{key}={value}" for key, value in colours.items()]
     lines += ["[REAPER]"]
     lines += [f"{key}={value}" for key, value in c.fonts.items()]
     lines += [f"ui_img={name}", ""]
     return "\n".join(lines)
+
+
+def write_zip(path, files):
+    """files: {path in it: content}"""
+    with zipfile.ZipFile(path + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
+        for file, content in files.items():
+            z.writestr(file, content)
+    os.replace(path + ".tmp", path)
+
+
+def in_folder(name, pictures):
+    return {f"{name}/{file}": kit.png(pictures[file]) for file in sorted(pictures)}
 
 
 def build(variant, out=None, name=None, own_colours=None):
@@ -80,12 +99,14 @@ def build(variant, out=None, name=None, own_colours=None):
     os.makedirs(folder, exist_ok=True)
     path = f"{folder}/{name}.ReaperThemeZip"
     pictures = {file: image for file, image in c.files.items() if image is not None}
-    with zipfile.ZipFile(path + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr(f"{name}.ReaperTheme", reaper_theme(c, name))
-        z.writestr(f"{name}/rtconfig.txt", rtconfig(c))
-        for file in sorted(pictures):
-            z.writestr(f"{name}/{file}", kit.png(pictures[file]))
-    os.replace(path + ".tmp", path)
+    theme = {f"{name}.ReaperTheme": reaper_theme(c, name), f"{name}/rtconfig.txt": rtconfig(c)}
+    write_zip(path, theme | in_folder(name, pictures))
+    # install.py puts this layout into the theme for people who want no scripts
+    with open(f"{folder}/{name}.look.txt", "w", encoding="utf-8", newline="\n") as f:
+        f.write(rtconfig(c, scripts=False))
+    # what differs in the theme for ReaPack, whose people keep REAPER's own settings
+    alone = {f"{name}.ReaperTheme": reaper_theme(c, name, alone=True)}
+    write_zip(f"{folder}/{name}.alone.zip", alone | in_folder(name, c.alone_files))
     print(f"{path}: {len(pictures)} images")
     return path
 

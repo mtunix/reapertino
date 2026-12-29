@@ -30,6 +30,8 @@ return function(panel)
   end
   local mix = widgets.mix
 
+  widgets.CALM = mix(C.sq_green, WHITE, 0.12) -- close enough, in the small pictures
+
   -- does the grid fit to the hits? Or else near to a line is not good and far from it not bad
   function widgets.grid_fits()
     local fit = panel.fit

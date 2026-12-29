@@ -6,6 +6,7 @@
 -- Use: local edit = dofile("reapertino_pattern_edit.lua")(engine)
 -- Functions that change something return true when something is new.
 local r = reaper
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local floor, max, min = math.floor, math.max, math.min
 
 return function(engine)
@@ -686,10 +687,12 @@ return function(engine)
 
   local FOLDER = r.GetResourcePath() .. "/Data/ReaPertino"
   local FILE = FOLDER .. "/patterns.tsv"
+  local files = dofile(HERE .. "reapertino_files.lua")
 
   -- Every line of the file as {line, and for a pattern kind, name, text}. Also those this program
   -- cannot read: a newer one may have written them, they are written back as they are
   local function read_file()
+    files.mend(FILE)
     local entries, file = {}, io.open(FILE, "rb")
     if not file then
       return entries
@@ -706,25 +709,14 @@ return function(engine)
     return entries
   end
 
-  -- Into a new file first, so a crash never leaves half of it. -> true, or false and why
+  -- -> true, or false and why
   local function write_file(entries)
     r.RecursiveCreateDirectory(FOLDER, 0)
-    local new_file = FILE .. ".tmp"
-    local file, why = io.open(new_file, "wb")
-    if not file then
-      return false, why
+    local lines = {}
+    for i, entry in ipairs(entries) do
+      lines[i] = (entry.line or entry.kind .. "\t" .. entry.name .. "\t" .. entry.text) .. "\n"
     end
-    local ok = true
-    for _, entry in ipairs(entries) do
-      local line = entry.line or entry.kind .. "\t" .. entry.name .. "\t" .. entry.text
-      ok = ok and file:write(line, "\n")
-    end
-    ok = file:close() and ok
-    if not ok then
-      os.remove(new_file)
-      return false, "the disk may be full"
-    end
-    return os.rename(new_file, FILE)
+    return files.write(FILE, table.concat(lines))
   end
 
   local function all_but(kind, name)

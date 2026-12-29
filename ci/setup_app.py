@@ -23,14 +23,19 @@ MAC = sys.platform == "darwin"
 WINDOWS = sys.platform == "win32"
 
 # What the program brings along: (in this project, the folder in the program). PyInstaller finds the
-# Python files by itself: setup/window.py, install.py and installer/
+# Python files by itself: setup/*.py, install.py and installer/
 DATA = [
     ("dist", "dist"),
     ("scripts", "scripts"),
+    ("effects", "effects"),
     ("menus/reapertino_control_bar_state.lua", "menus"),
-    ("setup/dark13.png", "setup"),
-    ("setup/classic.png", "setup"),
     ("setup/icon.png", "setup"),
+    *(
+        (f"setup/{look}-{kind}{size}.png", "setup")
+        for look in ("dark13", "classic")
+        for kind in ("all", "panels", "look")
+        for size in ("", "@75", "@150", "@200")
+    ),
     ("LICENSE", "."),
     ("NOTICE.md", "."),
 ]

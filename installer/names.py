@@ -20,6 +20,9 @@ SCRIPTS = "Scripts/ReaPertino"
 # keeps the control bar up to date; __startup.lua starts it together with REAPER
 HELPER = "reapertino_control_bar_state.lua"
 STARTUP = "Scripts/__startup.lua"
+# Our effects. The voice of Flex Pitch: projects that use it look for it at this place
+EFFECTS = "Effects/ReaPertino"
+VOICE = "reapertino_voice.jsfx"
 # REAPER and its user write to these too. They are swapped in together, at the last moment
 SHARED = (KEY_FILE, MENU_FILE, MOUSE_FILE, STATE_FILE, STARTUP, INI_FILE)
 # for REAPER's own window for track icons. Stands under dist/ in the project, under Data/ there
@@ -55,7 +58,7 @@ THEMES = {f"{name}.ReaperThemeZip" for name in (*VARIANTS.values(), *Before.VARI
 # the beginnings of their names behind RSREAPERTINO_, a space ends a name.
 ALWAYS = (
     "ICONS_|INSPECTOR |LIBRARY |SMART |STEPS |FLEX |LISTS|LOOPS |NEW_TRACKS |"
-    "AUTOMATION_VIEW |REPLACE |TUNER |FREEZE_|TOOL_POINTER |WAVEFORM_ZOOM |LCD_|"
+    "BOUNCE_REGIONS |AUTOMATION_VIEW |REPLACE |TUNER |FREEZE_|TOOL_POINTER |WAVEFORM_ZOOM |LCD_|"
     "TIMEBASE_|MENU_|MARKER_LIST |PROJECT_BAY |PLAY_ONLY |STOP |RECORD |REWIND |FORWARD "
 )
 

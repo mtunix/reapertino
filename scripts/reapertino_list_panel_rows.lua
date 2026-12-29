@@ -12,6 +12,7 @@ return function(panel)
   local Rows = {}
 
   local SELECTED, MUTED = 1, 2 -- flags of an event
+  local UNDO_ITEMS = 4 -- what REAPER keeps for an undo step: only the items
   -- REAPER needs a while to make the hash of a large region: not in every round
   local HASH_INTERVAL = 0.12
   -- how long the arrow keys have to rest before a selection goes over to the piano roll
@@ -348,6 +349,14 @@ return function(panel)
     end
   end
 
+  -- When selecting is an undo step in REAPER's settings, it is one here too. Otherwise Undo after an
+  -- edit takes the selection back as well, the list shows regions again, and the next Delete hits a
+  -- region
+  local function selecting_is_undo_step()
+    local _, undo_mask = r.get_config_var_string("undomask")
+    return (math.tointeger(tonumber(undo_mask)) or 0) & 1 == 1
+  end
+
   local function select_regions(wanted)
     r.PreventUIRefresh(1)
     r.SelectAllMediaItems(0, false)
@@ -358,7 +367,11 @@ return function(panel)
     end
     r.PreventUIRefresh(-1)
     r.UpdateArrange()
-    seen_items = item_selection_key()
+    local key = item_selection_key()
+    if key ~= seen_items and selecting_is_undo_step() then
+      r.Undo_OnStateChangeEx2(0, "Change media item selection", UNDO_ITEMS, -1)
+    end
+    seen_items = key
   end
 
   -- Selects exactly these lines: {[row] = true}.

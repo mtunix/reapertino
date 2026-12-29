@@ -29,8 +29,10 @@ PREFS = [
     # ---- regions (REAPER calls them items)
     ("labelitems2", 1031, "set", "the name stands on top of the region"),
     ("itemlabel_hideheight", 14, "set", "... also on low tracks"),
-    # On the light title band of a selected region the field would be a dark box
-    ("peaksedges", 0, "bits7-8", "... without a field behind the name (8)"),
+    # So that notes and waveforms do not run through the name
+    ("peaksedges", 8, "bits7", "... on a field in the colour of the region"),
+    ("unselitem_tintalpha", 4, "set", "that field has exactly the track colour (4 of 4) ..."),
+    ("selitem_tintalpha", 1, "set", "... on a selected region the light tone of its title band"),
     # Colours come from the track, the region or the take
     ("tinttcp", 1832, "set", "regions and waveforms are coloured, track names have no field"),
     ("itemicons", 4181, "set", "fewer buttons on regions"),
@@ -100,6 +102,39 @@ PREFS = [
     ("dockheight_l", 235, "new", "width of the inspector"),
     ("dockheight_r", 300, "new", "width of the library"),
 ]
+
+# Which part of the installation a setting belongs to: --no-prefs and so on leave these alone. All
+# others belong to the look: without them the theme is not drawn as it is meant
+GROUPS = {
+    "panels": ["projtimemode2", "dockermode1", "dockermode2", "dockheight_l", "dockheight_r"],
+    "menus": ["custommenu", "toolbar:header"],
+    "prefs": [
+        "projtimemode",
+        "zoomshowarm",
+        "loopnewitems",
+        "promptendrec",
+        "scrubmode",
+        "undomask",
+        "stopprojlen",
+        "itemclickmovecurs",
+        "screenset_autosave",
+        "[reaper_sexplorer]docked",
+        "[REAPERdockpref]explorer",
+        "[regmgr]dock",
+        "[REAPERdockpref]regmgr",
+        "[regmgr]flags",
+        "midieditor",
+        "midioctoffs",
+        "[midiedit]uselastlen",
+        "[midiedit]dock",
+        "[midiedit]lastvelhand",
+        "[midiedit]lane0",
+        "[midiedit]numlanes",
+        "[midiedit]shownotenames",
+        "[midiedit]snapflags",
+        "[midiedit]lastspac",
+    ],
+}
 
 # The mixer is drawn for these factory values, status warns when they differ
 EXPECTED = {"vuminvol": -62, "sliderminv": -72, "slidermaxv": 12, "slidershex": -1}

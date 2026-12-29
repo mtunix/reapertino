@@ -30,6 +30,9 @@ FONTS = (9, 10, 11, 12, 14)
 
 PLAYHEAD = (188, 188, 188)  # Logic's playhead while it stands still
 REGION_GREY = (110, 116, 122)  # a region on a track without a colour
+# A selected region: all of it on a track without a colour, three quarters of its title band on the others. Not white, the waveform is white
+SELECTED = (176, 180, 184)
+SELECTED_ALONE = (128, 134, 140)  # darker, see regions()
 
 
 def build(c):
@@ -214,10 +217,13 @@ def regions(c):
     """Logic's regions are REAPER's media items, and `region` means them in this file, except for the lane of regions in the ruler"""
     c.color("col_mi_bg", REGION_GREY)
     c.color("col_mi_bg2", REGION_GREY)
-    # A selected region on a track without a colour; white would hide its white waveform. REAPER's field behind the name has this colour
-    # too and would be a dark box on the light band of item_bg_sel.png, so install.py switches it off (peaksedges)
-    c.color("col_tr1_itembgsel", REGION_GREY)
-    c.color("col_tr2_itembgsel", REGION_GREY)
+    # A selected region on a track without a colour, and the field behind the title of every selected region. There it is mixed with a
+    # quarter of the track colour (selitem_tintalpha in the settings of install.py), exactly like the band of item_bg_sel.png
+    for key in ("col_tr1_itembgsel", "col_tr2_itembgsel"):
+        c.color(key, SELECTED)
+        # The theme alone has no title band: a dark name could not be read on dark tracks, and a white one not on SELECTED
+        c.alone_colors[key] = kit.native(SELECTED_ALONE)
+    c.alone_colors["col_mi_label_sel"] = kit.native(WHITE)
     c.raw("itembg_drawmode", draw_mode(1))
     c.color("col_mi_label", WHITE)
     c.color("col_mi_label_sel", (30, 32, 36))
@@ -251,10 +257,11 @@ def fades_and_faders(c):
 def items_in_detail(c):
     """edges, groups, takes, stretch markers"""
     p = c.p
-    # invisible: the picture of a region has its own edge
+    # The gap between two regions, one pixel at every scale. Not in the picture of a region: REAPER draws notes and waveforms over that, but
+    # under this line
     for key in ("col_mi_left", "col_mi_leftsel"):
-        c.color(key, BLACK)
-        c.raw(key + "b", draw_mode(0))
+        c.color(key, p["arrange"])
+        c.raw(key + "b", draw_mode(1))
     c.color("item_grouphl", WHITE)
     c.color("col_offlinetext", (60, 60, 60))
     c.color("selitem_tag", WHITE)
@@ -517,27 +524,47 @@ def wiring(c):
 
 
 def region_background(c):
-    """One flat colour with a dark line at the left (1 pixel) and at the bottom (2), like the gaps between Logic's regions. REAPER puts the
-    colour of the region below it. A selected region has a light title band and a light outline."""
+    """One flat colour with a dark line at the bottom (2 pixels), like the gaps between Logic's regions. REAPER puts the colour of the
+    region below it. A selected region has a light title band and a light outline. The gap at the left is the colour col_mi_left, see
+    items_in_detail: here it would be two pixels wide from 150 % on, and notes would stick out into it."""
     inside = (1, 0, 24, 38)
     light = (255, 255, 255, 191)
 
-    def draw(pen, scale):
+    def shape(pen):
         pen.rect(0, 0, 24, 40, c.p["arrange"])
         pen.rect(0, -4, 24, 40, (0, 0, 0, 220), r=3, corners=(False, False, False, True))
         pen.rect(*inside, CLEAR, r=2)
 
-    def draw_selected(pen, scale):
-        draw(pen, scale)
+    def draw(pen, scale):
+        shape(pen)
+        # the row at the top stays, REAPER's field behind the title begins there
+        pen.rect(0, 3, 1, 36, CLEAR)
+
+    def outline(pen):
+        shape(pen)
         pen.rect(*inside, light, r=2)
         pen.rect(2, 1, 23, 37, CLEAR, r=1)
-        pen.rect(1, 0, 24, 14, light, r=2, corners=(True, True, False, False))
+
+    def draw_selected(pen, scale):
+        band = (*SELECTED, 191)
+        outline(pen)
+        pen.rect(1, 0, 24, 14, band, r=2, corners=(True, True, False, False))
+        pen.rect(0, 3, 1, 14, band)
+        pen.rect(0, 14, 1, 36, light)
+
+    # The theme alone: REAPER writes the name above the region then, and the band would be an empty bar
+    def draw_selected_alone(pen, scale):
+        outline(pen)
+        pen.rect(0, 3, 1, 36, light)
 
     c.img("item_bg.png", 24, 40, draw, nine=(3, 3, 3, 4))
+    c.img("item_bg_sel.png", 24, 40, draw_selected_alone, nine=(3, 3, 3, 4))
+    names = [kit.image_path("item_bg_sel.png", scale) for scale in kit.SCALES]
+    c.alone_files.update({name: c.files[name] for name in names})
     c.img("item_bg_sel.png", 24, 40, draw_selected, nine=(3, 15, 3, 4))
-    for name in ("item_bg.png", "item_bg_sel.png"):
-        for scale in kit.SCALES:
-            clear_to_grey(c.files[kit.image_path(name, scale)])
+    names += [kit.image_path("item_bg.png", scale) for scale in kit.SCALES]
+    for image in [c.files[name] for name in names] + list(c.alone_files.values()):
+        clear_to_grey(image)
 
 
 def clear_to_grey(image):

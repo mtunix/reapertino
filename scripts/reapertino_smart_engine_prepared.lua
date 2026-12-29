@@ -8,6 +8,7 @@
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local SETS = dofile(HERE .. "reapertino_smart_sets.lua")
+local files = dofile(HERE .. "reapertino_files.lua")
 local abs = math.abs
 
 -- a value counts as above, below or not equal when it differs by more than this
@@ -152,6 +153,7 @@ return function(E)
   end
 
   local function read_standard(key)
+    files.mend(path_of(key))
     local file = io.open(path_of(key), "rb")
     if not file then
       return nil
@@ -207,18 +209,9 @@ return function(E)
     end
     local text = E.write_text({ { guid = "", key = block.key, groups = groups } }, nil, nil, ";\n")
     r.RecursiveCreateDirectory(FOLDER:sub(1, -2), 0)
-    local path = path_of(block.key)
-    local new_path = path .. ".tmp"
-    local file, why = io.open(new_path, "wb")
-    if not file then
+    local ok, why = files.write(path_of(block.key), text .. "\n")
+    if not ok then
       return false, "The file cannot be written: " .. tostring(why)
-    end
-    -- the new file takes the place of the old one when it is complete
-    local written = file:write(text .. "\n")
-    local closed = file:close()
-    if not written or not closed or not os.rename(new_path, path) then
-      os.remove(new_path)
-      return false, "The file cannot be written: " .. path
     end
     set_new_version()
     return true
@@ -226,7 +219,7 @@ return function(E)
 
   -- -> true, or false and why
   function E.remove_standard(key)
-    local ok, why = os.remove(path_of(key))
+    local ok, why = files.remove(path_of(key))
     set_new_version()
     if ok then
       return true

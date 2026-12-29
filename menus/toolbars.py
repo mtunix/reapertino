@@ -193,7 +193,7 @@ FUNCTIONS = """
 -
 @quantize/40316               Quantize Regions
 42460                         Normalize Region Gain...
-41051                         Reverse On/Off
+@reverse/41051                Reverse On/Off
 40315                         Remove Silence...
 @remove_overlaps/40930        Remove Overlaps
 41059                         Crossfade Overlaps
@@ -202,7 +202,7 @@ FUNCTIONS = """
 @start_to_playhead/41305      Region Start to Playhead
 @end_to_playhead/41311        Region End to Playhead
 -
-41999                         Bounce Regions in Place
+@bounce_regions/41999         Bounce Regions in Place...
 @piano_roll_open/40153        Open in Piano Roll
 -
 40704                         Region Color...

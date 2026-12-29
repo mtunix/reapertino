@@ -21,6 +21,7 @@
 --   reapertino_panel_library_filters.lua      draws the filters
 --   reapertino_panel_library_player.lua       draws the player and the head of the loops
 --   reapertino_panel_library_bars.lua         draws title, search, navigation, track, last bar
+--   reapertino_panel_library_progress.lua     how far a long search is, and the button to stop it
 --   reapertino_panel_library_carry.lua        carries a loop into the tracks with the mouse
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
@@ -37,6 +38,7 @@ for _, part in ipairs({
   "rows",
   "filters",
   "player",
+  "progress",
   "carry",
 }) do
   assert(loadfile(PARTS .. part .. ".lua"))(Library)
@@ -355,7 +357,8 @@ end
 
 -- Why nothing is shown.
 local function empty_text()
-  if Sounds.version == 0 and state.page ~= "fx" then
+  local is_first_search = Sounds.version == 0 and state.page ~= "fx"
+  if is_first_search or state.page == "loc" and Library.is_looking_for_files() then
     return "Looking for sounds …"
   elseif Library.is_searching() then
     return 'Nothing found for "' .. state.query .. '"'
@@ -436,7 +439,7 @@ local function draw()
     end
   end
 
-  -- from the bottom up: the last bar, the track or the player, the path
+  -- from the bottom up: the last bar, the track or the player, the path, how far a search is
   local strip, path = 0, 0
   if DARK or Library.is_player_shown() then
     strip = px(Library.STRIP_HEIGHT)
@@ -448,14 +451,23 @@ local function draw()
     strip, path = 0, 0
   end
   local strip_y = ui.h - footer - strip
-  local bottom = strip_y - path
-  ui.note_hit(strip_y) -- before everything that a message may cover
+  local path_y = strip_y - path
+  local progress = 0
+  if state.progress and path_y - y >= 2 * two_rows then
+    progress = px(28)
+  end
+  local bottom = path_y - progress
+  -- before everything that a message may cover
+  ui.note_hit(progress > 0 and bottom or strip_y)
   if bottom - y >= px(Library.ROW_HEIGHT) then
     draw_lists(x, y, w, bottom)
   end
   ui.rect(x, max(y, bottom), w, ui.h, colors.b_foot)
+  if progress > 0 then
+    Library.draw_progress(x, bottom, w, progress)
+  end
   if path > 0 then
-    Library.draw_path(x, bottom)
+    Library.draw_path(x, path_y)
   end
   if strip > 0 then
     if Library.is_player_shown() then
@@ -637,6 +649,7 @@ local function step()
   local now = r.time_precise()
   step_loops(now)
   step_sound_search()
+  Library.step_progress(now)
   Library.step_keyboard(now)
   step_messages()
   local loading = Library.step_loading(now)

@@ -32,7 +32,8 @@ local function has_looked_for_loops()
 end
 
 local function search_folders_again()
-  Sounds.scan()
+  local is_first_search = Sounds.version == 0
+  Sounds.scan(is_first_search)
   if has_looked_for_loops() then
     Library.look_for_loops()
   end
@@ -127,6 +128,14 @@ local function favorite_entry(entry)
       Library.toggle_favorite(entry)
     end,
   }
+end
+
+-- An entry that begins a search; while one is going on it ends it instead.
+local function search_entry(title, start)
+  if Library.is_looking_for_files() then
+    return { "Stop the Search", Library.stop_searches }
+  end
+  return { title, start }
 end
 
 local function view_entry(title, page, folder)
@@ -332,13 +341,9 @@ local function open_more_menu_of_loops(x, y)
       off = r.CountSelectedMediaItems(0) == 0,
     },
     LINE,
-    {
-      "Search for Loops Again",
-      function()
-        Library.look_for_loops()
-      end,
-      off = Loops.scanning() ~= nil,
-    },
+    search_entry("Search for Loops Again", function()
+      Library.look_for_loops()
+    end),
   }
   add_common_end(menu)
   ui.menu(menu, x, y)
@@ -350,7 +355,8 @@ local function search_for_sounds_again()
   Plugins.all(READ_AGAIN)
   Library.read_effects()
   state.changes = state.changes + 1
-  Sounds.scan()
+  local is_first_search = Sounds.version == 0
+  Sounds.scan(is_first_search)
   if Loops.version > 0 then
     Library.look_for_loops()
   end
@@ -387,7 +393,7 @@ function Library.open_more_menu(x, y)
     { "Revert to Saved Sound", Library.revert, off = not Library.sound_to_revert() },
     { "Remove Instrument from Track", Library.remove_instrument, off = not has_instrument },
     LINE,
-    { "Search for Sounds Again", search_for_sounds_again, off = Sounds.scanning() ~= nil },
+    search_entry("Search for Sounds Again", search_for_sounds_again),
   }) do
     menu[#menu + 1] = entry
   end

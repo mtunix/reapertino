@@ -164,6 +164,7 @@ lists_tempo	lists("tempo")	Open tempo list
 lists_marker	lists("marker")	Open marker list
 loops	loops()	Show/hide loops
 new_tracks	panel("newtracks")	New tracks
+bounce_regions	panel("bounce")	Bounce regions in place
 marker_list	window(40326)	Show/hide marker list
 project_bay	window(41157)	Show/hide project bay
 join	join()	Join regions
@@ -213,6 +214,7 @@ transpose_up	transpose(1)	Transpose up a semitone
 transpose_down	transpose(-1)	Transpose down a semitone
 transpose_octave_up	transpose(12)	Transpose up an octave
 transpose_octave_down	transpose(-12)	Transpose down an octave
+reverse	reverse()	Reverse regions
 start_to_playhead	edge_to_playhead("start")	Region start to playhead
 end_to_playhead	edge_to_playhead("end")	Region end to playhead
 to_playhead	to_playhead()	Move region to playhead

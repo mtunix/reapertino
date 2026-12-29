@@ -35,7 +35,7 @@ local PARTS = {
   "region_select",
   "region_edit", -- delete, cut, paste, split, join, takes, names, colours
   "region_loop", -- the key L
-  "region_place", -- nudge, shuffle, quantize, trim, stretch, transpose
+  "region_place", -- nudge, shuffle, quantize, trim, stretch, transpose, reverse
   "views", -- zoom and scrolling
   "windows", -- panels, menus, tools, export, presets
   "notes", -- the piano roll
@@ -46,6 +46,7 @@ for _, part in ipairs(PARTS) do
 end
 
 L.begin = core.begin
--- the New Tracks window makes its undo steps with it, too
+-- for windows that make their undo steps and give their hints like a command: New Tracks, Bounce
 L.edit = core.undo_step
+L.tell = core.show_hint
 return L

@@ -6,7 +6,7 @@
 --   id           regions.sound_id
 --   name         what the user calls it
 --   from, to     the part of the source that the region plays, seconds
---   loop_length  seconds, nil: no loop
+--   loop_length  seconds, nil: no loop, or one that does not go round
 --   job          of the ear (ear.job)
 --   hears_all    the job is for the whole file; or else for heard_from to heard_to
 --   colour, ink  that of the track, and the one for drawing with it
@@ -16,6 +16,9 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 
 -- seconds beside the region that are heard as well, for trimming
 local HEARD_BESIDE = 5
+-- seconds: less beyond the end of a source is not a loop that goes round
+local EDGE = 0.001
+local SHORTEST_LOOP = 0.01
 -- regions that sound together for longer than this are played at the same time
 local AT_THE_SAME_TIME = 0.1
 -- the sensitivity the engine wants for sorting players, whatever the user has set
@@ -115,17 +118,25 @@ return function(panel)
     return (name:gsub("%.%w%w%w%w?$", ""))
   end
 
+  -- does a looped region really go beyond the source? from, to: the part of it that is played
+  function listen.goes_round(member, from, to)
+    if not member.loop then
+      return false
+    end
+    return min(from, to) < -EDGE or max(from, to) > member.source_length + EDGE
+  end
+
   -- the lane of a member, with a job for all that must be heard
   local function lane_for(member)
     local id = regions.sound_id(member.tk)
     local lane = lane_of[id] or { id = id }
     lane_of[id] = lane
     lane.name = region_name(member.it, member.tk)
+    local from, to = F.src(member, member.pos), F.src(member, member.pos + member.len)
     lane.loop_length = nil
-    if member.loop and member.source_length > 0.01 then
+    if member.source_length > SHORTEST_LOOP and listen.goes_round(member, from, to) then
       lane.loop_length = member.source_length
     end
-    local from, to = F.src(member, member.pos), F.src(member, member.pos + member.len)
     if from ~= lane.from or to ~= lane.to then
       lane.from, lane.to, lane.gain = from, to, nil
     end
@@ -596,7 +607,9 @@ return function(panel)
     if sounds ~= panel.sounds then
       panel.sounds = sounds
       panel.selected, panel.last = {}, nil
-      panel.view.shows_all, panel.calm, panel.percent = true, nil, 0
+      panel.view.shows_all = not panel.view.is_handed_over
+      panel.view.is_handed_over = nil
+      panel.calm, panel.percent = nil, 0
     end
     -- the next time somebody else changes the markers it is said again
     if not panel.doc.foreign then

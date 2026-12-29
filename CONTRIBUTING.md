@@ -13,12 +13,13 @@ Everything is built from the sources below into `dist/`, and `install.py` copies
 |---|---|
 | a colour | `theme/palettes/dark13.toml` or `classic.toml` |
 | where something stands on tracks, in the mixer or in the control bar | `theme/rtconfig/`, one file for each part |
+| a button in the control bar or in the row below it | `theme/rtconfig/8b-with-scripts.txt`. `8b-without-scripts.txt` is for people who install only the look |
 | how a button, fader or icon looks | `theme/parts/`, one file for each part |
 | a key | `keymap/mapping.tsv`, one line for each command |
 | what a command does | `scripts/`, see below |
 | a panel (inspector, library, Smart Controls, ...) | `scripts/reapertino_panel_*.lua` |
 | a menu or a toolbar | `menus/context_menus.py`, `menus/toolbars.py`, one line for each entry |
-| a REAPER setting that the installation changes | `installer/preferences.py`, one line for each |
+| a REAPER setting that the installation changes | `installer/preferences.py`, one line for each. A setting that is not part of the look also needs its name in `GROUPS` there |
 | what else the installation does | `install.py` and `installer/`, its window is `setup/window.py` |
 
 All folders:
@@ -32,7 +33,8 @@ All folders:
 | `panels/` | the pictures inside the panels | `python3 panels/build.py` |
 | `trackicons/` | the drawings of the track icons | `python3 trackicons/build.py`, then the theme |
 | `installer/` | the parts of `install.py` | |
-| `setup/` | the setup window, and the script that opens it from REAPER | `python3 ci/setup_app.py v1.0.1` makes a program of it |
+| `setup/` | the setup window (`window.py`; what can be chosen and the texts: `choices.py`), its preview pictures, and the script that opens it from REAPER | `python3 ci/setup_app.py v1.0.1` makes a program of it, `python3 lab/pictures.py OUT preview-dark13-all` the pictures |
+| `effects/` | the voice of Flex Pitch, an effect for REAPER. Projects refer to its path, so it must keep its name | |
 | `lab/`, `tests/` | a separate REAPER on a hidden screen, and the tests that use it | |
 | `ci/`, `.github/` | what GitHub runs after each push, and the releases | |
 | `site/` | the [website](https://mtunix.github.io/reapertino/) | `python3 site/make.py` |
@@ -55,12 +57,15 @@ It looks crowded, because REAPER needs one file for each command. Only a few nam
 | Loop Browser | the same window | `loop_browser`, `loop_*` |
 | Smart Controls | `panel_smart`, `smart_panel_*` | `smart_engine`, `smart_engine_*`, `smart_sets` |
 | Step Sequencer | `panel_steps`, `panel_steps_*` | `pattern`, `pattern_*` |
-| Flex | `panel_flex`, `flex_panel_*` | `flex_engine`, `flex_ear`, `flex_*`, explained in [flex.md](docs/development/flex.md) |
+| Flex Time | `panel_flex`, `flex_panel_*` | `flex_engine`, `flex_ear`, `flex_*`, explained in [flex.md](docs/development/flex.md) |
+| Flex Pitch | the same window, `panel_pitch`, `pitch_panel_*` | `pitch_engine`, `pitch_ear`, `pitch_region`, `pitch_*`, explained in [pitch.md](docs/development/pitch.md) |
 | List Editors | `panel_lists`, `list_panel_*` | `list_data`, `list_data_*` |
 | New Tracks | `panel_newtracks` | `newtracks` |
+| Bounce Regions in Place | `panel_bounce` | `bounce`, `bounce_*` |
 
 - **`reapertino_ui.lua`** is the toolkit that all panels draw with: window, mouse, keys, menus, buttons.
 - **`reapertino_compat.lua`** adds what older versions of REAPER 7 lack.
+- **`reapertino_files.lua`** writes the files of the user (favourites, patterns, settings), each one whole or not at all.
 
 ## Try a change
 
@@ -84,7 +89,7 @@ with four REAPERs (`-j 4`). Useful parts:
 | `results` | the exact result of each command |
 | `sweep` | every command in ten situations, 15 minutes |
 | `sessions` | whole working sessions, 6 minutes |
-| `inspector`, `library`, `loops`, `smart`, `steps`, `flex`, `lists`, `new tracks` | one panel each |
+| `inspector`, `library`, `loops`, `smart`, `steps`, `flex`, `pitch`, `bounce`, `lists`, `new tracks` | one panel each |
 | `installer`, `setup` | installing, updating and removing |
 
 `tests/test_sessions.py random --seed 1` works at random, `tests/test_context_menus.py dark13` clicks every right-click entry,

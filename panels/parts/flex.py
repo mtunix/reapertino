@@ -73,6 +73,12 @@ def wave(pen):
         pen.rect(4 * i, 15 - h, 4 * i + 2, 15 + h, WHITE, 1)
 
 
+def notes(pen):
+    """four bars of different height, as in the Pitch view"""
+    for x, y, width in ((0, 19, 10), (11, 11, 8), (20, 4, 13), (34, 13, 6)):
+        pen.rect(x, y, x + width, y + 5, WHITE, 1)
+
+
 def pulled(pen):
     ln(pen, [(3, 3.5), (5.4, 3.5)], PULLED, 1.2)
     ln(pen, [(9.6, 3.5), (12, 3.5)], PULLED, 1.2)
@@ -97,6 +103,7 @@ def after(pen):
 
 # name: (width, height, drawing)
 PICTURES = {
+    "notes": (40, 28, notes),
     "before": (6, 10, before),
     "next": (6, 10, after),
     "pulled": (15, 7, pulled),

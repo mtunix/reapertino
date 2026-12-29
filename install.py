@@ -10,15 +10,20 @@ takes it out again.
 Options:
   --resource DIR     REAPER's resource folder. Default: ~/.config/REAPER, on macOS
                      ~/Library/Application Support/REAPER, on Windows %APPDATA%\\REAPER
+  --no-panels        only the look, no scripts at all. The control bar then has only the buttons
+                     that REAPER can do itself. Keys, mouse actions and menus call our scripts, so
+                     they are left out too
   --no-keys          leave the keyboard as it is
   --no-mouse         leave the mouse as it is
+  --no-menus         keep your menus and toolbars
+  --no-prefs         leave the settings alone that change how REAPER works
   --no-startup       do not start the helpers (control bar, track icons) with REAPER
   --wait             wait until no REAPER uses the folder
   --without-backup   (uninstall only) for a lost or damaged backup: takes out what belongs to this
                      project, and sets the preferences that still have its values to REAPER's
                      defaults. Your older settings cannot come back then.
-  Installing again keeps the variant and what was left out before; --keys, --mouse and --startup
-  add those parts again.
+  Installing again keeps the variant and what was left out before; --panels, --keys, --mouse,
+  --menus, --prefs and --startup add those parts again.
 
 Close REAPER first: it rewrites its files when it quits.
 
@@ -83,6 +88,7 @@ from installer.names import (
     ALWAYS,
     BACKUPS,
     DATA,
+    EFFECTS,
     FILE,
     HELPER,
     ID,
@@ -98,12 +104,21 @@ from installer.names import (
     THEMES,
     TMP,
     VARIANTS,
+    VOICE,
     Before,
     is_our_command,
     renamed,
 )
 from installer.older_reaper import NEW, advice, older_keys, older_menus, version
-from installer.preferences import EXPECTED, PREFS, bit_rule, place, scaled_value, screen_scale
+from installer.preferences import (
+    EXPECTED,
+    GROUPS,
+    PREFS,
+    bit_rule,
+    place,
+    scaled_value,
+    screen_scale,
+)
 from installer.running import users, usual
 from installer.text import Ini, join, lines, read_file, sha
 from installer.user_menus import count_dead, dead_menus, dead_text, menu_bar, menu_edits
@@ -128,8 +143,18 @@ PANELS = {"classic": "dist/panels", "dark13": "dist/panels-dark13"}
 # with our keys (True) and without them: REAPER does not know most of our scripts then
 MENUS = {True: "dist/reaper-menu.ini", False: "dist/reaper-menu-nokeys.ini"}
 
-# The parts that can be left out with --no-keys and so on, and what a message calls them
-OPTIONS = {"keys": "keys", "mouse": "mouse actions", "startup": "start script"}
+# The parts that can be left out with --no-keys and so on, and what a message calls them. "panels"
+# are our scripts, all of them
+OPTIONS = {
+    "panels": "buttons and panels",
+    "keys": "keys",
+    "mouse": "mouse actions",
+    "menus": "menus and toolbars",
+    "prefs": "behaviour of REAPER",
+    "startup": "start script",
+}
+# These call our scripts, so they need the part "panels"
+SCRIPTED = ("keys", "mouse", "menus", "startup")
 
 
 class Stop(Exception):
@@ -153,6 +178,9 @@ def options(manifest):
     not_ours = keys.get("extra", [])
     chosen = {
         "variant": manifest["variant"] if manifest["variant"] in VARIANTS else "classic",
+        "panels": True,
+        "prefs": True,
+        "menus": "menus" in records,
         "keys": any(name.startswith("KEY") and name not in not_ours for name in keys["mine"]),
         "mouse": "settings" in records,
         "startup": "startup" in records,
@@ -170,7 +198,27 @@ def choose(args, old):
     for name, value in installed.items():
         asked = args.asked[name]
         setattr(args, name, value if asked is None else asked)
+    choose_panels(args, had_panels=installed["panels"])
     return all(getattr(args, name) == value for name, value in installed.items())
+
+
+def choose_panels(args, had_panels):
+    """without the scripts there is nothing that calls them, and a part that calls them brings them
+    along"""
+    needed_by = [name for name in SCRIPTED if args.asked[name]]
+    if args.asked["panels"] is False and needed_by:
+        raise Stop(
+            f"--no-panels does not go together with --{needed_by[0]}: that part needs the scripts."
+        )
+    if needed_by and not args.panels:
+        args.panels = True
+        args.startup = args.asked["startup"] is not False
+    elif args.panels and not had_panels and args.asked["startup"] is None:
+        # it was only left out because the scripts were
+        args.startup = True
+    if not args.panels:
+        for name in SCRIPTED:
+            setattr(args, name, False)
 
 
 def chosen_parts(args):
@@ -187,13 +235,44 @@ def chosen_parts(args):
     return sentence
 
 
-def source(rel):
-    """a file of this project as this system needs it, None when it does not exist"""
-    path = os.path.join(HERE, rel)
-    if not os.path.isfile(path):
+def source(rel, look=False, alone=False):
+    """a file of this project as this system needs it, None when it does not exist.
+    look: the theme for a REAPER without our scripts. alone: also without our preferences, as
+    ReaPack installs it"""
+    content = read_file(os.path.join(HERE, rel))
+    if content is not None and (look or alone):
+        content = theme_without_scripts(rel, content, alone)
+    return None if content is None else fitted(rel, content)
+
+
+def theme_without_scripts(rel, theme, alone):
+    """None when a file is missing. theme/build.py makes the layout for it, and the pictures and
+    colours that are others when our preferences are missing too"""
+    layout = source(rel.replace(".ReaperThemeZip", ".look.txt"))
+    others = source(rel.replace(".ReaperThemeZip", ".alone.zip")) if alone else None
+    if layout is None or (alone and others is None):
         return None
-    with open(path, "rb") as f:
-        return fitted(rel, f.read())
+    new_files = {}
+    if alone:
+        with zipfile.ZipFile(io.BytesIO(others)) as z:
+            new_files = {name: z.read(name) for name in z.namelist()}
+
+    def changed(name, content):
+        if name.endswith("rtconfig.txt"):
+            return layout
+        return new_files.get(name) or content
+
+    return with_changed_files(theme, changed)
+
+
+def with_changed_files(archive, changed):
+    """a zip file again. changed: name, content -> new content"""
+    old = zipfile.ZipFile(io.BytesIO(archive))
+    result = io.BytesIO()
+    with zipfile.ZipFile(result, "w") as new:
+        for entry in old.infolist():
+            new.writestr(entry, changed(entry.filename, old.read(entry)))
+    return result.getvalue()
 
 
 # The display of the control bar needs a font whose digits all have one width. These systems have no
@@ -236,34 +315,31 @@ def theme_for_system(theme):
         font[-1] = sum(font[:-1]) & 255
         return b"trans_font=" + font.hex().upper().encode()
 
-    z = zipfile.ZipFile(io.BytesIO(theme))
-    result = io.BytesIO()
-    with zipfile.ZipFile(result, "w") as w:
-        for i in z.infolist():
-            d = z.read(i)
-            if i.filename.endswith(".ReaperTheme"):
-                d = re.sub(rb"(?m)^trans_font=([0-9A-F]+)", with_our_font, d)
-            # Lucida Console has less room above the digits
-            if i.filename.endswith("rtconfig.txt") and sys.platform == "win32":
-                d = re.sub(rb"(?m)^(define_parameter lgTallDigits '[^']*') 0 ", rb"\1 1 ", d)
-            w.writestr(i, d)
-    return result.getvalue()
+    def changed(name, content):
+        if name.endswith(".ReaperTheme"):
+            return re.sub(rb"(?m)^trans_font=([0-9A-F]+)", with_our_font, content)
+        # Lucida Console has less room above the digits
+        if name.endswith("rtconfig.txt") and sys.platform == "win32":
+            tall_digits = rb"(?m)^(define_parameter lgTallDigits '[^']*') 0 "
+            return re.sub(tall_digits, rb"\1 1 ", content)
+        return content
+
+    return with_changed_files(theme, changed)
 
 
-# [[section, key, action, "set"]] for reaper-mouse.ini: the table MOUSE of
-# scripts/reapertino_core_setup.lua
 def mouse():
-    b = source("scripts/reapertino_core_setup.lua")
-    if b is None:
+    """[[section, key, action, "set"]] for reaper-mouse.ini: the table MOUSE of
+    scripts/reapertino_core_setup.lua"""
+    script = source("scripts/reapertino_core_setup.lua")
+    if script is None:
         raise Stop(
-            f"{HERE}/scripts/reapertino_core_setup.lua is missing: install.py needs the whole project folder around it."
+            f"{HERE}/scripts/reapertino_core_setup.lua is missing: "
+            "install.py needs the whole project folder around it."
         )
-    t = b.decode()
-    t = t[t.index("local MOUSE = {") :]
-    return [
-        [c, "mm_" + f, v, "set"]
-        for c, f, v in re.findall(r'\{\s*"(MM_CTX_\w+)",\s*(\d+),\s*"([^"]+)"', t[: t.index("\n}")])
-    ]
+    _, _, table = script.decode().partition("local MOUSE = {")
+    table = table.partition("\n}")[0]
+    rows = re.findall(r'\{\s*"(MM_CTX_\w+)",\s*(\d+),\s*"([^"]+)"', table)
+    return [[context, "mm_" + number, action, "set"] for context, number, action in rows]
 
 
 class Parts:
@@ -282,9 +358,9 @@ class Parts:
     def skip(self, rel, what="skipped"):
         self.missing.append(f"{rel} does not exist, {what}")
 
-    def copy(self, rel, target):
-        """returns the content, None when the file does not exist"""
-        content = source(rel)
+    def copy(self, rel, target, **which):
+        """which: for source(). Returns the content, None when the file does not exist"""
+        content = source(rel, **which)
         if content is None:
             self.skip(rel)
             return None
@@ -313,35 +389,38 @@ def wanted(args, resource):
     theme = f"ColorThemes/{name}.ReaperThemeZip"
     keymap = f"KeyMaps/{name}.ReaperKeyMap"
 
-    has_theme = parts.copy("dist/" + theme, theme) is not None
+    # stops here when the project folder is not complete
+    mouse()
+    has_theme = parts.copy("dist/" + theme, theme, look=not args.panels) is not None
     # the colours of REAPER's own windows; on macOS and Windows the system draws them
     if sys.platform not in DIGITS:
         parts.copy(f"dist/libSwell-{args.variant}.colortheme", "libSwell-user.colortheme")
-    parts.copy_pictures(ICONS[args.variant], "Data/toolbar_icons")
-    parts.copy_pictures("dist/" + PICTURES, "Data/" + PICTURES)
-
-    menu_file = MENUS[args.keys and source("dist/" + keymap) is not None]
-    menus = source(menu_file)
-    if menus is None:
-        parts.skip(menu_file, "toolbars skipped")
-    else:
-        parts.add(MENU_FILE, "menus", older_menus(menus, parts.reaper))
-
-    add_scripts(parts, args)
-    add_keys(parts, args, keymap)
+    if args.menus:
+        parts.copy_pictures(ICONS[args.variant], "Data/toolbar_icons")
+    if args.panels:
+        parts.copy_pictures("dist/" + PICTURES, "Data/" + PICTURES)
+    has_menus = args.menus and add_menus(parts, args, keymap)
+    if args.panels:
+        add_scripts(parts, args)
+        add_keys(parts, args, keymap)
     if args.mouse:
         parts.add(MOUSE_FILE, "settings", mouse())
-    settings = preferences(resource, theme if has_theme else None)
-    if menus is None:
+    settings = preferences(args, resource, theme if has_theme else None)
+    if args.menus and not has_menus:
         settings = [setting for setting in settings if setting[1] != "custommenu"]
     parts.add(INI_FILE, "settings", settings)
     return parts.files, parts.missing
 
 
-def preferences(resource, theme):
+def preferences(args, resource, theme):
     """[[section, key, value, how]] for reaper.ini"""
     scale = screen_scale(Ini(read_file(os.path.join(resource, INI_FILE))))
-    settings = [[*place(key), scaled_value(key, value, scale), how] for key, value, how, _ in PREFS]
+    left_out = {key for part, keys in GROUPS.items() if not getattr(args, part) for key in keys}
+    settings = [
+        [*place(key), scaled_value(key, value, scale), how]
+        for key, value, how, _ in PREFS
+        if key not in left_out
+    ]
     if theme:
         path = os.path.join(os.path.realpath(resource), theme)
         # the bytes of the path, see installer/text.py
@@ -349,17 +428,36 @@ def preferences(resource, theme):
     return settings
 
 
+def add_menus(parts, args, keymap):
+    """returns whether they exist"""
+    menu_file = MENUS[args.keys and source("dist/" + keymap) is not None]
+    menus = source(menu_file)
+    if menus is None:
+        parts.skip(menu_file, "toolbars skipped")
+        return False
+    parts.add(MENU_FILE, "menus", older_menus(menus, parts.reaper))
+    return True
+
+
 def add_scripts(parts, args):
-    # stops here when the project folder is not complete
-    mouse()
-    for name in sorted(os.listdir(HERE + "/scripts")):
-        if name.endswith(".lua"):
-            parts.copy("scripts/" + name, f"{SCRIPTS}/{name}")
+    for name in names_ending(".lua", "scripts"):
+        parts.copy("scripts/" + name, f"{SCRIPTS}/{name}")
+    # when the folder is missing, the message should name the file
+    for name in names_ending(".jsfx", "effects") or [VOICE]:
+        parts.copy("effects/" + name, f"{EFFECTS}/{name}")
     for name in ("look.lua", "sheet-100.png", "sheet-150.png", "sheet-200.png"):
         parts.copy(f"{PANELS[args.variant]}/{name}", f"{SCRIPTS}/panels/{name}")
     helper = parts.copy("menus/" + HELPER, f"{SCRIPTS}/{HELPER}")
     if helper is not None and args.startup:
         parts.add(STARTUP, "startup", None)
+
+
+def names_ending(ending, folder):
+    """the sorted names of these files in a folder of this project, none when it does not exist"""
+    path = os.path.join(HERE, folder)
+    if not os.path.isdir(path):
+        return []
+    return sorted(name for name in os.listdir(path) if name.endswith(ending))
 
 
 def add_keys(parts, args, keymap):
@@ -1110,14 +1208,15 @@ def install(args):
     args.touched = False
     code = verify(folder, args)
     print(f"Done. The old files are in {manifest['dir']}")
-    if not any(name.startswith("reaper_sws") for name in folder.names("UserPlugins")):
+    has_sws = any(name.startswith("reaper_sws") for name in folder.names("UserPlugins"))
+    if args.panels and not has_sws:
         print(
             "The SWS extension is missing: a few keys (count-in, notes, channel strip copy) "
             "need it."
         )
+    where_keys_are = " The keys are listed in KEYS.md." if args.keys else ""
     print(
-        "Projects you already have keep their own ruler units and track heights. "
-        "The keys are listed in KEYS.md."
+        "Projects you already have keep their own ruler units and track heights." + where_keys_are
     )
     return code
 
@@ -1331,6 +1430,12 @@ c13f28e7617599bb 308fdedbbabc1ca3 3b402fbd9aebf041 e38b551b609bb11a 3b221520115f
 f77f450677a8ed60 1f01562254a38070 40f6cc5c156004da 37bf6efc29877f4d 01bdfb8df0d09ac9
 d0d855c4b9311fcb b96c87a942695dfe a139e525b5c47e35 1a57d3d7be0d4326 888b6881761fc6b4
 e9372e7e20d4ce90 a6aa720ec37154ea 84e29a02ef1178ad 9fedb87ea6d96b6d 6d99057a2759eace
+0ed827af7b1d6401 a97e2465e372f7c8 0fee7489704a6239 579551bde95de824 007cc96cebc30cda
+624d69d2091462e4 727fc4532c0cc792 4d853247c341f5b5 b5595428321d9c27 cdcb664331ab95cf
+69b50458a3588cfb 1f919ab41874d489 6b79f3c88d971d53 b03c76462a77b29c f683a95b73ce7e94
+b4ce13cebb6715fc 179e3662b7ed6fdc deabee2ad0acaa3c 108c781ca8566cf9 29a1e382c1c6ca1a
+69fc342113bc9c79 f2db6effda6004e4 bfcd6c296be3d7b2 29471c5ddfe608ed a5c106b3c07c89d7
+eca36ffc1511e347
 """.split()
 
 
@@ -1372,6 +1477,7 @@ def uninstall_without_backup(args):
             SCRIPTS + "/panels",
             Before.SCRIPTS,
             Before.SCRIPTS + "/panels",
+            EFFECTS,
             "Data/toolbar_icons/150",
             "Data/toolbar_icons/200",
             "Data/" + PICTURES,
@@ -1541,7 +1647,7 @@ class Cleaner:
             for name in self.folder.names(folder):
                 if self.is_our_file(name):
                     self.remove(f"{folder}/{name}")
-        for folder in (SCRIPTS, Before.SCRIPTS):
+        for folder in (EFFECTS, SCRIPTS, Before.SCRIPTS):
             for name in self.folder.names(folder):
                 if self.is_our_file(name):
                     self.remove(f"{folder}/{name}")
@@ -1550,7 +1656,7 @@ class Cleaner:
 
     @staticmethod
     def is_our_file(name):
-        return name.startswith(FILE) and name.endswith((".lua", ".png"))
+        return name.startswith(FILE) and name.endswith((".lua", ".png", ".jsfx"))
 
     def name_dead_menus(self):
         """one message for each menu that keeps entries which no longer work"""

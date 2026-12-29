@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """A waveform can be seen on every region: selected or not, on tracks with and without a colour, installed as a whole or only the theme file in a REAPER with its own settings.
-A selected region has no box behind its name.   python3 tests/test_region_colors.py [classic|dark13] [file for a picture]"""
+A selected region has no box behind its name. The theme file from ReaPack shows it by a thin outline only: there REAPER writes the name above the region, and Logic's title band would be an empty bar.   python3 tests/test_region_colors.py [classic|dark13] [file for a picture]"""
 
-import math, struct, wave
+import io, math, struct, tempfile, wave, zipfile
 from common import *
+
+sys.path.insert(0, ROOT)
+import install as I
 from PIL import Image
 
 VAR = (sys.argv + ["dark13"])[1]
@@ -31,7 +34,7 @@ def contrast(a, b):
     return (b + 0.05) / (a + 0.05)
 
 
-def look(T, name, r, theme=None):
+def look(T, name, r, theme=None, inside=False):
     with wave.open(r.dir + "/tone.wav", "wb") as f:
         f.setnchannels(1)
         f.setsampwidth(2)
@@ -54,9 +57,6 @@ def look(T, name, r, theme=None):
         if len(sys.argv) > 2:
             im.save(f"{sys.argv[2]}-{name}.png")
         for i, (colour, sel) in enumerate(ROWS):
-            # there the settings of REAPER decide what takes the colour of the track
-            if theme and colour:
-                continue
             y = top + int(
                 float(
                     r.lua(f'return reaper.GetMediaTrackInfo_Value(reaper.GetTrack(0,{i}),"I_TCPY")')
@@ -75,18 +75,26 @@ def look(T, name, r, theme=None):
                 contrast(body, tone) >= 2,
                 (body, tone, round(contrast(body, tone), 2)),
             )
-            # REAPER's own setting has the name above the region
             if theme:
+                a = y + (3 if inside else 19)
+                bar = [im.getpixel((X(3.7), yy)) for yy in range(a, a + 10)]
+                T.check(
+                    what + ": no bar at the top",
+                    all(max(abs(p - q) for p, q in zip(c, body)) <= 12 for c in bar),
+                    (bar[0], body),
+                )
+            # REAPER's own setting has the name above the region
+            if theme and not inside:
                 continue
             # the most frequent colour: grid lines cross the region
             most = lambda a, b: (lambda q: max(set(q), key=q.count))(
                 [im.getpixel((x, y + 2)) for x in range(a, b)]
             )
-            name, band = most(X(0) + 9, X(0) + 60), most(X(1), X(1.5))
+            tag, band = most(X(0) + 9, X(0) + 60), most(X(1), X(1.5))
             T.check(
                 what + ": no box behind the name",
-                max(abs(a - b) for a, b in zip(name, band)) <= 3,
-                (name, band),
+                max(abs(a - b) for a, b in zip(tag, band)) <= 3,
+                (tag, band),
             )
             ink = [
                 im.getpixel((x, yy))
@@ -95,7 +103,7 @@ def look(T, name, r, theme=None):
             ]
             T.check(
                 what + ": the name can be read",
-                max(contrast(q, band) for q in ink) >= 4.5,
+                max(contrast(q, band) for q in ink) >= (3 if theme else 4.5),
                 round(max(contrast(q, band) for q in ink), 2),
             )
 
@@ -103,12 +111,45 @@ def look(T, name, r, theme=None):
 def main():
     T = Report("region colours " + VAR)
     look(T, "installed", installed(0, variant=VAR))
-    look(
-        T,
-        "theme only",
-        lab(1),
-        f"{ROOT}/dist/ColorThemes/ReaPertino{'Dark13' if VAR == 'dark13' else 'Classic'}.ReaperThemeZip",
-    )
+    with (
+        tempfile.TemporaryDirectory(prefix="reapertinocolours-") as d
+    ):  # the theme for people without our scripts and settings, as ReaPack and "Only the look" install it
+        n = "ReaPertino" + ("Dark13" if VAR == "dark13" else "Classic") + ".ReaperThemeZip"
+        p = "dist/ColorThemes/" + n
+        open(f"{d}/{n}", "wb").write(I.source(p, alone=True))
+        parts = lambda b: (lambda z: {i: z.read(i) for i in z.namelist()})(
+            zipfile.ZipFile(io.BytesIO(b))
+        )
+        full, only, alone = (parts(I.source(p, **k)) for k in ({}, {"look": True}, {"alone": True}))
+        differ = lambda a, b: sorted(
+            i.split("/", 1)[-1] for i in a.keys() | b.keys() if a.get(i) != b.get(i)
+        )
+        T.check(
+            '"Only the look" of the setup has the pictures and colours of the full theme',
+            differ(full, only) == ["rtconfig.txt"],
+            differ(full, only),
+        )
+        T.check(
+            "the file for ReaPack differs from it in selected regions only",
+            differ(only, alone)
+            == sorted(["150/item_bg_sel.png", "200/item_bg_sel.png", n[:-3], "item_bg_sel.png"]),
+            differ(only, alone),
+        )
+        ini = lambda q: set(q[n[:-3]].decode().split("\n"))
+        ch = sorted(l.split("=")[0] for l in ini(alone) - ini(only))
+        T.check(
+            "... and in three colours",
+            ch == ["col_mi_label_sel", "col_tr1_itembgsel", "col_tr2_itembgsel"],
+            ch,
+        )
+        look(T, "theme only", lab(1), f"{d}/{n}")
+        look(
+            T,
+            "theme only, names inside",
+            lab(2, ini={"labelitems2": 1031, "itemlabel_hideheight": 14, "itemicons": 4181}),
+            f"{d}/{n}",
+            True,
+        )
     return T.end()
 
 

@@ -178,15 +178,6 @@ macro recordButtons
 	show tcp.recmon '?tooLow{0} [0] + [nameLeft buttonsTop] * scale [60 0 18 17]'
 endmacro
 
-; Two pictures, and one area for the mouse on top. With two buttons a click would get lost when they change places under it.
-macro freezeButton
-	set freezePlace		?tooLow{0} [0] !freezeWidth{0} [0] + [nameLeft buttonsTop] * scale [84 0 18 17]
-	picture tcp.custom.freeze reapertino_freeze '?isFrozen{0} [0] freezePlace'
-	picture tcp.custom.freeze_on reapertino_freeze_on '?isFrozen{0} freezePlace [0]'
-	custom tcp.custom.freeze_do '' _RSREAPERTINO_FREEZE_CLICK 'Freeze: play the track from an audio file, to save processing power. Click again to get its regions and plug-ins back' 'reapertino_freeze_do'
-	show tcp.custom.freeze_do freezePlace
-endmacro
-
 macro modeButtons automationButton fxButton fxPower routingButton
 	show automationButton '?showAutomation{0} + [modesLeft modesTop] * scale [0 0 60 17] [0]'
 	show fxButton '?showFx{0} + [modesLeft modesTop] * scale [66 0 22 17] [0]'
@@ -249,7 +240,7 @@ macro trackPanel
 	measurePanel
 	measureStacks
 	measureRows
-	set freezeWidth			width100{0}<300 0 * scale FREEZE_WIDTH						; a narrow list has no freeze button
+	roomForFreezeButton																; part 8b: only with our scripts
 	measureVolume
 	measureModes
 	readTrackIcon
@@ -263,7 +254,7 @@ macro trackPanel
 	volumeAndPan tcp.custom.volumeGroove tcp.meter tcp.volume tcp.pan tcp.width
 	muteAndSolo tcp.mute tcp.solo
 	recordButtons
-	freezeButton
+	freezeButton																	; part 8b, too
 	modeButtons tcp.env tcp.fx tcp.fxbyp tcp.io
 	show tcp.phase '?showPhase{0} + [nameLeft thirdRowTop] * scale [144 0 18 17] [0]'
 	inputField

@@ -643,7 +643,7 @@ def start(r, key="y", more=""):
     k = Keys(r.d, r)
     k.move(1500, 2)
     r.xkey("focus:REAPER v7")
-    k.press(key)
+    k.opens("smart") or k.press(key)
     time.sleep(1)
     k.move(1500, 300)
     return k

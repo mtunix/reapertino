@@ -357,6 +357,9 @@ class Ctx:
         self.files = {}  # path in the theme -> picture. None: missing on purpose
         self.colors = {}
         self.fonts = {}
+        # What differs in the theme for ReaPack. There install.py has not changed REAPER's settings
+        self.alone_files = {}
+        self.alone_colors = {}
 
     # ---- the .ReaperTheme file
 

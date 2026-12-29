@@ -2,7 +2,7 @@
 """The installer on fake resource folders (test_install.py files, trouble, upgrade) and on a real REAPER in the lab (test_install.py lab, startup)."""
 
 from common import *
-import contextlib, io, json, random, re, subprocess, tempfile
+import contextlib, io, json, random, re, subprocess, tempfile, zipfile
 
 sys.path.insert(0, ROOT)
 import install as I
@@ -485,6 +485,7 @@ def test_files():
                         "colortheme does not exist",
                         "toolbar_icons does not exist",
                         "reaper-menu.ini does not exist",
+                        "reapertino_voice.jsfx does not exist",
                     )
                 )
                 and I.Ini(rd(d, "reaper.ini")).get("reaper", "lastthemefn5")
@@ -1486,6 +1487,142 @@ def test_startup():
     return rep.end()
 
 
+SETS = {
+    "everything": "",
+    "look and panels": "--panels --no-keys --no-mouse --no-menus --no-prefs",
+    "only the look": "--no-panels --no-prefs",
+    "look and behaviour": "--no-panels --prefs",
+    "keys": "--keys --no-mouse --no-menus --no-prefs",
+    "mouse": "--no-keys --mouse --no-menus --no-prefs",
+    "menus": "--no-keys --no-mouse --menus --no-prefs",
+    "no keys": "--no-keys --mouse --menus --prefs",
+}
+FULL = "--panels --keys --mouse --menus --prefs --startup"
+
+
+def test_parts(share="1/1"):
+    """the parts can be chosen, and every way from one choice to another ends as if it had been the first"""
+    i, n = map(int, share.split("/"))
+    rep = Report("installer parts " + share)
+    T = rep.check
+    say = lambda s: (SETS[s] or FULL).split()
+    fresh = {}
+
+    def at(d):
+        return {
+            k: (
+                (v[0].replace(os.path.realpath(d).encode(), b"@"), *v[1:])
+                if isinstance(v, tuple)
+                else v
+            )
+            for k, v in tree(d).items()
+        }
+
+    for s in SETS:
+        with world(BASE) as d:
+            a = tree(d)
+            c, o = run(d, "install", "--variant", "dark13", *say(s))
+            T(f"{s}: installs", c == 0 and "skipped" not in o, o)
+            fresh[s] = at(d)
+            if i > 1:
+                continue
+            t = fresh[s]
+            on = lambda x: I.options(I.active(d))[x]
+            sc = any(k.startswith("Scripts/ReaPertino/") for k in t)
+            kb = rd(d, "reaper-kb.ini").decode()
+            T(
+                f"{s}: scripts only with panels",
+                sc == on("panels") == (s not in ("only the look", "look and behaviour"))
+                and (I.BEGIN in rd(d, "Scripts/__startup.lua").decode()) == sc,
+                (sc, on("panels")),
+            )
+            T(
+                f"{s}: keys",
+                ("_MYSCRIPT" in kb) != on("keys") and (on("keys") or "KEY 1 188 40044 0" in kb),
+            )
+            T(f"{s}: menus", (rd(d, "reaper-menu.ini") == BASE["reaper-menu.ini"]) != on("menus"))
+            T(f"{s}: mouse", (rd(d, "reaper-mouse.ini") == BASE["reaper-mouse.ini"]) != on("mouse"))
+            if not on("panels"):
+                T(
+                    f"{s}: nothing names our scripts",
+                    not any(
+                        b"_RSREAPERTINO" in rd(d, k)
+                        for k in (
+                            "reaper-kb.ini",
+                            "reaper-menu.ini",
+                            "reaper-mouse.ini",
+                            "Scripts/__startup.lua",
+                        )
+                    ),
+                )
+            z = zipfile.ZipFile(d + "/ColorThemes/ReaPertinoDark13.ReaperThemeZip")
+            T(
+                f"{s}: the right theme",
+                (b"_RSREAPERTINO" in z.read("ReaPertinoDark13/rtconfig.txt")) == on("panels"),
+            )
+            x = I.Ini(rd(d, "reaper.ini"))
+            T(
+                f"{s}: preferences",
+                (x.get("reaper", "undomask") == "0") == on("prefs")
+                and x.get("reaper", "tinttcp") == "1832"
+                and (x.get("reaper", "dockermode1") == "1") == on("panels"),
+            )
+            c, o = run(d, "install")
+            T(
+                f"{s}: again without a word keeps the choice",
+                c == 0 and "up to date" in o and at(d) == t,
+                o,
+            )
+            c, o = run(d, "status")
+            T(f"{s}: status", c == 0 and "All parts are in place" in o, o)
+            c, o = run(d, "uninstall")
+            T(f"{s}: uninstall gives every byte back", tree(d) == a, o)
+    ways = [(x, y) for x in SETS for y in SETS if x != y][i - 1 :: n]
+    for x, y in ways:
+        with world(BASE) as d:
+            a = tree(d)
+            run(d, "install", "--variant", "dark13", *say(x))
+            c, o = run(d, "install", *say(y))
+            b = at(d)
+            T(
+                f"{x} -> {y}: as if it had been the first",
+                c == 0 and b == fresh[y],
+                [k for k in b.keys() | fresh[y].keys() if b.get(k) != fresh[y].get(k)][:6] or o,
+            )
+            c, o = run(d, "uninstall")
+            T(
+                f"{x} -> {y}: and back",
+                c == 0 and tree(d) == a,
+                [k for k in a.keys() | tree(d).keys() if a.get(k) != tree(d).get(k)][:6],
+            )
+    if i == 1:
+        with world(BASE) as d:
+            run(d, "install", *say("only the look"))
+            c, o = run(d, "install", "--keys")
+            q = I.options(I.active(d))
+            T(
+                "--keys alone brings the scripts along",
+                q["panels"] and q["keys"] and q["startup"] and not q["mouse"] and not q["menus"],
+                q,
+            )
+            run(d, "install", "--no-panels")
+            q = I.options(I.active(d))
+            T(
+                "--no-panels takes everything along that needs them",
+                not any(q[k] for k in ("panels", *I.SCRIPTED)),
+                q,
+            )
+            c, o = run(d, "install", "--no-panels", "--keys")
+            T("both at once: it says why not", c == 2 and "needs the scripts" in o, o)
+        keys = [k for k, *_ in I.PREFS]
+        T(
+            "every group names real preferences, none twice",
+            all(k in keys for l in I.GROUPS.values() for k in l)
+            and len(sum(I.GROUPS.values(), [])) == len(set(sum(I.GROUPS.values(), []))),
+        )
+    return rep.end()
+
+
 @contextlib.contextmanager
 def old_version():
     """gives a function like run() for the first version of this project: one set of icons, one toolbar file, three preferences less. It is put
@@ -1544,7 +1681,7 @@ def old_version():
 # the scripts that are there without keys too
 ICONS3 = {
     b"RSREAPERTINO_" + x
-    for x in b"""AUTOMATION_VIEW FREEZE_CLICK FREEZE_OFF FREEZE_ON ICONS_BY_NAME ICONS_CHOOSE ICONS_SELECTED INSPECTOR FORWARD LCD_DIVISIONS LCD_KEY LIBRARY LISTS LISTS_TEMPO LISTS_MARKER LOOPS NEW_TRACKS SMART STEPS FLEX MARKER_LIST MENU_DRAG MENU_EDIT MENU_FUNCTIONS MENU_LCD MENU_SNAP MENU_TEMPO MENU_VIEW PLAY_ONLY PROJECT_BAY RECORD REPLACE REWIND STOP TIMEBASE_BEATS TIMEBASE_TIME TOOL_POINTER TUNER WAVEFORM_ZOOM""".split()
+    for x in b"""AUTOMATION_VIEW FREEZE_CLICK FREEZE_OFF FREEZE_ON ICONS_BY_NAME ICONS_CHOOSE ICONS_SELECTED INSPECTOR FORWARD LCD_DIVISIONS LCD_KEY LIBRARY LISTS LISTS_TEMPO LISTS_MARKER LOOPS NEW_TRACKS BOUNCE_REGIONS SMART STEPS FLEX MARKER_LIST MENU_DRAG MENU_EDIT MENU_FUNCTIONS MENU_LCD MENU_SNAP MENU_TEMPO MENU_VIEW PLAY_ONLY PROJECT_BAY RECORD REPLACE REWIND STOP TIMEBASE_BEATS TIMEBASE_TIME TOOL_POINTER TUNER WAVEFORM_ZOOM""".split()
 }
 
 
@@ -1814,7 +1951,7 @@ def before_the_name():
                         b = rd(q, f)
                         os.makedirs(os.path.dirname(f"{p}/{rel}"), exist_ok=True)
                         open(f"{p}/{rel}", "wb").write(
-                            b if f.endswith((".png", "Zip")) else back(b.decode()).encode()
+                            b if f.endswith((".png", "Zip", ".zip")) else back(b.decode()).encode()
                         )
             shutil.copy(ROOT + "/tests/old/install-logic.py", p + "/install.py")
             # its installer reads the mouse settings from this file, one line for each
@@ -2386,6 +2523,47 @@ def test_older():
                 c == 0 and look(d) == full and "recommended" not in o,
                 o,
             )
+    # every choice of parts on an older REAPER: only what was chosen comes, nothing in it calls a script that REAPER does not know there
+    for v in (b"7.61", b"7.18"):
+        for s in SETS:
+            n = f"{v.decode()}, {s}"
+            with world({**BASE, REV: v}) as d:
+                a = tree(d)
+                c, o = run(d, "install", "--variant", "dark13", *(SETS[s] or FULL).split())
+                t = tree(d)
+                q = I.options(I.active(d))
+                T(n + ": installs", c == 0 and "skipped" not in o, o)
+                same = lambda f: rd(d, f) == BASE[f]
+                T(
+                    n + ": only what was chosen",
+                    (
+                        same("reaper-menu.ini"),
+                        same("reaper-mouse.ini"),
+                        b"_MYSCRIPT" in rd(d, "reaper-kb.ini"),
+                    )
+                    == (not q["menus"], not q["mouse"], not q["keys"]),
+                    q,
+                )
+                kb, m = rd(d, "reaper-kb.ini"), rd(d, "reaper-menu.ini")
+                lost = {
+                    x
+                    for x in re.findall(
+                        rb"(?m)^(?:item_\d+=|KEY \d+ \d+ )_(RSREAPERTINO\w+)", m + kb
+                    )
+                    if not re.search(rb"(?m)^SCR \d+ \d+ " + x + rb" ", kb)
+                }
+                T(n + ": all scripts in menus and keys are known to REAPER", not lost, lost)
+                newer = [
+                    x.decode()
+                    for x in (re.findall(rb"(?m)^item_\d+=(\d+) ", m) if q["menus"] else [])
+                    + (re.findall(rb"(?m)^KEY \d+ \d+ (\d+) 0\b", kb) if q["keys"] else [])
+                    if x.decode() in I.NEW and I.NEW[x.decode()][0] > tuple(map(int, v.split(b".")))
+                ]
+                T(n + ": no newer command", not newer, newer)
+                c, o = run(d, "install")
+                T(n + ": again changes nothing", tree(d) == t and "up to date" in o, o)
+                c, o = run(d, "uninstall")
+                T(n + ": every byte back", c == 0 and tree(d) == a, o)
     for v, alt_c, g in (
         (b"7.80", None, "42323"),
         (b"7.77", None, "42323"),
@@ -2532,17 +2710,29 @@ def test_again():
     )
     get = lambda d, k, s="reaper": I.Ini(rd(d, "reaper.ini")).get(s, k)
     note = lambda o, w: [x for x in texts(o) if w in x]
+    OLD = (
+        "keys",
+        "mouse",
+        "startup",
+    )  # the options before 1.0.3. The parts that came later count as installed
     # 1 the variant and the options stay
     with old_version() as old:
         for off in (["keys", "mouse", "startup"], ["keys"], ["mouse"], ["startup"], []):
             with world(BASE) as d:
                 a = tree(d)
                 old(d, "install", "--variant", "dark13", *("--no-" + x for x in off))
-                want = tuple(x not in off for x in I.OPTIONS)
+                want = tuple(x not in off for x in OLD)
                 n = "without " + (" and ".join(off) or "nothing")
                 T(
                     f"{n}: the record of an older version tells it",
-                    I.options(I.active(d)) == {"variant": "dark13", **dict(zip(I.OPTIONS, want))},
+                    I.options(I.active(d))
+                    == {
+                        "variant": "dark13",
+                        "panels": True,
+                        "menus": True,
+                        "prefs": True,
+                        **dict(zip(OLD, want)),
+                    },
                     I.options(I.active(d)),
                 )
                 for i in (1, 2):
@@ -2565,7 +2755,7 @@ def test_again():
                 )
                 for x in off:
                     run(d, "install", "--" + x)
-                    want = tuple(w or k == x for k, w in zip(I.OPTIONS, want))
+                    want = tuple(w or k == x for k, w in zip(OLD, want))
                     T(f"{n}: --{x} adds only that", has(d) == want, has(d))
                 run(d, "install", "--variant", "classic")
                 T(
@@ -3022,6 +3212,8 @@ def test_lab():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["parts"]:
+        sys.exit(test_parts(*sys.argv[2:]))
     a = sys.argv[1:] or [
         "files",
         "systems",

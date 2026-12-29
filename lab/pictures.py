@@ -150,9 +150,18 @@ def sounds_of_song(folder):
 class Studio:
     """REAPER with the song. theme: dark13, classic or None for REAPER as it comes. song: a folder
     with song.rpp and audio/ in place of the song that is made here. prepare: is called with the lab
-    before REAPER starts"""
+    before REAPER starts. size: of the screen. options: more of them for install.py"""
 
-    def __init__(self, theme="dark13", song=None, dock=DOCK, offset=0, prepare=None):
+    def __init__(
+        self,
+        theme="dark13",
+        song=None,
+        dock=DOCK,
+        offset=0,
+        prepare=None,
+        size=(WIDTH, HEIGHT),
+        options=(),
+    ):
         ini = {
             "dockheight": dock * SCALE,
             "diskcheck": 0,
@@ -160,9 +169,9 @@ class Studio:
             "mixwnd_vis": 1,
             "mixwnd_dock": 1,
         }
-        screen = {"size": (WIDTH, HEIGHT), "scale": float(SCALE)}
+        screen = {"size": size, "scale": float(SCALE)}
         if theme:
-            self.lab = installed(offset, variant=theme, ini=ini, **screen)
+            self.lab = installed(offset, variant=theme, more=options, ini=ini, **screen)
         else:
             self.lab = lab(offset, ini={**ini, "dockheight": 640}, **screen)
         self._give_synths()
@@ -595,9 +604,161 @@ def flex(path):
         time.sleep(5)
         studio.shot(path + "-played.png")
         # the button Quantize of the panel
-        studio.user.click(596 * SCALE, (1080 - DOCK + 20) * SCALE)
+        studio.user.click(666 * SCALE, (1080 - DOCK + 20) * SCALE)
         time.sleep(1.5)
         studio.shot(path + ".png")
+
+
+# ---------------- Flex Pitch: somebody sings ----------------
+
+# four bars in F minor: (16th note where it begins, how many, MIDI note, cents beside it)
+MELODY = (
+    (0, 3, 65, -24),
+    (3, 1, 67, 18),
+    (4, 4, 68, 31),
+    (8, 2, 67, -12),
+    (10, 2, 65, 22),
+    (12, 4, 63, -38),
+    (18, 2, 60, 15),
+    (20, 2, 63, -20),
+    (22, 2, 65, 27),
+    (24, 6, 68, -29),
+    (30, 2, 70, 34),
+    (32, 6, 72, -22),
+    (38, 2, 70, 16),
+    (40, 4, 68, -33),
+    (44, 2, 67, 25),
+    (46, 2, 65, -10),
+    (50, 2, 63, 30),
+    (52, 2, 65, -26),
+    (54, 2, 67, 19),
+    (56, 7, 65, -31),
+)
+SUNG_LATE = 0.03  # seconds: all of it
+BREATH = 0.09  # seconds of silence before a rest
+# what makes a vowel of it: (Hz, how wide, how strong)
+FORMANTS = ((700, 210, 0.8), (1250, 260, 0.45), (2700, 380, 0.2))
+
+
+def vowel(phase, hz):
+    """one sample of the voice"""
+    sample = 0
+    for k in range(1, 12):
+        level = 0.5 / k
+        for middle, width, strength in FORMANTS:
+            level += math.exp(-(((k * hz - middle) / width) ** 2)) * strength
+        sample += math.sin(math.tau * phase * k) * level
+    return sample
+
+
+def make_song_line(path):
+    """MELODY as somebody sings it: the voice comes from below, wanders, and long notes get a vibrato"""
+    rand = random.Random(5)
+    step = BAR / 16
+    begins = {note[0] for note in MELODY}
+    samples = [0.0] * int(4 * BAR * RATE)
+    phase, pitch = 0, None
+    for start, count, midi_note, cents in MELODY:
+        goes_on = start + count in begins  # the next note follows without a breath
+        begin = start * step + SUNG_LATE
+        end = (start + count) * step + SUNG_LATE - (0 if goes_on else BREATH)
+        from_pitch = pitch  # None after a breath
+        wander = rand.uniform(-0.12, 0.12)
+        for i in range(math.ceil(begin * RATE), min(len(samples), math.ceil(end * RATE))):
+            t = i / RATE - begin
+            goal = midi_note + cents / 100 + wander * math.sin(t * 2.1)
+            vibrato = 0.32 * min(1, max(0, (t - 0.25) / 0.35)) * math.sin(math.tau * 5.4 * t)
+            pitch = goal + vibrato
+            if from_pitch is None:
+                pitch -= 1.1 * math.exp(-t * 24)
+            else:
+                pitch += (from_pitch - goal) * math.exp(-t * 30)
+            hz = frequency(pitch)
+            phase += hz / RATE
+            loudness = 0.8 + 0.2 * math.sin(min(3.1, t * 4))
+            if from_pitch is None:
+                loudness *= min(1, t / 0.05)
+            if not goes_on:
+                loudness *= min(1, max(0, end - i / RATE) / 0.08)
+            samples[i] = loudness * vowel(phase, hz)
+        if not goes_on:
+            pitch = None
+    save_sound(path, samples)
+
+
+def pitch(path):
+    """as it was sung, and moved to the notes of F minor"""
+    with Studio("dark13", prepare=lambda r: make_song_line(r.dir + "/audio/lead.wav")) as studio:
+        studio.lua(
+            f"""
+            r.InsertTrackAtIndex(0, true)
+            local track = r.GetTrack(0, 0)
+            r.GetSetMediaTrackInfo_String(track, "P_NAME", "Vocal Chorus", true)
+            r.SetTrackColor(track, r.ColorToNative(86, 140, 206))
+            local item = r.AddMediaItemToTrack(track)
+            local take = r.AddTakeToMediaItem(item)
+            local file = [[{studio.lab.dir}/audio/lead.wav]]
+            r.SetMediaItemTake_Source(take, r.PCM_Source_CreateFromFile(file))
+            r.GetSetMediaItemTakeInfo_String(take, "P_NAME", "Vocal Chorus", true)
+            r.SetMediaItemInfo_Value(item, "D_POSITION", {16 * BAR})
+            r.SetMediaItemInfo_Value(item, "D_LENGTH", {4 * BAR})
+            r.SetExtState("ReaPertino", "flex_mode", "pitch", true)
+            """
+        )
+        studio.show_bars(16, 22)
+        studio.run(BUILD_MISSING_PEAKS)
+        studio.select("Vocal Chorus", 0)
+        studio.cursor(17)
+        studio.open_panel("FLEX")
+        time.sleep(6)
+        studio.shot(path + "-sung.png")
+        # the button Quantize of the panel
+        studio.user.click(664 * SCALE, (1080 - DOCK + 20) * SCALE)
+        time.sleep(1.5)
+        studio.shot(path + ".png")
+
+
+# ---------------- The setup window ----------------
+
+PREVIEW_WIDTH, PREVIEW_HEIGHT = 1260, 800
+# ending of the file: width. For the scales of the setup window
+PREVIEW_SIZES = {"@75": 435, "": 580, "@150": 870, "@200": 1160}
+# what somebody can choose there: options for install.py
+PREVIEW_PARTS = {
+    "all": [],
+    "panels": ["--no-keys", "--no-mouse", "--no-menus", "--no-prefs"],
+    "look": ["--no-panels", "--no-prefs"],
+}
+
+
+def preview(path):
+    """what the setup window shows (setup/<look>-<part>.png), in four sizes. path ends with the
+    name, for example preview-dark13-look"""
+    from PIL import Image
+
+    folder, name = os.path.split(path)
+    _, look, part = name.split("-")
+    width, height = PREVIEW_WIDTH * SCALE, PREVIEW_HEIGHT * SCALE
+    screen = (width, height + MENU_BAR)
+    options = PREVIEW_PARTS[part]
+    with Studio(look, dock=236, size=screen, options=options) as studio:
+        studio.show_bars(1, 29)
+        studio.select("Synth Lead", 1)
+        if part != "look":
+            studio.open_panel("INSPECTOR")
+        time.sleep(1)
+        studio.user.move(screen[0] - 3, screen[1] - 3)
+        studio.cursor(9)
+        time.sleep(0.6)
+        file = f"{folder}/{look}-{part}"
+        studio.lab.shot(file + ".png", f"{width}x{height}+0+{MENU_BAR}")
+        with Image.open(file + ".png") as opened:
+            image = opened.convert("RGB")
+        for ending, new_width in PREVIEW_SIZES.items():
+            size = new_width, round(new_width * PREVIEW_HEIGHT / PREVIEW_WIDTH)
+            small = image.resize(size, Image.LANCZOS)
+            small = small.quantize(256, kmeans=3, dither=Image.Dither.NONE)
+            small.save(f"{file}{ending}.png", optimize=True)
 
 
 # ---------------- All of them ----------------
@@ -611,6 +772,17 @@ def newtracks(path):
         studio.shot(path + ".png")
 
 
+def bounce(path):
+    with Studio("dark13", dock=LOW_DOCK) as studio:
+        studio.show_bars()
+        studio.select("Synth Lead", 1)
+        studio.open_panel("BOUNCE_REGIONS")
+        time.sleep(2)
+        studio.user.move(5, 5)
+        time.sleep(0.5)
+        studio.lab.shot(path + ".png", WITHOUT_MENU_BAR)
+
+
 PICTURES = {
     "hero": hero,
     "classic": classic,
@@ -622,15 +794,22 @@ PICTURES = {
     "loops": loops,
     "lists": lists,
     "newtracks": newtracks,
+    "bounce": bounce,
     "flex": flex,
+    "pitch": pitch,
 }
+# only made when its name is given
+EXTRA = {}
+for look in ("dark13", "classic"):
+    for part in PREVIEW_PARTS:
+        EXTRA[f"preview-{look}-{part}"] = preview
 
 
 def main():
     out = os.path.abspath(sys.argv[1])
     os.makedirs(out, exist_ok=True)
     for name in sys.argv[2:] or PICTURES:
-        PICTURES[name](f"{out}/{name}")
+        (PICTURES | EXTRA)[name](f"{out}/{name}")
 
 
 if __name__ == "__main__":

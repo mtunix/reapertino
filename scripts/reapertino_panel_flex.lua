@@ -1,7 +1,9 @@
--- Flex: the timing of an audio region. It shows how early or late each hit is, and moves the hits
--- by hand or by quantize. This file is the window.
+-- Flex: the timing and the pitch of an audio region. This file is the window. It has two views with a
+-- switch in the bar: Time, which this file and its parts draw, and Pitch, the notes of a voice, see
+-- reapertino_panel_pitch.lua.
 --
--- It shows the selected audio region, or the one under the playhead on the selected track, with all
+-- Time shows how early or late each hit is, and moves the hits by hand or by quantize. It shows the
+-- selected audio region, or the one under the playhead on the selected track, with all
 -- that belong to it: F.sets of the engine decides that. When several such sets are selected it shows
 -- one of them; the settings change all of them, the hand only the shown one. While a slider or a
 -- line is dragged everything shows what will come, and nothing is written; the release writes it as
@@ -17,6 +19,7 @@
 --   reapertino_flex_panel_changes.lua   from the first move of the mouse to the undo step
 --   reapertino_flex_panel_view.lua      the time line: zoom, scrolling, what is where
 --   reapertino_flex_panel_commands.lua  what menus, buttons and keys do
+--   reapertino_flex_panel_notes.lua     "Set Hits Where Notes Begin"
 --   reapertino_flex_panel_widgets.lua   buttons, sliders, colours, words
 --   reapertino_flex_panel_menus.lua     what stands in the menus
 --   reapertino_flex_panel_waveform.lua  draws the waveforms
@@ -27,6 +30,7 @@
 --   reapertino_flex_panel_settings.lua  the settings at the left
 --   reapertino_flex_panel_overlay.lua   what lies over the picture, and the playhead
 --   reapertino_flex_panel_mouse.lua     the mouse on the ruler and the lanes
+--   reapertino_flex_panel_modes.lua     Time or Pitch, and what Flex Pitch gets from here
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local max, min = math.max, math.min
@@ -66,7 +70,7 @@ local function load_part(name)
   return dofile(HERE .. "reapertino_flex_panel_" .. name .. ".lua")(panel)
 end
 
-local U = panel.ui
+local U, F = panel.ui, panel.engine
 local M, px = U.mouse, U.px
 -- sizes of letters as in the theme; the toolkit wants to know this before it loads its fonts
 U.em = true
@@ -80,12 +84,42 @@ local function share()
 end
 panel.listening_time = share
 
+local pointer_now
+function panel.set_pointer(shape)
+  if shape ~= pointer_now then
+    pointer_now = shape
+    gfx.setcursor(shape)
+  end
+end
+
+-- Flex Pitch keeps its curves in the time of the region. When the timing changes they go along, in
+-- the same undo step
+local pitch_engine = dofile(HERE .. "reapertino_pitch_engine.lua")
+local curves = dofile(HERE .. "reapertino_pitch_region.lua")(pitch_engine, F)
+
+local function with_curves(change)
+  return function(doc, ...)
+    local items = {}
+    for i, member in ipairs(doc.members) do
+      items[i] = member.it
+    end
+    local before = curves.before(items)
+    local ok, why = change(doc, ...)
+    if ok then
+      curves.follow(before)
+    end
+    return ok, why
+  end
+end
+F.write, F.clear = with_curves(F.write), with_curves(F.clear)
+
 -- In this order: a part uses those above it
 panel.Regions = load_part("regions")
 panel.Listen = load_part("listen")
 panel.Changes = load_part("changes")
 panel.Timeline = load_part("view")
 panel.Commands = load_part("commands")
+panel.Notes = load_part("notes")
 panel.Widgets = load_part("widgets")
 panel.Menus = load_part("menus")
 panel.Waveform = load_part("waveform")
@@ -96,8 +130,10 @@ panel.Bar = load_part("bar")
 panel.Settings = load_part("settings")
 panel.Overlay = load_part("overlay")
 panel.Mouse = load_part("mouse")
+panel.Modes = load_part("modes")
 
 local listen, changes, timeline = panel.Listen, panel.Changes, panel.Timeline
+local notes, modes = panel.Notes, panel.Modes
 local view, size, run = panel.view, panel.size, panel.Commands.run
 
 -- ---------------- Messages ----------------
@@ -181,14 +217,6 @@ local function layout()
 end
 
 -- ---------------- Drawing ----------------
-local pointer_now
-local function set_pointer(shape)
-  if shape ~= pointer_now then
-    pointer_now = shape
-    gfx.setcursor(shape)
-  end
-end
-
 local function draw_picture()
   if size.w < px(NARROWEST_PICTURE) then
     return
@@ -203,7 +231,7 @@ local function draw_picture()
   timeline.keep_inside()
   panel.Picture.draw()
   local is_dragging = panel.drag and panel.drag.kind == "point"
-  set_pointer((hover or is_dragging) and LEFT_RIGHT or ARROW)
+  panel.set_pointer((hover or is_dragging) and LEFT_RIGHT or ARROW)
   panel.Overlay.draw(hover)
 end
 
@@ -247,6 +275,10 @@ local function key(character)
     return held & modifiers ~= 0
   end
   if character == KEYS.escape then
+    if panel.note_search then
+      notes.stop()
+      return true
+    end
     if panel.work or panel.drag then
       changes.cancel()
       return true
@@ -319,7 +351,7 @@ end
 -- each round: listening, keys that wait to be written, the playhead
 local function step()
   -- another project is in front: changes.look finishes here first
-  if panel.project ~= r.EnumProjects(-1, "") then
+  if not modes.is_project_in_front() then
     return
   end
   panel.is_drawing = false
@@ -329,6 +361,7 @@ local function step()
   end
   listen.work(share())
   changes.sort_players()
+  notes.work(share())
   -- the key for Flex on and off, see flex_power in reapertino_core.lua
   if r.GetExtState("ReaPertinoLive", "FlexPower") ~= "" then
     r.DeleteExtState("ReaPertinoLive", "FlexPower", false)
@@ -354,7 +387,8 @@ local function step()
   panel.Overlay.follow_playhead()
 end
 
--- the window is closed in the middle of something: it counts
+-- ---------------- The window ----------------
+-- closed in the middle of something: it counts
 r.atexit(function()
   if panel.work then
     pcall(changes.settle)
@@ -368,10 +402,35 @@ U.run({
   w = WINDOW_W,
   h = WINDOW_H,
   dock = 0,
-  draw = draw,
-  signature = function()
-    return changes.look()
+  draw = function()
+    local pitch = modes.pitch()
+    if pitch then
+      pitch.draw()
+    else
+      draw()
+    end
   end,
-  key = key,
-  step = step,
+  signature = function()
+    local pitch = modes.pitch()
+    if pitch then
+      modes.watch_project()
+      return modes.name() .. pitch.signature()
+    end
+    return modes.name() .. changes.look()
+  end,
+  key = function(character)
+    local pitch = modes.pitch()
+    if pitch then
+      return pitch.key(character)
+    end
+    return key(character)
+  end,
+  step = function()
+    local pitch = modes.pitch()
+    if not pitch then
+      step()
+    elseif modes.is_project_in_front() then
+      pitch.step()
+    end
+  end,
 })

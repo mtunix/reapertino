@@ -87,6 +87,7 @@ class Keys:
     def __init__(s, display, lab=None):
         s.seen = lab.rounds if lab else lambda n=2: None
         s.wide = WIDE.get(display, 0)
+        s.lab = lab if "--no-keys" in os.environ.get("REAPERTINO_TEST_PARTS", "") else None
         X = s.X = C.CDLL("libX11.so.6")
         T = s.T = C.CDLL("libXtst.so.6")
         X.XOpenDisplay.restype = C.c_void_p
@@ -133,11 +134,34 @@ class Keys:
         for x in reversed(s.m):
             s.raw(x, 0)
 
+    def opens(s, ch):
+        """a key of ours that opens a panel. In an installation without our keys its command runs instead, as from the button"""
+        n = (
+            {
+                **({"cmd+3": "STEPS"} if "test_steps" in sys.argv[0] else {}),
+                "cmd+alt+n": "NEW_TRACKS",
+                "ctrl+b": "BOUNCE_REGIONS",
+                "smart": "SMART",
+            }.get(ch)
+            if s.lab
+            else None
+        )
+        if n:
+            s.lab.lua(f'reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_{n}"),0)')
+        return bool(n)
+
     def press(s, ch, hold=0.05, seen=True):
+        if s.lab and "+" in ch and s.opens(ch):
+            return
+        after = hold  # not longer: what is pressed several times has to follow soon
+        if "+" in ch:
+            hold = max(
+                hold, min(0.25, 0.05 * os.getloadavg()[0] / (os.cpu_count() or 1))
+            )  # a panel reads the key first and Alt or Ctrl a round later: on a busy machine a short press is over by then
         s.down(ch)
         time.sleep(hold)
         s.up()
-        time.sleep(hold)
+        time.sleep(after)
         if seen:
             s.seen()
 
@@ -273,7 +297,7 @@ def lab(offset=0, **k):
 
 
 def installed(offset=0, variant="dark13", more=(), ini=None, **k):
-    """a lab with a real installation of this project, not started yet"""
+    """a lab with a real installation of this project, not started yet. REAPERTINO_TEST_PARTS="--no-keys --no-menus" leaves parts out"""
     import subprocess
 
     wide = k.get("size", (1920,))[0]
@@ -324,6 +348,7 @@ def installed(offset=0, variant="dark13", more=(), ini=None, **k):
             "--resource",
             r.dir,
             *more,
+            *os.environ.get("REAPERTINO_TEST_PARTS", "").split(),
         ],
         capture_output=True,
         text=True,

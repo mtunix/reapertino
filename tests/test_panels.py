@@ -14,6 +14,25 @@ PANELS = (
 )
 FIND = """local r=reaper local function find(t) local n,o=0,nil local function look(h) while h and not o and n<9999 do n=n+1 if select(2,r.BR_Win32_GetWindowText(h))==t then o=h return end
  local c=r.BR_Win32_GetWindow(h,5) if c then look(c) end h=r.BR_Win32_GetWindow(h,2) end end look(r.BR_Win32_GetWindow(r.GetMainHwnd(),0)) return o end """
+# the widths of %"1' and 0000 in a font of the size 1, from the font files themselves. On Windows an old Inter goes before the one of REAPER, and there its letters are broken
+FACES = (
+    ("Win64", "Inter 4.1", 2.2158, 2.5820, "Inter Medium"),
+    ("Win64", "Inter 4.0", 2.2153, 2.5820, "Inter Medium"),
+    ("Win64", "Inter 3.19", 1.9180, 2.5838, "Segoe UI"),
+    ("Win64", "no Inter, Arial", 1.9912, 2.2246, "Segoe UI"),
+    ("Win64", "nothing", 0, 0, "Segoe UI"),
+    ("Other", "Inter 3.19", 1.9180, 2.5838, "Inter Medium"),
+    ("macOS-arm64", "no Inter", 1.9912, 2.2246, "Inter Medium"),
+)
+
+
+def faces(rep, r):
+    for system, n, a, b, want in FACES:
+        for scale in (1, 1.5):
+            q = r.lua(f'''local size,os_,set,measure=0,reaper.GetOS,gfx.setfont,gfx.measurestr reaper.GetOS=function() return "{system}" end
+              gfx.setfont=function(_,_,z) size=math.abs(z)*{scale} end gfx.measurestr=function(s) return math.floor((s=="0000" and {b} or {a})*size+.5) end
+              local ok,f=pcall(function() return dofile(reaper.GetResourcePath().."/{SCR_DIR}/reapertino_ui.lua").face() end) reaper.GetOS,gfx.setfont,gfx.measurestr=os_,set,measure return tostring(f)''')
+            rep.check(f"the font of the panels: {system}, {n}, {scale}", q == want, q)
 
 
 def main():
@@ -21,6 +40,7 @@ def main():
     T = rep.until
     with installed(variant="dark13", ini={"diskcheck": 0, "dockheight": 398}) as r:
         r.close_about()
+        faces(rep, r)
         r.scene()
         k = Keys(r.d, r)
         k.numlock()
@@ -107,6 +127,14 @@ def main():
         time.sleep(0.5)
         if there("New Tracks"):
             cmd("new_tracks")
+        time.sleep(1.1)
+        L("r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(r.GetMediaItem(0,0),true)")
+        cmd("bounce_regions")
+        T("Bounce Regions in Place: a window of its own", lambda: seen("Bounce Regions in Place"))
+        k.press("escape")
+        time.sleep(0.5)
+        if there("Bounce Regions in Place"):
+            cmd("bounce_regions")
         time.sleep(1.1)
         cmd("lists")
         cmd("steps")
