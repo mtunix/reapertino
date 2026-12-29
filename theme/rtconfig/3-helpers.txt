@@ -4,7 +4,7 @@
 macro useScale factor firstFont
 	set scale		factor
 	set fontSet		firstFont
-	pixels hairline 1						; the thinnest line: 1, 2 or 2 pixels
+	setPixels hairline 1						; the thinnest line: 1, 2 or 2 pixels
 endmacro
 
 ; Size of the panel as it would be at 100 %.
@@ -14,7 +14,7 @@ macro measurePanel
 endmacro
 
 ; name = size in pixels of this screen, always whole. (Only 150 % needs care: 17 would become 25.5, so odd sizes get half a pixel more.)
-macro pixels name size
+macro setPixels name size
 	set name		* scale size
 	set name		scale{0}==1.5 size&1 + name 0.5 . .
 endmacro
@@ -22,19 +22,19 @@ endmacro
 ; The same for a variable that holds a size for 100 %.
 macro toPixels name
 	set sizeAt100	name
-	pixels name sizeAt100{0}
+	setPixels name sizeAt100{0}
 endmacro
 
 ; name = half of a value, rounded down. Without it everything in a track with an odd height would stand on half pixels.
 ; (1000 is added and taken away again so that it also works below zero.)
-macro half name value
+macro setHalf name value
 	set name		+ 2000 value
 	set name		name{0}&1 - name 1 .
 	set name		- * name 0.5 1000
 endmacro
 
 ; One of three values, for sizes that were measured on the screen and do not grow evenly.
-macro perScale name at100 at150 at200
+macro setPerScale name at100 at150 at200
 	set name		scale{0}==1 at100 scale{0}==2 at200 at150
 endmacro
 

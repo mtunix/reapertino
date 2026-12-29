@@ -2,60 +2,60 @@
 
 ; What Classic draws in its own way: the number column, and the stacks with a thin line beside their tracks.
 
-; The track colour fills the column with the number.
-macro numberColumn panel
-	colourStripe panel
+; The track colour fills the column with the number. Its edge has no line here, only Dark 13 has one.
+macro numberColumn stripe edge
+	colourStripe stripe
 endmacro
 
 ; Lines beside the tracks of a stack, one for each level, four at most. At the last track of the stack the line ends with a hook to its icon.
-macro trackStacks panel
+macro trackStacks
 	set showFirstLine	?tooLow{0} 0 folderstate==1 width100{0}<210 0 1 1		; no room beside the arrow of a stack
 	set showMoreLines	?tooLow{0} 0 width100{0}<210 0 1
-	stackLine panel 1 31 showFirstLine
-	stackLine panel 2 42 showMoreLines
-	stackLine panel 3 53 showMoreLines
-	stackLine panel 4 64 showMoreLines
+	stackLine tcp.custom.stackLine1 tcp.custom.stackHook1 1 31 showFirstLine
+	stackLine tcp.custom.stackLine2 tcp.custom.stackHook2 2 42 showMoreLines
+	stackLine tcp.custom.stackLine3 tcp.custom.stackHook3 3 53 showMoreLines
+	stackLine tcp.custom.stackLine4 tcp.custom.stackHook4 4 64 showMoreLines
 endmacro
 
-macro stackLine panel number left shown
-	box panel##.custom.stackLine##number '!shown{0} [0] folderdepth<number [0] levelsBelow{0}<number + [0 0 0 iconY] * scale [left 0 1 0] + [0 0 0 h] * scale [left 0 1 0]' 'STACK_LINE'
-	box panel##.custom.stackHook##number '!shown{0} [0] folderdepth<number [0] levelsBelow{0}<number + [0 iconY] * scale [left 0 7 1] [0]' 'STACK_LINE'
+macro stackLine line hook number left shown
+	box line '!shown{0} [0] folderdepth<number [0] levelsBelow{0}<number + [0 0 0 iconY] * scale [left 0 1 0] + [0 0 0 h] * scale [left 0 1 0]' 'STACK_LINE'
+	box hook '!shown{0} [0] folderdepth<number [0] levelsBelow{0}<number + [0 iconY] * scale [left 0 7 1] [0]' 'STACK_LINE'
 endmacro
 
 ; An envelope lies below its track, so only the lines are seen that go on below the track.
 macro envelopeStacks
 	set showFirstLine	1
 	set showMoreLines	width100{0}<210 0 1
-	envelopeStackLine 1 31 showFirstLine
-	envelopeStackLine 2 42 showMoreLines
-	envelopeStackLine 3 53 showMoreLines
-	envelopeStackLine 4 64 showMoreLines
+	envelopeStackLine envcp.custom.stackLine1 1 31 showFirstLine
+	envelopeStackLine envcp.custom.stackLine2 2 42 showMoreLines
+	envelopeStackLine envcp.custom.stackLine3 3 53 showMoreLines
+	envelopeStackLine envcp.custom.stackLine4 4 64 showMoreLines
 endmacro
 
-macro envelopeStackLine number left shown
-	box envcp.custom.stackLine##number '!shown{0} [0] levelsBelow{0}<number [0] + [0 0 0 h] * scale [left 0 1 0]' 'STACK_LINE'
+macro envelopeStackLine line number left shown
+	box line '!shown{0} [0] levelsBelow{0}<number [0] + [0 0 0 h] * scale [left 0 1 0]' 'STACK_LINE'
 endmacro
 
 ; The frame around arrow and icon of a stack is lighter when the stack is selected.
-macro stackFrames panel
-	stackFrame panel frame '!track_selected'
-	stackFrame panel frame_sel '?track_selected'
+macro stackFrames
+	stackFrame tcp.custom.frame reapertino_frame '!track_selected'
+	stackFrame tcp.custom.frame_sel reapertino_frame_sel '?track_selected'
 endmacro
 
 ; A long name fades out: a picture in the colour of the background lies over its end.
-macro nameFades panel
-	nameFade panel fade '!track_selected'
-	nameFade panel fade_sel '?track_selected'
+macro nameFades fade
+	nameFade fade reapertino_fade '!track_selected'
+	nameFade fade##_sel reapertino_fade_sel '?track_selected'
 endmacro
 
 ; The pictures of the icons, once for each background.
-macro trackIcons panel
+macro trackIcons
 	set iconOnTrack				folderstate==1 [0] ?track_selected [0] tilePlace
 	set iconOnTrackSelected		folderstate==1 [0] !track_selected [0] tilePlace
 	set iconOnFrame				folderstate!=1 [0] ?track_selected [0] tilePlace
 	set iconOnFrameSelected		folderstate!=1 [0] !track_selected [0] tilePlace
-	trackSymbols panel sym sym iconOnTrack
-	trackSymbols panel sym_sel sym_sel iconOnTrackSelected
-	trackSymbols panel sym_st sym_st iconOnFrame
-	trackSymbols panel sym_st_sel sym_st_sel iconOnFrameSelected
+	trackSymbols tcp.custom.sym reapertino_sym reapertino_sym iconOnTrack
+	trackSymbols tcp.custom.sym_sel reapertino_sym_sel reapertino_sym_sel iconOnTrackSelected
+	trackSymbols tcp.custom.sym_st reapertino_sym_st reapertino_sym_st iconOnFrame
+	trackSymbols tcp.custom.sym_st_sel reapertino_sym_st_sel reapertino_sym_st_sel iconOnFrameSelected
 endmacro

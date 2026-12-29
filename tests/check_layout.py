@@ -9,6 +9,7 @@ import glob, importlib.util, re
 
 sys.path.insert(0, ROOT + "/theme")
 import kit
+import walter
 from parts import mcp, symbols
 
 # keymap/ has a build.py, too
@@ -22,7 +23,8 @@ ck = report.check
 
 
 def without_comments(text):
-    return re.sub(r"(?m)[ \t]*;.*$", "", text)
+    """and a statement that goes on behind a backslash becomes one line"""
+    return re.sub(r"\\\n", " ", re.sub(r"(?m)[ \t]*;.*$", "", text))
 
 
 def check_names(look, text):
@@ -46,14 +48,14 @@ def check_macros(look, text):
     lines = without_comments(text).split("\n")
     macros = set(re.findall(r"(?m)^macro (\w+)", text))
     used = set()
-    for number, line in enumerate(lines, 1):
+    for line in lines:
         words = line.split()
         if not words:
             continue
         if words[0] in macros:
             used.add(words[0])
         elif words[0] not in REAPER_WORDS:
-            ck(f"{look}, line {number}: {words[0]} is known", False, line.strip())
+            ck(f"{look}: {words[0]} is known", False, line.strip())
     ck(f"{look}: every macro is used", macros == used, sorted(macros - used))
 
 
@@ -68,20 +70,40 @@ def check_arguments(look, text):
     """each macro gets as many arguments as it has parameters"""
     code = without_comments(text)
     macros = {name: rest.split() for name, rest in re.findall(r"(?m)^macro (\w+)(.*)$", code)}
-    for number, line in enumerate(code.split("\n"), 1):
+    for line in code.split("\n"):
         name, _, rest = line.strip().partition(" ")
         if name in macros:
             given = re.findall(r"'[^']*'|\S+", rest)
             wanted = macros[name]
             ck(
-                f"{look}, line {number}: arguments of {name}",
+                f"{look}: arguments of {name}",
                 len(given) == len(wanted),
                 line.strip(),
             )
 
 
+def check_elements(look, text):
+    """whoever searches for the name of an element, like tcp.mute, finds the line that places it. A name that is put together
+    ("panel##.mute") cannot be found. Only in a row of our own elements the end may be added: tcp.custom.sym + _kick"""
+    PANEL = r"(?:(?:master\.)?(?:tcp|mcp)|envcp|trans)\."
+    written = set(re.findall(rf"(?<![\w.]){PANEL}[\w.]+", without_comments(text)))
+    placed = set()
+    for statement in walter.expand(text):
+        placed |= set(re.findall(rf"^(?:set|custom|front) ({PANEL}[\w.]+)", statement))
+
+    def can_be_found(name):
+        if any(name == w or name.startswith(w + ".") for w in written):
+            return True
+        return ".custom." in name and any(
+            re.fullmatch(re.escape(w) + r"(?:_\w+|\d+)(?:\.\w+)*", name) for w in written
+        )
+
+    hidden = sorted(name for name in placed if not can_be_found(name))
+    ck(f"{look}: every element can be found by its name", placed and not hidden, hidden[:8])
+
+
 def check_symbols(look, text):
-    names = re.findall(r"(?m)^\ttrackSymbol panel \w+ place\t(\w+) (\d+)", text)
+    names = re.findall(r"(?m)^\ttrackSymbol elements \w+ place\t(\w+) (\d+)", text)
     ck(
         f"{look}: the icons have the numbers of theme/parts/symbols.py",
         names == [(name, str(i + 1)) for i, name in enumerate(symbols.ART)],
@@ -102,16 +124,14 @@ def check_meters(look, text, variant):
             ("meterLeft", [m.x for m in meters]),
             ("meterWidth", [m.w for m in meters]),
         ):
-            found = re.search(rf"perScale {value}\s+(\d+) (\d+) (\d+)", macros[name])
+            found = re.search(rf"setPerScale {value}\s+(\d+) (\d+) (\d+)", macros[name])
             found = [int(x) for x in found.groups()] if found else None
             ck(f"{look}: {value} in {name}", found == want, (found, want))
 
 
 def check_parameters(look, text):
     """scripts find a parameter by its name, and an unknown one does nothing"""
-    here = set(
-        re.findall(r"(?m)^(?:define_parameter|switchParameter) (lg\w+)", without_comments(text))
-    )
+    here = set(re.findall(r"(?m)^define_parameter (lg\w+)", without_comments(text)))
     here |= {f"lgIcon{i}" for i in range(88)}
     files = glob.glob(ROOT + "/scripts/**/*.lua", recursive=True) + glob.glob(ROOT + "/menus/*.lua")
     wanted = set()
@@ -127,6 +147,7 @@ for variant, look in build.LOOKS.items():
     check_names(look, text)
     check_macros(look, text)
     check_arguments(look, text)
+    check_elements(look, text)
     check_symbols(look, text)
     check_meters(look, text, variant)
     check_parameters(look, text)

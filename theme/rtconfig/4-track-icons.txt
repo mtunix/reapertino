@@ -86,55 +86,56 @@ macro readTrackIcon
 	set trackIcon	?trackIcon{0} . folderstate==1 42 41		; no icon known: "stack" or "audio"
 endmacro
 
-; All icons on one kind of background. images: start of the picture names. place: a variable with the place of the icon, or [0] when this background is not used.
+; All icons on one kind of background. elements, images: how the names of the elements and of the pictures begin, "_kick" and so on is added.
+; place: a variable with the place of the icon, or [0] when this background is not used.
 ; mixerImages: the same, for the three icons that have a larger tile in the mixer.
-macro trackSymbols panel images mixerImages place
-	trackSymbol panel images place	kick 1
-	trackSymbol panel images place	snare 2
-	trackSymbol panel images place	clap 3
-	trackSymbol panel images place	hihat 4
-	trackSymbol panel images place	cymbal 5
-	trackSymbol panel images place	tom 6
-	trackSymbol panel images place	drums 7
-	trackSymbol panel images place	percussion 8
-	trackSymbol panel images place	shaker 9
-	trackSymbol panel images place	tambourine 10
-	trackSymbol panel images place	loop 11
-	trackSymbol panel images place	bass 12
-	trackSymbol panel images place	upright_bass 13
-	trackSymbol panel images place	guitar 14
-	trackSymbol panel images place	acoustic_guitar 15
-	trackSymbol panel images place	piano 16
-	trackSymbol panel images place	keys 17
-	trackSymbol panel images place	organ 18
-	trackSymbol panel images place	bells 19
-	trackSymbol panel images place	synth 20
-	trackSymbol panel images place	pad 21
-	trackSymbol panel images place	arp 22
-	trackSymbol panel mixerImages place	midi 23
-	trackSymbol panel images place	strings 24
-	trackSymbol panel images place	violin 25
-	trackSymbol panel images place	cello 26
-	trackSymbol panel images place	harp 27
-	trackSymbol panel images place	brass 28
-	trackSymbol panel images place	sax 29
-	trackSymbol panel images place	flute 30
-	trackSymbol panel images place	vocal 31
-	trackSymbol panel images place	choir 32
-	trackSymbol panel images place	voice 33
-	trackSymbol panel images place	fx 34
-	trackSymbol panel images place	noise 35
-	trackSymbol panel images place	reverb 36
-	trackSymbol panel images place	delay 37
-	trackSymbol panel images place	bus 38
-	trackSymbol panel images place	click 39
-	trackSymbol panel images place	reference 40
-	trackSymbol panel mixerImages place	audio 41
-	trackSymbol panel mixerImages place	stack 42
+macro trackSymbols elements images mixerImages place
+	trackSymbol elements images place	kick 1
+	trackSymbol elements images place	snare 2
+	trackSymbol elements images place	clap 3
+	trackSymbol elements images place	hihat 4
+	trackSymbol elements images place	cymbal 5
+	trackSymbol elements images place	tom 6
+	trackSymbol elements images place	drums 7
+	trackSymbol elements images place	percussion 8
+	trackSymbol elements images place	shaker 9
+	trackSymbol elements images place	tambourine 10
+	trackSymbol elements images place	loop 11
+	trackSymbol elements images place	bass 12
+	trackSymbol elements images place	upright_bass 13
+	trackSymbol elements images place	guitar 14
+	trackSymbol elements images place	acoustic_guitar 15
+	trackSymbol elements images place	piano 16
+	trackSymbol elements images place	keys 17
+	trackSymbol elements images place	organ 18
+	trackSymbol elements images place	bells 19
+	trackSymbol elements images place	synth 20
+	trackSymbol elements images place	pad 21
+	trackSymbol elements images place	arp 22
+	trackSymbol elements mixerImages place	midi 23
+	trackSymbol elements images place	strings 24
+	trackSymbol elements images place	violin 25
+	trackSymbol elements images place	cello 26
+	trackSymbol elements images place	harp 27
+	trackSymbol elements images place	brass 28
+	trackSymbol elements images place	sax 29
+	trackSymbol elements images place	flute 30
+	trackSymbol elements images place	vocal 31
+	trackSymbol elements images place	choir 32
+	trackSymbol elements images place	voice 33
+	trackSymbol elements images place	fx 34
+	trackSymbol elements images place	noise 35
+	trackSymbol elements images place	reverb 36
+	trackSymbol elements images place	delay 37
+	trackSymbol elements images place	bus 38
+	trackSymbol elements images place	click 39
+	trackSymbol elements images place	reference 40
+	trackSymbol elements mixerImages place	audio 41
+	trackSymbol elements mixerImages place	stack 42
 endmacro
 
-macro trackSymbol panel images place name number
-	picture panel##.custom.##images##_##name 'reapertino_##images##_##name' 'trackIcon{0}==number place [0]'
+macro trackSymbol elements images place name number
+	picture elements##_##name 'images##_##name' 'trackIcon{0}==number place [0]'
 endmacro
 
 ; Sets tileColour. Dark track colours are made brighter, or the icon would be hard to see: first stronger (four times at most, and no channel above 255,

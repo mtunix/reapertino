@@ -24,7 +24,7 @@ macro measureStrip usableHeight
 	set showLists		?mcp_wantextmix height100{0}<SHOW_LISTS 0 1 0
 	set showFx			?showLists{0} height100{0}<520 0 1 height100{0}<SHOW_FX 0 1		; between these heights the button stands for the lists
 
-	pixels rowHeight MIXER_ROW
+	setPixels rowHeight MIXER_ROW
 	set nameHeight		* scale height100{0}<440 20 22
 	set nameTop			- usableHeight nameHeight
 	set muteToName		+ MIXER_BUTTON 3
@@ -33,16 +33,19 @@ macro measureStrip usableHeight
 	toPixels recordToMute
 	set muteTop			- nameTop muteToName
 	set recordTop		- muteTop recordToMute
-	pixels space 5
+	setPixels space 5
 	set faderBottom		- ?showRecordRow{0} recordTop muteTop space
 
-	set meter100		height100{0}<146 66 height100{0}<166 100 height100{0}<186 120 140
+	set meter100		height100{0}<146 66 \
+						height100{0}<166 100 \
+						height100{0}<186 120 \
+						140
 	set meterHeight		* meter100 scale
 	set meterTop		- faderBottom meterHeight
 	findMeterField
 	findCapLine
 	set faderTop		+ + meterTop fieldBottom hairline
-	pixels space 3
+	setPixels space 3
 	set faderHeight		- + faderBottom space faderTop
 
 	set panTop			- meterTop * scale 36
@@ -52,9 +55,9 @@ macro measureStrip usableHeight
 
 	; the lists take the room that is left
 	set rowsAbove		+ * showInput rowHeight * showFx rowHeight
-	pixels space 4
+	setPixels space 4
 	set listsTop		?showLists{0} + rowsAbove space outputTop
-	pixels space 9
+	setPixels space 9
 	set listsHeight		?showLists{0} - - outputTop rowsAbove space 0
 	set inputTop		- listsTop * showInput rowHeight
 	set fxTop			- inputTop * showFx rowHeight
@@ -81,147 +84,147 @@ endmacro
 ; An element of a row. shown and top are variables.
 macro stripElement element shown left top width height
 	stripPlace 'left' 'width'
-	pixels elementHeight height
+	setPixels elementHeight height
 	show element '?shown{0} [leftEdge top elementWidth elementHeight] [0]'
 endmacro
 
 ; REAPER fills a meter with its own colours where the picture is transparent. So a selected strip keeps the normal colour behind fields, fader and meter.
-macro stripBackground panel
+macro stripBackground area behindMeter line
 	set lineLeft		- stripWidth 1
 	toPixels lineLeft
-	boxSelectable panel##.custom.background '[0 0 w h]' track_selected 'STRIP_HIGHLIGHT' 'STRIP_BACKGROUND'
-	box panel##.custom.meterBackground '?track_selected + [0 meterTop lineLeft meterHeight] * scale [0 0 0 3] [0]' 'STRIP_BACKGROUND'
-	box panel##.custom.line '- [lineLeft 0 stripRight h] [0 0 lineLeft]' 'STRIP_LINE'
+	boxSelectable area '[0 0 w h]' track_selected 'STRIP_HIGHLIGHT' 'STRIP_BACKGROUND'
+	box behindMeter '?track_selected + [0 meterTop lineLeft meterHeight] * scale [0 0 0 3] [0]' 'STRIP_BACKGROUND'
+	box line '- [lineLeft 0 stripRight h] [0 0 lineLeft]' 'STRIP_LINE'
 endmacro
 
-macro slotLists panel
+macro slotLists lists inserts sends parameters
 	stripPlace stripLeft '+ stripRow 2'
-	set panel##.extmixer.position	?showLists{0} [leftEdge listsTop elementWidth listsHeight] [0]
-	set panel##.extmixer.mode		[1]
-	front panel##.extmixer
-	set panel##.fxlist.font			+ [2] [fontSet]
-	set panel##.fxlist.font			+ panel##.fxlist.font * scale [0 16 stripRow stripRow]
-	set panel##.sendlist.font		panel##.fxlist.font
-	set panel##.fxparm.font			panel##.fxlist.font
-	set panel##.fxlist.margin		+ * scale [3 0 3] [0 0 0 0 0.5]
-	set panel##.sendlist.margin		+ * scale [3 0 sendTextRight] [0 0 0 0 0.5]
-	set panel##.fxparm.margin		* scale [3]
+	set lists##.position	?showLists{0} [leftEdge listsTop elementWidth listsHeight] [0]
+	set lists##.mode		[1]
+	front lists
+	set inserts##.font			+ [2] [fontSet]
+	set inserts##.font			+ inserts##.font * scale [0 16 stripRow stripRow]
+	set sends##.font		inserts##.font
+	set parameters##.font			inserts##.font
+	set inserts##.margin		+ * scale [3 0 3] [0 0 0 0 0.5]
+	set sends##.margin		+ * scale [3 0 sendTextRight] [0 0 0 0 0.5]
+	set parameters##.margin		* scale [3]
 endmacro
 
 ; The icon stands in the middle, as in the track list: a tile in the track colour, and the drawing on top of it.
-macro stripIcon panel
+macro stripIcon tile
 	set iconLeft		* scale * 0.5 - stripWidth 29
 	set tilePlace		?showIcon{0} + [iconLeft iconTop] * scale [0 0 28 22] [0]
 	set iconOnStrip				?track_selected [0] tilePlace
 	set iconOnStripSelected		?track_selected tilePlace [0]
-	custom panel##.custom.tile '' 0 ''
-	show panel##.custom.tile tilePlace
-	set panel##.custom.tile.color	tileColour
+	custom tile '' 0 ''
+	show tile tilePlace
+	set tile##.color	tileColour
 endmacro
 
 ; Stereo and dual pan (modes 5 and 6) have two smaller knobs, but not in a narrow strip.
-macro panKnobs panel
+macro panKnobs panKnob widthKnob
 	set panLeft			* scale * 0.5 - stripWidth 37
 	set twoKnobs		?isNarrow{0} 0 trackpanmode>=5 1 0
-	show panel##.pan '!showPan{0} [0] + [panLeft panTop] ?twoKnobs{0} * scale [-16 2 33 33] * scale [0 0 36 36]'
-	show panel##.width '!showPan{0} [0] ?twoKnobs{0} + [panLeft panTop] * scale [19 2 33 33] [0]'
-	set panel##.pan.fadermode		[1]
-	set panel##.width.fadermode		[1]
-	set panel##.pan.label			[0]
-	set panel##.width.label			[0]
-	set panel##.pan.color			[0]
-	set panel##.width.color			[0]
+	show panKnob '!showPan{0} [0] + [panLeft panTop] ?twoKnobs{0} * scale [-16 2 33 33] * scale [0 0 36 36]'
+	show widthKnob '!showPan{0} [0] ?twoKnobs{0} + [panLeft panTop] * scale [19 2 33 33] [0]'
+	set panKnob##.fadermode		[1]
+	set widthKnob##.fadermode		[1]
+	set panKnob##.label			[0]
+	set widthKnob##.label			[0]
+	set panKnob##.color			[0]
+	set widthKnob##.color			[0]
 endmacro
 
-macro fader panel
-	faderTicks panel
-	show panel##.volume '+ [0 faderTop 0 faderHeight] + * scale [faderLeft 0 FADER_CAP_WIDTH] [0 0 1]'
-	set panel##.volume.fadermode	[-1]
-	set panel##.volume.color		[0]
+macro fader volumeSlider ticks
+	faderTicks ticks
+	show volumeSlider '+ [0 faderTop 0 faderHeight] + * scale [faderLeft 0 FADER_CAP_WIDTH] [0 0 1]'
+	set volumeSlider##.fadermode	[-1]
+	set volumeSlider##.color		[0]
 endmacro
 
 ; Lines beside the fader. The first number is the place in REAPER's fader law, measured: 0 is the upper end (+12 dB), 1 the lower end (minus infinity).
 ; Then the length, and when it is shown: a low mixer has only the long ones.
-macro faderTicks panel
-	faderTick panel plus12 0.0000 9 always
-	faderTick panel plus9 0.0755 4 showRecordRow
-	faderTick panel plus6 0.1477 9 always
-	faderTick panel plus3 0.2172 4 showRecordRow
-	faderTick panel 0dB 0.2840 9 always
-	faderTick panel minus3 0.3472 4 showRecordRow
-	faderTick panel minus6 0.4072 9 always
-	faderTick panel minus9 0.4639 4 showRecordRow
-	faderTick panel minus12 0.5161 9 always
-	faderTick panel minus15 0.5646 4 showRecordRow
-	faderTick panel minus18 0.6092 4 showRecordRow
-	faderTick panel minus24 0.6867 9 always
-	faderTick panel minus30 0.7499 4 showRecordRow
-	faderTick panel minus36 0.8004 4 showRecordRow
-	faderTick panel minus42 0.8411 9 always
-	faderTick panel minus48 0.8737 4 showRecordRow
-	faderTick panel minus60 0.9205 4 showRecordRow
-	faderTick panel minusInf 1.0000 9 always
-	set panel##.custom.tick_0dB.color	[0 0 0 0 STRIP_TICK_0DB]
-	set panel##.custom.tick_0dB			- . [0 0.21]			; REAPER rounds the place of the cap at 0 dB a little lower, measured
+macro faderTicks ticks
+	faderTick ticks##_plus12 0.0000 9 always
+	faderTick ticks##_plus9 0.0755 4 showRecordRow
+	faderTick ticks##_plus6 0.1477 9 always
+	faderTick ticks##_plus3 0.2172 4 showRecordRow
+	faderTick ticks##_0dB 0.2840 9 always
+	faderTick ticks##_minus3 0.3472 4 showRecordRow
+	faderTick ticks##_minus6 0.4072 9 always
+	faderTick ticks##_minus9 0.4639 4 showRecordRow
+	faderTick ticks##_minus12 0.5161 9 always
+	faderTick ticks##_minus15 0.5646 4 showRecordRow
+	faderTick ticks##_minus18 0.6092 4 showRecordRow
+	faderTick ticks##_minus24 0.6867 9 always
+	faderTick ticks##_minus30 0.7499 4 showRecordRow
+	faderTick ticks##_minus36 0.8004 4 showRecordRow
+	faderTick ticks##_minus42 0.8411 9 always
+	faderTick ticks##_minus48 0.8737 4 showRecordRow
+	faderTick ticks##_minus60 0.9205 4 showRecordRow
+	faderTick ticks##_minusInf 1.0000 9 always
+	set ticks##_0dB.color	[0 0 0 0 STRIP_TICK_0DB]
+	set ticks##_0dB			- . [0 0.21]			; REAPER rounds the place of the cap at 0 dB a little lower, measured
 endmacro
 
-macro faderTick panel name position length shown
+macro faderTick tick position length shown
 	set tickTop			+ faderTop + capLine * position - faderHeight * scale FADER_CAP_HEIGHT
-	custom panel##.custom.tick_##name '' 0 ''
-	stripElement panel##.custom.tick_##name shown '- tickRight length' tickTop length 0
-	set panel##.custom.tick_##name			+ . ?shown{0} [0 0 0 1] [0]
-	set panel##.custom.tick_##name##.color	[0 0 0 0 STRIP_TICK_NORMAL]
+	custom tick '' 0 ''
+	stripElement tick shown '- tickRight length' tickTop length 0
+	set tick			+ . ?shown{0} [0 0 0 1] [0]
+	set tick##.color	[0 0 0 0 STRIP_TICK_NORMAL]
 endmacro
 
 ; Two fields: the volume at the left, the peak at the right. REAPER writes the peak into the top of the meter, so the right field is a part of the meter's picture.
-macro numberFields panel
+macro numberFields field digits
 	set digitsTop		- + meterTop digitsBottom * scale 10
 	set fieldTop		+ meterTop fieldTop
 	set fieldBottom		+ meterTop fieldBottom
 	set fieldSize		- fieldBottom fieldTop
-	picture panel##.custom.volumeField lg_mcp_box '+ [0 fieldTop 0 fieldSize] * scale [MIXER_LEFT 0 fieldWidth]'
-	show panel##.volume.label '+ [0 digitsTop] * scale [MIXER_LEFT 0 fieldWidth 14]'
-	textStyle panel##.volume.label 2 'STRIP_TEXT_BRIGHT' '[0 0 0 0 0.5]'
-	set panel##.volume.label.font	?isNarrow{0} + [1] [fontSet] .
+	picture field lg_mcp_box '+ [0 fieldTop 0 fieldSize] * scale [MIXER_LEFT 0 fieldWidth]'
+	show digits '+ [0 digitsTop] * scale [MIXER_LEFT 0 fieldWidth 14]'
+	textStyle digits 2 'STRIP_TEXT_BRIGHT' '[0 0 0 0 0.5]'
+	set digits##.font	?isNarrow{0} + [1] [fontSet] .
 endmacro
 
 ; meterExtra: height of the line with the RMS value below the meter of the master, else 0.
-macro meter panel meterExtra
-	show panel##.meter '[meterLeft meterTop meterWidth meterHeight]'
-	set panel##.meter							+ . [0 0 0 meterExtra]
-	set panel##.meter.readout.color				?isNarrow{0} [0] [STRIP_PEAK_NORMAL STRIP_PEAK_CLIPPED]
-	set panel##.meter.rmsreadout.color			?isNarrow{0} [STRIP_BACKGROUND] [STRIP_TEXT_DIM]
-	set panel##.meter.vu.div					[0 -2 -3 1]				; no space before the gain reduction, which is one pixel wide
-	set panel##.meter.scale.color.lit.top		[0]
-	set panel##.meter.scale.color.lit.bottom	[0]
-	set panel##.meter.scale.color.unlit.top		[0]
-	set panel##.meter.scale.color.unlit.bottom	[0]
+macro meter levelMeter meterExtra
+	show levelMeter '[meterLeft meterTop meterWidth meterHeight]'
+	set levelMeter							+ . [0 0 0 meterExtra]
+	set levelMeter##.readout.color				?isNarrow{0} [0] [STRIP_PEAK_NORMAL STRIP_PEAK_CLIPPED]
+	set levelMeter##.rmsreadout.color			?isNarrow{0} [STRIP_BACKGROUND] [STRIP_TEXT_DIM]
+	set levelMeter##.vu.div					[0 -2 -3 1]				; no space before the gain reduction, which is one pixel wide
+	set levelMeter##.scale.color.lit.top		[0]
+	set levelMeter##.scale.color.lit.bottom	[0]
+	set levelMeter##.scale.color.unlit.top		[0]
+	set levelMeter##.scale.color.unlit.bottom	[0]
 endmacro
 
-macro muteAndSoloMixer panel
-	stripElement panel##.mute always stripLeft muteTop stripButton MIXER_BUTTON
-	stripElement panel##.solo always '- + stripLeft stripRow stripButton' muteTop stripButton MIXER_BUTTON
+macro muteAndSoloMixer muteButton soloButton
+	stripElement muteButton always stripLeft muteTop stripButton MIXER_BUTTON
+	stripElement soloButton always '- + stripLeft stripRow stripButton' muteTop stripButton MIXER_BUTTON
 endmacro
 
 ; The bar with the name, in the track colour. noColour: its colour when the track has none.
-macro nameBar panel noColour
+macro nameBar bar noColour
 	set nameBrightness	+ + * 0.3 trackcolor_r * 0.59 trackcolor_g * 0.11 trackcolor_b
 	readNameColour
-	custom panel##.custom.nameBar '' 0 ''
-	show panel##.custom.nameBar '[0 nameTop lineLeft nameHeight]'
-	set panel##.custom.nameBar.color	?trackcolor_valid [0 0 0 0 nameRed nameGreen nameBlue 255] [0 0 0 0 noColour 255]
+	custom bar '' 0 ''
+	show bar '[0 nameTop lineLeft nameHeight]'
+	set bar##.color	?trackcolor_valid [0 0 0 0 nameRed nameGreen nameBlue 255] [0 0 0 0 noColour 255]
 endmacro
 
 ; A long name fades out in the last two pixels.
-macro nameBarEnd panel noColour
-	nameBarFade panel fade1 3 130 'noColour'
-	nameBarFade panel fade2 2 215 'noColour'
+macro nameBarEnd fade noColour
+	nameBarFade fade##1 3 130 'noColour'
+	nameBarFade fade##2 2 215 'noColour'
 endmacro
-macro nameBarFade panel name fromRight opacity noColour
-	custom panel##.custom.##name '' 0 ''
-	stripElement panel##.custom.##name always '- stripWidth fromRight' nameTop 1 0
-	set panel##.custom.##name			+ . [0 0 0 nameHeight]
-	set panel##.custom.##name##.color	?trackcolor_valid [0 0 0 0 nameRed nameGreen nameBlue opacity] [0 0 0 0 noColour opacity]
+macro nameBarFade element fromRight opacity noColour
+	custom element '' 0 ''
+	stripElement element always '- stripWidth fromRight' nameTop 1 0
+	set element			+ . [0 0 0 nameHeight]
+	set element##.color	?trackcolor_valid [0 0 0 0 nameRed nameGreen nameBlue opacity] [0 0 0 0 noColour opacity]
 endmacro
 
 ; A thin line above the names holds a stack together.
@@ -248,14 +251,14 @@ macro inputRow
 endmacro
 
 ; The routing button shows where the track goes: a picture of our own below REAPER's button, which only shows the mouse.
-macro outputPicture panel image shown
-	custom panel##.custom.##image '' 0 '' 'image'
-	stripElement panel##.custom.##image shown stripLeft outputTop stripRow MIXER_BUTTON
+macro outputPicture element image shown
+	custom element '' 0 '' 'image'
+	stripElement element shown stripLeft outputTop stripRow MIXER_BUTTON
 endmacro
 
 ; Record, monitoring, phase, and the button that makes a stack.
 macro recordRow
-	half recordWidth stripButton
+	setHalf recordWidth stripButton
 	set recordWidth		+ recordWidth 1
 	set recordLeft		- + stripLeft stripRow stripButton
 	stripElement mcp.recarm showRecordRow recordLeft recordTop recordWidth MIXER_BUTTON
@@ -278,30 +281,30 @@ macro mixerPanel
 	readTrackIcon
 	readTileColour
 
-	stripBackground mcp
+	stripBackground mcp.custom.background mcp.custom.meterBackground mcp.custom.line
 	stripElement mcp.fx showFx stripLeft fxTop stripRow MIXER_BUTTON
-	slotLists mcp
+	slotLists mcp.extmixer mcp.fxlist mcp.sendlist mcp.fxparm
 	inputRow
 	set isInStack		folderdepth>0 showOutput 0
 	set isNotInStack	folderdepth>0 0 showOutput
-	outputPicture mcp lg_mcp_out isNotInStack
-	outputPicture mcp lg_mcp_outst isInStack
+	outputPicture mcp.custom.lg_mcp_out lg_mcp_out isNotInStack
+	outputPicture mcp.custom.lg_mcp_outst lg_mcp_outst isInStack
 	stripElement mcp.io showOutput stripLeft outputTop stripRow MIXER_BUTTON
 	stripElement mcp.env showAutomation stripLeft automationTop stripRow MIXER_BUTTON
-	stripIcon mcp
+	stripIcon mcp.custom.tile
 	mixerIcons
-	panKnobs mcp
-	fader mcp
-	numberFields mcp
-	meter mcp 0
-	muteAndSoloMixer mcp
+	panKnobs mcp.pan mcp.width
+	fader mcp.volume mcp.custom.tick
+	numberFields mcp.custom.volumeField mcp.volume.label
+	meter mcp.meter 0
+	muteAndSoloMixer mcp.mute mcp.solo
 	recordRow
 	stackLineMixer
-	nameBar mcp 'STRIP_NO_COLOUR'
+	nameBar mcp.custom.nameBar 'STRIP_NO_COLOUR'
 	show mcp.label '[0 nameTop lineLeft nameHeight]'
 	textStyle mcp.label 2 'STRIP_TEXT_BRIGHT' '+ * scale [1 0 1] [0 0 0 0 0.5]'
 	set mcp.label.color	nameText
-	nameBarEnd mcp 'STRIP_NO_COLOUR'
+	nameBarEnd mcp.custom.fade 'STRIP_NO_COLOUR'
 endmacro
 
 macro masterMixerPanel
@@ -312,36 +315,36 @@ macro masterMixerPanel
 	set withoutScrollBar	- h lgBar
 	measureStrip withoutScrollBar
 
-	stripBackground master.mcp
+	stripBackground master.mcp.custom.background master.mcp.custom.meterBackground master.mcp.custom.line
 	stripElement master.mcp.fx showFx stripLeft fxTop stripRow MIXER_BUTTON
-	slotLists master.mcp
+	slotLists master.mcp.extmixer master.mcp.fxlist master.mcp.sendlist master.mcp.fxparm
 	stripElement master.mcp.mono showInput stripLeft inputTop stripRow MIXER_BUTTON
-	outputPicture master.mcp lg_mcp_outm showOutput
+	outputPicture master.mcp.custom.lg_mcp_outm lg_mcp_outm showOutput
 	stripElement master.mcp.io showOutput stripLeft outputTop stripRow MIXER_BUTTON
 	stripElement master.mcp.env showAutomation stripLeft automationTop stripRow MIXER_BUTTON
 	set tileColour		[0 0 0 0 COLOUR_MASTER_TILE]
-	stripIcon master.mcp
+	stripIcon master.mcp.custom.tile
 	masterMixerIcons
-	panKnobs master.mcp
-	fader master.mcp
-	numberFields master.mcp
+	panKnobs master.mcp.pan master.mcp.width
+	fader master.mcp.volume master.mcp.custom.tick
+	numberFields master.mcp.custom.volumeField master.mcp.volume.label
 
 	set rmsLine			* scale ?showRecordRow{0} 12 5
-	meter master.mcp rmsLine
+	meter master.mcp.meter rmsLine
 	set master.mcp.meter.vu.rmsdiv	[0 -200]
 
-	muteAndSoloMixer master.mcp
+	muteAndSoloMixer master.mcp.mute master.mcp.solo
 	set menuLeft		?isNarrow{0} - + stripLeft stripRow stripButton MIXER_LEFT		; the RMS value stands at the right
 	set menuWidth		?isNarrow{0} stripButton - fieldWidth 1
 	stripElement master.mcp.menubutton showRecordRow menuLeft recordTop menuWidth MIXER_BUTTON
 
-	nameBar master.mcp 'STRIP_MASTER'
+	nameBar master.mcp.custom.nameBar 'STRIP_MASTER'
 	; REAPER calls it MASTER, Logic Stereo Out.
 	custom master.mcp.custom.title 'Stereo Out' 0 'Stereo Out: the master track'
 	show master.mcp.custom.title '[0 nameTop lineLeft nameHeight]'
 	textStyle master.mcp.custom.title 2 '255 255 255 255' '+ * scale [1 0 1] [0 0 0 0 0.5]'
 	box master.mcp.custom.lineLeft '[0 0 hairline h]' 'STRIP_LINE'			; the master may stand at the right of the tracks
-	nameBarEnd master.mcp 'STRIP_MASTER'
+	nameBarEnd master.mcp.custom.fade 'STRIP_MASTER'
 endmacro
 
 ; ---- The three widths. The master has the same width in each of the two larger ones.

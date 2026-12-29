@@ -3,29 +3,29 @@
 ; What Dark 13 draws in its own way: the number column, and the stacks. The header of a stack is a little lighter, and so is a band beside its tracks.
 
 ; A stripe in the track colour, the number, and a thin line.
-macro numberColumn panel
-	colourStripe panel
-	boxSelectable panel##.custom.numberEdge '+ [0 0 0 h] * scale [NUMBER_COLUMN 0 1 0]' track_selected 'TRACK_EDGE_SELECTED' 'TRACK_EDGE_NORMAL'
+macro numberColumn stripe edge
+	colourStripe stripe
+	boxSelectable edge '+ [0 0 0 h] * scale [NUMBER_COLUMN 0 1 0]' track_selected 'TRACK_EDGE_SELECTED' 'TRACK_EDGE_NORMAL'
 endmacro
 
-macro trackStacks panel
-	stackBands panel level
-	box panel##.custom.stackHeader 'folderstate!=1 [0] ?track_selected [0] - [bandsRight 0 w h] [0 0 bandsRight]' 'STACK_BACKGROUND'
-	picture panel##.custom.stackCorner reapertino_corner '!firstInStack{0} [0] folderstate==1 [0] folderdepth<1 [0] + [bandsRight] * scale [0 0 7 7]'
+macro trackStacks
+	stackBands tcp.custom.stackBands tcp.custom.stackLine level
+	box tcp.custom.stackHeader 'folderstate!=1 [0] ?track_selected [0] - [bandsRight 0 w h] [0 0 bandsRight]' 'STACK_BACKGROUND'
+	picture tcp.custom.stackCorner reapertino_corner '!firstInStack{0} [0] folderstate==1 [0] folderdepth<1 [0] + [bandsRight] * scale [0 0 7 7]'
 endmacro
 
 ; One band for each stack that this track is in, with a thin line between two of them. levels: a variable with their number.
-macro stackBands panel levels
+macro stackBands bands line levels
 	set bandsLeft		+ * scale NUMBER_COLUMN hairline
 	set bandsRight		+ bandsLeft * levels levelWidth
-	box panel##.custom.stackBands 'levels{0}<1 [0] - [bandsLeft 0 bandsRight h] [0 0 bandsLeft]' 'STACK_BACKGROUND'
-	stackLine panel 1 levels
-	stackLine panel 2 levels
-	stackLine panel 3 levels
+	box bands 'levels{0}<1 [0] - [bandsLeft 0 bandsRight h] [0 0 bandsLeft]' 'STACK_BACKGROUND'
+	stackLine line##1 1 levels
+	stackLine line##2 2 levels
+	stackLine line##3 3 levels
 endmacro
 
-macro stackLine panel number levels
-	box panel##.custom.stackLine##number 'levels{0}<=number [0] + * scale [NUMBER_COLUMN] + [0 0 hairline h] * [number] levelWidth' 'STACK_LINE'
+macro stackLine element number levels
+	box element 'levels{0}<=number [0] + * scale [NUMBER_COLUMN] + [0 0 hairline h] * [number] levelWidth' 'STACK_LINE'
 endmacro
 
 ; An envelope lies below its track: the number column has the colour of the track (the envelope can be selected on its own), and below a stack
@@ -33,27 +33,27 @@ endmacro
 macro envelopeStacks
 	boxSelectable envcp.custom.numberColumn '+ [0 0 0 h] * scale [0 0 NUMBER_COLUMN 0]' track_selected 'TRACK_HIGHLIGHT' 'TRACK_BACKGROUND'
 	set envelopeLevel	folderstate==1 + level 1 level
-	stackBands envcp envelopeLevel
+	stackBands envcp.custom.stackBands envcp.custom.stackLine envelopeLevel
 endmacro
 
 ; The frame around arrow and icon of a stack.
-macro stackFrames panel
-	stackFrame panel frame 'folderstate==1'
+macro stackFrames
+	stackFrame tcp.custom.frame reapertino_frame 'folderstate==1'
 endmacro
 
 ; A long name fades out: a picture in the colour of the background lies over its end.
-macro nameFades panel
-	nameFade panel fade '?track_selected 0 folderstate!=1'
-	nameFade panel fade_sel '?track_selected'
-	nameFade panel fade_band '?track_selected 0 folderstate==1'
+macro nameFades fade
+	nameFade fade reapertino_fade '?track_selected 0 folderstate!=1'
+	nameFade fade##_sel reapertino_fade_sel '?track_selected'
+	nameFade fade##_band reapertino_fade_band '?track_selected 0 folderstate==1'
 endmacro
 
 ; The pictures of the icons, once for each background.
-macro trackIcons panel
+macro trackIcons
 	set iconOnTrack				folderstate==1 [0] ?track_selected [0] tilePlace
 	set iconOnTrackSelected		folderstate==1 [0] !track_selected [0] tilePlace
 	set iconOnFrame				folderstate!=1 [0] tilePlace
-	trackSymbols panel sym sym iconOnTrack
-	trackSymbols panel sym_sel sym_sel iconOnTrackSelected
-	trackSymbols panel sym_st sym_st iconOnFrame
+	trackSymbols tcp.custom.sym reapertino_sym reapertino_sym iconOnTrack
+	trackSymbols tcp.custom.sym_sel reapertino_sym_sel reapertino_sym_sel iconOnTrackSelected
+	trackSymbols tcp.custom.sym_st reapertino_sym_st reapertino_sym_st iconOnFrame
 endmacro

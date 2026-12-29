@@ -58,6 +58,8 @@ REAPER reads where everything stands from one text file in the theme, `rtconfig.
 this, [WALTER](https://www.reaper.fm/sdk/walter/walter.php). The file explains itself at the top, and part 2 lists the sizes that are
 easy to change: the width of the number column, how long the volume is, the widths of the channel strips, from which height a row is shown.
 
+To find an element, search the file for its name in REAPER, for example `tcp.mute`. The line either places it, or names the macro that does.
+
 **To try something out, without Python:**
 
 1. Copy the theme's `.ReaperThemeZip` in the folder `ColorThemes`, name the copy `.zip` and unpack it there. Now there is a
@@ -74,6 +76,9 @@ the theme. Four traps of WALTER cost us the most time. REAPER does not warn abou
 - No comment behind a `def`. It becomes a part of the value and hides the rest of every line that uses it. Write it above.
 - A macro replaces its parameters everywhere in its text, also in the names of elements.
 - A value of several words needs quotes, and again in each macro that passes it on: `stripPlace 'left' 'width'`.
+
+The same check also makes sure that every element can be found by its name: write `show tcp.mute` or give a macro the whole name
+(`muteAndSolo tcp.mute tcp.solo`), and do not put names together (`panel##.mute`).
 
 Some pictures have a size that belongs to the layout, for example the fader and the meter. Those places say so in a comment.
 

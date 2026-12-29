@@ -13,7 +13,26 @@
 ;	8  Transport	trans.*, the control bar and the menu row below it
 ;	9  Layouts		calls the macros of 5 to 8 for 100, 150 and 200 %
 ;
+; HOW TO FIND SOMETHING
+;
+;	Search for the name that REAPER gives the element, for example tcp.mute. The line you find either places the element itself, or hands its
+;	name to the macro that places it: "muteAndSolo tcp.mute tcp.solo". Search for "macro muteAndSolo" to see the position. Tracks and master
+;	track share such macros, and so do the strips of the mixer and the master strip.
+;	Names with .custom. are elements of our own. In a row of similar ones only the beginning is written out: tcp.custom.sym is the
+;	beginning of tcp.custom.sym_kick, tcp.custom.sym_snare and so on.
+;
 ; HOW TO READ IT
+;
+;	- These macros from part 3 are used everywhere. Each stands for a few lines of WALTER that always go together:
+;
+;		show tcp.mute '[0 0 20 20]'			set tcp.mute [0 0 20 20], and front tcp.mute: it lies on top of everything before it
+;		box tcp.custom.a '[...]' '9 9 9'	a rectangle in a colour. boxSelectable: with another colour while the track is selected
+;		picture tcp.custom.a file '[...]'	a picture that cannot be clicked
+;		textStyle tcp.label 4 '...' '...'	font, colour and margin of a text
+;		setPixels gap 5						sets the variable gap to 5 * scale, always a whole number
+;		toPixels gap						the same for a variable that already has a value
+;		setHalf middle h					sets middle to the half of h, rounded down
+;		setPerScale gap 3 4 5				sets gap to 3 at 100 %, 4 at 150 % and 5 at 200 %
 ;
 ;	- Every panel is written once, as a macro. All sizes in it are for a screen at 100 %; "* scale [...]" makes them larger.
 ;	- NAMES_IN_CAPITALS are fixed values from part 2 (def). Other names are variables, set shortly before they are used.

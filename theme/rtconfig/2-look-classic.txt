@@ -85,7 +85,7 @@ def MIXER_ROW				21
 def FADER_CAP_WIDTH			15
 def FADER_CAP_HEIGHT		38
 macro findCapLine									; the line on the cap, from its upper edge
-	pixels capLine 17
+	setPixels capLine 17
 endmacro
 
 ; From which height of the mixer on a row is shown. Each number is the height that all rows before it need.
@@ -119,8 +119,8 @@ macro stripSizesNormal
 	set faderLeft		13
 	set tickRight		19
 	set sendTextRight	3
-	perScale meterLeft	34 50 68
-	perScale meterWidth	35 53 69
+	setPerScale meterLeft	34 50 68
+	setPerScale meterWidth	35 53 69
 endmacro
 macro stripSizesNarrow
 	set stripWidth		50
@@ -131,8 +131,8 @@ macro stripSizesNarrow
 	set faderLeft		10.5
 	set tickRight		16.5
 	set sendTextRight	3
-	perScale meterLeft	31 46 63
-	perScale meterWidth	15 23 29
+	setPerScale meterLeft	31 46 63
+	setPerScale meterWidth	15 23 29
 endmacro
 macro stripSizesWide
 	set stripWidth		104
@@ -143,16 +143,16 @@ macro stripSizesWide
 	set faderLeft		23
 	set tickRight		29
 	set sendTextRight	12							; the knob of a send stands there
-	perScale meterLeft	50 74 100
-	perScale meterWidth	51 77 101
+	setPerScale meterLeft	50 74 100
+	setPerScale meterWidth	51 77 101
 endmacro
 ; The master has a wider meter. Call it after one of the three above.
 macro stripSizesMaster
 	set stripLeft		+ stripLeft * 0.5 - 104 stripWidth
 	set stripWidth		104
 	set fieldWidth		29
-	perScale meterLeft	34 49 68
-	perScale meterWidth	66 102 134
+	setPerScale meterLeft	34 49 68
+	setPerScale meterWidth	66 102 134
 endmacro
 
 ; Colours of the name bar: nameRed, nameGreen, nameBlue, and nameText.
@@ -166,8 +166,8 @@ endmacro
 
 ; The pictures of the icons on a strip and on a selected strip.
 macro mixerIcons
-	trackSymbols mcp sym sym_m iconOnStrip
-	trackSymbols mcp sym_sel sym_sel_m iconOnStripSelected
+	trackSymbols mcp.custom.sym reapertino_sym reapertino_sym_m iconOnStrip
+	trackSymbols mcp.custom.sym_sel reapertino_sym_sel reapertino_sym_sel_m iconOnStripSelected
 endmacro
 macro masterMixerIcons
 	picture master.mcp.custom.icon reapertino_sym_m_audio iconOnStrip

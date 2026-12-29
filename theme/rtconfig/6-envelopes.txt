@@ -22,14 +22,14 @@ macro measureEnvelope
 	set twoRows			slider100{0}<VOLUME_SHORTEST height100{0}<44 0 1 0
 	set sliderWidth		?twoRows{0} - sliderRight nameLeft .
 	set slider100		/ sliderWidth scale
-	pixels longest VOLUME_LONGEST
+	setPixels longest VOLUME_LONGEST
 	set sliderWidth		slider100{0}>VOLUME_LONGEST longest slider100{0}<VOLUME_SHORTEST 0 .
 	set slider100		/ sliderWidth scale
 	set sliderWidth		?twoRows{0} . envcp_type!=4 . slider100{0}>64 * scale 64 .		; the parameters of plug-ins have long names
 
 	set rowsHeight		?twoRows{0} 39 18
 	toPixels rowsHeight
-	half nameTop '- h rowsHeight'
+	setHalf nameTop '- h rowsHeight'
 	set sliderTop		?twoRows{0} + nameTop * scale 20 nameTop
 	set sliderLeft		?twoRows{0} nameLeft - sliderRight sliderWidth
 	set valueLeft		- ?twoRows{0} sliderRight ?sliderWidth{0} - sliderLeft * scale 6 sliderRight valueWidth
@@ -54,7 +54,7 @@ macro envelopePanel
 
 	boxSelectable envcp.custom.background '[0 0 w h]' env_selected 'TRACK_HIGHLIGHT' 'TRACK_BACKGROUND'
 	envelopeStacks
-	numberColumn envcp
+	numberColumn envcp.custom.colourStripe envcp.custom.numberEdge
 	box envcp.custom.line '+ [0 h w hairline] * [0 -1] hairline' 'TRACK_LINE_NORMAL'
 
 	set namePlace		?tooLow{0} [0] name100{0}<24 [0] + [nameLeft nameTop nameWidth] * scale [0 0 0 17]
