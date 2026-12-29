@@ -38,6 +38,9 @@ The whole suite has 72 parts and took 30 minutes with three REAPERs at a time on
 
 ### Measured: script lines that run during the tests
 
+These numbers are from the time before the files were split: the commands were all in `reapertino_core.lua`, each panel was one file, and many
+statements shared a line.
+
 A recorder in a copy of the project noted every line that ran. The parts that never start our scripts (key presses, most of the installer, mixer and header pictures) were left out.
 
 | File | Lines run | Not run |

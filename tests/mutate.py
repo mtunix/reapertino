@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Would a test notice a mistake? Puts one small mistake at a time into a copy of a Lua file and runs the test parts that ran this line.
 
-  python3 tests/mutate.py [--count 60] [--seed 1] [--files reapertino_core.lua] [--functions changing|name ...] [--parts scripts behaviour] [--skip "behaviour logic" ...]
+  python3 tests/mutate.py [--count 60] [--seed 1] [--files reapertino_core_] [--functions changing|name ...] [--parts scripts behaviour] [--skip "behaviour logic" ...]
                           [-j 2] [--display 160] [--minutes 60] [--first results] [--json FILE]
   python3 tests/mutate.py --list                                    only shows the mistakes it would make
   python3 tests/mutate.py --from FILE.json --with "test_new.py x"   the mistakes that nobody noticed in an earlier run once more, with a new test file
@@ -304,7 +304,7 @@ def main():
     )
     p.add_argument("--count", type=int, default=60)
     p.add_argument("--seed", type=int, default=1)
-    p.add_argument("--files", nargs="+", default=["reapertino_core.lua"])
+    p.add_argument("--files", nargs="+", default=["reapertino_core_"])
     p.add_argument("--functions", nargs="+", help="changing, or parts of names")
     p.add_argument(
         "--parts",

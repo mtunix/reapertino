@@ -49,7 +49,8 @@ Your theme stands beside the two others, so an update of ReaPertino does not ove
 what is new.
 
 The panels (inspector, library, Smart Controls, ...), the icons in the toolbars and, on Linux, the colours of the menus are not part
-of the theme and stay as they are.
+of the theme and stay as they are. Their colours are in `panels/colours.py`, `theme/parts/toolbar.py` and `swell/build.py`. After a change there run
+`python3 build.py` and `python3 install.py install`, with REAPER closed.
 
 ## Sizes and places
 

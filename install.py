@@ -251,7 +251,7 @@ def theme_for_system(theme):
 
 
 # [[section, key, action, "set"]] for reaper-mouse.ini: the table MOUSE of
-# scripts/reapertino_core.lua
+# scripts/reapertino_core_setup.lua
 def mouse():
     b = source("scripts/reapertino_core_setup.lua")
     if b is None:

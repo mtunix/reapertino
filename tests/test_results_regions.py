@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The exact result of every command of the section "regions" of scripts/reapertino_core.lua.
+"""The exact result of every command in scripts/reapertino_core_region_*.lua.
 
   test_results_regions.py [part ...] [-v] [-k text]      parts: see PARTS at the end; without a name all, one after the other. -k: only cases with this text in the name
 

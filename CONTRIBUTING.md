@@ -17,8 +17,9 @@ Everything is built from the sources below into `dist/`, and `install.py` copies
 | a key | `keymap/mapping.tsv`, one line for each command |
 | what a command does | `scripts/`, see below |
 | a panel (inspector, library, Smart Controls, ...) | `scripts/reapertino_panel_*.lua` |
-| a menu or a toolbar | `menus/` |
-| what the installation does | `install.py`, its window is `setup/window.py` |
+| a menu or a toolbar | `menus/context_menus.py`, `menus/toolbars.py`, one line for each entry |
+| a REAPER setting that the installation changes | `installer/preferences.py`, one line for each |
+| what else the installation does | `install.py` and `installer/`, its window is `setup/window.py` |
 
 All folders:
 
@@ -30,13 +31,37 @@ All folders:
 | `menus/`, `swell/` | toolbars and menus; menu colours on Linux | `python3 menus/build.py`, `python3 swell/build.py` |
 | `panels/` | the pictures inside the panels | `python3 panels/build.py` |
 | `trackicons/` | the drawings of the track icons | `python3 trackicons/build.py`, then the theme |
+| `installer/` | the parts of `install.py` | |
 | `setup/` | the setup window, and the script that opens it from REAPER | `python3 ci/setup_app.py v1.0.1` makes a program of it |
 | `lab/`, `tests/` | a separate REAPER on a hidden screen, and the tests that use it | |
 | `ci/`, `.github/` | what GitHub runs after each push, and the releases | |
 | `site/` | the [website](https://mtunix.github.io/reapertino/) | `python3 site/make.py` |
 | `docs/` | pictures for the README; in `development/` background, measurements in Logic, the plan for the tests | |
 
-@SCRIPTS@
+### The folder `scripts/`
+
+It looks crowded, because REAPER needs one file for each command. Only a few names matter:
+
+- **Most files are three lines long** and written by `keymap/build.py` (their first line says so). They only call a function in the core.
+- **`reapertino_core_<part>.lua`** are the commands themselves: `transport`, `markers`, `tracks`, `region_edit`, `views`, `notes` and so on.
+  `reapertino_core.lua` loads them all, and `reapertino_core_base.lua` holds what they share.
+- **`reapertino_panel_<name>.lua`** opens a panel. The header of that file lists its parts. What a panel *knows* and what it *shows* are kept
+  apart, so that the first can be tested without a window:
+
+| Panel | Window | What is behind it |
+|---|---|---|
+| Inspector | `panel_inspector`, `inspector_*` | `plugins` |
+| Browser / Library | `panel_library`, `panel_library_*` | `sounds`, `sounds_*` |
+| Loop Browser | the same window | `loop_browser`, `loop_*` |
+| Smart Controls | `panel_smart`, `smart_panel_*` | `smart_engine`, `smart_engine_*`, `smart_sets` |
+| Step Sequencer | `panel_steps`, `panel_steps_*` | `pattern`, `pattern_*` |
+| Flex | `panel_flex`, `flex_panel_*` | `flex_engine`, `flex_ear`, `flex_*`, explained in [flex.md](docs/development/flex.md) |
+| List Editors | `panel_lists`, `list_panel_*` | `list_data`, `list_data_*` |
+| New Tracks | `panel_newtracks` | `newtracks` |
+
+- **`reapertino_ui.lua`** is the toolkit that all panels draw with: window, mouse, keys, menus, buttons.
+- **`reapertino_compat.lua`** adds what older versions of REAPER 7 lack.
+
 ## Try a change
 
 You need Python 3.11 or newer and `python3 -m pip install pillow==12.1.1`.
