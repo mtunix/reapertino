@@ -6,6 +6,17 @@
 ;	from 66				a third row: automation, FX, routing, phase, input
 ;	from 100			FX, sends and parameters below that, when they are switched on in REAPER
 ;
+;	A track with three rows. * is the freeze button:
+;
+;	+---+------+--------------------------------------------+
+;	|   |      |  Name                                      |	label
+;	| 1 | icon |  M S  R I  *   -----o-----           (pan) |	mute solo  recarm recmon  freeze  volume  pan
+;	|   |      |  Trim    FX   I/O   phase   Input          |	env  fx fxbyp  io  phase  recinput
+;	+---+------+--------------------------------------------+
+;	  trackidx
+;
+;	A stack has an arrow (foldercomp) at the left of its icon, and its tracks stand further right.
+;
 ; The rows stand in the middle of the track.
 
 ; Distances from the upper edge of the first row.

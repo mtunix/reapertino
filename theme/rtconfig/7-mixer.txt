@@ -3,6 +3,23 @@
 ; A strip (mcp.*) and the master strip (master.mcp.*), after Logic's. From top to bottom: Audio FX button, input, inserts and sends, output,
 ; automation, icon, pan, number fields, fader and meter, R I, M S, name.
 ;
+;	+-------------+
+;	|     FX      |	fx, instead of the lists when there is no room for them
+;	|    Input    |	recmode recinput
+;	|   Inserts   |	extmixer, which holds fxlist
+;	|    Sends    |	and sendlist
+;	|   Output    |	io
+;	|    Trim     |	env
+;	|    icon     |
+;	|    (pan)    |	pan, width
+;	| 0.0    -6.2 |	volume.label, and the peak, which is a part of the meter
+;	|  [=]    ||  |	volume, meter
+;	|   |     ||  |
+;	| o     R  I  |	phase folder  recarm recmon
+;	|   M     S   |	mute solo
+;	|    Name     |	label
+;	+-------------+
+;
 ; The fader has one length at every height of the mixer. A higher mixer shows more rows above it, a lower one fewer (SHOW_... in part 2).
 ; So everything is measured from the lower edge up. The three widths of a strip are in part 2, too.
 
@@ -33,8 +50,8 @@ macro measureStrip usableHeight
 	toPixels recordToMute
 	set muteTop			- nameTop muteToName
 	set recordTop		- muteTop recordToMute
-	setPixels space 5
-	set faderBottom		- ?showRecordRow{0} recordTop muteTop space
+	setPixels gapBelowFader 5
+	set faderBottom		- ?showRecordRow{0} recordTop muteTop gapBelowFader
 
 	set meter100		height100{0}<146 66 \
 						height100{0}<166 100 \
@@ -45,8 +62,8 @@ macro measureStrip usableHeight
 	findMeterField
 	findCapLine
 	set faderTop		+ + meterTop fieldBottom hairline
-	setPixels space 3
-	set faderHeight		- + faderBottom space faderTop
+	setPixels faderBelowMeter 3												; the fader ends a little below the meter
+	set faderHeight		- + faderBottom faderBelowMeter faderTop
 
 	set panTop			- meterTop * scale 36
 	set iconTop			- ?showPan{0} panTop meterTop * showIcon * scale 28
@@ -55,10 +72,10 @@ macro measureStrip usableHeight
 
 	; the lists take the room that is left
 	set rowsAbove		+ * showInput rowHeight * showFx rowHeight
-	setPixels space 4
-	set listsTop		?showLists{0} + rowsAbove space outputTop
-	setPixels space 9
-	set listsHeight		?showLists{0} - - outputTop rowsAbove space 0
+	setPixels gapAboveLists 4
+	setPixels gapsAroundLists 9
+	set listsTop		?showLists{0} + rowsAbove gapAboveLists outputTop
+	set listsHeight		?showLists{0} - - outputTop rowsAbove gapsAroundLists 0
 	set inputTop		- listsTop * showInput rowHeight
 	set fxTop			- inputTop * showFx rowHeight
 endmacro

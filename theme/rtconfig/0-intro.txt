@@ -23,6 +23,9 @@
 ;
 ; HOW TO READ IT
 ;
+;	- [10 5 18 17] is a place: left, top, width, height. Four more numbers may follow, they say how the edges move along when the panel
+;	  gets larger. Sums go by position: "+ [10 5] [0 0 18 17]" is [10 5 18 17]. w and h are the width and height of the panel,
+;	  and name{0} is the first number of a value, {1} the second.
 ;	- These macros from part 3 are used everywhere. Each stands for a few lines of WALTER that always go together:
 ;
 ;		show tcp.mute '[0 0 20 20]'			set tcp.mute [0 0 20 20], and front tcp.mute: it lies on top of everything before it

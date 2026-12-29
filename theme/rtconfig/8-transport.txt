@@ -1,7 +1,11 @@
 ;================================================================ 8  TRANSPORT ===============================================================
 
-; Two rows. The control bar: views, editors, transport, display, modes, count-in and metronome, windows. When the window gets smaller, the outer groups
-; disappear first. Below it the row that Logic has above the tracks: menus, view buttons, tools, snap, drag, zoom.
+; Two rows: the control bar, and below it the row that Logic has above the tracks. When the window gets smaller, the outer groups disappear first.
+;
+;	+------------------------------------------------------------------------------------------------------------+
+;	| (views) (editors)         (transport) [ position | tempo | key ] (modes) (count-in, metronome)   (windows) |	controlBar, display
+;	| (Edit Functions View) (view) (automation) (catch)    (tools)    Snap: o [value]  Drag: [mode] (fit) (zoom) |	rowBelow
+;	+------------------------------------------------------------------------------------------------------------+
 
 def BAR_HEIGHT			50
 def ROW_HEIGHT			35
@@ -340,15 +344,17 @@ macro zoomButtons element x image outCommand inCommand text
 	show element##_in '?showZoom{0} + [zoomLeft] * scale + [x] [42 ROW_TOP 22 ROW_BUTTON] [0]'
 endmacro
 
-macro rowBelow
-	set rowLeft			* scale 9
+macro rowMenus
 	rowPlate trans.custom.menuPlate rowLeft 0 196 always
 	rowMenu trans.custom.wordEdit trans.custom.menuEdit Edit _RSREAPERTINO_MENU_EDIT cb_m_edit 0 53
 	rowMenu trans.custom.wordFunctions trans.custom.menuFunctions Functions _RSREAPERTINO_MENU_FUNCTIONS cb_m_functions 53 85
 	rowMenu trans.custom.wordView trans.custom.menuView View _RSREAPERTINO_MENU_VIEW cb_m_view 138 58
 	rowDivider trans.custom.menuLine1 rowLeft 53 never never always
 	rowDivider trans.custom.menuLine2 rowLeft 138 never never always
+endmacro
 
+; Grid and names, automation and crossfades, catch.
+macro rowViewButtons
 	rowPlate trans.custom.viewPlate rowLeft 204 54 always
 	rowButton trans.custom.row_grid cb_t_grid 40145 'Show the grid' lgGridLines rowLeft 204 27 always
 	rowButton trans.custom.row_rows cb_t_rows 40651 'Show names on regions' lgNames rowLeft 231 27 always
@@ -361,14 +367,19 @@ macro rowBelow
 
 	rowPlate trans.custom.catchPlate rowLeft 328 30 always
 	rowButton trans.custom.row_catch cb_t_catch 40036 'Catch playhead: the view follows during playback' lgCatch rowLeft 328 30 always
+endmacro
 
+macro rowTools
 	rowPlate trans.custom.toolsPlate toolsLeft 0 81 showTools
 	rowButton trans.custom.row_pointer cb_t_pointer _RSREAPERTINO_TOOL_POINTER 'Pointer tool' lgPointer toolsLeft 0 27 showTools
 	rowButton trans.custom.row_marquee cb_t_marquee 42616 'Marquee tool: drag in the arrange view selects' lgMarquee toolsLeft 27 27 showTools
 	rowButton trans.custom.row_razor cb_t_razor 42618 'Razor tool: drag in the arrange view marks a range' lgRazor toolsLeft 54 27 showTools
 	rowDivider trans.custom.toolsLine1 toolsLeft 27 lgPointer lgMarquee showTools
 	rowDivider trans.custom.toolsLine2 toolsLeft 54 lgMarquee lgRazor showTools
+endmacro
 
+; All values lie on the same place, and only the chosen one is shown. The picture on top of them opens the menu.
+macro rowSnap
 	rowText trans.custom.snapWord 'Snap:' always snapLeft 0 30 0 'MENU_ROW_TEXT_DIM'
 	rowPlate trans.custom.snapPlate snapLeft 32 26 always
 	rowButton trans.custom.row_power cb_t_power 1157 'Snap on or off' lgSnap snapLeft 32 26 always
@@ -392,7 +403,10 @@ macro rowBelow
 	snapText 'Own Value' 16
 	custom trans.custom.snapMenu '' _RSREAPERTINO_MENU_SNAP 'Snap value' 'cb_m_snap'
 	show trans.custom.snapMenu '+ [snapLeft] * scale [61 ROW_TOP 114 ROW_BUTTON]'
+endmacro
 
+; As with snap.
+macro rowDrag
 	rowText trans.custom.dragWord 'Drag:' showDrag snapLeft 185 30 0 'MENU_ROW_TEXT_DIM'
 	rowPlate trans.custom.dragPlate snapLeft 215 92 showDrag
 	dragText 'Overlap' 0
@@ -402,7 +416,10 @@ macro rowBelow
 	dragText 'Shuffle All' 4
 	custom trans.custom.dragMenu '' _RSREAPERTINO_MENU_DRAG 'What happens when regions overlap' 'cb_m_drag'
 	show trans.custom.dragMenu '?showDrag{0} + [snapLeft] * scale [215 ROW_TOP 92 ROW_BUTTON] [0]'
+endmacro
 
+; Waveform zoom, lowest tracks and whole project.
+macro rowFit
 	rowPlate trans.custom.wavePlate snapLeft 315 29 showDrag
 	rowButton trans.custom.row_wave cb_t_wave _RSREAPERTINO_WAVEFORM_ZOOM 'Waveform zoom: show quiet audio larger' lgWave snapLeft 315 29 showDrag
 
@@ -410,11 +427,24 @@ macro rowBelow
 	rowButton trans.custom.row_fitv cb_t_fitv 40110 'Tracks as low as possible, again: back' never snapLeft 352 27 showDrag
 	rowButton trans.custom.row_fith cb_t_fith 40295 'Show the whole project' never snapLeft 379 27 showDrag
 	rowDivider trans.custom.fitLine snapLeft 379 never never showDrag
+endmacro
 
+macro rowZoom
 	picture trans.custom.zoomPlate cb_t_well '?showZoom{0} + [zoomLeft] * scale [0 ROW_TOP 132 ROW_BUTTON] [0]'
 	zoomButtons trans.custom.zoomTracks 0 cb_zoomv 40112 40111 'tracks'
 	zoomButtons trans.custom.zoomTime 66 cb_zoomh 1011 1012 'time'
 	box trans.custom.zoomLine '?showZoom{0} + [zoomLeft] * scale [66 62 1 11] [0]' 'MENU_ROW_ZOOM_DIVIDER'
+endmacro
+
+macro rowBelow
+	set rowLeft			* scale 9
+	rowMenus
+	rowViewButtons
+	rowTools
+	rowSnap
+	rowDrag
+	rowFit
+	rowZoom
 endmacro
 
 ; ---- Both rows
