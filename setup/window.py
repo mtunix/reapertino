@@ -32,9 +32,11 @@ import webbrowser
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from choices import (  # noqa: E402
     CHANGES,
+    CLASSIC_KEYS,
     LOOKS,
     PARTS,
     SETS,
+    about_keys,
     follow,
     meaning,
     picture_of,
@@ -276,6 +278,7 @@ class Window:
         }
         self.w.protocol("WM_DELETE_WINDOW", self.close)
         self.variant = tkinter.StringVar(self.w)
+        self.logic = tkinter.StringVar(self.w)
         self.set = tkinter.StringVar(self.w)
         self.parts = {part: tkinter.BooleanVar(self.w) for part, *_ in PARTS}
         self.keys, self.mouse = self.parts["keys"], self.parts["mouse"]
@@ -440,9 +443,11 @@ class Window:
         card, inside = self.card(on, 14, 5)
         inside.columnconfigure(0, weight=1)
         for number, (part, name, description) in enumerate(PARTS):
+            # beside the keys stands the choice of the version of Logic
+            columns = 1 if part == "keys" else 2
             if number:
                 line = self.ttk.Frame(inside, style="Line.TFrame", height=1)
-                line.grid(row=3 * number - 1, column=0, sticky="we")
+                line.grid(row=3 * number - 1, column=0, columnspan=2, sticky="we")
             check_box = self.ttk.Checkbutton(
                 inside,
                 text=name,
@@ -450,11 +455,18 @@ class Window:
                 style="Row.Card.TCheckbutton",
                 command=lambda part=part: self.part_clicked(part),
             )
-            check_box.grid(row=3 * number, column=0, sticky="we", pady=(self.px(5), 0))
+            check_box.grid(
+                row=3 * number,
+                column=0,
+                columnspan=columns,
+                sticky="we",
+                pady=(self.px(5), 0),
+            )
             text = self.ttk.Label(inside, text=description, style="Card.Small.TLabel")
             text.grid(
                 row=3 * number + 1,
                 column=0,
+                columnspan=columns,
                 sticky="we",
                 padx=(self.px(30), 0),
                 pady=(0, self.px(6)),
@@ -462,7 +474,25 @@ class Window:
             # the description belongs to the check box
             text.bind("<Button-1>", lambda event, check_box=check_box: check_box.invoke())
             self.light_up(text, check_box)
+            if part == "keys":
+                self.keys_text = text
+                self.logic_choice = self.new_logic_choice(inside)
+                self.logic_choice.grid(row=3 * number, column=1, rowspan=2, sticky="e")
         return card
+
+    def new_logic_choice(self, on):
+        """the classic look can have the keys of two versions of Logic"""
+        choice = self.ttk.Frame(on, style="In.TFrame")
+        for version_of_logic in I.CLASSIC_KEY_MAPS:
+            self.ttk.Radiobutton(
+                choice,
+                text="Logic " + version_of_logic,
+                variable=self.logic,
+                value=version_of_logic,
+                style="Row.Card.TRadiobutton",
+                command=self.logic_clicked,
+            ).pack(side="left", padx=(self.px(10), 0))
+        return choice
 
     # ---------------- The first page ----------------
 
@@ -483,10 +513,11 @@ class Window:
         page = self.new_page()
         self.found, options, problem = state(self.resource)
         self.variant.set(options["variant"] if self.found else "dark13")
+        self.logic.set(options["logic"])
         lost_backup = '"Remove without the backup"' in problem
         # to update an older REAPER
         advice = "" if problem else I.advice(self.resource)
-        self.add_title(page, "" if lost_backup else problem, advice)
+        self.add_title(page, options, "" if lost_backup else problem, advice)
         if lost_backup:
             self.add_lost_backup(page, problem)
             return
@@ -501,7 +532,7 @@ class Window:
         self.show_choice()
         self.add_main_buttons(page, problem)
 
-    def add_title(self, page, problem, advice):
+    def add_title(self, page, options, problem, advice):
         head = self.row(page)
         icon = self.ttk.Label(head, image=self.images["icon"])
         icon.pack(side="left", padx=(0, self.px(14)))
@@ -518,6 +549,8 @@ class Window:
         )
         if self.found:
             look = LOOKS.get(self.found["variant"], self.found["variant"])
+            if options["variant"] == "classic" and options["keys"]:
+                look += f" with the keys of Logic {options['logic']}"
             since = self.found["time"][:16]
             text = f"{look} is installed, since {since}. You can change or remove it here."
         if advice:
@@ -636,22 +669,37 @@ class Window:
         self.show_choice()
 
     def part_clicked(self, part):
-        parts, also_changed = follow(part, self.chosen())
+        parts, message = follow(part, self.chosen())
         self.choose(parts)
-        self.show_choice(also_changed)
+        self.show_choice(message)
 
-    def show_choice(self, also_changed=None):
-        """also_changed: (a title, a text) in place of what the choice means"""
+    def logic_clicked(self):
+        self.show_choice(about_keys(self.logic.get()))
+
+    def show_choice(self, message=None):
+        """message: in place of what the choice means, see meaning()"""
         parts = self.chosen()
         self.set.set(set_of(parts))
         for variable, cards in ((self.variant, self.look_cards), (self.set, self.set_cards)):
             for value, card in cards.items():
                 card.state(["selected" if value == variable.get() else "!selected"])
-        warning, title, text = (True, *also_changed) if also_changed else meaning(parts)
+        self.show_logic_choice("keys" in parts)
+        warning, title, text = message or meaning(parts)
         self.meaning_sign.configure(image=self.signs[warning])
         self.meaning_title.configure(text=title, foreground=AMBER if warning else TEXT)
         self.meaning_text.configure(text=text)
         self.show_preview(self.variant.get(), picture_of(parts))
+
+    def show_logic_choice(self, with_keys):
+        """only classic has it"""
+        if self.variant.get() == "classic":
+            self.keys_text.configure(text=CLASSIC_KEYS)
+            self.logic_choice.grid()
+        else:
+            self.keys_text.configure(text=next(text for part, _, text in PARTS if part == "keys"))
+            self.logic_choice.grid_remove()
+        for button in self.logic_choice.winfo_children():
+            button.state(["!disabled" if with_keys else "disabled"])
 
     def preview(self, look, kind):
         """a picture. kind: all, panels or look, see picture_of()"""
@@ -714,6 +762,8 @@ class Window:
         arguments = ["install", "--variant", self.variant.get()]
         for part, variable in self.parts.items():
             arguments.append(("--" if variable.get() else "--no-") + part)
+        if self.variant.get() == "classic" and self.keys.get():
+            arguments += ["--logic", self.logic.get()]
         self.work(arguments, "Installing ...")
 
     def remove(self):
@@ -937,7 +987,8 @@ def try_installer(resource, results):
         f.write(settings)
     for arguments in (
         ["install", "--variant", "dark13"],
-        ["install", "--variant", "classic", "--no-keys"],
+        ["install", "--variant", "classic", "--logic", "12.3"],
+        ["install", "--no-keys"],
         ["uninstall"],
     ):
         code, said = call(*arguments, "--resource", resource)

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Makes the key maps out of mapping.tsv:  python3 keymap/build.py
 
-  mapping.tsv, extra-keys.tsv -> dist/KeyMaps/*.ReaperKeyMap (one for each look), KEYS.md
+  mapping.tsv, extra-keys.tsv -> dist/KeyMaps/*.ReaperKeyMap (see VARIANTS), KEYS.md
   scripts.tsv                 -> scripts/reapertino_*.lua (a small file for each command)
 
 To change a key, edit mapping.tsv and run this file. With --check it only says whether the files are
 up to date.
 
-Rules - A key of the mapping replaces what REAPER had there. - A factory shortcut on a key that has
-a meaning in Logic, mapped or not, is switched off (command 0),
+Rules
+- A key of the mapping replaces what REAPER had there.
+- A factory shortcut on a key that has a meaning in Logic, mapped or not, is switched off (command 0),
   and so are the two in DEAD. All other factory shortcuts stay.
 - The piano roll does not hand unknown keys to the arrange window by itself, so every arrange key
   without an own meaning there gets 40401 "Pass through key to main window". The event list is
@@ -34,8 +35,22 @@ import keys_md  # noqa: E402
 from chords import PUNCT, WHEEL, by_name, code, linux, norm, split  # noqa: E402, F401
 
 ACTIONS = ROOT + "/keymap/reaper-7.86-actions.tsv"
-# look -> (name of its file, version of Logic that it follows)
-VARIANTS = {"classic": ("ReaPertinoClassic", "11.2"), "dark13": ("ReaPertinoDark13", "13.0")}
+# key map -> (name of its file, version of Logic that it follows). The look Classic has two of them,
+# the user chooses one when installing
+VARIANTS = {
+    "classic": ("ReaPertinoClassic", "11.2"),
+    "classic12": ("ReaPertinoClassic12", "12.3"),
+    "dark13": ("ReaPertinoDark13", "13.0"),
+}
+# what stands in the column "variant" of mapping.tsv -> the key maps that get the row
+KEY_MAPS_OF = {
+    "both": ("classic", "classic12", "dark13"),
+    "classic": ("classic", "classic12"),
+    "classic11": ("classic",),
+    "classic12": ("classic12",),
+    "classic12+dark13": ("classic12", "dark13"),
+    "dark13": ("dark13",),
+}
 FOLDER = "ReaPertino"  # under REAPER's Scripts folder
 
 # REAPER's numbers for its lists of actions
@@ -152,9 +167,25 @@ def factory(acts):
     return result, unknown
 
 
+def logic_rows(version):
+    """the rows of logic-keys.tsv for this version of Logic. For 12.3 the file has only what differs
+    from 11.2: a row without a key means that the command has none any more"""
+    every_row = load("logic-keys.tsv")
+    rows = [row for row in every_row if row["version"] == version]
+    if version != "12.3":
+        return rows
+    changed = {(row["page"], row["function"]) for row in rows}
+    unchanged = [
+        row
+        for row in every_row
+        if row["version"] == "11.2" and (row["page"], row["function"]) not in changed
+    ]
+    return unchanged + [row for row in rows if row["chord"]]
+
+
 def keys_of_logic(version):
     """{section: chords that mean something there in Logic}"""
-    rows = [row for row in load("logic-keys.tsv") if row["version"] == version]
+    rows = logic_rows(version)
     arrange = {norm(row["chord"]) for row in rows if row["page"] in ARRANGE_PAGES}
     editors = {norm(row["chord"]) for row in rows if row["page"] in EDITOR_PAGES}
     return {MAIN: arrange, MIDI: arrange | editors, LIST: arrange | editors}
@@ -208,7 +239,7 @@ class KeyMap:
         """the keys of mapping.tsv and extra-keys.tsv"""
         extra_key = {row["chord"]: row["extra"] for row in load("extra-keys.tsv")}
         for row in load("mapping.tsv"):
-            if row["variant"] not in ("both", self.variant):
+            if self.variant not in KEY_MAPS_OF[row["variant"]]:
                 continue
             chord, name = row["chord"], row["action_name"]
             if row["section"] != "main":

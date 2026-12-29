@@ -1,5 +1,5 @@
 # The mapping. One line per key. build.py turns it into the two key maps and KEYS.md; tests/check_mapping.py checks it.
-# variant: both, classic (Logic 11.2 keys), dark13 (Logic 13 keys). section: main (arrange), midi (piano roll and event list).
+# variant: both, classic (Logic 11.2 and 12.3), classic11 (only 11.2), classic12 (only 12.3), dark13 (Logic 13), joined with + for more than one. section: main (arrange), midi (piano roll and event list).
 # chord: cmd = Ctrl, alt = Alt (Option), ctrl = Super (Control), kp: = numeric keypad. action: REAPER id, SWS id, or @script from scripts.tsv.
 # grade: same, close, partial.
 variant	section	group	logic_page	logic_function	logic_key	chord	action	action_name	grade	note
@@ -137,8 +137,8 @@ both	main	Regions: select	Main Windows Tracks and Various Editors	Select Same Su
 both	main	Regions: select	Main Window Tracks	Select All Aliases of Region	Option-Shift-A	alt+shift+a	41611	Item: Select all other media items that share pooled MIDI source data with selected items	same	
 both	main	Regions: edit	Various Windows	Undo	Command-Z	cmd+z	40029	Edit: Undo	same	
 both	main	Regions: edit	Various Windows	Redo	Shift-Command-Z	shift+cmd+z	40030	Edit: Redo	same	
-classic	main	Regions: edit	Various Windows	Undo History	Option-Command-Z	alt+cmd+z	40072	Edit: Show undo history window	same	
-dark13	main	Regions: edit	Various Windows	Undo History	Control-Option-Command-Z	ctrl+alt+cmd+z	40072	Edit: Show undo history window	same	
+classic11	main	Regions: edit	Various Windows	Undo History	Option-Command-Z	alt+cmd+z	40072	Edit: Show undo history window	same	
+classic12+dark13	main	Regions: edit	Various Windows	Undo History	Control-Option-Command-Z	ctrl+alt+cmd+z	40072	Edit: Show undo history window	same	
 both	main	Regions: edit	Various Windows	Cut	Command-X	cmd+x	@cut	ReaPertino: Cut	same	selected regions, else what was clicked last
 both	main	Regions: edit	Various Windows	Copy	Command-C	cmd+c	@copy	ReaPertino: Copy	same	selected regions, else what was clicked last
 both	main	Regions: edit	Various Windows	Paste	Command-V	cmd+v	42398	Item: Paste items/tracks	same	at the playhead
@@ -254,16 +254,16 @@ both	main	View and zoom	Various Windows	Save as Zoom 1	Control-Option-Shift-Comm
 both	main	View and zoom	Various Windows	Save as Zoom 2	Control-Option-Shift-Command-2	ctrl+alt+shift+cmd+2	@zoom_save_2	ReaPertino: Save as zoom 2	same	kept in the project
 both	main	View and zoom	Various Windows	Save as Zoom 3	Control-Option-Shift-Command-3	ctrl+alt+shift+cmd+3	@zoom_save_3	ReaPertino: Save as zoom 3	same	kept in the project
 both	main	View and zoom	Various Windows	Toggle Zoom Focused Track or Row	Control-Z	ctrl+z	@track_zoom_focus	ReaPertino: Toggle zoom of the focused track	same	
-classic	main	View and zoom	Main Window Tracks	Individual Track Zoom In	Control-Option-Command-Down Arrow	ctrl+alt+cmd+down	41325	View: Increase selected track heights	same	
-dark13	main	View and zoom	Main Window Tracks	Individual Track Zoom In	Option-Command-Down Arrow (↓)	alt+cmd+down	41325	View: Increase selected track heights	same	
-classic	main	View and zoom	Main Window Tracks	Individual Track Zoom Out	Control-Option-Command-Up Arrow	ctrl+alt+cmd+up	41326	View: Decrease selected track heights	same	
-dark13	main	View and zoom	Main Window Tracks	Individual Track Zoom Out	Option-Command-Up Arrow (↑)	alt+cmd+up	41326	View: Decrease selected track heights	same	
-classic	main	View and zoom	Main Window Tracks	Toggle Individual Track Zoom	Control-Option-Command-Z	ctrl+alt+cmd+z	@track_zoom_toggle	ReaPertino: Toggle individual track zoom	same	
-dark13	main	View and zoom	Main Window Tracks	Toggle Individual Track Zoom	Option-Command-Z	alt+cmd+z	@track_zoom_toggle	ReaPertino: Toggle individual track zoom	same	
-classic	main	View and zoom	Main Window Tracks	Reset Individual Track Zoom	Control-Option-Command-Delete	ctrl+alt+cmd+backspace	@track_zoom_reset	ReaPertino: Reset individual track zoom	same	
-dark13	main	View and zoom	Main Window Tracks	Reset Individual Track Zoom	Option-Command-Delete (⌫)	alt+cmd+backspace	@track_zoom_reset	ReaPertino: Reset individual track zoom	same	
-classic	main	View and zoom	Main Window Tracks	Individual Track Zoom Reset for All Tracks	Control-Option-Delete	ctrl+alt+backspace	@track_zoom_reset_all	ReaPertino: Individual track zoom reset for all tracks	same	
-dark13	main	View and zoom	Main Window Tracks	Individual Track Zoom Reset for All Tracks	Option-Shift-Command-Delete (⌫)	alt+shift+cmd+backspace	@track_zoom_reset_all	ReaPertino: Individual track zoom reset for all tracks	same	
+classic11	main	View and zoom	Main Window Tracks	Individual Track Zoom In	Control-Option-Command-Down Arrow	ctrl+alt+cmd+down	41325	View: Increase selected track heights	same	
+classic12+dark13	main	View and zoom	Main Window Tracks	Individual Track Zoom In	Option-Command-Down Arrow (↓)	alt+cmd+down	41325	View: Increase selected track heights	same	
+classic11	main	View and zoom	Main Window Tracks	Individual Track Zoom Out	Control-Option-Command-Up Arrow	ctrl+alt+cmd+up	41326	View: Decrease selected track heights	same	
+classic12+dark13	main	View and zoom	Main Window Tracks	Individual Track Zoom Out	Option-Command-Up Arrow (↑)	alt+cmd+up	41326	View: Decrease selected track heights	same	
+classic11	main	View and zoom	Main Window Tracks	Toggle Individual Track Zoom	Control-Option-Command-Z	ctrl+alt+cmd+z	@track_zoom_toggle	ReaPertino: Toggle individual track zoom	same	
+classic12+dark13	main	View and zoom	Main Window Tracks	Toggle Individual Track Zoom	Option-Command-Z	alt+cmd+z	@track_zoom_toggle	ReaPertino: Toggle individual track zoom	same	
+classic11	main	View and zoom	Main Window Tracks	Reset Individual Track Zoom	Control-Option-Command-Delete	ctrl+alt+cmd+backspace	@track_zoom_reset	ReaPertino: Reset individual track zoom	same	
+classic12+dark13	main	View and zoom	Main Window Tracks	Reset Individual Track Zoom	Option-Command-Delete (⌫)	alt+cmd+backspace	@track_zoom_reset	ReaPertino: Reset individual track zoom	same	
+classic11	main	View and zoom	Main Window Tracks	Individual Track Zoom Reset for All Tracks	Control-Option-Delete	ctrl+alt+backspace	@track_zoom_reset_all	ReaPertino: Individual track zoom reset for all tracks	same	
+classic12+dark13	main	View and zoom	Main Window Tracks	Individual Track Zoom Reset for All Tracks	Option-Shift-Command-Delete (⌫)	alt+shift+cmd+backspace	@track_zoom_reset_all	ReaPertino: Individual track zoom reset for all tracks	same	
 both	main	View and zoom	Main Window Tracks	Waveform Vertical Zoom In	Command-Equal Sign (=)	cmd+equal	40155	Peaks: Increase peaks display zoom for project	same	
 both	main	View and zoom	Main Window Tracks	Waveform Vertical Zoom Out	Command-Hyphen (-)	cmd+minus	40156	Peaks: Decrease peaks display zoom for project	same	
 both	main	View and zoom	Various Windows	Page Up	Page Up (⇞)	pageup	@page_up	ReaPertino: Page up	same	

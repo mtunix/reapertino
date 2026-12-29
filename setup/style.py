@@ -114,7 +114,8 @@ class Style:
         self.set_marks("TCheckbutton", is_round=False)
         self.set_marks("TRadiobutton", is_round=True)
         style.configure("Card.TRadiobutton", font=fonts["bold"])
-        style.configure("Row.Card.TCheckbutton", font=fonts["text"])
+        for name in ("TCheckbutton", "TRadiobutton"):
+            style.configure("Row.Card." + name, font=fonts["text"])
         self.set_button("TButton", BUTTON, BUTTON_EDGE, BUTTON_UNDER_MOUSE, BUTTON_EDGE_UNDER_MOUSE)
         self.set_button("Go.TButton", BLUE, BLUE, BLUE_UNDER_MOUSE, BLUE_UNDER_MOUSE, WHITE)
         style.configure("Slim.TButton", padding=(px(12), px(5)), font=fonts["small"])

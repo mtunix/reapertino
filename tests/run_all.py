@@ -23,6 +23,7 @@ PARTS = [
     ("installer systems", "test_install.py systems"),
     ("installer lab", "test_install.py lab"),
     *((f"installer parts {n}", f"test_install.py parts {n}/4") for n in (1, 2, 3, 4)),
+    ("installer Logic versions", "test_install.py logic"),
     ("installer trouble", "test_install.py trouble"),
     ("installer upgrade", "test_install.py upgrade"),
     ("installer new name", "test_install.py named"),
@@ -279,7 +280,8 @@ PARTS = [
         )
     ),
     *((f"together {n}", f"test_together.py {n}") for n in ("covered", "redo", "stall")),
-    *((f"shortcuts {v}", f"test_keys.py {v} names") for v in ("classic", "dark13")),
+    *((f"shortcuts {v}", f"test_keys.py {v} names") for v in ("classic", "classic12", "dark13")),
+    ("press classic12 main", "test_keys.py classic12 main"),
     *(
         (f"press {v} {s}", f"test_keys.py {v} {s}")
         for v in ("classic", "dark13")

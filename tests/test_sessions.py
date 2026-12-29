@@ -328,7 +328,7 @@ class Hands(Keys):
 
 
 # ---- random sessions ----
-ROWS = [x for x in B.load("mapping.tsv") if x["variant"] in ("both", "dark13")]
+ROWS = [x for x in B.load("mapping.tsv") if "dark13" in B.KEY_MAPS_OF[x["variant"]]]
 # keys that a random session does not press, and why
 NEVER = {
     **{

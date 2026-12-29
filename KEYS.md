@@ -3,7 +3,7 @@
 Logic's keys on this keyboard: **Ctrl** = Command, **Alt** = Option, **Super** = Control.
 
 ≈ does nearly the same. ◐ does only a part of it. No mark: does the same as in Logic.
-*Classic* follows Logic 11.2, *Dark 13* follows Logic 13. Most keys are equal; where they differ, the row says which one it is.
+*Classic* follows Logic 11.2 or 12.3, as you choose in the setup, *Dark 13* follows Logic 13. Most keys are equal; where they differ, the row says which one it is.
 
 Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the full list.
 
@@ -169,8 +169,8 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 |---|---|---|
 | Ctrl+Z | Undo |  |
 | Ctrl+Shift+Z | Redo |  |
-| Ctrl+Alt+Z | Undo History *(Classic)* |  |
-| Ctrl+Super+Alt+Z | Undo History *(Dark 13)* |  |
+| Ctrl+Alt+Z | Undo History *(Classic, Logic 11.2)* |  |
+| Ctrl+Super+Alt+Z | Undo History *(Classic, Logic 12.3; Dark 13)* |  |
 | Ctrl+X | Cut | selected regions, else what was clicked last |
 | Ctrl+C | Copy | selected regions, else what was clicked last |
 | Ctrl+V | Paste | at the playhead |
@@ -302,16 +302,16 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Ctrl+Super+Alt+Shift+2 | Save as Zoom 2 | kept in the project |
 | Ctrl+Super+Alt+Shift+3 | Save as Zoom 3 | kept in the project |
 | Super+Z | Toggle Zoom Focused Track or Row |  |
-| Ctrl+Super+Alt+Down | Individual Track Zoom In *(Classic)* |  |
-| Ctrl+Alt+Down | Individual Track Zoom In *(Dark 13)* |  |
-| Ctrl+Super+Alt+Up | Individual Track Zoom Out *(Classic)* |  |
-| Ctrl+Alt+Up | Individual Track Zoom Out *(Dark 13)* |  |
-| Ctrl+Super+Alt+Z | Toggle Individual Track Zoom *(Classic)* |  |
-| Ctrl+Alt+Z | Toggle Individual Track Zoom *(Dark 13)* |  |
-| Ctrl+Super+Alt+Backspace | Reset Individual Track Zoom *(Classic)* |  |
-| Ctrl+Alt+Backspace | Reset Individual Track Zoom *(Dark 13)* |  |
-| Super+Alt+Backspace | Individual Track Zoom Reset for All Tracks *(Classic)* |  |
-| Ctrl+Alt+Shift+Backspace | Individual Track Zoom Reset for All Tracks *(Dark 13)* |  |
+| Ctrl+Super+Alt+Down | Individual Track Zoom In *(Classic, Logic 11.2)* |  |
+| Ctrl+Alt+Down | Individual Track Zoom In *(Classic, Logic 12.3; Dark 13)* |  |
+| Ctrl+Super+Alt+Up | Individual Track Zoom Out *(Classic, Logic 11.2)* |  |
+| Ctrl+Alt+Up | Individual Track Zoom Out *(Classic, Logic 12.3; Dark 13)* |  |
+| Ctrl+Super+Alt+Z | Toggle Individual Track Zoom *(Classic, Logic 11.2)* |  |
+| Ctrl+Alt+Z | Toggle Individual Track Zoom *(Classic, Logic 12.3; Dark 13)* |  |
+| Ctrl+Super+Alt+Backspace | Reset Individual Track Zoom *(Classic, Logic 11.2)* |  |
+| Ctrl+Alt+Backspace | Reset Individual Track Zoom *(Classic, Logic 12.3; Dark 13)* |  |
+| Super+Alt+Backspace | Individual Track Zoom Reset for All Tracks *(Classic, Logic 11.2)* |  |
+| Ctrl+Alt+Shift+Backspace | Individual Track Zoom Reset for All Tracks *(Classic, Logic 12.3; Dark 13)* |  |
 | Ctrl+= | Waveform Vertical Zoom In |  |
 | Ctrl+- | Waveform Vertical Zoom Out |  |
 | Page Up | Page Up |  |

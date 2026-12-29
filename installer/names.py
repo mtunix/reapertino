@@ -7,6 +7,9 @@ import re
 
 # the two looks: our name for it -> the name of its theme and key map
 VARIANTS = {"classic": "ReaPertinoClassic", "dark13": "ReaPertinoDark13"}
+# The classic look can have the keys of two versions of Logic: version -> its key map in
+# dist/KeyMaps. Both are installed under the name of the look, so only one can be there
+CLASSIC_KEY_MAPS = {"11.2": "ReaPertinoClassic", "12.3": "ReaPertinoClassic12"}
 
 # In the resource folder of REAPER
 INI_FILE = "reaper.ini"

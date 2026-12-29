@@ -25,10 +25,13 @@ Then install it, in a terminal in that folder:
 
 The first installation is Classic. For the Logic 13 look and keys add `--variant dark13`.
 
-**Installing again** keeps the variant and the options you chose. To change the look, name the other variant. To add a part you left out, use its name without `no-`, for example `--keys`.
+Classic has the keys of Logic 11.2. For those of Logic 12.3 add `--logic 12.3`, or choose them in the setup window beside *Key commands*. Six keys differ: Undo History and the zoom of single tracks.
+
+**Installing again** keeps the variant, the keys of Logic 11.2 or 12.3 and the options you chose. To change the look, name the other variant. To add a part you left out, use its name without `no-`, for example `--keys`.
 
 | Option | Meaning |
 |---|---|
+| `--logic 11.2`, `--logic 12.3` | whose keys Classic gets |
 | `--no-panels` | only the theme, without scripts. The buttons that need them are left out, and so are the keys, mouse actions and menus |
 | `--no-keys` | REAPER keeps its keys |
 | `--no-mouse` | the mouse stays as it is |

@@ -2,12 +2,14 @@
 """Installs ReaPertino, a theme with keys and panels in the style of Logic Pro, into REAPER, and
 takes it out again.
 
-  python3 install.py install [--variant classic|dark13] [--dry-run]
+  python3 install.py install [--variant classic|dark13] [--logic 11.2|12.3] [--dry-run]
                              (first time: classic; later: the variant that is installed)
   python3 install.py status
   python3 install.py uninstall [--dry-run]
 
 Options:
+  --logic 11.2|12.3  whose keys the classic variant gets (first time: 11.2). Six differ: Undo
+                     History and the zoom of single tracks
   --resource DIR     REAPER's resource folder. Default: ~/.config/REAPER, on macOS
                      ~/Library/Application Support/REAPER, on Windows %APPDATA%\\REAPER
   --no-panels        only the look, no scripts at all. The control bar then has only the buttons
@@ -22,8 +24,8 @@ Options:
   --without-backup   (uninstall only) for a lost or damaged backup: takes out what belongs to this
                      project, and sets the preferences that still have its values to REAPER's
                      defaults. Your older settings cannot come back then.
-  Installing again keeps the variant and what was left out before; --panels, --keys, --mouse,
-  --menus, --prefs and --startup add those parts again.
+  Installing again keeps the variant, the choice of --logic and what was left out before;
+  --panels, --keys, --mouse, --menus, --prefs and --startup add those parts again.
 
 Close REAPER first: it rewrites its files when it quits.
 
@@ -87,6 +89,7 @@ from installer.messages import install_messages, text
 from installer.names import (
     ALWAYS,
     BACKUPS,
+    CLASSIC_KEY_MAPS,
     DATA,
     EFFECTS,
     FILE,
@@ -169,15 +172,17 @@ class Changed(Exception):
 
 
 def options(manifest):
-    """the variant and the parts of this installation. None: those of a first one"""
+    """the variant, the version of Logic for its keys and the parts of this installation. None:
+    those of a first one"""
     if manifest is None:
-        return {"variant": "classic", **dict.fromkeys(OPTIONS, True)}
+        return {"variant": "classic", "logic": "11.2", **dict.fromkeys(OPTIONS, True)}
     # the records of earlier versions do not name the parts, but their files tell them
     records = {f["kind"]: f["record"] for f in manifest["files"] if f["path"] != INI_FILE}
     keys = records.get("keys") or {"mine": ()}
     not_ours = keys.get("extra", [])
     chosen = {
         "variant": manifest["variant"] if manifest["variant"] in VARIANTS else "classic",
+        "logic": "11.2",
         "panels": True,
         "prefs": True,
         "menus": "menus" in records,
@@ -186,7 +191,7 @@ def options(manifest):
         "startup": "startup" in records,
     }
     for name, value in manifest.get("options", {}).items():
-        if name in OPTIONS:
+        if name in OPTIONS or (name == "logic" and value in CLASSIC_KEY_MAPS):
             chosen[name] = value
     return chosen
 
@@ -199,6 +204,7 @@ def choose(args, old):
         asked = args.asked[name]
         setattr(args, name, value if asked is None else asked)
     choose_panels(args, had_panels=installed["panels"])
+    check_logic(args)
     return all(getattr(args, name) == value for name, value in installed.items())
 
 
@@ -221,9 +227,32 @@ def choose_panels(args, had_panels):
             setattr(args, name, False)
 
 
+def check_logic(args):
+    """--logic must have an effect"""
+    if args.asked["logic"] and args.variant != "classic":
+        raise Stop(
+            f"--logic belongs to the classic variant, {args.variant} has the keys of Logic 13. "
+            "Add --variant classic."
+        )
+    if args.asked["logic"] and not args.keys:
+        raise Stop("--logic chooses between keys, but they are left out. Add --keys.")
+
+
+def key_map(variant, logic):
+    """where the key map stands in this project"""
+    name = CLASSIC_KEY_MAPS[logic] if variant == "classic" else VARIANTS[variant]
+    return f"dist/KeyMaps/{name}.ReaperKeyMap"
+
+
+def keys_title(variant, logic):
+    """what a message calls the keys: only classic has a choice"""
+    return f"keys of Logic {logic}" if variant == "classic" else OPTIONS["keys"]
+
+
 def chosen_parts(args):
     """a sentence about the parts that are installed and those that are left out"""
-    parts = ["look"] + [title for name, title in OPTIONS.items() if getattr(args, name)]
+    titles = {**OPTIONS, "keys": keys_title(args.variant, args.logic)}
+    parts = ["look"] + [title for name, title in titles.items() if getattr(args, name)]
     left_out = [
         f"{title} (--{name} adds them)"
         for name, title in OPTIONS.items()
@@ -387,7 +416,6 @@ def wanted(args, resource):
     parts = Parts(resource)
     name = VARIANTS[args.variant]
     theme = f"ColorThemes/{name}.ReaperThemeZip"
-    keymap = f"KeyMaps/{name}.ReaperKeyMap"
 
     # stops here when the project folder is not complete
     mouse()
@@ -399,10 +427,10 @@ def wanted(args, resource):
         parts.copy_pictures(ICONS[args.variant], "Data/toolbar_icons")
     if args.panels:
         parts.copy_pictures("dist/" + PICTURES, "Data/" + PICTURES)
-    has_menus = args.menus and add_menus(parts, args, keymap)
+    has_menus = args.menus and add_menus(parts, args)
     if args.panels:
         add_scripts(parts, args)
-        add_keys(parts, args, keymap)
+        add_keys(parts, args)
     if args.mouse:
         parts.add(MOUSE_FILE, "settings", mouse())
     settings = preferences(args, resource, theme if has_theme else None)
@@ -428,9 +456,9 @@ def preferences(args, resource, theme):
     return settings
 
 
-def add_menus(parts, args, keymap):
+def add_menus(parts, args):
     """returns whether they exist"""
-    menu_file = MENUS[args.keys and source("dist/" + keymap) is not None]
+    menu_file = MENUS[args.keys and source(key_map(args.variant, args.logic)) is not None]
     menus = source(menu_file)
     if menus is None:
         parts.skip(menu_file, "toolbars skipped")
@@ -460,11 +488,12 @@ def names_ending(ending, folder):
     return sorted(name for name in os.listdir(path) if name.endswith(ending))
 
 
-def add_keys(parts, args, keymap):
+def add_keys(parts, args):
+    keymap = key_map(args.variant, args.logic)
     if args.keys:
-        entries = parts.copy("dist/" + keymap, keymap)
+        entries = parts.copy(keymap, f"KeyMaps/{VARIANTS[args.variant]}.ReaperKeyMap")
     else:
-        entries = scripts_without_keys(source("dist/" + keymap) or b"", args.mouse)
+        entries = scripts_without_keys(source(keymap) or b"", args.mouse)
     if entries:
         parts.add(KEY_FILE, "keys", entries)
 
@@ -1193,7 +1222,7 @@ def install(args):
         folder,
         merged.before,
         variant=args.variant,
-        options={name: getattr(args, name) for name in OPTIONS},
+        options={name: getattr(args, name) for name in ("logic", *OPTIONS)},
         folders=new_folders(root, merged.files, olds),
         files=merged.files,
         kept=kept,
@@ -1540,8 +1569,11 @@ class Cleaner:
         present = key_entries(content).items()
         maps = []
         for name in (*VARIANTS.values(), *Before.VARIANTS):
-            keymap = f"KeyMaps/{name}.ReaperKeyMap"
-            for some_map in (self.folder.disk(keymap), source("dist/" + keymap)):
+            shipped = CLASSIC_KEY_MAPS.values() if name == VARIANTS["classic"] else [name]
+            for some_map in (
+                self.folder.disk(f"KeyMaps/{name}.ReaperKeyMap"),
+                *(source(f"dist/KeyMaps/{keymap}.ReaperKeyMap") for keymap in shipped),
+            ):
                 if some_map:
                     maps.append(key_entries(some_map))
         best = max(maps, key=lambda entries: len(present & entries.items()), default={})
@@ -1705,6 +1737,8 @@ def print_status(root, manifest, interrupted):
     installed = options(manifest)
     left_out = [title for name, title in OPTIONS.items() if not installed[name]]
     line = f"Installed: {manifest['variant']}, {manifest['time']}"
+    if installed["variant"] == "classic" and installed["keys"]:
+        line += f", {keys_title('classic', installed['logic'])}"
     if left_out:
         line += f", without {', '.join(left_out)}"
     if interrupted:
@@ -1765,6 +1799,7 @@ def parse_arguments(argv):
     )
     parser.add_argument("command", choices=["install", "status", "uninstall"])
     parser.add_argument("--variant", choices=list(VARIANTS))
+    parser.add_argument("--logic", choices=list(CLASSIC_KEY_MAPS))
     parser.add_argument("--resource", default=usual())
     parser.add_argument("--dry-run", action="store_true")
     # None: as installed
@@ -1778,7 +1813,7 @@ def parse_arguments(argv):
         parser.error("--without-backup belongs to uninstall")
     args.resource = os.path.abspath(os.path.expanduser(args.resource))
     # what the user said; choose() fills in the rest from the installation
-    args.asked = {name: getattr(args, name) for name in ("variant", *OPTIONS)}
+    args.asked = {name: getattr(args, name) for name in ("variant", "logic", *OPTIONS)}
     # What the commands note down while they work.
     args.touched = False  # files of the user were changed, and the work is not finished
     args.modes = {}  # path -> access rights for files that come back from the backup

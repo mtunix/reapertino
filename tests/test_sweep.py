@@ -1110,6 +1110,14 @@ RIGHT = [
         "MIDI",
         "the piano roll is open",
     ),
+    ("clear_marquee", "marquee", "marquee", "", "this is what it is for"),
+    (
+        "clear_marquee",
+        "rest",
+        "marquee",
+        "AREASEL",
+        "no undo step on purpose: Escape would throw away what can be redone",
+    ),
 ]
 # mistakes in the product: (number in FINDINGS.md, commands, rule, states, what the message
 # contains). For the user to decide: R1 and T1 for the closed stack, R4

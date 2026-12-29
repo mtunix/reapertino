@@ -49,6 +49,7 @@ def try_out(path, name):
         for arguments in (
             ["install", "--variant", "dark13"],
             ["install", "--variant", "classic"],
+            ["install", "--logic", "12.3"],
             ["uninstall"],
         ):
             installer = [sys.executable, "-B", f"{folder}/{name}/install.py"]

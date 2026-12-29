@@ -651,7 +651,7 @@ def cases(rep, name, verbose):
         x["chord"]
         for x in rows
         if x["logic_function"] == f
-        and x["variant"] in ("both", "classic")
+        and "classic" in B.KEY_MAPS_OF[x["variant"]]
         and x["section"] == "main"
     )
     with lab(

@@ -8,11 +8,14 @@ LOOKS = {"dark13": "Dark 13", "classic": "Classic"}
 # (option of install.py, name, what it does)
 PARTS = [
     ("panels", "Buttons and panels", "Library, Inspector, Smart Controls, Step Sequencer ..."),
-    ("keys", "Key commands", "About 365 keys as in Logic"),
+    ("keys", "Key commands", "About 365 keys as in Logic 13"),
     ("mouse", "Mouse actions", "Clicking and dragging as in Logic"),
     ("menus", "Menus and toolbars", "Sorted as in Logic"),
     ("prefs", "Behaviour of REAPER", "Playback, recording and piano roll work as in Logic"),
 ]
+
+# The description of the keys for the classic look: there the version of Logic can be chosen
+CLASSIC_KEYS = "About 365 keys"
 
 # The three starting points: (id, name, the parts that are on)
 SETS = [
@@ -79,18 +82,26 @@ def picture_of(parts):
 
 def follow(part, parts):
     """after the user switched this part on or off: what calls our scripts cannot be there without
-    them. Returns (the parts that are on now, None or (a title, a text) about what else changed)"""
+    them. Returns (the parts that are on now, None or a message about what else changed). Messages
+    are as in meaning()"""
     names = {option: name for option, name, _ in PARTS}
     need_scripts = [option for option in names if option in I.SCRIPTED]
     if part in need_scripts and part in parts and "panels" not in parts:
         text = f"{names[part]} need its scripts to work."
-        return parts | {"panels"}, ("Also switched on: Buttons and panels", text)
+        return parts | {"panels"}, (True, "Also switched on: Buttons and panels", text)
     lost = [option for option in need_scripts if option in parts]
     if part == "panels" and part not in parts and lost:
         title = "Also switched off: " + ", ".join(names[option] for option in lost)
         text = "They need the scripts of Buttons and panels. Yours stay as they are."
-        return parts - set(lost), (title, text)
+        return parts - set(lost), (True, title, text)
     return parts, None
+
+
+def about_keys(logic):
+    """the message after the user chose this version of Logic"""
+    other = next(version for version in I.CLASSIC_KEY_MAPS if version != logic)
+    differ = "Undo History and the zoom of single tracks"
+    return False, f"Keys as in Logic {logic}", f"Only six differ from Logic {other}: {differ}."
 
 
 def meaning(parts):

@@ -40,7 +40,7 @@ HEAD = """# Keys
 Logic's keys on this keyboard: **Ctrl** = Command, **Alt** = Option, **Super** = Control.
 
 ≈ does nearly the same. ◐ does only a part of it. No mark: does the same as in Logic.
-*Classic* follows Logic 11.2, *Dark 13* follows Logic 13. Most keys are equal; where they differ, the row says which one it is.
+*Classic* follows Logic 11.2 or 12.3, as you choose in the setup, *Dark 13* follows Logic 13. Most keys are equal; where they differ, the row says which one it is.
 
 Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the full list.
 
@@ -115,7 +115,14 @@ Super+arrows, Super+1 ... 0 and Super+Space also stay with i3. Logic's Control-d
 - Keys of REAPER that have another meaning in Logic but no counterpart here are switched off, so nothing unexpected happens. All others still work.
 """
 
-LOOK = {"both": "", "classic": " *(Classic)*", "dark13": " *(Dark 13)*"}
+LOOK = {
+    "both": "",
+    "classic": " *(Classic)*",
+    "classic11": " *(Classic, Logic 11.2)*",
+    "classic12": " *(Classic, Logic 12.3)*",
+    "classic12+dark13": " *(Classic, Logic 12.3; Dark 13)*",
+    "dark13": " *(Dark 13)*",
+}
 
 
 # ---------------- Names ----------------

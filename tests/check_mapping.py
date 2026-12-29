@@ -41,13 +41,50 @@ def i3_keys():
     return o
 
 
+def check_logic_versions(T, rows):
+    """what differs between the two key maps of Classic, Logic 11.2 and 12.3"""
+    every_row = B.load("logic-keys.tsv")
+    old, new = (
+        {(r["page"], r["function"]): r["chord"] for r in every_row if r["version"] == version}
+        for version in ("11.2", "12.3")
+    )
+    T(
+        "12.3 is written down as what differs from 11.2",
+        new and all(command in old and old[command] != chord for command, chord in new.items()),
+        [command for command, chord in new.items() if old.get(command, chord) == chord],
+    )
+    old, new = (
+        {
+            (r["section"], r["logic_function"]): r["chord"]
+            for r in rows
+            if key_map in B.KEY_MAPS_OF[r["variant"]]
+        }
+        for key_map in ("classic", "classic12")
+    )
+    differ = sorted(k[1] for k in old.keys() | new.keys() if old.get(k) != new.get(k))
+    T(
+        "six keys differ between the two versions of classic, the setup window says so",
+        differ
+        == [
+            "Individual Track Zoom In",
+            "Individual Track Zoom Out",
+            "Individual Track Zoom Reset for All Tracks",
+            "Reset Individual Track Zoom",
+            "Toggle Individual Track Zoom",
+            "Undo History",
+        ],
+        differ,
+    )
+
+
 def main():
     rep = Report("mapping")
     T = rep.check
     rows = B.load("mapping.tsv")
     acts = B.actions()
     S = {r["name"]: r for r in B.load("scripts.tsv")}
-    logic = B.load("logic-keys.tsv")
+    versions = [version for _, version in B.VARIANTS.values()]
+    logic = [{**row, "version": version} for version in versions for row in B.logic_rows(version)]
     # only read
     so = os.path.expanduser("~/.config/REAPER/UserPlugins/reaper_sws-x86_64.so")
     sws = open(so, "rb").read() if os.path.exists(so) else None
@@ -62,7 +99,7 @@ def main():
         s = B.MAIN if r["section"] == "main" else B.MIDI
         T(
             w + ": fields",
-            r["variant"] in ("both", "classic", "dark13")
+            r["variant"] in B.KEY_MAPS_OF
             and r["section"] in ("main", "midi")
             and r["grade"] in ("same", "close", "partial")
             and all(r[k] for k in ("group", "logic_function", "chord", "action", "action_name")),
@@ -88,11 +125,7 @@ def main():
                 bool(r["note"]) or "Velocity" in r["action_name"] or "velocity" in r["action_name"],
             )
         if r["logic_page"] != "-":
-            for v in (
-                ["11.2", "13.0"]
-                if r["variant"] == "both"
-                else ["11.2" if r["variant"] == "classic" else "13.0"]
-            ):
+            for v in [B.VARIANTS[key_map][1] for key_map in B.KEY_MAPS_OF[r["variant"]]]:
                 k = B.norm(r["chord"])
                 T(
                     f"{w}: Logic {v} has this key",
@@ -131,6 +164,7 @@ def main():
         }
     )
     T("every script is used", set(S) == used, set(S) ^ used)
+    check_logic_versions(T, rows)
     i3 = i3_keys()
     extra = {r["chord"]: r["extra"] for r in B.load("extra-keys.tsv")}
     for v in B.VARIANTS:

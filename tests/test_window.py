@@ -247,6 +247,82 @@ def test_pages():
                     for a, t_, b_, u in g
                 ),
             )
+            # the keys of Classic: Logic 11.2 or 12.3
+            years = lambda: [
+                q
+                for q in all_()
+                if q.winfo_class() == "TRadiobutton" and str(q.cget("text")).startswith("Logic 1")
+            ]
+            seen = lambda: [q.winfo_ismapped() for q in years()]
+            about = lambda: next(
+                str(q.cget("text"))
+                for q in all_()
+                if "text" in q.keys() and str(q.cget("text")).startswith("About 365")
+            )
+            w.w.update()
+            C(
+                "Dark 13: no choice of the year, its keys are those of Logic 13",
+                seen() == [0, 0] and about().endswith("Logic 13"),
+                (seen(), about()),
+            )
+            size = w.w.winfo_reqwidth(), w.w.winfo_reqheight()
+            pick("Classic")
+            w.w.update()
+            C(
+                "Classic: Logic 11.2 or 12.3, the first one is chosen",
+                seen() == [1, 1]
+                and [q.cget("text") for q in years()] == ["Logic 11.2", "Logic 12.3"]
+                and w.logic.get() == "11.2"
+                and about() == "About 365 keys",
+                (seen(), about()),
+            )
+            C(
+                "... in the same window size",
+                (w.w.winfo_reqwidth(), w.w.winfo_reqheight()) == size,
+                (size, w.w.winfo_reqwidth(), w.w.winfo_reqheight()),
+            )
+            b = years()
+            C(
+                "... beside the words of their row, nothing is cut off",
+                all(
+                    q.winfo_width() >= q.winfo_reqwidth()
+                    and q.winfo_rootx() + q.winfo_width() <= w.canvas.winfo_rootx()
+                    for q in b
+                )
+                and w.keys_text.winfo_rootx() + w.keys_text.winfo_reqwidth() + 40
+                <= b[0].winfo_rootx(),
+                b[0].winfo_rootx() - w.keys_text.winfo_rootx() - w.keys_text.winfo_reqwidth(),
+            )
+            pick("Logic 12.3")
+            w.w.update()
+            C(
+                "12.3: it says what differs, that is no warning",
+                "Keys as in Logic 12.3" in said()
+                and "Only six differ from Logic 11.2" in said()
+                and str(w.meaning_title.cget("foreground")) == W.TEXT
+                and (w.w.winfo_reqwidth(), w.w.winfo_reqheight()) == size,
+                said(),
+            )
+            pump(s=0.3)
+            picture(d, "pages-years")
+            box_("Key commands").invoke()
+            C(
+                "without the keys there is nothing to choose",
+                all(q.instate(["disabled"]) for q in years()),
+            )
+            box_("Key commands").invoke()
+            C(
+                "... and with them again",
+                not any(q.instate(["disabled"]) for q in years()) and w.logic.get() == "12.3",
+            )
+            pick("Dark 13")
+            w.w.update()
+            C(
+                "back to Dark 13: the choice is gone",
+                seen() == [0, 0] and about().endswith("Logic 13"),
+            )
+            w.logic.set("11.2")
+            pump(s=0.2)
             # REAPER is open: it waits, Cancel goes back, closing REAPER goes on
             W.I.users = lambda *a: [7]
             b = [q for q in all_() if "text" in q.keys() and q.cget("text") == "Install"][0]
@@ -293,6 +369,7 @@ def test_pages():
                 o
                 == {
                     "variant": "classic",
+                    "logic": "11.2",
                     "panels": True,
                     "keys": False,
                     "mouse": False,
@@ -308,6 +385,38 @@ def test_pages():
                 "the choice is shown again",
                 (w.variant.get(), w.keys.get(), w.mouse.get()) == ("classic", False, False),
             )
+            w.keys.set(True)
+            w.logic.set("12.3")
+            press("Install again or change")
+            C(
+                "the keys of Logic 12.3",
+                done()
+                and "ready" in said()
+                and W.I.options(W.I.active(res))["logic"] == "12.3"
+                and b"KEY 57 90 40072 0" in open(res + "/reaper-kb.ini", "rb").read(),
+                said(),
+            )
+            w.main()
+            w.w.update()
+            C(
+                "it names them, and the choice is shown again",
+                "Classic with the keys of Logic 12.3 is installed" in said()
+                and w.logic.get() == "12.3"
+                and seen() == [1, 1],
+                said(),
+            )
+            pump(s=0.3)
+            picture(d, "pages-years-installed")
+            w.variant.set("dark13")
+            press("Install again or change")
+            C(
+                "Dark 13 after that: no word about them",
+                done()
+                and "ready" in said()
+                and W.I.options(W.I.active(res))["variant"] == "dark13",
+                said(),
+            )
+            w.main()
             press("Remove ReaPertino")
             C("removed", done() and "removed" in said(), said())
             C("it asked first", calls and "old REAPER back" in calls.pop()[1])
