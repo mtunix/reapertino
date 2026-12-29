@@ -13,12 +13,13 @@ PICTURES=os.path.join(I.HERE,'setup')
 SITE='https://github.com/mtunix/reapertino'
 NAMES={'dark13':'Dark 13','classic':'Classic'}          # after Logic 13, and after Logic 11 and 12
 # the parts: option of install.py, name, what it does
-PARTS=[('panels','Buttons and panels','Library, Inspector, Smart Controls, Step Sequencer ...'),('keys','Key commands','About 365 keys as in Logic'),('mouse','Mouse actions','Clicking and dragging as in Logic'),
+PARTS=[('panels','Buttons and panels','Library, Inspector, Smart Controls, Step Sequencer ...'),('keys','Key commands','About 365 keys as in Logic 13'),('mouse','Mouse actions','Clicking and dragging as in Logic'),
  ('menus','Menus and toolbars','Sorted as in Logic'),('prefs','Behaviour of REAPER','Playback, recording and piano roll work as in Logic')]
 SETS=[('all','Like Logic',{'panels','keys','mouse','menus','prefs'}),('panels','Look and panels',{'panels'}),('look','Only the look',set())]
 # where in the preview something comes or goes, in thousandths of its width: (left, top, right, bottom)
 CHANGES={'dark13':{'panels':[(5,6,60,33),(151,6,178,33),(596,6,634,33),(644,6,694,33),(730,6,760,33),(883,6,993,33),(8,44,163,64),(219,44,240,64),(468,44,490,64),(606,44,697,64),(703,44,802,64),(809,44,833,64),(322,138,341,434),(1,72,184,634)],'menus':[(188,72,381,117)]},
  'classic':{'panels':[(8,9,57,32),(116,9,141,32),(545,6,592,33),(600,9,646,32),(677,9,703,32),(898,9,992,32),(8,44,163,64),(219,44,240,64),(468,44,490,64),(606,44,697,64),(703,44,802,64),(809,44,833,64),(334,138,352,434),(1,72,184,634)],'menus':[(188,72,381,117)]}}
+OLDER='Undo History and the zoom of single tracks'          # what differs between the keys of Logic 11.2 and 12.3
 AMBER='#e9b04a'
 BG,CARD,LINE,TEXT,SOFT,BLUE,RED='#1b1b1e','#26262a','#3a3a40','#f2f2f4','#a0a0a8','#3e7ce8','#ff8a80'
 EDGE,LIT,WELL,OFF='#64646e','#5b92f0','#1f1f23','#6c6c74'      # edge of an empty box, blue under the mouse, inside of an empty box, switched off
@@ -128,7 +129,7 @@ class Window:
         f=s.font=font.nametofont('TkDefaultFont').actual()['family'];z=13 if sys.platform=='darwin' else 10
         s.fonts={'text':(f,z),'bold':(f,z,'bold'),'big':(f,z+9,'bold'),'small':(f,z-1)}
         s.style(ttk.Style(w));w.protocol('WM_DELETE_WINDOW',s.close)
-        s.variant,s.set=tk.StringVar(w),tk.StringVar(w);s.parts={n:tk.BooleanVar(w) for n,*_ in PARTS};s.keys,s.mouse=s.parts['keys'],s.parts['mouse']
+        s.variant,s.logic,s.set=tk.StringVar(w),tk.StringVar(w),tk.StringVar(w);s.parts={n:tk.BooleanVar(w) for n,*_ in PARTS};s.keys,s.mouse=s.parts['keys'],s.parts['mouse']
         s.main();w.update_idletasks();x,y=(w.winfo_screenwidth()-w.winfo_reqwidth())//2,(w.winfo_screenheight()-w.winfo_reqheight())//3;w.geometry(f'+{max(0,x)}+{max(0,y)}');w.deiconify();w.lift();w.focus_force()
         w.attributes('-topmost',True);w.after(1500,lambda:w.attributes('-topmost',False))          # opened from REAPER it would stand behind it
         if ready: w.after(200,s.tell)
@@ -148,7 +149,7 @@ class Window:
             part(n+'.sign',lambda *a:mark(q,*a),[(False,),('disabled selected',(True,'disabled')),('disabled',(False,'disabled')),('active selected',(True,'active')),('focus selected',(True,'focus')),('selected',(True,)),('active',(False,'active')),('focus',(False,'focus'))],width=p(30),sticky='w')
             n='T'+n+'button';t.layout(n,[('Checkbutton.padding',{'sticky':'nswe','children':[(n[1:-6]+'.sign',{'side':'left'}),('Checkbutton.label',{'side':'left','sticky':'w'})]})])
             for m,b in((n,BG),('Card.'+n,CARD)): t.configure(m,background=b,foreground=TEXT,padding=(0,p(1)));t.map(m,background=[('active',b)],foreground=[('disabled',OFF)])
-        t.configure('Card.TRadiobutton',font=s.fonts['bold']);t.configure('Row.Card.TCheckbutton',font=s.fonts['text'])
+        t.configure('Card.TRadiobutton',font=s.fonts['bold']);[t.configure(f'Row.Card.T{n}button',font=s.fonts['text']) for n in('Check','Radio')]
         slim=dict(w=32,border=p(11),padding=p(2),sticky='nswe')
         for n,b,e,h in(('TButton','#2f2f35','#45454d','#3b3b43'),('Go.TButton',BLUE,BLUE,LIT)):
             part(n+'.plate',plate,[(b,e),('disabled',(CARD,LINE)),('pressed',(e,e)),('active focus',(h,h,BLUE)),('active',(h,h if n!='TButton' else '#5a5a64')),('focus',(b,'#ffffff' if n!='TButton' else e,BLUE))],**slim)
@@ -179,11 +180,15 @@ class Window:
         """one line for each part: a check box, its name, what it does. The whole line can be clicked"""
         f,i=s.card(on,14,pady=5);i.columnconfigure(0,weight=1)
         for n,(k,name,what) in enumerate(parts):
-            if n: s.ttk.Frame(i,style='Line.TFrame',height=1).grid(row=3*n-1,column=0,sticky='we')
-            c=s.ttk.Checkbutton(i,text=name,variable=s.parts[k],style='Row.Card.TCheckbutton',command=lambda k=k:do(k));c.grid(row=3*n,column=0,sticky='we',pady=(s.px(5),0))
-            l=s.ttk.Label(i,text=what,style='Card.Small.TLabel');l.grid(row=3*n+1,column=0,sticky='we',padx=(s.px(30),0),pady=(0,s.px(6)))
+            if n: s.ttk.Frame(i,style='Line.TFrame',height=1).grid(row=3*n-1,column=0,columnspan=2,sticky='we')
+            w={'columnspan':1 if k=='keys' else 2}          # beside the keys stands a choice, see below
+            c=s.ttk.Checkbutton(i,text=name,variable=s.parts[k],style='Row.Card.TCheckbutton',command=lambda k=k:do(k));c.grid(row=3*n,column=0,sticky='we',pady=(s.px(5),0),**w)
+            l=s.ttk.Label(i,text=what,style='Card.Small.TLabel');l.grid(row=3*n+1,column=0,sticky='we',padx=(s.px(30),0),pady=(0,s.px(6)),**w)
             for e,v in(('<Enter>','active'),('<Leave>','!active')): l.bind(e,lambda _,c=c,v=v:c.state([v]))
             l.bind('<Button-1>',lambda _,c=c:c.invoke())
+            if k=='keys':                                  # Classic follows two versions of Logic
+                s.about=l;q=s.years=s.ttk.Frame(i,style='In.TFrame');q.grid(row=3*n,column=1,rowspan=2,sticky='e')
+                for v in I.LOGIC: s.ttk.Radiobutton(q,text='Logic '+v,variable=s.logic,value=v,style='Row.Card.TRadiobutton',command=s.year).pack(side='left',padx=(s.px(10),0))
         return f
     def choices(s,on,var,items,do):
         """cards side by side, one of them is chosen: items [(value, name)]. Returns {value: card}"""
@@ -210,13 +215,13 @@ class Window:
             if s.w.winfo_reqwidth()<=s.room[0] and s.w.winfo_reqheight()<=s.room[1]: break
     def first(s):
         p,ttk,tk=s.show(),s.ttk,s.tk;m,o,problem=state(s.resource);s.found=m
-        s.variant.set(o['variant'] if m else 'dark13')
+        s.variant.set(o['variant'] if m else 'dark13');s.logic.set(o['logic'])
         h=ttk.Frame(p);h.pack(fill='x');ttk.Label(h,image=s.images['icon']).pack(side='left',padx=(0,s.px(14)));q=ttk.Frame(h);q.pack(side='left')
         s.label(q,'ReaPertino'+(' '+version() if version() else ''),'Big.TLabel')
         old='' if problem else I.advice(s.resource)          # to update an older REAPER
         if problem and '"Remove without the backup"' not in problem: s.label(q,problem,'Red.TLabel',900)
         else:
-            t=f'{NAMES.get(m["variant"],m["variant"])} is installed, since {m["time"][:16]}. You can change or remove it here.' if m else 'Makes REAPER look and work in the style of Logic Pro. You can remove it again at any time.'
+            t=f'{NAMES.get(m["variant"],m["variant"])}{" with the keys of Logic "+o["logic"] if o["variant"]=="classic" and o["keys"] else ""} is installed, since {m["time"][:16]}. You can change or remove it here.' if m else 'Makes REAPER look and work in the style of Logic Pro. You can remove it again at any time.'
             s.label(q,t+(' '+old if old else ''),'Soft.TLabel',900 if old else 700)          # two lines at most: beside the icon there is room for them
         if '"Remove without the backup"' in problem: return s.lost(p,problem)
         for n,v in s.parts.items(): v.set(o[n])
@@ -253,11 +258,14 @@ class Window:
     def tick(s,k):
         """a part was switched on or off. What calls our scripts cannot be there without them"""
         names={k:n for k,n,_ in PARTS};need=[x for x in names if x in I.SCRIPTED];hint=None
-        if k in need and s.parts[k].get() and not s.parts['panels'].get(): s.parts['panels'].set(True);hint=('Also switched on: Buttons and panels',f'{names[k]} need its scripts to work.')
+        if k in need and s.parts[k].get() and not s.parts['panels'].get(): s.parts['panels'].set(True);hint=(True,'Also switched on: Buttons and panels',f'{names[k]} need its scripts to work.')
         elif k=='panels' and not s.parts[k].get() and (l:=[x for x in need if s.parts[x].get()]):
             for x in l: s.parts[x].set(False)
-            hint=('Also switched off: '+', '.join(names[x] for x in l),'They need the scripts of Buttons and panels. Yours stay as they are.')
+            hint=(True,'Also switched off: '+', '.join(names[x] for x in l),'They need the scripts of Buttons and panels. Yours stay as they are.')
         s.changed(hint)
+    def year(s):
+        """the keys of Logic 11.2 or 12.3"""
+        v=s.logic.get();s.changed((False,f'Keys as in Logic {v}',f'Only six differ from Logic {next(x for x in I.LOGIC if x!=v)}: {OLDER}.'))
     def message(s,on):
         """what this choice means: (is it a warning, a title, a text)"""
         if 'panels' not in on: return True,'Part of the control bar disappears','Library, Inspector, Smart Controls, the lists, the menus and the freeze button need scripts, so they are left out. All other buttons work, but they do not light up when something is on.'
@@ -268,7 +276,9 @@ class Window:
         on=s.on();s.set.set(next((n for n,_,x in SETS if x==on),''))
         for v,l in((s.variant,s.cards),(s.set,s.starts)):
             for n,f in l.items(): f.state(['selected' if n==v.get() else '!selected'])
-        warn,title,text=(True,*hint) if hint else s.message(on);s.sign.configure(image=s.images['warn' if warn else 'info']);s.title_.configure(text=title,foreground=AMBER if warn else TEXT);s.what.configure(text=text)
+        old=s.variant.get()=='classic';s.about.configure(text='About 365 keys'+' as in Logic 13'*(not old));s.years.grid() if old else s.years.grid_remove()
+        for x in s.years.winfo_children(): x.state(['!disabled' if 'keys' in on else 'disabled'])
+        warn,title,text=hint or s.message(on);s.sign.configure(image=s.images['warn' if warn else 'info']);s.title_.configure(text=title,foreground=AMBER if warn else TEXT);s.what.configure(text=text)
         s.picture(s.variant.get(),'look' if 'panels' not in on else 'all' if 'menus' in on else 'panels')
     def preview(s,look,part):
         n=f'{look}-{part}{s.size}'
@@ -294,6 +304,7 @@ class Window:
     def install(s):
         a=['install','--variant',s.variant.get()]
         for n,v in s.parts.items(): a.append(('--' if v.get() else '--no-')+n)
+        if s.variant.get()=='classic' and s.keys.get(): a+=['--logic',s.logic.get()]
         s.work(a,'Installing ...')
     def remove(s,lost=False):
         from tkinter import messagebox
@@ -361,7 +372,7 @@ def check(out):
     try:
         with tempfile.TemporaryDirectory() as t:
             t=os.path.join(t,'REAPER ü');os.mkdir(t);b=b'[REAPER]\nundomaxmem=0\n';open(t+'/reaper.ini','wb').write(b)
-            for a in(['install','--variant','dark13'],['install','--variant','classic','--no-keys'],['uninstall']):
+            for a in(['install','--variant','dark13'],['install','--variant','classic','--logic','12.3'],['install','--no-keys'],['uninstall']):
                 c,x=call(*a,'--resource',t)
                 if c or 'skipped' in x: raise RuntimeError(f'{a}: {x}')
                 if a[0]=='install' and not os.listdir(t+'/ColorThemes'): raise RuntimeError('no theme was installed')

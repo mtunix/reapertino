@@ -21,13 +21,14 @@ def name(f,midi):
         t=t.replace(' (Global)','').replace('/Notes','').replace(' per Tracks / Fill Cell',' per Track').replace('Cycle/Loop','Cycle').replace(' Take Folder/Cell',' Take Folder').replace('Cells/Events','').replace('Toggle Channel Strip ','Track ').replace(' or Marquee Selection',' or Marquee')
     if midi: t=re.sub(r'\bRegions\b','Notes',t);t=re.sub(r'\bregions\b','notes',t);t=re.sub(r'\bRegion\b','Note',t);t=re.sub(r'\bregion\b','note',t)
     return t
+WHICH={'both':'','classic':' *(Classic)*','classic11':' *(Classic, Logic 11.2)*','classic12+dark13':' *(Classic, Logic 12.3; Dark 13)*','dark13':' *(Dark 13)*'}
 MARK={'same':'','close':'≈','partial':'◐'}
 HEAD='''# Keys
 
 Logic's keys on this keyboard: **Ctrl** = Command, **Alt** = Option, **Super** = Control.
 
 ≈ does nearly the same. ◐ does only a part of it. No mark: does the same as in Logic.
-*Classic* follows Logic 11.2, *Dark 13* follows Logic 13. Most keys are equal; where they differ, the row says which one it is.
+*Classic* follows Logic 11.2 or 12.3, as you choose in the setup, *Dark 13* follows Logic 13. Most keys are equal; where they differ, the row says which one it is.
 
 Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the full list.
 
@@ -123,11 +124,11 @@ def text():
                 if (o[1],o[2],o[3],o[4])==key: o[0].append(k);break
             else: out.append([[k],n,*key[1:]])
         for k,n,v,gr,note in out:
-            info=' '.join(x for x in(MARK.get(gr,''),note) if x);n+={'both':'','classic':' *(Classic)*','dark13':' *(Dark 13)*'}[v]
+            info=' '.join(x for x in(MARK.get(gr,''),note) if x);n+=WHICH[v]
             L.append(f'| {keycell(k)} | {n} | {info} |\n'.replace('| \\ |','| \\\\ |'))
         L.append('\n')
     L.append(MOUSE.lstrip('\n'))
     for e in extra:
         n=[(name(r['logic_function'],False),r['variant']) for r in rows if r['chord']==e['chord'] and r['section']=='main']
-        L.append(f'| {B.linux(e["chord"])} | {B.linux(e["extra"])} | '+', '.join(a+{'both':'','classic':' *(Classic)*','dark13':' *(Dark 13)*'}[v] for a,v in n)+' |\n')
+        L.append(f'| {B.linux(e["chord"])} | {B.linux(e["extra"])} | '+', '.join(a+WHICH[v] for a,v in n)+' |\n')
     L.append(TAIL);return ''.join(L)

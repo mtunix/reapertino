@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Installs ReaPertino, a theme with keys and panels in the style of Logic Pro, into REAPER, and takes it out again.
 
-  python3 install.py install [--variant classic|dark13] [--dry-run]      (first time: classic; later: the variant that is installed)
+  python3 install.py install [--variant classic|dark13] [--logic 11.2|12.3] [--dry-run]      (first time: classic; later: the variant that is installed)
   python3 install.py status
   python3 install.py uninstall [--dry-run]
 
-Options: --resource DIR   REAPER's resource folder (default: ~/.config/REAPER, on macOS ~/Library/Application Support/REAPER, on Windows %APPDATA%\\REAPER)
+Options: --logic 11.2|12.3   whose keys the classic variant gets (first time: 11.2). Six differ: Undo History and the zoom of single tracks
+         --resource DIR   REAPER's resource folder (default: ~/.config/REAPER, on macOS ~/Library/Application Support/REAPER, on Windows %APPDATA%\\REAPER)
          --no-mouse       leave the mouse as it is       --no-startup  do not start the helpers (control bar, track icons) with REAPER
          --no-keys        leave the keyboard as it is    --wait        wait until no REAPER uses the folder
          --no-menus       keep your menus and toolbars   --no-prefs    leave the settings alone that change how REAPER works
@@ -27,6 +28,7 @@ try: import fcntl
 except ImportError: fcntl=None                        # Windows
 HERE=os.path.dirname(os.path.abspath(__file__))
 VARIANTS={'classic':'ReaPertinoClassic','dark13':'ReaPertinoDark13'}
+LOGIC={'11.2':'ReaPertinoClassic','12.3':'ReaPertinoClassic12'}          # the key maps of the classic variant. Both are installed under its name, only one can be there
 ICONS={'classic':'dist/toolbar_icons','dark13':'dist/toolbar_icons-dark13'}      # same file names, both go to Data/toolbar_icons
 MENUS={True:'dist/reaper-menu.ini',False:'dist/reaper-menu-nokeys.ini'}         # with our keys; without them REAPER does not know our scripts
 PANELS={'classic':'dist/panels','dark13':'dist/panels-dark13'}                     # pictures and colours of the inspector and library, go next to the scripts
@@ -428,12 +430,16 @@ def older_menus(b,v):
     return join(out)
 
 # ---- what gets installed ----
+def key_map(variant,logic): return f'dist/KeyMaps/{LOGIC[logic] if variant=="classic" else VARIANTS[variant]}.ReaperKeyMap'
+def keys_of(o):
+    """what the keys are called in a message: only classic has a choice"""
+    return f'keys of Logic {o["logic"]}' if o['variant']=='classic' else OPTIONS['keys']
 def options(m):
     """variant and options of the installation m, or those of a first one. The records of earlier versions do not name the options, but their files tell them"""
-    if m is None: return {'variant':'classic',**dict.fromkeys(OPTIONS,True)}
+    if m is None: return {'variant':'classic','logic':'11.2',**dict.fromkeys(OPTIONS,True)}
     kinds={f['kind']:f['record'] for f in m['files'] if f['path']!='reaper.ini'};k=kinds.get('keys') or {'mine':()}
     o={'panels':True,'prefs':True,'menus':'menus' in kinds,'keys':any(n.startswith('KEY') and n not in k.get('extra',[]) for n in k['mine']),'mouse':'settings' in kinds,'startup':'startup' in kinds}
-    return {'variant':m['variant'] if m['variant'] in VARIANTS else 'classic',**o,**{x:v for x,v in m.get('options',{}).items() if x in OPTIONS}}
+    return {'variant':m['variant'] if m['variant'] in VARIANTS else 'classic','logic':x if (x:=m.get('options',{}).get('logic')) in LOGIC else '11.2',**o,**{x:v for x,v in m.get('options',{}).items() if x in OPTIONS}}
 def choose(a,old):
     """what the command line does not say stays as it is installed; returns whether nothing differs from that"""
     was=options(old)
@@ -443,10 +449,12 @@ def choose(a,old):
     if need and not a.panels: a.panels=True;a.startup=a.asked['startup'] is not False
     elif a.panels and not was['panels'] and a.asked['startup'] is None: a.startup=True          # it only went with the scripts
     if not a.panels: [setattr(a,k,False) for k in SCRIPTED]
+    if a.asked['logic'] and a.variant!='classic': raise Stop(f'--logic belongs to the classic variant, {a.variant} has the keys of Logic 13. Add --variant classic.')
+    if a.asked['logic'] and not a.keys: raise Stop('--logic chooses between keys, but they are left out. Add --keys.')
     return all(getattr(a,k)==v for k,v in was.items())
 def parts(a):
     off=[k for k in OPTIONS if not getattr(a,k)]
-    return f'Parts: {", ".join(["look",*(t for k,t in OPTIONS.items() if k not in off)])}.'+(f' Left out: {", ".join(f"{OPTIONS[k]} (--{k} adds them)" for k in off)}.' if off else '')
+    return f'Parts: {", ".join(["look",*(keys_of(vars(a)) if k=="keys" else t for k,t in OPTIONS.items() if k not in off)])}.'+(f' Left out: {", ".join(f"{OPTIONS[k]} (--{k} adds them)" for k in off)}.' if off else '')
 THEMES={f'{x}.ReaperThemeZip' for x in(*VARIANTS.values(),*Before.VARIANTS)}
 def scale(ini):
     """widths of docked windows are screen pixels"""
@@ -504,12 +512,12 @@ def wanted(a,resource):
             for f in sorted(fs):
                 if f.endswith('.png'): rel=os.path.relpath(os.path.join(d,f),icons);copy(f'{src}/{rel}',f'{dst}/{rel}');found=True
         if not found: miss.append(f'{src} does not exist, skipped')
-    keymap=f'KeyMaps/{n}.ReaperKeyMap';menu=MENUS[a.keys and source('dist/'+keymap) is not None];b=source(menu)
+    keymap=f'KeyMaps/{n}.ReaperKeyMap';maps=key_map(a.variant,a.logic);menu=MENUS[a.keys and source(maps) is not None];b=source(menu)
     if not a.menus: pass
     elif b is None: miss.append(f'{menu} does not exist, toolbars skipped');prefs=[p for p in prefs if p[1]!='custommenu']
     else: out.append(('reaper-menu.ini','menus',older_menus(b,v)))
     mouse()                                                # stops when the project folder is not complete
-    if a.panels: scripts(a,copy,out,'dist/'+keymap,keymap)
+    if a.panels: scripts(a,copy,out,maps,keymap)
     out.append(('reaper.ini','settings',prefs))
     return out,miss
 def scripts(a,copy,out,maps,keymap):
@@ -882,7 +890,7 @@ def install(a):
     show(fo);report('Skipped:',miss);report('Please note:',say.values());ignored(bad)
     if a.dry_run: return dry(a)
     folders=sorted({d for f in files for d in parents(f['path']) if not os.path.isdir(os.path.join(root,d))}|{d for m in olds for d in m.get('folders',[])})
-    m=new_backup(fo,before,variant=a.variant,options={k:getattr(a,k) for k in OPTIONS},folders=folders,files=files,kept=kept,edited=edits)
+    m=new_backup(fo,before,variant=a.variant,options={k:getattr(a,k) for k in('logic',*OPTIONS)},folders=folders,files=files,kept=kept,edited=edits)
     swap_in(fo,a,m,'installing',False)
     m['state']='installed';save(m);retire(root,m);clean(root,m);move_data(root);a.touched=False
     code=verify(fo,a);print(f'Done. The old files are in {m["dir"]}')
@@ -980,7 +988,7 @@ def strip(a):
     def keys(cur):
         have={(f'{k} {i}',c) for k,i,c in map(kb_parse,lines(cur)) if k};maps=[]
         for n in(*VARIANTS.values(),*Before.VARIANTS):
-            for b in(fo.disk(f'KeyMaps/{n}.ReaperKeyMap'),source(f'dist/KeyMaps/{n}.ReaperKeyMap')):
+            for b in(fo.disk(f'KeyMaps/{n}.ReaperKeyMap'),*(source(f'dist/KeyMaps/{x}.ReaperKeyMap') for x in(LOGIC.values() if n==VARIANTS['classic'] else [n]))):
                 if b: maps.append({f'{k} {i}':c for k,i,c in map(kb_parse,lines(b)) if k})
         return Keys.take(cur,{'mine':max(maps,key=lambda m:len(have&set(m.items())),default={}),'gone':[]})
     if any('reaper-kb.ini' in x for x in found): merge('reaper-kb.ini',keys)
@@ -1041,7 +1049,7 @@ def status(a):
     if not m: print('Not installed.')
     else:
         out=[t for k,t in OPTIONS.items() if not options(m)[k]]
-        print(f'Installed: {m["variant"]}, {m["time"]}'+(f', without {", ".join(out)}' if out else '')+('' if m['state']=='installed' and len(olds)==1 else '. INTERRUPTED: run install or uninstall again'));fo=Folder(root);bad=[]
+        print(f'Installed: {m["variant"]}, {m["time"]}'+(f', {keys_of(q)}' if (q:=options(m))['variant']=='classic' and q['keys'] else '')+(f', without {", ".join(out)}' if out else '')+('' if m['state']=='installed' and len(olds)==1 else '. INTERRUPTED: run install or uninstall again'));fo=Folder(root);bad=[]
         for f in m['files']:
             cur=fo.disk(f['path']);h=sha(cur)
             if h==f['after']: continue
@@ -1075,11 +1083,11 @@ def alone(a):
         if fd is not None: os.close(fd)
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('command',choices=['install','status','uninstall']);p.add_argument('--variant',choices=list(VARIANTS))
+    p.add_argument('command',choices=['install','status','uninstall']);p.add_argument('--variant',choices=list(VARIANTS));p.add_argument('--logic',choices=list(LOGIC))
     p.add_argument('--resource',default=usual());p.add_argument('--dry-run',action='store_true')
     for n in OPTIONS: p.add_argument('--no-'+n,dest=n,action='store_false',default=None);p.add_argument('--'+n,dest=n,action='store_true',default=None)      # None: as installed
     p.add_argument('--wait',action='store_true');p.add_argument('--without-backup',action='store_true')
-    a=p.parse_args(argv);a.resource=os.path.abspath(os.path.expanduser(a.resource));a.touched=False;a.asked={k:getattr(a,k) for k in('variant',*OPTIONS)}
+    a=p.parse_args(argv);a.resource=os.path.abspath(os.path.expanduser(a.resource));a.touched=False;a.asked={k:getattr(a,k) for k in('variant','logic',*OPTIONS)}
     if a.without_backup and a.command!='uninstall': p.error('--without-backup belongs to uninstall')
     try:
         with alone(a):

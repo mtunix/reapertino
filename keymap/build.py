@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mapping.tsv -> dist/KeyMaps/ReaPertinoClassic.ReaperKeyMap and ReaPertinoDark13.ReaperKeyMap, scripts/reapertino_*.lua, KEYS.md
+"""mapping.tsv -> dist/KeyMaps/ReaPertinoClassic.ReaperKeyMap (Logic 11.2), ReaPertinoClassic12.ReaperKeyMap (Logic 12.3) and ReaPertinoDark13.ReaperKeyMap, scripts/reapertino_*.lua, KEYS.md
 
   python3 keymap/build.py            writes everything
   python3 keymap/build.py --check    only says whether the files are up to date
@@ -16,7 +16,7 @@ import csv,os,sys
 sys.dont_write_bytecode=True
 HERE=os.path.dirname(os.path.abspath(__file__));ROOT=os.path.dirname(HERE)
 ACTIONS=ROOT+'/keymap/reaper-7.86-actions.tsv'
-VARIANTS={'classic':('ReaPertinoClassic','11.2'),'dark13':('ReaPertinoDark13','13.0')}
+VARIANTS={'classic':('ReaPertinoClassic','11.2'),'classic12':('ReaPertinoClassic12','12.3'),'dark13':('ReaPertinoDark13','13.0')}
 MAIN,MIDI,LIST=0,32060,32061
 FOLDER='ReaPertino'                    # under REAPER's Scripts folder
 PASS='40401'
@@ -80,6 +80,14 @@ def load(name):
     out=[]
     for r in tsv(name): out.append({k:(v or '').rstrip('\r\n') for k,v in r.items()})
     return out
+def of(row,variant):
+    """does this row of mapping.tsv belong to the key map?"""
+    v=set(row['variant'].split('+'));return bool(v&{'both',variant,*{'classic':['classic11'],'classic12':['classic']}.get(variant,[])})
+def logic_keys(ver):
+    """the keys of this version of Logic. 12.3 is written down as what differs from 11.2"""
+    l=load('logic-keys.tsv');new=[r for r in l if r['version']==ver]
+    if ver!='12.3': return new
+    o={(r['page'],r['function']) for r in new};return [r for r in l if r['version']=='11.2' and (r['page'],r['function']) not in o]+[r for r in new if r['chord']]
 def actions():
     a={}
     with open(ACTIONS,encoding='utf-8',errors='replace') as f:
@@ -106,12 +114,12 @@ def script_id(name,sec): return '_RSREAPERTINO_'+name.upper()+{MAIN:'',MIDI:'_MI
 def keymap(variant,acts=None):
     """returns [(chord, command, section, why)], sorted, one per key and section"""
     acts=acts or actions();ver=VARIANTS[variant][1];fac,_=factory(acts)
-    rows=[r for r in load('mapping.tsv') if r['variant'] in('both',variant)]
+    rows=[r for r in load('mapping.tsv') if of(r,variant)]
     extra={r['chord']:r['extra'] for r in load('extra-keys.tsv')}
     # keys that mean something in Logic's arrange window or editors
     editors={'Tables. Various Editors','Piano Roll','Event Editor'}
     arrange={'Global Commands','Global Control Surfaces Commands','Various Windows','Main Windows Tracks and Various Editors','Main Window Tracks','Views Showing Time Ruler','Views Showing Automation','Windows Showing Audio Files'}
-    logic=[r for r in load('logic-keys.tsv') if r['version']==ver]
+    logic=logic_keys(ver)
     used={MAIN:{split_norm(r['chord']) for r in logic if r['page'] in arrange}}
     used[MIDI]=used[LIST]=used[MAIN]|{split_norm(r['chord']) for r in logic if r['page'] in editors}
     out={MAIN:{},MIDI:{},LIST:{}};only=set()

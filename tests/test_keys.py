@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Presses every key of a key map with real key events and checks which section and key REAPER saw.
 
-  test_keys.py classic|dark13 [main|midi|list]
+  test_keys.py classic|classic12|dark13 [main|midi|list]      classic12: the classic look with the keys of Logic 12.3
 
 Every action is replaced by a probe script, so nothing is changed and no dialog opens. First the untouched key map is loaded once and
 compared with REAPER's own list of shortcuts: each key must belong to exactly the command of the map."""

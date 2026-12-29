@@ -25,10 +25,13 @@ Then install it, in a terminal in that folder:
 
 The first installation is Classic. For the Logic 13 look and keys add `--variant dark13`.
 
-**Installing again** keeps the variant and the options you chose. To change the look, name the other variant. To add a part you left out, use its name without `no-`, for example `--keys`.
+Classic has the keys of Logic 11.2. For those of Logic 12.3 add `--logic 12.3`, or choose them in the setup window beside *Key commands*. Six keys differ: Undo History and the zoom of single tracks.
+
+**Installing again** keeps the variant, the keys of Logic 11.2 or 12.3 and the options you chose. To change the look, name the other variant. To add a part you left out, use its name without `no-`, for example `--keys`.
 
 | Option | Meaning |
 |---|---|
+| `--logic 11.2`, `--logic 12.3` | whose keys Classic gets |
 | `--no-panels` | only the theme, without scripts. The buttons that need them are left out, and so are the keys, mouse actions and menus |
 | `--no-keys` | REAPER keeps its keys |
 | `--no-mouse` | the mouse stays as it is |
@@ -410,7 +413,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 | `trackicons/` | draws the track icons. `python3 trackicons/build.py`, then build the theme |
 | `setup/` | `window.py` is the setup window (`python3 setup/window.py`, needs Tk), `reapertino_setup.lua` opens it from REAPER. `python3 ci/setup_app.py v1.0.1` makes a program of it for the system it runs on, `ci/reapack.py` writes the list for ReaPack |
 | `ci/`, `.github/` | the tests at GitHub, after each push: all of `tests/` on Linux, a short one on macOS and Windows. They fetch REAPER and SWS from their makers |
-| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 349 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
+| `lab/`, `tests/` | separate REAPER for tests. `python3 tests/run_all.py` runs all 352 parts, almost two hours with four REAPERs (`-j 4`) on a busy machine. Parts that fail are repeated alone at the end. For a change, name the parts you need: `run_all.py results` (exact result of each command), `sweep` (every command in ten situations, 15 minutes), `sessions` (whole working sessions, 6 minutes), `behaviour`, `inspector`, `library`, `loops`, `smart`, `steps`, `lists`, `new tracks`, `together` (panels that cover each other), `installer` ... `tests/test_sessions.py random --seed 1` works at random. `tests/test_context_menus.py dark13` clicks every right-click entry, another 10 minutes. `tests/coverage.py` shows the lines that no test runs, `tests/mutate.py` puts small mistakes into a copy and shows which ones no test notices |
 | `docs/development/` | background, and the plan for the tests |
 | `site/` | the [website](https://mtunix.github.io/reapertino/); `lab/pictures.py` takes its pictures in a real REAPER, `site/make.py` makes them ready |
 

@@ -39,7 +39,9 @@ The everyday keys on two pages, all the others on six more. Take the one for you
 | | Mac | Windows | Linux |
 |---|---|---|---|
 | **Dark 13** (keys of Logic 13) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Dark13-Mac.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Dark13-Windows.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Dark13-Linux.pdf) |
-| **Classic** (keys of Logic 11 and 12) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Mac.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Windows.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Linux.pdf) |
+| **Classic** (keys of Logic 11.2) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Mac.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Windows.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Linux.pdf) |
+
+With the keys of Logic 12.3 six are different in Classic: Undo History and the zoom of single tracks. [KEYS.md](KEYS.md) has both.
 
 ## Pictures
 
@@ -59,7 +61,7 @@ The everyday keys on two pages, all the others on six more. Take the one for you
 
 ![Flex Pitch with a sung line](docs/flex-pitch.png)
 
-There are two versions: **Dark 13** with the colours and keys of Logic 13 (all pictures above), and **Classic** after Logic 11 and 12:
+There are two versions: **Dark 13** with the colours and keys of Logic 13 (all pictures above), and **Classic** after Logic 11 and 12, with the keys of Logic 11.2 or 12.3 as you choose:
 
 ![The Classic version](docs/classic.png)
 
@@ -129,7 +131,7 @@ python3 install.py install --variant dark13
 python3 install.py uninstall
 ```
 
-`classic` is the other look, `--no-keys`, `--no-mouse`, `--no-menus`, `--no-prefs` and `--no-panels` leave parts out, `--dry-run` only shows what would happen. [All options](MANUAL.md#install)
+`classic` is the other look, with `--logic 12.3` it gets the keys of Logic 12.3 instead of 11.2. `--no-keys`, `--no-mouse`, `--no-menus`, `--no-prefs` and `--no-panels` leave parts out, `--dry-run` only shows what would happen. [All options](MANUAL.md#install)
 
 ### Build it yourself
 

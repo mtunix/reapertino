@@ -168,7 +168,7 @@ MIDI_SAFETY=[
 ]
 def cases(rep,name,verbose):
     """single keys that must not do harm, and the finer points: each on a fresh project"""
-    rows=B.load('mapping.tsv');chord=lambda f:next(x['chord'] for x in rows if x['logic_function']==f and x['variant'] in('both','classic') and x['section']=='main')
+    rows=B.load('mapping.tsv');chord=lambda f:next(x['chord'] for x in rows if x['logic_function']==f and B.of(x,'classic') and x['section']=='main')
     with lab({'safety':0,'details':1,'piano':2}[name],files=files('classic'),ini={'undomaxmem':256}) as r:
         r.scene(mixer=False);k=Keys(r.d,r);k.numlock();r.lua('reaper.Main_SaveProjectEx(0,os.getenv("RP_OUT").."/demo.rpp",0)');L=lambda c:r.lua(KIT+c,timeout=8)
         get=lambda ex:L(f'local v={ex} if type(v)=="number" then v=string.format("%.6g",v) if not v:find("%.") then v=v..".0" end end return tostring(v)')

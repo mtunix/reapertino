@@ -5,7 +5,7 @@ The code and pictures of this project are under the [GNU General Public License,
 - All pictures in this repository are drawn by its own code. Nothing from Apple or from other themes is included: no icons, no pictures, no fonts. Sizes and colours were measured in the pictures of Apple's public user guide.
 - The built theme in `dist/` contains no picture and no file of REAPER's own theme either. `tests/test_theme.py` checks that.
 - `menus/reaper-7.86-*.ini` and `keymap/reaper-7.86-actions.tsv` were exported from REAPER 7.86, so that the menus and keys can name REAPER's own commands. These names and menus belong to Cockos, the licence of this project does not cover them.
-- `keymap/logic-keys.tsv` lists key commands as facts. The part for Logic 13 comes from [shortcut-mapper](https://github.com/federico-pepe/shortcut-mapper) by Federico Pepe (MIT licence, see below), the part for 11.2 from Apple's user guide.
+- `keymap/logic-keys.tsv` lists key commands as facts. The part for Logic 13 comes from [shortcut-mapper](https://github.com/federico-pepe/shortcut-mapper) by Federico Pepe (MIT licence, see below), the parts for 11.2 and 12.3 from Apple's user guides.
 - The fonts in `fonts/` are needed to draw the pictures: [Inter](https://github.com/rsms/inter), copyright 2016 The Inter Project Authors, and [Noto Mono](https://github.com/notofonts/noto-fonts), copyright 2007 Google Inc. Both are under the SIL Open Font License ([Inter](fonts/OFL.txt), [Noto Mono](fonts/OFL-NotoMono.txt)). Noto is a trademark of Google Inc. The website uses Inter too, as a web font (`site/inter.woff2`).
 
 Logic Pro is a trademark of Apple Inc., REAPER belongs to Cockos Incorporated. ReaPertino is a private project that is not connected with either of them.

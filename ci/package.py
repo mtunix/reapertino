@@ -14,7 +14,7 @@ def main(version):
     with tempfile.TemporaryDirectory() as t:
         zipfile.ZipFile(out).extractall(t);res=t+'/REAPER';os.mkdir(res);open(res+'/reaper.ini','w').write('[REAPER]\nundomaxmem=0\n')
         open(t+'/PIL.py','w').write('raise ImportError("the installer must not need Pillow")')
-        for c in(['install','--variant','dark13'],['install','--variant','classic'],['uninstall']):
+        for c in(['install','--variant','dark13'],['install','--variant','classic'],['install','--logic','12.3'],['uninstall']):
             p=subprocess.run([sys.executable,'-B',f'{t}/{name}/install.py',*c,'--resource',res],capture_output=True,text=True,env=dict(os.environ,PYTHONPATH=t))
             if p.returncode or 'skipped' in p.stdout: sys.exit(p.stdout+p.stderr)
             if c[0]=='install' and not os.listdir(res+'/ColorThemes'): sys.exit('no theme was installed')

@@ -441,6 +441,40 @@ def test_parts(share='1/1'):
             c,o=run(d,'install','--no-panels','--keys');T('both at once: it says why not',c==2 and 'needs the scripts' in o,o)
         keys=[k for k,*_ in I.PREFS];T('every group names real preferences, none twice',all(k in keys for l in I.GROUPS.values() for k in l) and len(sum(I.GROUPS.values(),[]))==len(set(sum(I.GROUPS.values(),[]))))
     return rep.end()
+def test_logic():
+    """the keys of Logic 11.2 or 12.3 for the classic variant"""
+    rep=Report('installer Logic versions');T=rep.check;fresh={};own=b'KEY 57 8 40044 0\nKEY 29 8 40001 0\n'          # keys of the user: one that only 11.2 takes, one that only 12.3 takes
+    W={**BASE,'reaper-kb.ini':BASE['reaper-kb.ini']+own};KEYS=('KEY 25 90 ','KEY 57 90 ','KEY 25 32808 ','KEY 57 32808 ','KEY 25 8 ','KEY 29 8 ','KEY 57 8 ')
+    def at(d): return {k:((v[0].replace(os.path.realpath(d).encode(),b'@'),*v[1:]) if isinstance(v,tuple) else v) for k,v in tree(d).items()}
+    def keys(d): return {k.strip():x.split()[3] for x in rd(d,'reaper-kb.ini').decode().split('\n') for k in KEYS if x.startswith(k) and x.split()[4]=='0'}
+    Z,R,A='_RSREAPERTINO_TRACK_ZOOM_TOGGLE','_RSREAPERTINO_TRACK_ZOOM_RESET','_RSREAPERTINO_TRACK_ZOOM_RESET_ALL'
+    WANT={'11.2':{'KEY 25 90':'40072','KEY 57 90':Z,'KEY 57 32808':'41325','KEY 57 8':R,'KEY 29 8':'40001'},'12.3':{'KEY 25 90':Z,'KEY 57 90':'40072','KEY 25 32808':'41325','KEY 25 8':R,'KEY 29 8':A,'KEY 57 8':'40044'}}
+    S={'11.2':'--variant classic --keys --logic 11.2','12.3':'--variant classic --keys --logic 12.3','no keys':'--variant classic --no-keys','dark13':'--variant dark13 --keys'}
+    for s,o_ in S.items():
+        with world(W) as d:
+            a=tree(d);c,o=run(d,'install',*o_.split());fresh[s]=at(d);T(f'{s}: installs',c==0 and 'skipped' not in o,o);T(f'{s}: it says whose keys come',(f'keys of Logic {s}' in o)==(s in WANT),o)
+            if s in WANT: T(f'{s}: the keys that differ',keys(d)==WANT[s],keys(d))
+            T(f'{s}: one key map, under the name of the look',os.listdir(d+'/KeyMaps')==([] if s=='no keys' else [('ReaPertinoDark13' if s=='dark13' else 'ReaPertinoClassic')+'.ReaperKeyMap']) if os.path.isdir(d+'/KeyMaps') else s=='no keys')
+            c,o=run(d,'install');T(f'{s}: again without a word keeps the choice',c==0 and 'up to date' in o and at(d)==fresh[s],o);c,o=run(d,'status');T(f'{s}: status',c==0 and 'All parts are in place' in o and (f'keys of Logic {s}' in o)==(s in WANT),o)
+            c,o=run(d,'uninstall');T(f'{s}: every byte back',tree(d)==a,o)
+    for x in S:
+        for y in S:
+            if x==y: continue
+            with world(W) as d:
+                a=tree(d);run(d,'install',*S[x].split());c,o=run(d,'install',*S[y].split());b=at(d);T(f'{x} -> {y}: as if it had been the first',c==0 and b==fresh[y],[k for k in b.keys()|fresh[y].keys() if b.get(k)!=fresh[y].get(k)][:6] or o);c,o=run(d,'uninstall');T(f'{x} -> {y}: and back',c==0 and tree(d)==a,o)
+    with world(W) as d:
+        a=tree(d);run(d,'install');T('the first time without a word: 11.2',at(d)==fresh['11.2'] and I.options(I.active(d))['logic']=='11.2');c,o=run(d,'install','--logic','12.3');T('--logic alone is enough',c==0 and at(d)==fresh['12.3'],o)
+        run(d,'install','--variant','dark13');run(d,'install','--variant','classic');T('it is remembered while the other look is there',at(d)==fresh['12.3']);run(d,'install','--no-keys');run(d,'install','--keys');T('... and while the keys are left out',at(d)==fresh['12.3'])
+        t=tree(d)
+        for x,w in((('--variant','dark13','--logic','12.3'),'belongs to the classic variant'),(('--no-keys','--logic','11.2'),'Add --keys')): c,o=run(d,'install',*x);T(' '.join(x)+': it says why not',c==2 and w in o and 'Nothing was changed' in o and tree(d)==t,o)
+        m=I.active(d);m['options'].pop('logic');I.save(m);T('a record without it, from an older version, means 11.2',I.options(I.active(d))['logic']=='11.2');m['options']['logic']='9.9';I.save(m);T('... and so does one that nobody knows',I.options(I.active(d))['logic']=='11.2');run(d,'uninstall');T('and out',tree(d)==a)
+    for s in WANT:
+        for there in(True,False):
+            with world(W) as d:
+                run(d,'install',*S[s].split());shutil.rmtree(d+'/'+I.BACKUPS)
+                if not there: os.remove(d+'/KeyMaps/ReaPertinoClassic.ReaperKeyMap')
+                c,o=run(d,'uninstall','--without-backup');k=rd(d,'reaper-kb.ini').decode();T(f'{s}: --without-backup finds its keys'+('' if there else ', also without the file of the key map'),c==0 and 'RSREAPERTINO' not in k and not [x for x in keys(d).values() if x in('40072','41325')] and 'DISABLED' not in k and '_MYSCRIPT' not in k,(o,k[-400:]))
+    return rep.end()
 @contextlib.contextmanager
 def old_version():
     """gives a function like run() for the first version of this project: one set of icons, one toolbar file, three preferences less. It is put
@@ -721,7 +755,7 @@ def test_again():
         for off in(['keys','mouse','startup'],['keys'],['mouse'],['startup'],[]):
             with world(BASE) as d:
                 a=tree(d);old(d,'install','--variant','dark13',*('--no-'+x for x in off));want=tuple(x not in off for x in OLD);n='without '+(' and '.join(off) or 'nothing')
-                T(f'{n}: the record of an older version tells it',I.options(I.active(d))=={'variant':'dark13','panels':True,'menus':True,'prefs':True,**dict(zip(OLD,want))},I.options(I.active(d)))
+                T(f'{n}: the record of an older version tells it',I.options(I.active(d))=={'variant':'dark13','logic':'11.2','panels':True,'menus':True,'prefs':True,**dict(zip(OLD,want))},I.options(I.active(d)))
                 for i in(1,2): c,o=run(d,'install');T(f'{n}: installed again {i}: variant and parts stay and are named',c==0 and I.active(d)['variant']=='dark13' and 'the dark13 variant' in o.replace(': dark13',' the dark13') and has(d)==want and all(f'--{x} adds' in o for x in off) and ('Left out' in o)==bool(off),(o,has(d)))
                 c,o=run(d,'status');T(f'{n}: status names them',('without' in o)==bool(off) and 'All parts are in place' in o,o)
                 for x in off: run(d,'install','--'+x);want=tuple(w or k==x for k,w in zip(OLD,want));T(f'{n}: --{x} adds only that',has(d)==want,has(d))
@@ -825,4 +859,4 @@ def test_lab():
     return rep.end()
 if __name__=='__main__':
     if sys.argv[1:2]==['parts']: sys.exit(test_parts(*sys.argv[2:]))
-    a=sys.argv[1:] or ['files','systems','trouble','upgrade','named','menubar','older','again','lab','startup'];sys.exit(max({'files':test_files,'systems':test_systems,'trouble':test_trouble,'upgrade':test_upgrade,'named':test_named,'menubar':test_menubar,'older':test_older,'again':test_again,'lab':test_lab,'startup':test_startup}[x]() for x in a))
+    a=sys.argv[1:] or ['logic','files','systems','trouble','upgrade','named','menubar','older','again','lab','startup'];sys.exit(max({'logic':test_logic,'files':test_files,'systems':test_systems,'trouble':test_trouble,'upgrade':test_upgrade,'named':test_named,'menubar':test_menubar,'older':test_older,'again':test_again,'lab':test_lab,'startup':test_startup}[x]() for x in a))

@@ -163,7 +163,7 @@ class Hands(Keys):
         s.at=(x2,y2);s.last=time.time()
 
 # ---- random sessions ----
-ROWS=[x for x in B.load('mapping.tsv') if x['variant'] in('both','dark13')]
+ROWS=[x for x in B.load('mapping.tsv') if B.of(x,'dark13')]
 # keys that a random session does not press, and why
 NEVER={**{a:'opens a file dialog or writes files' for a in('40022','40025','40015','@export_tracks','@export_all_tracks','40018','40849')},'40004':'quits REAPER','40860':'closes the project, its Undo is gone','40023':'new project, its Undo is gone',
  '41929':'new project tab: Undo belongs to the other one','40026':'saves, the written sessions do that','40109':'starts another program','40308':'opens the web browser','42411':'starts another program','40346':'full screen needs a window manager','41817':'only with playing; it makes the arrange window move under the mouse'}

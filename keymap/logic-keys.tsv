@@ -1,4 +1,5 @@
-# Logic Pro key commands as facts: 11.2 from Apple's user guide pages, 13.0 from the shortcut-mapper project (MIT), which read the same guide.
+# 12.3 has only what differs from 11.2: such a row stands in place of the 11.2 row with the same page and function, without a key the command has none.
+# Logic Pro key commands as facts: 11.2 and 12.3 from Apple's user guide pages, 13.0 from the shortcut-mapper project (MIT), which read the same guide.
 version	page	function	key	chord
 11.2	Global Commands	Record	R	r
 11.2	Global Commands	Record/Record Toggle	𝍖 Asterisk (*)	kp:multiply
@@ -453,6 +454,14 @@ version	page	function	key	chord
 11.2	Main Windows Tracks and Various Editors	Bounce	Command-B	cmd+b
 11.2	Main Windows Tracks and Various Editors	Create Time Signature Change	Control-Option-Shift-T	ctrl+alt+shift+t
 11.2	Main Windows Tracks and Various Editors	Create Key Signature Change	Control-Option-Shift-K	ctrl+alt+shift+k
+12.3	Various Windows	Undo History	Control-Option-Command-Z	ctrl+alt+cmd+z
+12.3	Main Window Tracks	Individual Track Zoom In	Option-Command-Down Arrow	alt+cmd+down
+12.3	Main Window Tracks	Individual Track Zoom Out	Option-Command-Up Arrow	alt+cmd+up
+12.3	Main Window Tracks	Toggle Individual Track Zoom	Option-Command-Z	alt+cmd+z
+12.3	Main Window Tracks	Reset Individual Track Zoom	Option-Command-Delete	alt+cmd+backspace
+12.3	Main Window Tracks	Individual Track Zoom Reset for All Tracks	Option-Shift-Command-Delete	alt+shift+cmd+backspace
+12.3	Main Window Tracks	Cut Sections of Selected Arrangement Markers	Option-Command-Forward Delete	alt+cmd+delete
+12.3	Main Window Tracks	Detect Tempo of Selected Region		
 13.0	Global Commands	Record	R	r
 13.0	Global Commands	Record/Record Toggle	𝍖 Asterisk (*)	kp:multiply
 13.0	Global Commands	Discard Recording and Return to Last Play Position	Command-Period (.)	cmd+period
