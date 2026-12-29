@@ -34,14 +34,15 @@ These are the keys of the Dark 13 version. `Ctrl` is Logic's Command key, `Alt` 
 
 ### Cheat sheets
 
-The everyday keys on two pages, all the others on six more. Take the one for your look and your computer:
+The everyday keys on two pages, all the others on six more. Take the one for your keys and your computer:
 
 | | Mac | Windows | Linux |
 |---|---|---|---|
 | **Dark 13** (keys of Logic 13) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Dark13-Mac.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Dark13-Windows.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Dark13-Linux.pdf) |
+| **Classic** (keys of Logic 12.3) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic12-Mac.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic12-Windows.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic12-Linux.pdf) |
 | **Classic** (keys of Logic 11.2) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Mac.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Windows.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Linux.pdf) |
 
-With the keys of Logic 12.3 six are different in Classic: Undo History and the zoom of single tracks. [KEYS.md](KEYS.md) has both.
+The two for Classic differ in six keys: Undo History and the zoom of single tracks. You choose them in the setup window, beside *Key commands*.
 
 ## Pictures
 
