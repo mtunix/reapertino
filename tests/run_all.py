@@ -29,6 +29,7 @@ PARTS = [
     ("installer new name", "test_install.py named"),
     ("installer again", "test_install.py again"),
     ("installer menu bar", "test_install.py menubar"),
+    ("installer toolbars", "test_install.py toolbars"),
     ("installer older", "test_install.py older"),
     ("installer startup", "test_install.py startup"),
     *(

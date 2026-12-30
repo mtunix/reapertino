@@ -92,6 +92,29 @@ def without_default_menu(setting):
     return [section, key, value, "bits5-9"] if key == "custommenu" else setting
 
 
+# Windows of REAPER for floating toolbars -> the number of the toolbar that such a window shows at
+# first. Only those with a menu of ours: toolbars 2 to 6 and MIDI toolbars 1 to 5. The key toolbar:N
+# in reaper.ini says when window N shows another one
+MENU_WINDOWS = {2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 9: 8, 10: 9, 11: 10, 12: 11, 25: 23}
+LAST_WINDOW = 28
+
+
+def close_menu_windows(folder, want):
+    """want, with the floating toolbars closed that would show one of our menus as a heap of text
+    buttons. That happens to a toolbar of the user that was open and is replaced by ours"""
+    if not any(kind == "menus" for _, kind, _ in want):
+        return want
+    ini = Ini(folder.read(INI_FILE))
+    closing = []
+    for window in range(1, LAST_WINDOW + 1):
+        section = f"toolbar:{window}"
+        shown = ini.get("reaper", section) or str(MENU_WINDOWS.get(window, ""))
+        is_menu_of_ours = shown.strip() in map(str, MENU_WINDOWS.values())
+        if is_menu_of_ours and (ini.get(section, "wnd_vis") or "").strip() == "1":
+            closing.append([section, "wnd_vis", 0, "set"])
+    return [(rel, kind, data + closing if rel == INI_FILE else data) for rel, kind, data in want]
+
+
 def count_dead(folder, menu):
     """how many entries of a menu or toolbar need a script or a picture of this project that is
     gone"""
