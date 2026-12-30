@@ -146,6 +146,21 @@ PARTS = [
         )
     ),
     *(
+        (f"analyzer {n}", f"test_analyzer.py {n}")
+        for n in (
+            "chain",
+            "sound",
+            "hear",
+            "panel",
+            "lists",
+            "without",
+            "look",
+            "look dark13 2",
+            "look classic",
+            "look classic 2",
+        )
+    ),
+    *(
         (f"lists {n}", f"test_lists.py {n}")
         for n in (
             "own",
