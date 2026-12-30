@@ -146,6 +146,10 @@ PARTS = [
         )
     ),
     *(
+        (f"transform {n}", f"test_transform.py {n}")
+        for n in ("sets", "conditions", "operations", "random", "regions", "safe")
+    ),
+    *(
         (f"lists {n}", f"test_lists.py {n}")
         for n in (
             "own",
