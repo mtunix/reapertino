@@ -371,7 +371,7 @@ def keymap_text(variant, acts=None):
 
 # ---------------- Writing the files ----------------
 
-# Only scripts with this line are ever deleted, all others are written by hand
+# Only scripts with this line are ever deleted, the others are not made by this file
 WRITTEN = "Written by keymap/build.py, do not edit."
 
 

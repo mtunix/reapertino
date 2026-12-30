@@ -153,6 +153,12 @@ This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.
 - **Not everything from Logic exists here.** There are no Live Loops, Flex or Session Players. [All differences](MANUAL.md#not-like-logic)
 - **Window managers such as i3** use the Super key themselves. Press Super+Alt instead.
 
+## Made with AI
+
+Most of the code and the texts of ReaPertino were written by an AI, [Claude](https://claude.com) by Anthropic. The code that draws the pictures is part of that. The ideas and decisions come from mtunix.
+
+Automatic tests check a lot of it, but there can be mistakes that nobody has noticed yet. If you find one, please [open an issue](https://github.com/mtunix/reapertino/issues).
+
 ## Read more
 
 - [Manual](MANUAL.md): every panel in detail
