@@ -432,6 +432,8 @@ PARTS = [
             "look classic",
         )
     ),
+    ("piano keys undo", "test_piano_keys.py undo"),
+    ("piano keys follow", "test_piano_keys.py follow"),
     ("arrange dark13", "test_arrange.py dark13"),
     ("arrange classic", "test_arrange.py classic"),
     *((f"bars {n}", f"test_bars.py {n}") for n in ("look", "click", "narrow")),
