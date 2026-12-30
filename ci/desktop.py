@@ -1,4 +1,5 @@
-"""What ci/smoke.py does with the screen, the windows and the keys, on macOS, Windows and Linux."""
+"""What ci/smoke.py and ci/drive.py do with the screen, the windows, the keys and the mouse, on macOS,
+Windows and Linux."""
 
 import ctypes
 import subprocess
@@ -13,6 +14,8 @@ WM_CLOSE = 0x10
 WM_COMMAND = 0x111
 ID_NO = 7
 VK_CONTROL = 0x11
+VK_SHIFT = 0x10
+VK_ALT = 0x12
 KEY_UP = 2
 CURRENT_SETTINGS = -1
 WIDTH_AND_HEIGHT = 0x180000
@@ -233,33 +236,55 @@ def close_notices_on_windows():
 
 # ---------------- Keys ----------------
 
+# Keys that are no letter or digit: (macOS: key code, Windows: virtual key, Linux: name)
+NAMED_KEYS = {
+    "space": (49, 0x20, "space"),
+    "backspace": (51, 0x08, "BackSpace"),
+    "escape": (53, 0x1B, "Escape"),
+    "return": (36, 0x0D, "Return"),
+}
 
-def press(key, cmd=False, ctrl=False):
+
+def press(key, cmd=False, ctrl=False, shift=False, alt=False, to_main=True):
     """a real key press. cmd: Command on a Mac, Ctrl elsewhere; ctrl: Control on a Mac, Super on
-    Linux"""
+    Linux. to_main: bring REAPER's main window to the front first; a panel that is being typed into
+    would lose the keyboard"""
     if MAC:
-        press_on_mac(key, cmd, ctrl)
+        press_on_mac(key, cmd, ctrl, shift, alt, to_main)
     elif WINDOWS:
-        press_on_windows(key, cmd)
+        press_on_windows(key, cmd, shift, alt, to_main)
     else:
-        chord = ("ctrl+" if cmd else "") + ("super+" if ctrl else "") + key
+        held = (("ctrl+", cmd), ("super+", ctrl), ("shift+", shift), ("alt+", alt))
+        name = NAMED_KEYS[key][2] if key in NAMED_KEYS else key
+        chord = "".join(modifier for modifier, wanted in held if wanted) + name
         subprocess.run(["xdotool", "key", chord], timeout=10)
     time.sleep(1.2)
 
 
-def press_on_mac(key, cmd, ctrl):
+def type_text(text):
+    """small letters and digits, to whatever has the keyboard"""
+    for letter in text:
+        press(letter, to_main=False)
+
+
+def press_on_mac(key, cmd, ctrl, shift, alt, to_main):
     held = []
     if cmd:
         held.append("command down")
     if ctrl:
         held.append("control down")
+    if shift:
+        held.append("shift down")
+    if alt:
+        held.append("option down")
     using = f" using {{{', '.join(held)}}}" if held else ""
+    stroke = f"key code {NAMED_KEYS[key][0]}" if key in NAMED_KEYS else f'keystroke "{key}"'
+    front = 'set frontmost of process "REAPER" to true\ndelay 0.3' if to_main else "delay 0.1"
     result = apple_script(
         f"""
 tell application "System Events"
-set frontmost of process "REAPER" to true
-delay 0.3
-keystroke "{key}"{using}
+{front}
+{stroke}{using}
 end tell
 """
     )
@@ -267,17 +292,101 @@ end tell
         print("  key", key, result.stderr)
 
 
-def press_on_windows(key, cmd):
+def press_on_windows(key, cmd, shift, alt, to_main):
     library = user32()
-    in_front = library.SetForegroundWindow(library.FindWindowW("REAPERwnd", None))
-    time.sleep(0.4)
-    if not in_front:
-        print("  the window does not come to the front")
-    codes = [ord(key.upper())]
-    if cmd:
-        codes.insert(0, VK_CONTROL)
+    if to_main:
+        in_front = library.SetForegroundWindow(library.FindWindowW("REAPERwnd", None))
+        time.sleep(0.4)
+        if not in_front:
+            print("  the window does not come to the front")
+    held = ((VK_CONTROL, cmd), (VK_SHIFT, shift), (VK_ALT, alt))
+    codes = [code for code, wanted in held if wanted]
+    codes.append(NAMED_KEYS[key][1] if key in NAMED_KEYS else ord(key.upper()))
     for code in codes:
         library.keybd_event(code, 0, 0, 0)
     time.sleep(0.05)
     for code in reversed(codes):
         library.keybd_event(code, 0, KEY_UP, 0)
+
+
+# ---------------- The mouse ----------------
+
+# Events of macOS: (left, right)
+MAC_DOWN, MAC_UP, MAC_DRAGGED = (1, 3), (2, 4), (6, 7)
+MAC_MOVED = 5
+MAC_CLICK_COUNT = 1  # the field of an event that says "this is the second click"
+MAC_TO_ALL = 0  # kCGHIDEventTap
+# Flags of Windows: (left, right)
+WINDOWS_DOWN, WINDOWS_UP = (0x02, 0x08), (0x04, 0x10)
+
+
+class Mouse:
+    """a real mouse. Positions are pixels from the top left corner of the screen"""
+
+    def __init__(self):
+        self.at = (0, 0)
+        if MAC:
+            self.graphics = mac_graphics()
+
+    def move(self, x, y, button=None):
+        """button: the one that is held, 0 left, 1 right"""
+        self.at = (int(x), int(y))
+        if MAC:
+            kind = MAC_MOVED if button is None else MAC_DRAGGED[button]
+            self._mac_event(kind, button or 0, 1)
+        elif WINDOWS:
+            user32().SetCursorPos(*self.at)
+        else:
+            subprocess.run(["xdotool", "mousemove", str(self.at[0]), str(self.at[1])], timeout=10)
+        time.sleep(0.04)
+
+    def button(self, button, down, count=1):
+        if MAC:
+            self._mac_event((MAC_DOWN if down else MAC_UP)[button], button, count)
+        elif WINDOWS:
+            user32().mouse_event((WINDOWS_DOWN if down else WINDOWS_UP)[button], 0, 0, 0, 0)
+        else:
+            number = "3" if button else "1"
+            subprocess.run(["xdotool", "mousedown" if down else "mouseup", number], timeout=10)
+        time.sleep(0.06)
+
+    def _mac_event(self, kind, button, count):
+        event = self.graphics.CGEventCreateMouseEvent(None, kind, MacPoint(*self.at), button)
+        self.graphics.CGEventSetIntegerValueField(event, MAC_CLICK_COUNT, count)
+        self.graphics.CGEventPost(MAC_TO_ALL, event)
+        self.graphics.CFRelease(event)
+
+    def click(self, x, y, button=0, count=1):
+        self.move(x - 3, y)
+        self.move(x, y)
+        time.sleep(0.25)
+        for number in range(1, count + 1):
+            self.button(button, True, number)
+            self.button(button, False, number)
+        time.sleep(0.8)
+
+    def drag(self, x, y, to_x, to_y, steps=12):
+        self.move(x, y)
+        time.sleep(0.25)
+        self.button(0, True)
+        for i in range(1, steps + 1):
+            self.move(x + (to_x - x) * i / steps, y + (to_y - y) * i / steps, 0)
+        time.sleep(0.2)
+        self.button(0, False)
+        time.sleep(0.8)
+
+
+class MacPoint(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+
+def mac_graphics():
+    frameworks = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices"
+    library = ctypes.CDLL(frameworks)
+    pointer = ctypes.c_void_p
+    library.CGEventCreateMouseEvent.restype = pointer
+    library.CGEventCreateMouseEvent.argtypes = [pointer, ctypes.c_uint32, MacPoint, ctypes.c_uint32]
+    library.CGEventSetIntegerValueField.argtypes = [pointer, ctypes.c_uint32, ctypes.c_int64]
+    library.CGEventPost.argtypes = [ctypes.c_uint32, pointer]
+    library.CFRelease.argtypes = [pointer]
+    return library

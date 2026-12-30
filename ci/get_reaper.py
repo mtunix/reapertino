@@ -2,7 +2,7 @@
 """Fetches REAPER, SWS and (on Linux) ReaPack from their makers for the automatic tests.
 
   python3 ci/get_reaper.py FOLDER          the present REAPER
-  python3 ci/get_reaper.py FOLDER 7.42     that older one (Linux only, those in OLD)
+  python3 ci/get_reaper.py FOLDER 7.42     that older one (those in OLD)
 
 Writes FOLDER/reaper/... and FOLDER/<SWS file>, and prints the path of the program. Files that are
 in FOLDER/cache already are not fetched again. Every file must have the checksum below.
@@ -11,6 +11,7 @@ in FOLDER/cache already are not fetched again. Every file must have the checksum
 import glob
 import hashlib
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -50,12 +51,34 @@ FILES = {
         ),
     ],
 }
-# Older versions for Linux: SHA-256
+if platform.machine() == "x86_64":
+    # a Mac with an Intel chip
+    FILES["darwin"][1] = (
+        SWS_FILES + "reaper_sws-x86_64.dylib",
+        "7347a74485c537e74c0ddc53437845bf46a599317475fad21c82cd8a0269d89b",
+    )
+# The end of the file name of REAPER on each system
+REAPER_FILE = {
+    "linux": "_linux_x86_64.tar.xz",
+    "darwin": "_universal.dmg",
+    "win32": "_x64-install.exe",
+}
+# Older versions: SHA-256
 OLD = {
-    "7.18": "91d76a20a8134c899b0c816d3ea57fe98b277cd62c0cf2e171e9492010b847cb",
-    "7.42": "5f155ccb7b3780e9e1eae86ff6bd32245c01302c61ae74ffb30694638b750a96",
-    "7.61": "362a1716250d3b64f3267d3186840a1166fc383ec70fc3beb0701fe1e9e8a718",
-    "7.73": "b57c9f95ac71d34482aa3a3bc5914e8a033001cd22fe2dc96a4c2be81b9ab1b4",
+    "linux": {
+        "7.18": "91d76a20a8134c899b0c816d3ea57fe98b277cd62c0cf2e171e9492010b847cb",
+        "7.42": "5f155ccb7b3780e9e1eae86ff6bd32245c01302c61ae74ffb30694638b750a96",
+        "7.61": "362a1716250d3b64f3267d3186840a1166fc383ec70fc3beb0701fe1e9e8a718",
+        "7.73": "b57c9f95ac71d34482aa3a3bc5914e8a033001cd22fe2dc96a4c2be81b9ab1b4",
+    },
+    "darwin": {
+        "7.18": "113bd6abeef51b8bf6e45fe25233fb3562744243cc2a7eda91f04e03b10acca8",
+        "7.42": "dcad9c80ec014709bf4b831173298a0b146150c91c7ee5b35a7d46da6dc36dfe",
+    },
+    "win32": {
+        "7.18": "66d98baccf204383ee64d744e01305be78428acb6218042f8bdea6bcda82a8b6",
+        "7.42": "46110fd85cb0d4830a13e8be748bdcd6ca7dbcc7b1717e70f4d2530d9afbf05d",
+    },
 }
 
 # The servers do not always answer
@@ -133,8 +156,8 @@ SYSTEMS = {
 def main(out, old=None):
     files = FILES[sys.platform]
     if old:
-        address = f"{REAPER_FILES}reaper{old.replace('.', '')}_linux_x86_64.tar.xz"
-        files = [(address, OLD[old]), *files[1:]]
+        address = f"{REAPER_FILES}reaper{old.replace('.', '')}{REAPER_FILE[sys.platform]}"
+        files = [(address, OLD[sys.platform][old]), *files[1:]]
     out = os.path.abspath(out)
     cache = out + "/cache"
     os.makedirs(cache, exist_ok=True)
