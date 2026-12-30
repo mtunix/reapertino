@@ -466,13 +466,14 @@ return function(inspector)
     return name
   end
 
-  local function load_setting(track, setting)
+  -- how: see plugins.load
+  local function load_setting(track, setting, how)
     if not can_change_plugins(track) then
       return
     end
     local loaded
     U.change("Channel strip setting " .. setting.name, function()
-      loaded = plugins.load(track, setting.file)
+      loaded = plugins.load(track, setting.file, how)
       return loaded
     end)
     if not loaded then
@@ -530,17 +531,17 @@ return function(inspector)
     end)
   end
 
-  -- the files, with a menu inside for each folder
-  local function setting_entries(track, settings)
+  -- the files, with a menu inside for each folder. how: see plugins.load
+  local function setting_entries(track, settings, how)
     local entries = {}
     for i, setting in ipairs(settings) do
       if setting.sub then
-        entries[i] = { setting.name, sub = setting_entries(track, setting.sub) }
+        entries[i] = { setting.name, sub = setting_entries(track, setting.sub, how) }
       else
         entries[i] = {
           setting.name,
           function()
-            load_setting(track, setting)
+            load_setting(track, setting, how)
           end,
         }
       end
@@ -549,9 +550,14 @@ return function(inspector)
   end
 
   function slots.open_setting_menu(track, x, y)
-    local menu = setting_entries(track, plugins.settings())
+    local settings = plugins.settings()
+    local menu = setting_entries(track, settings)
     if #menu == 0 then
       menu[1] = { "No settings saved yet", off = true }
+    else
+      menu[#menu + 1] = { "-" }
+      menu[#menu + 1] = { "Load Audio FX Only", sub = setting_entries(track, settings, "effects") }
+      menu[#menu + 1] = { "Replace Everything", sub = setting_entries(track, settings, "all") }
     end
     menu[#menu + 1] = { "-" }
     menu[#menu + 1] = {

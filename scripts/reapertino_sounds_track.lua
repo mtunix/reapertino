@@ -33,11 +33,6 @@ local WAIT_TIMES = { 0.06, 0.1, 0.2, 0.4, 0 }
 
 -- ---------------- The instrument of a track ----------------
 
-local function is_instrument(track, i)
-  local ok, name = r.TrackFX_GetNamedConfigParm(track, i, "original_name")
-  return ok and select(4, Plugins.parse(name))
-end
-
 -- The place of the instrument, -1: none. REAPER does not count one that is offline.
 local function place(track)
   local i = r.TrackFX_GetInstrument(track)
@@ -45,7 +40,7 @@ local function place(track)
     return i
   end
   for n = 0, r.TrackFX_GetCount(track) - 1 do
-    if is_instrument(track, n) then
+    if Plugins.is_instrument(track, n) then
       return n
     end
   end
@@ -115,22 +110,6 @@ local function has_midi_input(track)
   return input >= 0 and input & MIDI_INPUT ~= 0
 end
 
--- Is there an instrument in container i?
-local function contains_instrument(track, i)
-  local ok, count = r.TrackFX_GetNamedConfigParm(track, i, "container_count")
-  if not ok then
-    return false
-  end
-  for n = 0, (tonumber(count) or 0) - 1 do
-    local _, item = r.TrackFX_GetNamedConfigParm(track, i, "container_item." .. n)
-    item = tonumber(item)
-    if item and (is_instrument(track, item) or contains_instrument(track, item)) then
-      return true
-    end
-  end
-  return false
-end
-
 local function has_audio(track)
   for i = 0, r.CountTrackMediaItems(track) - 1 do
     local take = r.GetActiveTake(r.GetTrackMediaItem(track, i))
@@ -164,7 +143,7 @@ function Sounds.why_not(track, is_setting)
     return nil
   end
   for i = 0, r.TrackFX_GetCount(track) - 1 do
-    if contains_instrument(track, i) then
+    if Plugins.contains_instrument(track, i) then
       return "The instrument of this track is in a container. "
         .. "Right-click the sound: New Track with Patch."
     end
@@ -189,20 +168,6 @@ local function wait(seconds)
   local deadline = r.time_precise() + seconds
   repeat
   until r.time_precise() >= deadline
-end
-
--- The first place behind the MIDI effects at the top.
-local function place_for_instrument(track)
-  local i = 0
-  while i < r.TrackFX_GetCount(track) do
-    local _, name = r.TrackFX_GetFXName(track, i, "")
-    local short_name = Plugins.parse(name)
-    if Plugins.category(short_name, false) ~= "MIDI" then
-      break
-    end
-    i = i + 1
-  end
-  return i
 end
 
 -- Loads the data into plug-in i and looks whether the plug-in agrees. Returns true and the name
@@ -263,7 +228,7 @@ local function put_into_new(track, old_place, sound, data, plugin)
     return false
   end
   local has_old = old_place >= 0
-  local new_place = has_old and old_place or place_for_instrument(track)
+  local new_place = has_old and old_place or Plugins.behind_midi_effects(track, 0)
   local was_open = has_old and r.TrackFX_GetFloatingWindow(track, old_place) ~= nil
   if new_place < i then
     r.TrackFX_CopyToTrack(track, i, track, new_place, true)

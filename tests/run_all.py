@@ -42,6 +42,7 @@ PARTS = [
             "values",
             "pieces",
             "settings",
+            "loading",
             "parts",
             "look",
             "look classic",

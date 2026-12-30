@@ -103,7 +103,7 @@ Opens at the left with REAPER. `I` or the button in the control bar closes and o
 - **Two rings beside an audio input:** mono or stereo input. **S of the output** is lit while any track is solo, a click ends all solos.
 - **Plug-in slots:** click opens the plug-in, the left end switches it off, the right end shows a menu. Drag to move it, also to the other strip. Alt-drag copies. On a frozen track they cannot be changed, unfreeze it first.
 - **Numbers:** drag up or down, or double-click and type. Alt-click resets faders, knobs and numbers.
-- **Setting:** save and load a whole channel strip. It is stored as a normal REAPER FX chain.
+- **Setting:** save and load a whole channel strip. It is stored as a normal REAPER FX chain. A setting with an instrument replaces all plug-ins of the track. One without an instrument replaces only the Audio FX: the instrument stays with its patch, and so do the MIDI effects in front of it. MIDI effects of the setting are added in front of the instrument. For this one time you can decide it yourself, in the menu under **Load Audio FX Only** and **Replace Everything**.
 - The panel is 230 pixels wide, as in Logic. Drag its edge for a wider or narrower one, below 150 it shows one strip.
 
 ## Mixer
@@ -125,7 +125,7 @@ In Dark 13 it is the Browser of Logic 13, in Classic the Library of Logic 11.
 
 - **Click a sound** and the selected track plays it. The arrow keys go to the next one, left and right change the column. Effects, sends and volume stay, Undo brings the old sound back.
 - It finds the sounds of Surge XT, Diva, Hive, Dexed, Decent Sampler, sfizz, Vital and Six Sines, sorted by kind. All other instruments are listed under Instruments. When several sounds have the same name, the right side shows the author, bank or folder.
-- **Search** looks at names, categories and authors. `Ctrl+F` jumps into it (Dark 13). The heart at the end of a line makes a favourite (in a list). Right-click a sound for more.
+- **Search** looks at names, categories and authors. `Ctrl+F` jumps into it (Dark 13). The heart at the end of a line makes a favourite (in a list). Right-click a sound for more. Your own settings load as in the Inspector: without an instrument in them, the instrument of the track stays. The right-click menu has *Load Audio FX Only* and *Replace Everything*.
 - **Views** (Dark 13): All, Instruments, Effects and your own folders. The wave shows the loops, see below. REAPER's Media Explorer is in the menu with the three dots. In Classic the views are in the menu All Sounds.
 - **Filters** (Dark 13): the button beside the search field shows only favourites, your own sounds, one kind or one plug-in.
 - **Two blue buttons at the top** (Dark 13): with Link to Selection an audio track shows the effects, an instrument track the instruments. With Replace Mode a click loads the sound. Without it a click only chooses, and a double click makes a new track with the sound.

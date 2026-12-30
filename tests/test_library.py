@@ -578,6 +578,42 @@ def test_lab(T):
             ),
             lambda: n(),
         )
+        # its menu: load it, only its Audio FX, everything
+        L(
+            """local P=dofile("%s/scripts/reapertino_plugins.lua") r.InsertTrackAtIndex(0,true) local t=r.GetTrack(0,0)
+            r.TrackFX_AddByName(t,"ReaDelay",false,-1) P.save(t,"Kept Setting") r.DeleteTrack(t)"""
+            % ROOT
+        )
+        time.sleep(0.8)
+        names = lambda: L(
+            'local t,o=r.GetTrack(0,0),{} for i=0,r.TrackFX_GetCount(t)-1 do local _,n=r.TrackFX_GetFXName(t,i,"") o[#o+1]=n:match("Rea%a+") end return table.concat(o," ")'
+        )
+        for what, steps, want in (
+            ("Load Setting", 1, "ReaSynth ReaDelay"),
+            ("Load Audio FX Only", 2, "ReaSynth ReaDelay"),
+            ("Replace Everything", 3, "ReaDelay"),
+            ("Add to the Plug-ins of This Track", 4, "ReaSynth ReaEQ ReaDelay"),
+        ):
+            new('for _,n in ipairs{"ReaSynth","ReaEQ"} do r.TrackFX_AddByName(t,n,false,-1) end')
+            L(
+                'r.GetSetMediaTrackInfo_String(r.GetTrack(0,0),"P_EXT:reapertino_sound","some patch",true)'
+            )
+            k.move(1700, ROW1)
+            time.sleep(0.3)
+            k.button(3, 1)
+            k.button(3, 0)
+            time.sleep(0.4)
+            [k.press("down") for _ in range(steps)]
+            k.press("enter")
+            T.until("menu of a setting, " + what, lambda: names() == want, names, 4)
+            q = L(
+                'return select(2,r.GetSetMediaTrackInfo_String(r.GetTrack(0,0),"P_EXT:reapertino_sound","",false))'
+            )
+            T.check(
+                "... the patch is remembered as long as it is there",
+                (q == "some patch") == ("ReaSynth" in want),
+                q,
+            )
         k.click(*SEARCH)
         say(' x"]]%')
         time.sleep(0.4)

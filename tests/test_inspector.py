@@ -957,6 +957,131 @@ def test_settings(T):
         )
 
 
+def test_loading(T):
+    """what stays on a track when a channel strip setting is loaded, by file and in the menu"""
+    r = installed()
+    with r:
+        r.close_about()
+        L = lambda c: r.lua(
+            f"""local r=reaper P=P or dofile("{ROOT}/scripts/reapertino_plugins.lua") local t=r.GetTrack(0,0)
+            local function plugins(t) local o={{}} for i=0,r.TrackFX_GetCount(t)-1 do o[#o+1]=P.slot_name(t,i) end return table.concat(o," ") end
+            """
+            + c
+        )
+        # MIDI effects are JSFX here, so that every computer has them
+        JS = r.dir + "/Effects/lab"
+        os.makedirs(JS, exist_ok=True)
+        for n in ("Arp", "Chord"):
+            open(f"{JS}/midi{n}", "w").write(f"desc:MIDI {n}\nslider1:0<0,1,.01>a\n@block\n")
+        BOX = 'local c=r.TrackFX_AddByName(t,"Container",false,-1) local s=r.TrackFX_AddByName(t,"ReaSynth",false,-1) r.TrackFX_CopyToTrack(t,s,t,0x2000000+(r.TrackFX_GetCount(t)+1)+c+1,true)'
+
+        def track(names):
+            """a new first track with these plug-ins; the instrument gets a sound of its own"""
+            L("if t then r.DeleteTrack(t) end r.InsertTrackAtIndex(0,false)")
+            for n in names.split():
+                if n == "Container":
+                    L(BOX)
+                    continue
+                name = {"Arp": "JS:lab/midiArp", "Chord": "JS:lab/midiChord"}.get(n, n)
+                q = L(f'return r.TrackFX_AddByName(t,"{name}",false,-1)')
+                assert float(q) >= 0, n
+                if n == "ReaSynth":
+                    L("r.TrackFX_SetParam(t,r.TrackFX_GetCount(t)-1,0,.77)")
+            L("r.SetOnlyTrackSelected(t) r.SetMixerScroll(t) r.TrackList_AdjustWindows(false)")
+
+        def has(want):
+            """the plug-ins in this order; "MIDI Arp" is Arp"""
+            return L("return plugins(t)").replace("MIDI ", "") == want
+
+        now = lambda: L('return plugins(t).." | "..(r.Undo_CanUndo2(0) or "")')
+        sound = lambda: L(
+            'local i=r.TrackFX_GetInstrument(t) return i<0 and "" or ("%.2f"):format((r.TrackFX_GetParam(t,i,0)))'
+        )
+        for n, names in (
+            ("1 Effects", "ReaEQ ReaDelay"),
+            ("2 Instrument", "Chord ReaSynth ReaEQ"),
+            ("3 Arp", "Chord ReaDelay"),
+            ("4 Box", "Container ReaEQ"),
+            ("5 Synth", "ReaSynth"),
+        ):
+            track(names)
+            if "ReaSynth" in names:
+                L("r.TrackFX_SetParam(t,r.TrackFX_GetInstrument(t),0,.33)")
+            assert L(f'return tostring(P.save(t,"{n}"))') == "true", n
+        KEPT, NEW = "0.77", "0.33"
+        for how, there, setting, want, volume in (
+            # without an instrument: only the Audio FX change
+            (
+                "nil",
+                "Arp ReaSynth ReaComp ReaGate",
+                "1 Effects",
+                "Arp ReaSynth ReaEQ ReaDelay",
+                KEPT,
+            ),
+            ("nil", "ReaSynth", "1 Effects", "ReaSynth ReaEQ ReaDelay", KEPT),
+            ("nil", "Arp ReaSynth ReaComp", "3 Arp", "Arp Chord ReaSynth ReaDelay", KEPT),
+            ("nil", "Arp ReaComp", "1 Effects", "ReaEQ ReaDelay", ""),
+            ("nil", "", "1 Effects", "ReaEQ ReaDelay", ""),
+            ("nil", "Container ReaComp", "1 Effects", "Container ReaEQ ReaDelay", None),
+            # with one: everything
+            ("nil", "Arp ReaSynth ReaComp", "2 Instrument", "Chord ReaSynth ReaEQ", NEW),
+            ("nil", "Arp ReaSynth ReaComp", "4 Box", "Container ReaEQ", None),
+            ('"effects"', "Arp ReaSynth ReaComp", "2 Instrument", "Arp ReaSynth ReaEQ", KEPT),
+            ('"effects"', "Arp ReaSynth ReaComp", "3 Arp", "Arp ReaSynth ReaDelay", KEPT),
+            ('"effects"', "Arp ReaSynth ReaComp", "4 Box", "Arp ReaSynth ReaEQ", KEPT),
+            ('"effects"', "Arp ReaSynth ReaComp", "5 Synth", "Arp ReaSynth", KEPT),
+            ('"effects"', "ReaComp", "2 Instrument", "ReaEQ", ""),
+            ('"all"', "Arp ReaSynth ReaComp", "1 Effects", "ReaEQ ReaDelay", ""),
+            ('"all"', "Arp ReaSynth ReaComp", "2 Instrument", "Chord ReaSynth ReaEQ", NEW),
+            ('"add"', "ReaSynth ReaComp", "1 Effects", "ReaSynth ReaComp ReaEQ ReaDelay", KEPT),
+        ):
+            track(there)
+            q = L(f'return tostring(P.load(t,"{setting}.RfxChain",{how}))')
+            T.check(
+                f"{how}: {setting} on a track with {there or 'nothing'}",
+                q.startswith("true") and has(want) and volume in (None, sound()),
+                (q, now(), sound()),
+            )
+        # an instrument that is offline is one, too
+        track("ReaSynth ReaComp")
+        L('r.TrackFX_SetOffline(t,0,true) P.load(t,"1 Effects.RfxChain")')
+        T.check("an instrument that is offline stays", has("ReaSynth ReaEQ ReaDelay"), now())
+        # the menu of the inspector
+        k = Keys(r.d, r)
+        for n in ("3 Arp", "4 Box", "5 Synth"):
+            os.remove(f"{r.dir}/FXChains/{n}.RfxChain")
+        for what, keys, want in (
+            ("a click on a setting", ("down",), "Arp ReaSynth ReaEQ ReaDelay"),
+            ("a setting with an instrument", ("down", "down"), "Chord ReaSynth ReaEQ"),
+            (
+                "Load Audio FX Only",
+                ("down", "down", "down", "right", "down", "down"),
+                "Arp ReaSynth ReaEQ",
+            ),
+            (
+                "Replace Everything",
+                ("down", "down", "down", "down", "right", "down"),
+                "ReaEQ ReaDelay",
+            ),
+        ):
+            track("Arp ReaSynth ReaComp")
+            time.sleep(0.6)
+            before = now()
+            k.click(57, 481)
+            time.sleep(0.4)
+            [k.press(c) for c in keys]
+            r.shot(os.environ.get("REAPERTINO_SHOTS", r.dir) + f"/setting-{what}.png")
+            k.press("enter")
+            T.until("menu, " + what, lambda: has(want), now, 3)
+            L("r.Undo_DoUndo2(0)")
+            T.until(
+                "... one undo step",
+                lambda: now() == before,
+                now,
+                3,
+            )
+
+
 def test_parts(T):
     """the groups of the inspector and what is in them"""
     r, k, q, undo = begin()
