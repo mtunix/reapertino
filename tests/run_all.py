@@ -166,6 +166,22 @@ PARTS = [
         )
     ),
     *(
+        (f"transform {n}", f"test_transform.py {n}")
+        for n in (
+            "sets",
+            "conditions",
+            "operations",
+            "random",
+            "regions",
+            "safe",
+            "panel",
+            "around",
+            "wm",
+            "look",
+            "look classic",
+        )
+    ),
+    *(
         (f"lists {n}", f"test_lists.py {n}")
         for n in (
             "own",
@@ -447,6 +463,10 @@ OLD = (
     "lists places",
     "lists tempo",
     "lists panel",
+    "transform operations",
+    "transform regions",
+    "transform safe",
+    "transform panel",
     "smart engine",
     "steps modes",
     "inspector mouse",

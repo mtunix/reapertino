@@ -1193,6 +1193,7 @@ local function open_panel()
     h = h > 80 and h or nil
   elseif panel.float then
     dock = 0
+    x, y = U.middle(panel.w, panel.h)
   else
     dock = panel.dock << 8 | 1 -- 1: docked
   end

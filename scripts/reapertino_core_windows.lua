@@ -47,6 +47,14 @@ function L.lists(page)
   open_panel("LISTS")
 end
 
+-- MIDI Transform for the notes of the piano roll. The panel always runs as the command of the
+-- arrange window, so that both keys close the same one
+function L.midi_transform()
+  suppress_undo_step()
+  r.SetExtState(LIVE, "TransformScope", "editor", false)
+  run_action(own_action("TRANSFORM"))
+end
+
 -- The loops are a view of the library: opens it there. Pressed again while the loops are shown: the
 -- panel closes
 function L.loops()

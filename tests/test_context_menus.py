@@ -157,6 +157,7 @@ CASES = {
                 num("tracks", 2),
                 "r.MIDI_SetNote(r.GetActiveTake(r.GetSelectedMediaItem(0,0)),3,nil,nil,nil,nil,2,nil,nil,false) ",
             ),
+            "MIDI>MIDI Transform...": (win("MIDI Transform"),),
             "Folder>Next Take": (field(CUR), two),
             "Folder>Previous Take": (field(CUR), two),
             "Folder>Delete Take": (field_is(TAKES, "2"), two),

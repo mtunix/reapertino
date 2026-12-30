@@ -77,6 +77,7 @@ ALWAYS = {
     "marker_list",
     "new_tracks",
     "bounce_regions",
+    "transform",
     "project_bay",
     "smart",
     "steps",

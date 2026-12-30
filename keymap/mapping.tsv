@@ -313,6 +313,7 @@ both	main	Windows	Global Commands	Open Tempo List	Option-Shift-T	alt+shift+t	@li
 dark13	main	Windows	Global Commands	Search in Browser	Command-F	cmd+f	@library_search	ReaPertino: Search in the library	close	opens the library and types into its search field
 dark13	main	Windows	Main Window Tracks	Show/Hide Project Files	O	o	@project_bay	ReaPertino: Show/hide project bay	close	project bay
 both	main	Windows	Global Commands	Open Project Audio	Command-8	cmd+8	@project_bay	ReaPertino: Show/hide project bay	close	project bay
+both	main	Windows	Global Commands	Open Transform	Command-9	cmd+9	@transform	ReaPertino: Show/hide MIDI Transform	same	notes only
 both	main	Windows	Windows Showing Audio Files	Show Files in Finder	Shift-Command-R	shift+cmd+r	42411	Open selected item source media in explorer/finder	same	opens the folder of the file in the file manager
 both	main	Windows	Main Window Tracks	Show/Hide List Editors	D	d	@lists	ReaPertino: Show/hide list editors	same	
 both	main	Windows	Main Window Tracks	Show/Hide Note Pad	Control-Shift-P	ctrl+shift+p	S&M_SHOW_NOTES_VIEW	SWS/S&M: Open/close Notes window	same	needs SWS (installed)
@@ -428,3 +429,4 @@ both	midi	Piano roll	Global Commands	Open Piano Roll	Command-4	cmd+4	40042	Mode:
 both	midi	Piano roll	Global Commands	Open Score Editor	Command-5	cmd+5	40954	Mode: Notation	same	
 both	midi	Piano roll	Global Commands	Show/Hide Score Editor	N	n	@score	ReaPertino: Show/hide score editor	same	switches to the score, Ctrl+4 goes back
 both	midi	Piano roll	Global Commands	Open Event List	Command-7	cmd+7	40056	Mode: Event List	same	
+both	midi	Piano roll	Global Commands	Open Transform	Command-9	cmd+9	@midi_transform	ReaPertino: MIDI Transform for the notes of the piano roll	same	notes only

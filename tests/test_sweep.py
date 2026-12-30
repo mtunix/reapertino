@@ -131,6 +131,8 @@ WINDOWS = {
     "freeze_off": "Building Peaks",
     "new_tracks": "New Tracks",
     "bounce_regions": "Bounce Regions in Place|Rendering to file|Building Peaks",
+    "transform": "MIDI Transform",
+    "midi_transform": "MIDI Transform",
     "join": "Consolidating",
     "flatten_merge": "Consolidating",
     "export_tracks": "Render to File",
@@ -163,6 +165,8 @@ LATE = (
     "new_inst",
     "new_tracks",
     "bounce_regions",
+    "transform",
+    "midi_transform",
     "lists",
     "lists_tempo",
     "lists_marker",
@@ -193,6 +197,14 @@ CLEAN = {
     "timebase_beats": 'r.SNM_SetIntConfigVar("itemtimelock",ITL)',
     "timebase_time": 'r.SNM_SetIntConfigVar("itemtimelock",ITL)',
 }
+# a window of its own, which the commands of the piano roll open as well
+FLOATING = ("transform", "midi_transform")
+CLEAN.update(
+    dict.fromkeys(
+        FLOATING,
+        'if r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_TRANSFORM"))==1 then run"TRANSFORM" end',
+    )
+)
 CLEAN["smart"] = 'run"SMART"'
 CLEAN.update(dict.fromkeys(("steps",), 'run"STEPS"'))
 CLEAN.update(dict.fromkeys(("lists", "lists_tempo", "lists_marker"), 'run"LISTS"'))
@@ -455,11 +467,11 @@ class Sweep:
             ms = "99999"
         x["ms"] = float(ms)
         x["asked"] = bool(seen)
-        if c in LATE and not ed:
+        if c in LATE and (not ed or c in FLOATING):
             wait(
                 lambda: (
                     s.L(
-                        f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c == "inspector" else "LISTS" if c[:5] == "lists" else "STEPS" if c == "steps" else "NEW_TRACKS" if c == "new_tracks" else "BOUNCE_REGIONS" if c == "bounce_regions" else "LIBRARY"}"))'
+                        f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c == "inspector" else "LISTS" if c[:5] == "lists" else "STEPS" if c == "steps" else "NEW_TRACKS" if c == "new_tracks" else "BOUNCE_REGIONS" if c == "bounce_regions" else "TRANSFORM" if c.endswith("transform") else "LIBRARY"}"))'
                     )
                     == "1"
                 ),
@@ -478,7 +490,7 @@ class Sweep:
             x["B"] = B_ = s.parts(s.L("return now()"))
         step = B_["undo"].split("|")[0] != A["undo"].split("|")[0]
         if step or seen or c in CLEAN or any(B_[q] != A[q] for q in SAME):
-            late = c in LATE and not ed
+            late = c in LATE and (not ed or c in FLOATING)
             # REAPER makes a step when we close the window of a plug-in
             if step and c == "tuner":
                 wait(lambda: "Tuner" not in str(s.k.list()), 2, 0.02)
@@ -489,7 +501,7 @@ class Sweep:
                     if step
                     else 'local u,v=rest() and "rest" or "","" '
                 )
-                + (CLEAN.get(c, "") if not ed else "")
+                + (CLEAN.get(c, "") if not ed or c in FLOATING else "")
                 + ' back() return u.."\2"..v.."\2"..now()'
             ).split("\2")
             if step:
@@ -1118,6 +1130,13 @@ RIGHT = [
         "marquee",
         "AREASEL",
         "no undo step on purpose: Escape would throw away what can be redone",
+    ),
+    (
+        "transform midi_transform",
+        "rest",
+        "marquee",
+        "",
+        "the test closes windows with Escape. This one stays and hands the key on, which clears the marquee",
     ),
 ]
 # mistakes in the product: (number in FINDINGS.md, commands, rule, states, what the message

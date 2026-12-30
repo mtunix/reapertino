@@ -136,6 +136,11 @@ def main():
         if there("Bounce Regions in Place"):
             cmd("bounce_regions")
         time.sleep(1.1)
+        cmd("transform")
+        T("MIDI Transform: a window of its own", lambda: seen("MIDI Transform"))
+        cmd("transform")
+        T("... the command closes it", lambda: not there("MIDI Transform"))
+        time.sleep(1.1)
         cmd("lists")
         cmd("steps")
         wait(lambda: seen("List Editors") and seen("Step Sequencer"), 8)
