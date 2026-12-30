@@ -141,10 +141,10 @@ return function(Panel)
     return boxes
   end
 
-  -- The boxes of the last curve. With the Analyzer the same curve is drawn 30 times a second
+  -- The boxes of the last curve. With the Analyzer it is drawn three times
   local kept = { key = nil, boxes = nil }
 
-  local function draw_curve(picture, block, color)
+  local function prepare_curve(picture, block)
     local places = picture.curve_w // CURVE_STEP
     local levels = E.response(Panel.strip, block, places)
     local key = table.concat({
@@ -158,6 +158,9 @@ return function(Panel)
     if kept.key ~= key then
       kept = { key = key, boxes = boxes_of_curve(picture, levels, places) }
     end
+  end
+
+  local function draw_curve(color)
     U.set(color)
     for _, box in ipairs(kept.boxes) do
       gfx.a = box[5]
@@ -352,9 +355,10 @@ return function(Panel)
     U.text(number, x - radius, y - radius, 2 * radius, 2 * radius, 10, C.field, "c")
   end
 
-  -- The points of all bands. The mouse asks those that are on first; they are drawn last.
-  -- -> the number of the band under the mouse or nil, and true when nothing more is to be done now
-  local function draw_points(picture, block, bands, color)
+  -- The mouse on the points of all bands. It asks those that are on first; they are drawn last.
+  -- -> the number of the band under the mouse or nil; the numbers of the bands in this order, or nil
+  -- when nothing more is to be done now
+  local function use_points(picture, block, bands)
     local order = {}
     for number, band in ipairs(bands) do
       if band.on then
@@ -373,18 +377,13 @@ return function(Panel)
       band.y = floor(y_of(picture, band.level and band.db or 0))
       local answer = use_point(picture, block, band, number)
       if not answer then
-        return hot, true
+        return hot, nil
       end
       if not hot and (answer.over or answer.held) then
         hot = number
       end
     end
-    for i = #order, 1, -1 do
-      local number = order[i]
-      local is_lit = number == hot or number == Panel.eq_band
-      draw_point(bands[number], number, is_lit, block.state == "ok", color)
-    end
-    return hot
+    return hot, order
   end
 
   -- ---------------- The table ----------------
@@ -483,6 +482,7 @@ return function(Panel)
   -- ---------------- The view ----------------
 
   function Panel.draw_equalizer(x, y, w, h)
+    Panel.forget_analyzer_picture()
     local block = Panel.equalizers()
     if not block then
       Panel.draw_message(
@@ -509,10 +509,22 @@ return function(Panel)
     local picture = make_picture(x + px(14), y + px(12), w - px(28), h - px(24) - table_h)
     local color = block.state == "ok" and C.curve or C.dim
     draw_grid(picture)
-    Panel.draw_analyzer(picture)
-    draw_curve(picture, block, color)
-    local hot, is_done = draw_points(picture, block, bands, color)
-    if table_h > 0 and not is_done then
+    prepare_curve(picture, block)
+    local hot, order = use_points(picture, block, bands)
+    local function draw_curve_and_points()
+      draw_curve(color)
+      for i = order and #order or 0, 1, -1 do
+        local number = order[i]
+        local is_lit = number == hot or number == Panel.eq_band
+        draw_point(bands[number], number, is_lit, block.state == "ok", color)
+      end
+    end
+    if Panel.has_analyzer() then
+      Panel.draw_with_analyzer(picture, draw_curve_and_points)
+    else
+      draw_curve_and_points()
+    end
+    if table_h > 0 and order then
       draw_table(bands, picture.x, picture.y + picture.h + px(8), picture.w, hot)
     end
   end
