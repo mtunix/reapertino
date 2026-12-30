@@ -703,8 +703,9 @@ def test_safe(t):
     )
     answer = t.lua("return tostring(A.refusal(T(1)))")
     check("frozen: refused", "rozen" in answer or "nfreeze" in answer, answer)
-    frozen = t.world()
-    check("frozen: REAPER plays one new region", len(frozen.lanes[0].regions) == 1, frozen)
+    # 7.18 puts it into another lane; the button for freezing brings it into the active one
+    count = t.lua("return r.CountTrackMediaItems(T(1))")
+    check("frozen: one new region", count == "1", count)
     t.lua(reopen + f" r.SetOnlyTrackSelected(T(1)) run({UNFREEZE})")
     world = t.world()
     check(
@@ -921,7 +922,7 @@ def test_act(t):
     t.two_regions()
     t.step("A.new(T(1))")
     t.lua(
-        'A.put_into_active(add(1, "b1", 0, 2)) A.put_into_active(add(1, "b2", 2, 4)) r.SetOnlyTrackSelected(T(1)) r.SetCursorContext(1)'
+        'A.put_into_active(add(1, "b1", 0, 2)) A.put_into_active(add(1, "b2", 2, 4)) r.SetOnlyTrackSelected(T(1)) r.SetCursorContext(1) r.Undo_OnStateChangeEx("scene", -1, -1)'
     )
     selected = """local o = {} for i = 0, r.CountMediaItems(0) - 1 do local item = r.GetMediaItem(0, i)
         if r.IsMediaItemSelected(item) then o[#o + 1] = r.GetTakeName(r.GetActiveTake(item)) end end table.sort(o) return table.concat(o, " ")"""
@@ -985,6 +986,23 @@ def test_act(t):
         not in t.lua('return select(2, r.GetTrackStateChunk(T(2), "", false))'),
     )
     t.until("... the first one is as before", "B*= A=a1+a2")
+
+    # the button for freezing
+    t.lua('r.TrackFX_AddByName(T(1), "ReaSynth", false, -1) A.put_into_active(add(1, "b1", 0, 2))')
+    before = t.lanes()
+    t.lua("r.SetOnlyTrackSelected(T(1))")
+    t.command("FREEZE_ON")
+    check("frozen", wait(lambda: t.lua("return value(T(1), 'I_FREEZECOUNT')") == "1", 8))
+    heard = t.lua(
+        "return r.CountTrackMediaItems(T(1)) .. ' ' .. r.GetMediaItemInfo_Value(r.GetTrackMediaItem(T(1), 0), 'C_LANEPLAYS')"
+    )
+    check("the frozen region is heard", heard in ("1 1.0", "1 1"), heard)
+    press(NEXT)
+    time.sleep(0.4)
+    check("no switching while it is frozen", t.lua("return value(T(1), 'I_FREEZECOUNT')") == "1")
+    t.command("FREEZE_OFF")
+    t.until("no longer frozen: all are back", before)
+    t.lua("r.DeleteTrackMediaItem(T(1), item_named('b1'))")
 
     # recording
     t.lua("""r.DeleteTrack(T(2)) r.SetOnlyTrackSelected(T(1)) r.SetEditCurPos(0, false, false)

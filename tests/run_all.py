@@ -405,6 +405,8 @@ OLD = (
     "installer files",
     "menus lab",
     "freeze act",
+    "alternatives safe",
+    "alternatives act",
     "lists events",
     "lists places",
     "lists tempo",

@@ -10,6 +10,8 @@ local r = reaper
 local all_tracks = core.all_tracks
 local run_action, show_hint = core.run_action, core.show_hint
 
+local alternatives = core.load_script("reapertino_alternatives.lua")
+
 local ACTION_FREEZE_TO_STEREO = 41223
 local ACTION_UNFREEZE = 41644
 
@@ -132,6 +134,10 @@ local function freeze_track(track)
   run_action(ACTION_FREEZE_TO_STEREO)
   if freeze_count(track) == before then
     return false
+  end
+  -- REAPER 7.18 puts the frozen region into the lane of an inactive track alternative
+  if r.CountTrackMediaItems(track) > 0 then
+    alternatives.put_into_active(r.GetTrackMediaItem(track, 0))
   end
   mute_children(track)
   return true
