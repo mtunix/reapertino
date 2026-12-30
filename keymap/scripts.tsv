@@ -157,6 +157,7 @@ inspector	panel("inspector")	Show/hide inspector
 library	panel("library")	Show/hide library
 smart	panel("smart")	Show/hide Smart Controls
 steps	panel("steps")	Show/hide Step Sequencer
+live_loops	panel("live")	Show/hide Live Loops
 flex	panel("flex")	Show/hide Flex
 flex_power	flex_power()	Flex on/off
 lists	lists()	Show/hide list editors

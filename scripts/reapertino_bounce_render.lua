@@ -11,6 +11,8 @@
 -- off. And RENDER_SETTINGS = 2 renders the output as well, stems alone are 3.
 local Helpers, Files, Journal = ...
 local r = reaper
+local live_loops =
+  dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_live_link.lua")
 local floor, max, min = math.floor, math.max, math.min
 local track_value, item_value, send_value =
   Helpers.track_value, Helpers.item_value, Helpers.send_value
@@ -93,7 +95,9 @@ local function run_render(folder, name)
       extra_files[#extra_files + 1] = path
     end
   end
-  r.Main_OnCommand(ACTION_RENDER, 0)
+  live_loops.without_cells(function()
+    r.Main_OnCommand(ACTION_RENDER, 0)
+  end)
   for _, path in ipairs(extra_files) do
     if r.file_exists(path) then
       os.remove(path)

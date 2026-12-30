@@ -28,6 +28,9 @@ ext_nodenorm = 1;               // else REAPER adds a very quiet noise
 // A beat is what beat_position counts: in 6/8 an eighth note. Only the length of a sound is in quarter notes. The panel converts.
 // ---- The shared memory. Place 0 to 15 is for all tracks, then 512 places for each track
 CYCLE_ON = 0; CYCLE_START = 1; CYCLE_END = 2;      // in beats
+RENDERS = 3;                                       // 1: one of our commands bounces or freezes just now
+RENDER_START = 4;                                  // the beat where a bounce would begin, -1: anywhere
+HEARTBEAT = 5;                                     // the panel counts here while REAPER plays, and stands still during a bounce
 LAST_NUMBER = 8;                                   // numbers of tracks that were given away
 FIRST_TRACK = 512; TRACK_SIZE = 512;
 // written by the panel. The number of an order is written last: with a new one the order is complete
@@ -48,6 +51,7 @@ is_waiting = 0;                 // an order waits for its beat
 target = 0; origin = 0;         // the beat of the order; the beat where the first round of the cell began
 expected = -1;                  // the beat where the next block should begin
 was_playing = 0; was_stopped = 1;
+is_unsure = 0;                  // perhaps this is a bounce, see below
 order_seen = load_seen = 0;
 meter = 0;                      // the lower number of the time signature
 
@@ -130,6 +134,11 @@ function read_order() local(at)
   );
 );
 
+// Cells do not belong into a bounce. An effect cannot ask whether it is one: when REAPER bounces while it plays, its place only jumps. But the
+// panel stands still then. So behind a jump to where a bounce would begin, the track passes unchanged until the panel has counted on
+function doubt() ( is_unsure = 1; heartbeat_then = gmem[HEARTBEAT]; step_gain = 0; );
+function may_be_bounce() ( gmem[RENDER_START] < 0 || abs(beat - gmem[RENDER_START])*samples_per_beat < 2 );
+
 @slider
 slider1 = my_number;
 
@@ -145,8 +154,14 @@ switch_at = -1;
 !is_playing && was_playing ? ( smooth_step(); expected = -1; );
 // The project was stopped: no cell plays any more. In a pause they keep their place
 is_stopped = play_state == 0;
-is_stopped && !was_stopped ? ( now = next = -1; now_cell = next_cell = is_waiting = 0 );
+is_stopped && !was_stopped ? ( now = next = -1; now_cell = next_cell = is_waiting = is_unsure = 0 );
+is_new_start = was_stopped;
 was_stopped = is_stopped;
+is_playing && !is_unsure && gmem[RENDERS] ? doubt();
+is_playing && is_unsure && !gmem[RENDERS] && gmem[HEARTBEAT] != heartbeat_then ? (
+  is_unsure = 0; smooth_step();
+  now >= 0 ? ( set_round(); go_to(floor((beat - origin)*samples_per_beat + 0.5)) );
+);
 // The beats have another length now: the first round begins as long ago as before
 meter != ts_denom ? (
   now >= 0 && meter > 0 ? origin = beat - sample_count/samples_per_beat;
@@ -154,31 +169,33 @@ meter != ts_denom ? (
 );
 is_playing ? (
   !was_playing || expected < 0 ? (
+    !is_new_start && (now >= 0 || is_waiting) && may_be_bounce() ? doubt();
     now >= 0 ? ( set_round(); go_to(floor((beat - origin)*samples_per_beat + 0.5)) );
   ) : abs(beat - expected)*samples_per_beat > 2 ? (
     // The project jumped. At the end of the cycle area everything moves back with it by whole bars, so a long loop is heard to its end
     gmem[CYCLE_ON] && abs(expected - gmem[CYCLE_END])*samples_per_beat < 4 && abs(beat - gmem[CYCLE_START])*samples_per_beat < 4 ? (
       jump = floor((gmem[CYCLE_START] - gmem[CYCLE_END])/ts_num + 0.5)*ts_num;
       origin += jump; target >= 0 ? target += jump;
-    );
+    ) : (now >= 0 || is_waiting) && may_be_bounce() ? doubt();
     now >= 0 ? (
       since = (beat - origin)*samples_per_beat;
       set_round();
-      abs(since - sample_count) > 2 ? ( go_to(floor(since + 0.5)); smooth_step() );
+      abs(since - sample_count) > 2 ? ( go_to(floor(since + 0.5)); is_unsure ? 0 : smooth_step() );
     );
   ) : now >= 0 ? (
     length_before = round_length;
     set_round();
     abs(round_length - length_before) > 0.0001 ? go_to(floor((beat - origin)*samples_per_beat + 0.5));
   );
-  read_order();
-  is_waiting ? (
+  !is_unsure ? read_order();
+  is_waiting && !is_unsure ? (
     switch_at = target < 0 ? 0 : ceil((target - beat)*samples_per_beat - 0.01);
     switch_at < 0 ? ( switch_at = 0; gmem[my_place + AT_LATE] += 1 );
   );
   expected = beat + samplesblock/samples_per_beat;
 ) : read_order();
 was_playing = is_playing;
+is_on = is_playing && !is_unsure;
 sample_in_block = 0;
 
 gmem[my_place + AT_SEEN_BEAT] = is_playing ? expected : -1;
@@ -189,7 +206,7 @@ gmem[my_place + AT_RATE] = srate; gmem[my_place + AT_QUARTER_LENGTH] = samples_p
 gmem[my_place + AT_ALIVE] += 1;
 
 @sample
-is_playing ? (
+is_on ? (
   is_waiting && sample_in_block >= switch_at ? (
     is_late = switch_at == 0 && beat - target > 1.5/samples_per_beat;      // it joins where it would be now
     begin_next(is_late ? beat : target);

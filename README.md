@@ -24,6 +24,7 @@ It is more than a colour theme, and it can be undone: one click brings your old 
 | Browser / Library | `B` | finds the sounds of your synths, one click loads them |
 | Loop Browser | | plays your loops in the tempo of the project, drag them into the tracks |
 | Smart Controls | `Y` | the most important knobs of a track, without opening the plug-in |
+| Live Loops | `Alt+L` | a grid of loops: start and stop them in time, one by one or a whole scene |
 | Step Sequencer | `Ctrl+3` | patterns for drums, bass and melodies |
 | Flex | `F` | shows how early or late each hit is, and moves drums, guitars and keys into time. Its Pitch side shows the notes of a voice and tunes them |
 | List Editors | `D` | notes, markers and tempo as exact numbers |
@@ -53,6 +54,10 @@ The two for Classic differ in six keys: Undo History and the zoom of single trac
 | ![Piano roll and Browser](docs/dark13-piano-roll.png) | ![Loop Browser](docs/loops.png) |
 | **List Editors** | **New Tracks** |
 | ![List Editors](docs/list-editors.png) | ![New Tracks](docs/new-tracks.png) |
+
+**Live Loops:** the second scene plays, the third one waits for the next bar.
+
+![Live Loops](docs/live-loops.png)
 
 **Flex:** four drum microphones, moved to the grid together. The numbers are milliseconds, `+5` is late, `-4` is early.
 
@@ -160,7 +165,7 @@ This was made on Linux. For macOS and Windows a [short automatic test](ci/smoke.
 ## Good to know
 
 - **It changes more than colours:** keys, mouse actions, menus, toolbars and some settings. The [manual](MANUAL.md#what-it-changes) lists all of it.
-- **Not everything from Logic exists here.** There are no Live Loops or Session Players. [All differences](MANUAL.md#not-like-logic)
+- **Not everything from Logic exists here.** There are no Session Players, for example. [All differences](MANUAL.md#not-like-logic)
 - **Window managers such as i3** use the Super key themselves. Press Super+Alt instead.
 
 ## Made with AI

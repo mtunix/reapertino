@@ -159,6 +159,8 @@ local function add_named_track(loop, place, last_of_stack)
   return track
 end
 
+LoopBrowser.add_track = add_named_track -- for Live Loops
+
 -- ---------------- The file for the project ----------------
 
 local function has_same_content(file1, file2)

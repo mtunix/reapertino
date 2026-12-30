@@ -125,6 +125,21 @@ _Avoid_: sample
 **One-shot**:
 A sound file made to be played once. It keeps its length, whatever the tempo.
 
+**Live Loops**:
+The panel with a grid of loops that are started and stopped while the project plays: a row for each track, a column for each scene.
+_Avoid_: clip launcher, session view
+
+**Cell**:
+One place in the grid of Live Loops, and the loop in it.
+_Avoid_: clip, slot
+
+**Scene**:
+A column of Live Loops. Its cells start together.
+
+**Quantize Start**:
+Where a cell begins and ends: at the next beat, or the next line of 1, 2 or 4 bars.
+_Avoid_: launch quantization
+
 **Channel strip setting**:
 All plug-ins of a channel strip, saved under a name. Short: setting, where no other settings are near.
 _Avoid_: FX chain, preset (that belongs to a single plug-in)

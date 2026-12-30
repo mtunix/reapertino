@@ -23,7 +23,8 @@ SCRIPTS = "Scripts/ReaPertino"
 # keeps the control bar up to date; __startup.lua starts it together with REAPER
 HELPER = "reapertino_control_bar_state.lua"
 STARTUP = "Scripts/__startup.lua"
-# Our effects. The voice of Flex Pitch: projects that use it look for it at this place
+# Our effects: the voice of Flex Pitch and the player of Live Loops. Projects that use them look for
+# them at this place
 EFFECTS = "Effects/ReaPertino"
 VOICE = "reapertino_voice.jsfx"
 # REAPER and its user write to these too. They are swapped in together, at the last moment
@@ -60,7 +61,7 @@ THEMES = {f"{name}.ReaperThemeZip" for name in (*VARIANTS.values(), *Before.VARI
 # Scripts of the control bar and the menus. REAPER has to know them without our keys too. These are
 # the beginnings of their names behind RSREAPERTINO_, a space ends a name.
 ALWAYS = (
-    "ICONS_|INSPECTOR |LIBRARY |SMART |STEPS |FLEX |LISTS|LOOPS |NEW_TRACKS |"
+    "ICONS_|INSPECTOR |LIBRARY |SMART |STEPS |FLEX |LISTS|LOOPS |LIVE_LOOPS |NEW_TRACKS |"
     "BOUNCE_REGIONS |AUTOMATION_VIEW |REPLACE |TUNER |FREEZE_|TOOL_POINTER |WAVEFORM_ZOOM |LCD_|"
     "TIMEBASE_|MENU_|MARKER_LIST |PROJECT_BAY |PLAY_ONLY |STOP |RECORD |REWIND |FORWARD "
 )

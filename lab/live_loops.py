@@ -276,7 +276,14 @@ def judge(files, plan):
     for i in range(first, len(left), 997):
         place = (right[i] + RIGHT_UNIT // 2) // RIGHT_UNIT - 1
         slips += left[i] != 0 and (i + offset - place) % BAR != 0
-    result = {"seconds": round(len(left) / RATE, 1), "project slips": slips, "changes": [], "wrong": 0, "rounds": 0, "seams": 0}
+    result = {
+        "seconds": round(len(left) / RATE, 1),
+        "project slips": slips,
+        "changes": [],
+        "wrong": 0,
+        "rounds": 0,
+        "seams": 0,
+    }
     for number, path in enumerate(files[1:], 1):
         left, right = recorded(path)
         changes = [p for p in plan if p[0] == number and p[2] * BAR - offset < len(left)]
@@ -284,7 +291,9 @@ def judge(files, plan):
             if bar * BAR - offset >= len(left) - BAR:
                 break
             start = bar * BAR - offset
-            end = changes[i + 1][2] * BAR - offset if i + 1 < len(changes) else len(left) - RATE // 10
+            end = (
+                changes[i + 1][2] * BAR - offset if i + 1 < len(changes) else len(left) - RATE // 10
+            )
             before = changes[i - 1][1] if i else 0
             # how far is it beside its place, in the middle of its first bar?
             middle = start + BAR // 2
@@ -360,7 +369,9 @@ def show(result):
         f"    silent at the change: at most {milliseconds(max((c[1] for c in changes), default=0))}, both heard: at most {milliseconds(max((c[2] for c in changes), default=0))}\n"
         f"    samples that are not the next one of their cell, away from changes: {result['wrong']}\n"
         f"    the project itself slipped {result['project slips']} times"
-        + (f", orders that came too late: {result['late orders']}" if result["late orders"] else ""),
+        + (
+            f", orders that came too late: {result['late orders']}" if result["late orders"] else ""
+        ),
         flush=True,
     )
 
@@ -373,9 +384,16 @@ def main():
     parser.add_argument("--tracks", type=int, default=3)
     parser.add_argument("--every", type=int, default=3, help="bars from one change to the next")
     parser.add_argument("--busy", action="store_true", help="24 more tracks with effects")
-    parser.add_argument("--stall", type=float, default=0, help="seconds for which the script stands still again and again")
+    parser.add_argument(
+        "--stall",
+        type=float,
+        default=0,
+        help="seconds for which the script stands still again and again",
+    )
     parser.add_argument("--seed", type=int, default=1)
-    parser.add_argument("--display", type=int, default=int(os.environ.get("REAPERTINO_TEST_DISPLAY", "160")))
+    parser.add_argument(
+        "--display", type=int, default=int(os.environ.get("REAPERTINO_TEST_DISPLAY", "160"))
+    )
     parser.add_argument("--json", action="store_true")
     options = parser.parse_args()
     for way in options.ways:

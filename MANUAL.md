@@ -157,6 +157,25 @@ The loops are a view of the Library: the button with the loop at the right of th
 - Loops are not copied into the project unless REAPER is set to copy imported media. REAPER keeps its peak files where its own settings say, that may be beside the loop.
 - Not there: REX files (REAPER for Linux does not play them), Loop Chords, several loops at once, and the first loop does not set the tempo of the project.
 
+## Live Loops
+
+[Picture](docs/live-loops.png)
+
+A grid of loops to try out ideas and to play with. `Alt+L` (`Alt+B` in the classic look) or View > Live Loops opens it at the bottom. Each track is a row and has eight cells. A column is a scene.
+
+- **Fill a cell:** drag a loop from the Loop Browser or a file from the file manager onto it. Or right-click it and choose Add Selected Region or Add File. Dropped below the tracks, a loop gets a track of its own. Drag a cell to move it, with Alt to copy it.
+- **Click a cell** to start it, click again to stop it. When the project stands still, it starts to play too. A cell begins at the next bar; Quantize Start at the top changes that to a beat, 2 or 4 bars. Only one cell plays on a track: the next one takes over exactly on the bar.
+- **What you see:** the triangle of a cell blinks while it waits. A bright cell with a line running through it plays. A blinking square means that it stops soon. Click a waiting cell again to take the click back.
+- **Click a scene** at the bottom to start all its cells together. Tracks without a cell in it stop.
+- **Stop:** the square beside the name of a track, a click on an empty cell of the track, or Stop All. Stopping REAPER stops all cells at once. A pause keeps them.
+- Cells go through the plug-ins, the fader and the sends of their track. **While a cell plays, the regions of its track are silent.** When it stops they are heard again.
+- Loops follow the tempo of the project and keep their pitch. When you change the tempo while they play, the pitch follows for a moment, until the loops are ready for the new tempo.
+- With Cycle on, the cells play on in time. A loop that is longer than the cycle is still heard to its end.
+- The cells are saved in the project, and Undo takes changes back. Starting and stopping is no undo step. The sounds stay where they are, REAPER only copies them when it is set to copy imported media.
+- **Cells are not in a bounce.** They play only while the panel is open. Drag the loops into the tracks for the finished song.
+- The effect "ReaPertino Live Loops" at the first place of a track plays its cells. It comes with the first cell and goes with the last one. Leave it there. On a computer without ReaPertino REAPER reports it as missing, and the regions play as always.
+- Cells play audio and need an audio track that is not frozen. Not there yet: MIDI cells, recording into cells, recording what you play into the tracks, and grid controllers.
+
 ## Smart Controls
 
 [Picture](docs/smart-controls.png)
@@ -370,7 +389,8 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 
 - Dark 13: the header of a selected track is brighter than the header of a stack. In Logic 13 both have the same grey and are hard to tell apart.
 - The menus of the row above the tracks and of the piano roll open at the pointer, not below their button.
-- No Live Loops or Session Players. Flex Pitch works with single notes, not with chords. Smart Controls have one look for all plug-ins, no scaling graphs and no arpeggiator. Input FX are not shown.
+- Live Loops: only audio, eight scenes, and one Quantize Start for all cells. The regions of a track come back when its cell stops, Logic waits for a click on a button. The grid is a panel below the tracks, so Logic's keys for switching between both do nothing.
+- No Session Players. Flex Pitch works with single notes, not with chords. Smart Controls have one look for all plug-ins, no scaling graphs and no arpeggiator. Input FX are not shown.
 - Notes and waveforms use the full height of a region. Behind the name a field in the colour of the region hides them.
 - A region that starts left of the view shows its name with `<<` in front. No stereo or loop sign follows a name.
 - The lanes for markers and regions are above the bar numbers, Logic's are below. All lines in the ruler have the colour of the bar numbers.

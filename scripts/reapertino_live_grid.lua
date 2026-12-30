@@ -30,15 +30,18 @@ local function loops()
   loop_browser.opt.key = r.GetExtState("ReaPertino", "library_loops_key") == "1"
   return loop_browser
 end
+Grid.loops = loops
 
 -- ---------------- Text and cells ----------------
 
 local NUMBERS = { "start", "sound", "length", "speed", "beats", "semitones", "gain" }
 
 local function escaped(text)
-  return (text:gsub("[%%\t\r\n\"'`;]", function(sign)
-    return ("%%%02X"):format(sign:byte())
-  end))
+  return (
+    text:gsub("[%%\t\r\n\"'`;]", function(sign)
+      return ("%%%02X"):format(sign:byte())
+    end)
+  )
 end
 
 local function plain(text)

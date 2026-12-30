@@ -12,6 +12,7 @@ local IN_FRONT = -1000 -- the place of a new effect: before all others
 
 -- for all tracks
 local CYCLE_ON, CYCLE_START, CYCLE_END = 0, 1, 2
+local RENDERS, RENDER_START, HEARTBEAT = 3, 4, 5
 local LAST_ID = 9
 -- for each track. We write ...
 local FIRST_TRACK, TRACK_SIZE = 512, 512
@@ -118,8 +119,7 @@ function Link.remove(track)
 end
 
 -- The line to the effect of a track, or nil when there is none. Each effect has a number, which its
--- only parameter shows. It is only good as long as the
--- effect stays the same: ask is_open()
+-- only parameter shows. The line is good as long as the effect stays the same: ask is_open()
 function Link.open(track)
   local fx = Link.find(track)
   if not fx then
@@ -129,8 +129,13 @@ function Link.open(track)
   if fx > 0 then
     r.TrackFX_CopyToTrack(track, fx, track, 0, true)
   end
-  r.TrackFX_SetEnabled(track, 0, true)
-  r.TrackFX_SetOffline(track, 0, false)
+  -- each of them is an undo step in REAPER, also when nothing changes
+  if not r.TrackFX_GetEnabled(track, 0) then
+    r.TrackFX_SetEnabled(track, 0, true)
+  end
+  if r.TrackFX_GetOffline(track, 0) then
+    r.TrackFX_SetOffline(track, 0, false)
+  end
 
   local line = { track = track, fx = r.TrackFX_GetFXGUID(track, 0) }
   local since = r.time_precise()
@@ -249,6 +254,23 @@ end
 -- ---------------- The project ----------------
 
 -- The effect has to know the cycle area: at its end everything goes back with the project
+-- Runs fn, which bounces or freezes: the cells are not heard in it. For other scripts too
+function Link.without_cells(fn)
+  r.gmem_write(RENDERS, 1)
+  local ok, problem = xpcall(fn, debug.traceback)
+  r.gmem_write(RENDERS, 0)
+  if not ok then
+    error(problem, 0)
+  end
+end
+
+-- Tells the effects in each round that REAPER really plays, and where a bounce would begin (nil: that
+-- is not one certain beat). They see no other difference between a bounce and a moved playhead
+function Link.beat_heart(render_start)
+  r.gmem_write(RENDER_START, render_start and to_effect(render_start) or -1)
+  r.gmem_write(HEARTBEAT, r.gmem_read(HEARTBEAT) + 1)
+end
+
 function Link.set_cycle(is_on, first_beat, last_beat)
   r.gmem_write(CYCLE_START, to_effect(first_beat))
   r.gmem_write(CYCLE_END, to_effect(last_beat))

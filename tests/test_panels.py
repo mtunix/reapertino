@@ -11,6 +11,7 @@ PANELS = (
     ("smart", "Smart Controls", "lgSmart"),
     ("steps", "Step Sequencer", None),
     ("flex", "Flex", None),
+    ("live_loops", "Live Loops", None),
 )
 FIND = """local r=reaper local function find(t) local n,o=0,nil local function look(h) while h and not o and n<9999 do n=n+1 if select(2,r.BR_Win32_GetWindowText(h))==t then o=h return end
  local c=r.BR_Win32_GetWindow(h,5) if c then look(c) end h=r.BR_Win32_GetWindow(h,2) end end look(r.BR_Win32_GetWindow(r.GetMainHwnd(),0)) return o end """

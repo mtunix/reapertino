@@ -28,6 +28,7 @@ local Engine = {
   link = Link,
   -- where cells begin, see QUANTIZE
   quantize = "1 Bar",
+  NO_EFFECT = "The effect that plays the cells is missing. Install ReaPertino again.",
   -- what went wrong last, for the window. It takes it away
   problem = nil,
 }
@@ -42,6 +43,8 @@ Engine.QUANTIZE = {
 
 local PLAYING, PAUSED = 1, 2 -- bits of GetPlayState
 local ACTION_REPEAT = 1068
+local BEING_RENDERED = 0x40000000 -- for EnumProjects
+local RENDER_CUSTOM, RENDER_PROJECT, RENDER_TIME_SELECTION = 0, 1, 2 -- RENDER_BOUNDSFLAG
 
 -- seconds between now and the first beat that can still be reached
 local ORDER_TIME = 0.06
@@ -243,7 +246,7 @@ local function voice_of(track)
     return Link.add(track) and Link.open(track) or nil
   end)
   if not line then
-    return nil, "The effect that plays the cells is missing. Install ReaPertino again."
+    return nil, Engine.NO_EFFECT
   end
   voice = { track = track, line = line, scene_of = {}, sound_of = {} }
   voices[guid] = voice
@@ -677,6 +680,20 @@ local function watch_tempo()
   end
 end
 
+-- The beat where a bounce would begin, nil when it could be several
+local function render_start()
+  local bounds = r.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", 0, false)
+  local time
+  if bounds == RENDER_CUSTOM then
+    time = r.GetSetProjectInfo(0, "RENDER_STARTPOS", 0, false)
+  elseif bounds == RENDER_PROJECT then
+    time = 0
+  elseif bounds == RENDER_TIME_SELECTION then
+    time = r.GetSet_LoopTimeRange2(0, false, false, 0, 0, false)
+  end
+  return time and r.TimeMap2_timeToQN(0, time)
+end
+
 -- Call this all the time
 function Engine.step()
   local current = r.EnumProjects(-1)
@@ -689,6 +706,9 @@ function Engine.step()
   watch_voices()
   local cycle_start, cycle_end = cycle()
   Link.set_cycle(cycle_start ~= nil, cycle_start or 0, cycle_end or 0)
+  if not r.EnumProjects(BEING_RENDERED) then
+    Link.beat_heart(render_start())
+  end
   step_groups()
   watch_waiting()
   watch_tempo()

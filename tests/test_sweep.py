@@ -168,6 +168,7 @@ LATE = (
     "steps",
     "flex",
     "flex_power",
+    "live_loops",
 )
 # three times the limit: a panel reads its files first, REAPER writes an audio file
 LONG = LATE + ("join", "flatten_merge", "freeze_on", "freeze_off")
@@ -192,6 +193,7 @@ CLEAN = {
     "timebase_beats": 'r.SNM_SetIntConfigVar("itemtimelock",ITL)',
     "timebase_time": 'r.SNM_SetIntConfigVar("itemtimelock",ITL)',
 }
+CLEAN["live_loops"] = 'run"LIVE_LOOPS"'
 CLEAN["smart"] = 'run"SMART"'
 CLEAN.update(dict.fromkeys(("steps",), 'run"STEPS"'))
 CLEAN.update(dict.fromkeys(("lists", "lists_tempo", "lists_marker"), 'run"LISTS"'))

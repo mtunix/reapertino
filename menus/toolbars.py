@@ -220,11 +220,12 @@ VIEW = """
 40078                   Mixer
 @smart/-                Smart Controls
 @steps/-                Step Sequencer
+@live_loops/-           Live Loops
 @flex/-                 Flex
 -
 40036                   Catch Playhead
-40145                   Grid
 -
+40145                   Grid
 40651                   Region Names
 @automation_view/40926  Automation
 41046                   Tempo Track

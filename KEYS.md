@@ -358,6 +358,8 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Y | Show/Hide Smart Controls *(Dark 13)* |  |
 | B | Show/Hide Smart Controls *(Classic)* |  |
 | Ctrl+3 | Open Step Sequencer |  |
+| Alt+B | Show Both, Live Loops Grid and Tracks View *(Classic)* | ≈ in a panel at the bottom, the tracks stay |
+| Alt+L | Show Both, Live Loops Grid and Tracks View *(Dark 13)* | ≈ in a panel at the bottom, the tracks stay |
 | F | Show/Hide Flex Pitch/Time *(Dark 13)* | ≈ in a panel at the bottom, not in the tracks |
 | Ctrl+F | Show/Hide Flex Pitch/Time *(Classic)* | ≈ in a panel at the bottom, not in the tracks |
 | Alt+Shift+T | Open Tempo List |  |
