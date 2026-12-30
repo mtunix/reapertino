@@ -97,7 +97,7 @@ chords use up no note of the order.
 ### Latch
 
 *Off*, *Reset* (the first key of a new chord takes away the old one), *Transpose* (a single key moves the chord, two or more make a new one), *Add*
-(each key is added, also the same one again), *Through* (the first chord stays, all further keys go to the instrument). Clear takes everything away.
+(each key is added, also the same one again), *Through* (the first chord stays, all further keys go to the instrument). 128 keys at most. Clear takes everything away.
 Stop does, too: else the start of a song would depend on what was played before. The end of the cycle does not.
 
 Not there: Logic's splits of the keyboard, remote keys, live pattern, cycle length, crescendo, the locked order and the variations beyond those above.

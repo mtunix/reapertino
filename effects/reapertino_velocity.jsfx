@@ -73,7 +73,7 @@ while (midi_next()) (
   midi_is_note() && slider1 > 0 && wanted && in_range(midi_key) && midi_velocity > 0 ? (
     number = (play_state & 1) ? floor((place + midi_at * per_sample) * 960 + 0.5) : (counted += 1);
     velocity = processed(midi_velocity) + (2 * chance(number, midi_key, 1) - 1) * slider11 / 100 * RANDOM_WIDTH;
-    velocity = max(1, min(127, floor(velocity + 0.5)));
+    velocity = max(1, min(127, floor(velocity + 0.501)));
     midi_kind == NOTE_ON ? (
       shown_in = midi_velocity;
       shown_out = velocity;

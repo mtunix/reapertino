@@ -174,7 +174,7 @@ class Model:
         v = v * level / 100 + (2 * chance(place, 2, s.c["dice"]) - 1) * s.c["random"] / 100 * 64
         if key in s.sounding:
             s.end_note(at, key)
-        s.begin_note(at, key, max(1, min(127, math.floor(v + 0.5))))
+        s.begin_note(at, key, max(1, min(127, math.floor(v + 0.501))))
         s.sounding[key] = [until, behind]
 
     def step(s, at):
@@ -241,7 +241,8 @@ class Model:
             s.keys = []
         if latch != "Add":
             s.keys = [k for k in s.keys if k[0] != key]
-        s.keys.append([key, velocity])
+        if len(s.keys) < 128:
+            s.keys.append([key, velocity])
         if first and latch != "Add" or len(s.keys) == 1:
             s.begin(beat)
 
@@ -1041,7 +1042,7 @@ def small(T):
 
         # ---- Velocity Processor
         m.project()
-        limit = lambda v: max(1, min(127, math.floor(v + 0.5)))
+        limit = lambda v: max(1, min(127, math.floor(v + 0.501)))
         cases = [
             ("Compress", dict(), lambda k, v: limit(v if v < 64 else 64 + (v - 64) / 2)),
             ("Expand, with Make-Up", dict(s4=50, s5=0.5, s6=-10), lambda k, v: limit((v if v < 50 else 50 + (v - 50) * 2) - 10)),

@@ -89,7 +89,7 @@ MOST_STEPS = 16;
 
 // ---------------- Memory ----------------
 
-MOST_KEYS = 64;
+MOST_KEYS = 128;
 next_free = MIDI_FIRST_FREE;
 function memory(size) local(place) ( place = next_free; next_free += size; place );
 
@@ -493,7 +493,8 @@ function play_key(at, i, round, step_velocity, place_number, until, behind)
   while (key < 0) ( key += 12 );
   velocity = slider9 + (KEY_VELOCITIES[entry] - slider9) * slider8 / 100;
   velocity = velocity * step_velocity / 100 + (2 * chance(place_number, 2, slider14) - 1) * slider10 / 100 * RANDOM_VELOCITY;
-  play_note(at, KEY_CHANNELS[entry], key, max(1, min(127, floor(velocity + 0.5))), until, behind);
+  // an exact half goes up, whatever the last digits say
+  play_note(at, KEY_CHANNELS[entry], key, max(1, min(127, floor(velocity + 0.501))), until, behind);
 );
 
 // ---------------- A step ----------------
