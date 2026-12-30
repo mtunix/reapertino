@@ -1237,9 +1237,7 @@ def test_doubts(T):
             """the highest peak of some moments: 0 without a cell, there are no regions"""
             top = 0
             for _ in range(6):
-                top = max(
-                    top, float(L(f"return tostring(r.Track_GetPeakInfo(TRACK[{track}],0))"))
-                )
+                top = max(top, float(L(f"return tostring(r.Track_GetPeakInfo(TRACK[{track}],0))")))
                 time.sleep(0.05)
             return top
 
@@ -1258,7 +1256,9 @@ def test_doubts(T):
         T.until(
             "... the others follow the tempo",
             lambda: (
-                L("local v=E.voice(TRACK[1]) return ('%g'):format(v.sound_of[v.line.state().now].tempo)")
+                L(
+                    "local v=E.voice(TRACK[1]) return ('%g'):format(v.sound_of[v.line.state().now].tempo)"
+                )
                 == "130"
             ),
             timeout=8,
@@ -1297,6 +1297,16 @@ def test_doubts(T):
             timeout=5,
         )
         mute(0)
+
+        # a plug-in is put in front of the effect that plays the cells
+        play("E.start(TRACK[1],1)")
+        L("r.TrackFX_AddByName(TRACK[1],'JS:utility/volume',false,-1000)")
+        time.sleep(0.6)
+        C("a plug-in in front: the cell is still known", s.states()[0] == "playing", s.states())
+        C("... and heard", loudness() > 0.01, loudness())
+        L("E.close()")
+        T.until("... it ends when the panel closes", lambda: loudness() < 0.001, loudness, 4)
+        L("r.OnStopButton() r.TrackFX_Delete(TRACK[1],0)")
 
 
 PARTS = {

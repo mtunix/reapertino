@@ -138,6 +138,7 @@ function Link.open(track)
   end
 
   local line = { track = track, fx = r.TrackFX_GetFXGUID(track, 0) }
+  local place = 0 -- of the effect: the user may put others in front of it
   local since = r.time_precise()
   -- known when the effect has shown its number; the counters go on where an earlier panel ended
   local number, base, orders, loads
@@ -147,13 +148,29 @@ function Link.open(track)
   end
 
   local function shown_number()
-    return math.floor(r.TrackFX_GetParam(track, 0, 0) + 0.5)
+    return math.floor(r.TrackFX_GetParam(track, place, 0) + 0.5)
+  end
+
+  local function is_there()
+    if not r.ValidatePtr2(0, track, "MediaTrack*") then
+      return false
+    end
+    if r.TrackFX_GetFXGUID(track, place) == line.fx then
+      return true
+    end
+    for i = 0, r.TrackFX_GetCount(track) - 1 do
+      if r.TrackFX_GetFXGUID(track, i) == line.fx then
+        place = i
+        return true
+      end
+    end
+    return false
   end
 
   -- Is it the same effect still? Call this in each round: a new effect needs a moment until it shows
   -- its number, and a copied one shows that of the other one until then
   function line.is_open()
-    if not r.ValidatePtr2(0, track, "MediaTrack*") or r.TrackFX_GetFXGUID(track, 0) ~= line.fx then
+    if not is_there() then
       return false
     end
     if not number then
