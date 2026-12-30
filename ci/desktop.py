@@ -232,6 +232,22 @@ def close_notices_on_windows():
     for _ in range(2):
         library.EnumWindows(callback, None)
         time.sleep(1)
+    close_start_menu()
+
+
+def close_start_menu():
+    """Windows 11 opens it by itself on a new machine, and it covers half of REAPER"""
+    library = user32()
+    library.GetForegroundWindow.restype = ctypes.c_void_p
+    library.GetClassNameW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+    kind = ctypes.create_unicode_buffer(99)
+    for _ in range(3):
+        library.GetClassNameW(library.GetForegroundWindow(), kind, 99)
+        if kind.value != "Windows.UI.Core.CoreWindow":
+            return
+        print("  closed the start menu of Windows", flush=True)
+        press("escape", to_main=False)
+        time.sleep(1)
 
 
 # ---------------- Keys ----------------
