@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """The plug-ins in the mixer, used with the mouse.
-  python3 tests/test_mixer_slots.py move|sort|click|look [classic] [1.5]
+  python3 tests/test_mixer_slots.py move|sort|old
+  python3 tests/test_mixer_slots.py click|look [classic]
+  python3 tests/test_mixer_slots.py look [classic] [1.5|2]
 move   the commands that move the plug-in under the mouse up and down
 sort   MIDI effects, instrument and Audio FX get their slots: order, settings, bypass, automation, Undo
 click  the names in the empty slots: a click opens our menu, a plug-in can be dropped on them
+old    what an older REAPER does
 look   the names stand only in empty slots and never on a plug-in, whatever the height and division of the lists"""
 
 from common import *
@@ -326,6 +329,12 @@ def sort(m, T):
     time.sleep(1)
     eq("a saved project keeps the slots", slots(), "ReaSynth@1 ReaEQ@2")
     os.remove(path)
+    m.run("r.Main_OnCommand(40147,0)")
+    time.sleep(0.4)
+    rows = [what for what in m.things(1) if " fx:" in what]
+    eq("without the option there are no gaps", rows, ["mcp.fxlist 0 fx:0", "mcp.fxlist 1 fx:1"])
+    m.run("r.Main_OnCommand(40147,0)")
+    eq("... and with it the slots are back", slots(), "ReaSynth@1 ReaEQ@2")
 
 
 def click(m, T):
@@ -505,6 +514,7 @@ def look(m, T):
     ck = T.check
     eq = lambda what, got, want: ck(what, got == want, f"{got!r}, not {want!r}")
     scale = m.scale
+    away = (int(1900 * scale), int(1000 * scale))
     shot_file = os.path.join(m.r.dir, "slots.png")
     # the helper ends, and the test calls its job itself: so it knows when the picture is right
     m.run('r.SetExtState("ReaPertinoLive","ControlBarState","test",false)')
@@ -522,7 +532,7 @@ def look(m, T):
         m.command("PLUGINS_SORT")
 
     fill_tracks()
-    m.keys.move(1900, 1000)
+    m.keys.move(*away)
 
     def picture():
         time.sleep(0.4)
@@ -600,7 +610,7 @@ def look(m, T):
             time.sleep(0.2)
             after = rows_of(track)
             eq(f"{what}: the list of track {track} does not scroll", after, rows)
-        m.keys.move(1900, 1000)
+        m.keys.move(*away)
         return seen
 
     def size(height):
@@ -617,7 +627,7 @@ def look(m, T):
             f'for i=1,8 do r.GetSetMediaTrackInfo_String(T(i),"P_MCP_LAYOUT","{layout}",true) end'
         )
         name = layout or "normal"
-        full_height = 560 if scale < 1.6 else 520
+        full_height = 560
         size(full_height)
         share(0.5)
         check(f"{name}", full=True)
@@ -635,7 +645,7 @@ def look(m, T):
         share(0.5)
 
     # every track has a number of its own in the theme, up to track 269. Every second one has a name
-    m.size(int(1240 * scale), int(560 * scale) if scale < 1.6 else 1040)
+    m.size(int(1240 * scale), int(560 * scale))
     for before in (0, 90, 247):
         m.run(
             f"""r.PreventUIRefresh(1) for i=r.CountTracks(0),1,-1 do r.DeleteTrack(T(i)) end for i=1,{before}+24 do r.InsertTrackAtIndex(i-1,false)
@@ -648,7 +658,7 @@ def look(m, T):
         without_names()
         plain = picture()
         y = m.things(before + 1)["mcp.fxlist 3"][1] - 3 * int(16 * scale)
-        step = int(49 * scale)
+        step = int((50 if m.variant == "classic" else 49) * scale)
         seen = [
             before + 1 + i
             for i in range(24)
@@ -665,10 +675,10 @@ def look(m, T):
         "for i=r.CountTracks(0),1,-1 do r.DeleteTrack(T(i)) end for i=1,8 do r.InsertTrackAtIndex(i-1,false) end"
     )
     fill_tracks()
-    m.keys.move(1900, 1000)
+    m.keys.move(*away)
 
     # views where the rows are not what we think: no names at all
-    size(560 if scale < 1.6 else 520)
+    size(560)
     m.run('for i=1,8 do r.GetSetMediaTrackInfo_String(T(i),"P_MCP_LAYOUT","",true) end')
     for action, what in (
         (40549, "without plug-ins"),
@@ -685,15 +695,43 @@ def look(m, T):
     check("without sends", full=True)
 
 
+def old(m, T):
+    """any REAPER: before 7.75 there are no names, and the commands change nothing"""
+    has_slots = m.run("return r.GetToggleCommandState(40147)") == "1"
+    time.sleep(0.5)
+    m.run('fill(1,"ReaSynth ReaEQ") midi_input(1,true) midi_input(2,true) only(1)')
+    before = m.undo_name()
+    time.sleep(1)
+    numbers = m.run(
+        'local n=0 for i=0,499 do local k,_,v=r.ThemeLayout_GetParameter(i) if not k then break end if k:find("^lgSlots") and v~=0 then n=n+1 end end return n'
+    )
+    T.check("names only where the lists have slots", (numbers == "2") == has_slots, numbers)
+    m.command("PLUGINS_SORT")
+    T.check(
+        "sorting makes a step only there",
+        (m.undo_name() == "ReaPertino: Sort plug-ins") == has_slots
+        and (has_slots or m.undo_name() == before),
+        m.undo_name(),
+    )
+    T.check("the plug-ins stay in order", m.run("return names(1)") == "ReaSynth ReaEQ")
+    m.keys.move(24, 60)
+    for command in ("PLUGIN_UP", "PLUGIN_DOWN", "PLUGIN_DOWN"):
+        m.command(command)
+    if not has_slots:
+        T.check("moving is not possible", m.run("return names(1)") == "ReaSynth ReaEQ")
+        T.check("... without a step", m.undo_name() == before, m.undo_name())
+
+
 def main():
     T = Report("mixer slots " + " ".join(sys.argv[1:]))
     options = sys.argv[2:]
     scale = next((float(x) for x in options if x[0].isdigit()), None)
     variant = "classic" if "classic" in options else "dark13"
-    with installed(0, variant=variant, **({"scale": scale} if scale else {})) as r:
+    big = {"scale": scale, "size": (int(1920 * scale), int(1080 * scale))} if scale else {}
+    with installed(0, variant=variant, **big) as r:
         m = Mixer(r)
-        m.scale = scale or 1
-        {"move": move, "sort": sort, "click": click, "look": look}[PART](m, T)
+        m.scale, m.variant = scale or 1, variant
+        {"move": move, "sort": sort, "click": click, "look": look, "old": old}[PART](m, T)
     return T.end()
 
 

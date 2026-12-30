@@ -370,7 +370,13 @@ PARTS = [
     ("windows classic", "test_windows.py classic"),
     ("mixer dark13", "test_mixer.py dark13"),
     ("mixer classic", "test_mixer.py classic"),
-    *((f"mixer slots {n}", f"test_mixer_slots.py {n}") for n in ("move",)),
+    *(
+        (f"mixer slots {n}", f"test_mixer_slots.py {n}")
+        for n in ("move", "sort", "click", "look", "old")
+    ),
+    ("mixer slots look classic 1.5", "test_mixer_slots.py look classic 1.5"),
+    ("mixer slots look 2", "test_mixer_slots.py look 2"),
+    ("mixer slots click classic", "test_mixer_slots.py click classic"),
     ("piano dark13", "test_piano.py dark13"),
     ("piano classic", "test_piano.py classic"),
     ("arrange dark13", "test_arrange.py dark13"),
@@ -389,6 +395,7 @@ PARTS = [
 # what older REAPERs do differently (scripts/reapertino_compat.lua): CI runs these with some of them
 OLD = (
     "older REAPER",
+    "mixer slots old",
     "lists own",
     "installer files",
     "menus lab",

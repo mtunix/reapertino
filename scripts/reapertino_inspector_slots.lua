@@ -60,7 +60,8 @@ return function(inspector)
 
   -- the entries of a menu with all instruments
   function slots.instrument_menu(track)
-    return plugins.menu(true, inserter(track, 0))
+    -- MIDI effects that are there already play into it
+    return plugins.menu(true, inserter(track, plugins.behind_midi_effects(track, 0)))
   end
 
   function slots.open_effect_menu(track, x, y)
