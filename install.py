@@ -124,7 +124,14 @@ from installer.preferences import (
 )
 from installer.running import users, usual
 from installer.text import Ini, join, lines, read_file, sha
-from installer.user_menus import count_dead, dead_menus, dead_text, menu_bar, menu_edits
+from installer.user_menus import (
+    close_menu_windows,
+    count_dead,
+    dead_menus,
+    dead_text,
+    menu_bar,
+    menu_edits,
+)
 
 try:
     import fcntl
@@ -436,7 +443,7 @@ def wanted(args, resource):
         parts.add(MOUSE_FILE, "settings", mouse())
     settings = preferences(args, resource, theme if has_theme else None)
     if args.menus and not has_menus:
-        settings = [setting for setting in settings if setting[1] != "custommenu"]
+        settings = [setting for setting in settings if setting[1] not in GROUPS["menus"]]
     parts.add(INI_FILE, "settings", settings)
     return parts.files, parts.missing
 
@@ -1198,6 +1205,7 @@ def install(args):
     take_over(folder)
     edits = menu_edits(folder, olds)
     want, menu_notes = menu_bar(folder, want, edits)
+    want = close_menu_windows(folder, want)
     merged = Merged(folder)
     merged.notes = {(MENU_FILE, note.entry): note for note in menu_notes}
     for rel, kind, data in want:

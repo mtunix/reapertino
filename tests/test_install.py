@@ -2668,6 +2668,112 @@ def test_menubar():
     return rep.end()
 
 
+def test_toolbars():
+    """which toolbar REAPER shows where. Ours only fit in their own places, elsewhere the entries of our menus stand as text"""
+    rep = Report("installer toolbars")
+    T = rep.check
+    SHOWN = {"header": "0", "main": "12", "midi_pianoroll": "13", "midi_evtlist": "14"}
+    get = lambda d, s, k: I.Ini(rd(d, "reaper.ini")).get(s, k)
+    shown = lambda d: {k: get(d, "reaper", "toolbar:" + k) for k in SHOWN}
+    window = lambda n, more="": f"[toolbar:{n}]\ndock=1\nwnd_vis=1\n{more}\n"
+    switched = "[reaper]\nfoo=1\ntoolbar:main=1\ntoolbar:midi_pianoroll=8\ntoolbar:midi_evtlist=9\ntoolbar:header=2\n\n"
+    # window 1 was switched to toolbar 3, window 3 to toolbar 9. Toolbar 9 has window 17, MIDI toolbar 5 window 25
+    windows = "[reaper]\ntoolbar:1=2\ntoolbar:3=15\n\n" + "".join(
+        map(window, (1, 2, 3, 7, 9, 17, 25))
+    )
+    closed = ["1", "2", "9", "25"]
+    for end in ("\n", "\r\n"):
+        crlf = lambda text: text.replace("\n", end).encode()
+        n = "CRLF: " if end != "\n" else ""
+        with world({**BASE, "reaper.ini": crlf(switched)}) as d:
+            a = tree(d)
+            c, o = run(d, "install", "--no-menus")
+            T(
+                n + "--no-menus: REAPER shows what it did",
+                get(d, "reaper", "toolbar:main") == "1",
+                o,
+            )
+            # as the versions before this one left it
+            all_prefs = I.PREFS
+            I.PREFS = [
+                p
+                for p in all_prefs
+                if p[0] not in ("toolbar:main", "toolbar:midi_pianoroll", "toolbar:midi_evtlist")
+            ]
+            try:
+                run(d, "install", "--menus")
+            finally:
+                I.PREFS = all_prefs
+            T(n + "older version: the toolbars were wrong", get(d, "reaper", "toolbar:main") == "1")
+            c, o = run(d, "install")
+            T(
+                n + "each toolbar is in its place after an update",
+                c == 0 and shown(d) == SHOWN,
+                shown(d),
+            )
+            T(n + "... and it is said", "toolbar:main=1 -> 12" in o, o)
+            b = tree(d)
+            run(d, "install")
+            T(n + "again changes nothing", tree(d) == b)
+            run(d, "uninstall")
+            T(n + "every byte back", tree(d) == a)
+            # REAPER takes the line out when somebody switches to another toolbar and back
+            run(d, "install")
+            edit(d, "reaper.ini", lambda x: x.replace(crlf("toolbar:main=12\n"), b""))
+            run(d, "uninstall")
+            T(n + "switched and back: the old one is back", get(d, "reaper", "toolbar:main") == "1")
+        with world({**BASE, "reaper.ini": crlf(windows)}) as d:
+            a = tree(d)
+            c, o = run(d, "install")
+            visible = {k: get(d, f"toolbar:{k}", "wnd_vis") for k in "1 2 3 7 9 17 25".split()}
+            T(
+                n + "windows with a menu of ours are closed, those with other toolbars stay",
+                visible == {k: "0" if k in closed else "1" for k in visible},
+                visible,
+            )
+            T(n + "no window is added", b"[toolbar:4]" not in rd(d, "reaper.ini"))
+            b = tree(d)
+            run(d, "install")
+            T(n + "again they stay closed", tree(d) == b)
+            run(d, "install", "--no-menus")
+            T(n + "--no-menus: they are open again", get(d, "toolbar:2", "wnd_vis") == "1")
+            run(d, "install", "--menus")
+            run(d, "uninstall")
+            T(n + "windows: every byte back", tree(d) == a)
+
+    from PIL import Image, ImageChops
+
+    # the same in a real REAPER: it has to look like one that was never switched
+    pictures = []
+    for ini, more in (({}, ""), ({"toolbar:main": 1, "toolbar:midi_pianoroll": 8}, window(2))):
+        # with a toolbar of the user, the state from which the text buttons came
+        own = b"[Floating toolbar 2]\r\nitem_0=40044 mine\r\ntitle=Mine\r\n"
+        r = lab(ini=ini, files={"reaper-menu.ini": own}, size=(1400, 800))
+        edit(r.dir, "reaper.ini", lambda b: b + b"\n" + more.encode())
+        c, o = run(r.dir, "install", "--variant", "dark13", "--no-startup")
+        T("real REAPER: install", c == 0, o)
+        with r:
+            r.close_about()
+            r.lua(
+                "local r=reaper r.InsertTrackAtIndex(0,true) local i=r.CreateNewMIDIItemInProj(r.GetTrack(0,0),0,4)"
+                " r.SetMediaItemSelected(i,true) r.Main_OnCommand(40153,0)"
+            )
+            time.sleep(1.5)
+            picture = Image.open(r.shot(r.dir + "/toolbars.png")).convert("RGB")
+            picture.load()
+            pictures.append(picture)
+            T("... no toolbar in a window", "'Edit" not in r.windows(), r.windows())
+    if os.environ.get("REAPERTINO_TEST_SHOT"):
+        pictures[1].save(os.environ["REAPERTINO_TEST_SHOT"])
+    difference = ImageChops.difference(*pictures).getbbox()
+    T(
+        "... it looks like a REAPER whose toolbars were never switched",
+        difference is None,
+        difference,
+    )
+    return rep.end()
+
+
 def test_older():
     """an older REAPER gets only the commands it knows; after its update the rest comes"""
     rep = Report("installer older")
@@ -3433,6 +3539,7 @@ if __name__ == "__main__":
         "upgrade",
         "named",
         "menubar",
+        "toolbars",
         "older",
         "again",
         "lab",
@@ -3448,6 +3555,7 @@ if __name__ == "__main__":
                 "upgrade": test_upgrade,
                 "named": test_named,
                 "menubar": test_menubar,
+                "toolbars": test_toolbars,
                 "older": test_older,
                 "again": test_again,
                 "lab": test_lab,
