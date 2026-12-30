@@ -66,6 +66,7 @@ local PARTS = {
   "menus", -- of plug-ins and controls, hardware controls
   "knob", -- one control: knob, switch or menu
   "controls", -- the view "controls"
+  "analyzer", -- the live spectrum behind the curve of the view "eq"
   "equalizer", -- the view "eq"
   "inspector", -- at the left
   "header", -- the bar above
@@ -181,6 +182,7 @@ end
 
 local function step()
   keep_turns_alive()
+  Panel.step_analyzer()
   -- another tab of the docker covers the panel
   if U.covered and (Panel.knob_drag or Panel.scroll_drag or Panel.eq_drag) then
     Panel.let_go()
