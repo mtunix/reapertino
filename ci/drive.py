@@ -31,6 +31,8 @@ STACK = 4  # "Drum Stack" of lab/scene.lua, with three tracks in it
 # the search field of the Library, from the top of the first track. No thing of REAPER, so its place
 # has to be known
 SEARCH_FIELD = {"dark13": -22, "classic": 92}
+# how often everything is looked at when a window of Windows opens meanwhile
+LOOKS = 3
 PROJECT = smoke.OUT + "/test drive.rpp"
 
 # {name of the thing: box} of all that REAPER knows on the screen. A name is "3 tcp.mute": the number
@@ -90,6 +92,7 @@ class Drive:
         self.reaper = smoke.Reaper()
         self.mouse = desktop.Mouse()
         self.things = {}
+        self.must_look = False  # the places in things can be wrong
         self.pictures = []
         self.last_windows = ""  # what was open when something went wrong
 
@@ -122,6 +125,7 @@ class Drive:
 
     def shot(self, name, to_see):
         """to_see: what a person or an agent has to find on the picture"""
+        desktop.uncover_reaper()
         name = f"{len(self.pictures) + 1:02}-{name}"
         smoke.shot(name)
         self.pictures.append((name, to_see))
@@ -158,13 +162,23 @@ class Drive:
         return (x - self.origin[0]) / self.scale[0], (y - self.origin[1]) / self.scale[1]
 
     def look(self):
-        """finds everything on the screen anew"""
+        """finds everything on the screen anew. That takes seconds, and what a window covers in the
+        meantime is missing: then once more"""
+        for _ in range(LOOKS):
+            if desktop.WINDOWS:
+                desktop.close_notices()
+            is_free = desktop.uncover_reaper()
+            self.find_things()
+            if is_free and not desktop.reaper_is_covered():
+                break
+            print("  something covered REAPER while looking, once more", flush=True)
+        self.must_look = False
+
+    def find_things(self):
         x1, y1 = self.to_reaper(0, 0)
         x2, y2 = self.to_reaper(1910, 1070)
         corners = (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
         self.things = {}
-        if desktop.WINDOWS:
-            desktop.close_notices()
         found = self.reaper.lua(FIND_THINGS % corners, 90)
         if not found:
             raise LookupError("REAPER finds nothing of itself on the screen: is it covered?")
@@ -174,10 +188,13 @@ class Drive:
             right, bottom = self.to_screen(float(box[2]), float(box[3]))
             self.things[name] = (left, min(top, bottom), right, max(top, bottom))
 
-    def middle(self, name):
+    def box(self, name):
         if name not in self.things:
             raise LookupError(name + " is not on the screen")
-        left, top, right, bottom = self.things[name]
+        return self.things[name]
+
+    def middle(self, name):
+        left, top, right, bottom = self.box(name)
         return (left + right) / 2, (top + bottom) / 2
 
     def click(self, name, **how):
@@ -186,7 +203,7 @@ class Drive:
     def region(self, track, number):
         """the middle of a region on the screen. The arrange view is wide open: its first pixel is
         the start of what is seen"""
-        left, top, right, bottom = self.things[f"{track} arrange"]
+        left, top, right, bottom = self.box(f"{track} arrange")
         start, end = self.reaper.lua(
             "local a,b=reaper.GetSet_ArrangeView2(0,false,0,0) return a..' '..b"
         ).split()
@@ -200,11 +217,15 @@ class Drive:
 
 
 def attempt(step, drive):
-    """one step that fails does not end the drive"""
+    """one step that fails does not end the drive, and the next one looks anew: it shall not fail for
+    the same reason"""
     print(step.__name__.replace("_", " "), flush=True)
     try:
+        if drive.must_look:
+            drive.look()
         step(drive)
     except (RuntimeError, LookupError, TimeoutError) as e:
+        drive.must_look = True
         smoke.shot("error-" + step.__name__)
         check(step.__name__.replace("_", " "), False, f"{e}\n{desktop.open_windows()}")
     faults = smoke.read_text(smoke.FAULTS)
@@ -387,7 +408,7 @@ def keys(drive):
 def new_tracks(drive):
     """the first button above the track headers, where in #7 something else stood, and the window Create
     New Track with its key"""
-    left, top, _, _ = drive.things["1 tcp"]
+    left, top, _, _ = drive.box("1 tcp")
     drive.mouse.click(left + 19, top - 36)
     drive.shot("new-audio-track", "the button + above the tracks has made the track Audio 1")
     one_more_and_undo(drive, "the button + makes a track")
@@ -423,8 +444,8 @@ def library_search(drive):
         drive.number(f"reaper.GetToggleCommandState({smoke.ACTION_SHOW_MIXER})"),
     )
     right = max(box[2] for name, box in drive.things.items() if name.endswith(" arrange"))
-    end = drive.things["0 trans"][2]
-    _, top, _, _ = drive.things["1 tcp"]
+    end = drive.box("0 trans")[2]
+    _, top, _, _ = drive.box("1 tcp")
     drive.mouse.click((right + end) / 2, top + SEARCH_FIELD[smoke.VARIANT])
     desktop.type_text("xmsdrum")
     drive.shot("library-search", "the Library, its search field shows: xmsdrum")

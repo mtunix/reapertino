@@ -20,7 +20,12 @@ KEY_UP = 2
 CURRENT_SETTINGS = -1
 WIDTH_AND_HEIGHT = 0x180000
 SCREEN_WIDTH, SCREEN_HEIGHT = 0, 1
+# for a window in the way, in seconds. The question about WSL goes away by itself after 60
+LONGEST_WAIT = 75
+FREE_SCREEN = 0x30  # the screen without the taskbar
 CLASS_OF_DIALOGS = "#32770"
+# "Still Evaluating" in the notice of REAPER, from its top left corner
+NOTICE_BUTTON_ON_LINUX = ("488", "395")
 
 LIST_WINDOWS_ON_MAC = (
     'tell application "System Events" to get {name, name of windows, '
@@ -77,9 +82,11 @@ def user32():
     library.PostMessageW.argtypes = [handle, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
     library.GetWindowTextW.argtypes = [handle, text, ctypes.c_int]
     library.SetForegroundWindow.argtypes = [handle]
+    library.GetDesktopWindow.restype = handle
     library.WindowFromPoint.restype = handle
     library.WindowFromPoint.argtypes = [WindowsPoint]
     library.GetWindowThreadProcessId.argtypes = [handle, ctypes.POINTER(ctypes.c_ulong)]
+    library.GetWindowRect.argtypes = [handle, ctypes.POINTER(WindowsBox)]
     return library
 
 
@@ -87,31 +94,77 @@ class WindowsPoint(ctypes.Structure):
     _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
 
 
-def wait_for_free_way(x, y):
-    """A new Windows opens windows by itself, and one over REAPER takes the click. Names it, waits
-    until it is gone and brings REAPER to the front when it stays"""
+class WindowsBox(ctypes.Structure):
+    _fields_ = [(side, ctypes.c_long) for side in ("left", "top", "right", "bottom")]
+
+
+def program_of(window):
+    number = ctypes.c_ulong()
+    user32().GetWindowThreadProcessId(window, ctypes.byref(number))
+    return number.value
+
+
+def foreign_window_at(places):
+    """the first window of another program on one of these places, None when there is none. The
+    empty desktop hides nothing"""
     library = user32()
+    reaper = program_of(library.FindWindowW("REAPERwnd", None))
+    desktop = library.GetDesktopWindow()
+    for x, y in places:
+        window = library.WindowFromPoint(WindowsPoint(x, y))
+        if window and window != desktop and program_of(window) != reaper:
+            return window
+    return None
 
-    def program_of(window):
-        number = ctypes.c_ulong()
-        library.GetWindowThreadProcessId(window, ctypes.byref(number))
-        return number.value
 
+def places_of_reaper():
+    """a net of places all over the main window of REAPER, as far as the taskbar leaves it free"""
+    library = user32()
+    box, free = WindowsBox(), WindowsBox()
+    library.GetWindowRect(library.FindWindowW("REAPERwnd", None), ctypes.byref(box))
+    library.SystemParametersInfoW(FREE_SCREEN, 0, ctypes.byref(free), 0)
+    # not at the edge: the frame of a window is wider than what is seen of it
+    rows = range(max(box.top, free.top) + 20, min(box.bottom, free.bottom) - 20, 60)
+    columns = range(max(box.left, free.left) + 20, min(box.right, free.right) - 20, 60)
+    return [(x, y) for y in rows for x in columns]
+
+
+def make_way(places):
+    """A new Windows opens windows by itself, and one over REAPER takes the click and hides what is
+    behind it. Names it, closes it or waits until it is gone. Then REAPER comes to the front: else the
+    first click would only do that. Returns whether REAPER is free"""
+    library = user32()
     main = library.FindWindowW("REAPERwnd", None)
     named = set()
-    for i in range(20):
-        window = library.WindowFromPoint(WindowsPoint(x, y))
-        if program_of(window) == program_of(main):
-            return
+    begin = time.time()
+    while time.time() < begin + LONGEST_WAIT:
+        window = foreign_window_at(places)
+        if window is None:
+            if named:
+                library.SetForegroundWindow(main)
+                time.sleep(0.4)
+            return True
         title = ctypes.create_unicode_buffer(99)
         library.GetWindowTextW(window, title, 99)
         if title.value not in named:
             named.add(title.value)
             print(f"  in the way: a window named '{title.value}'", flush=True)
-            close_notices_on_windows()
-        if i > 5:
+        close_notices_on_windows()
+        if time.time() > begin + 15:
             library.SetForegroundWindow(main)
         time.sleep(0.5)
+    return False
+
+
+def reaper_is_covered():
+    """whether a window of another program hides a part of REAPER. Only Windows can tell, and only
+    there it happens"""
+    return WINDOWS and foreign_window_at(places_of_reaper()) is not None
+
+
+def uncover_reaper():
+    """returns whether all of REAPER can be seen now"""
+    return not WINDOWS or make_way(places_of_reaper())
 
 
 # ---------------- The screen ----------------
@@ -249,6 +302,21 @@ def close_notices():
         apple_script(CLOSE_NOTICES_ON_MAC)
     elif WINDOWS:
         close_notices_on_windows()
+    else:
+        close_notice_on_linux()
+
+
+def close_notice_on_linux():
+    """presses the button of the notice about the unregistered copy, which takes no click in the first
+    seconds"""
+    for _ in range(20):
+        find = ["xdotool", "search", "--name", "^About REAPER"]
+        windows = subprocess.run(find, capture_output=True, text=True, timeout=10).stdout.split()
+        if not windows:
+            return
+        place = ["xdotool", "mousemove", "--window", windows[0], *NOTICE_BUTTON_ON_LINUX]
+        subprocess.run([*place, "click", "1"], capture_output=True, timeout=10)
+        time.sleep(0.5)
 
 
 def close_notices_on_windows():
@@ -385,6 +453,7 @@ end tell
 def press_on_windows(key, cmd, shift, alt, to_main):
     library = user32()
     if to_main:
+        uncover_reaper()
         in_front = library.SetForegroundWindow(library.FindWindowW("REAPERwnd", None))
         time.sleep(0.4)
         if not in_front:
@@ -447,22 +516,28 @@ class Mouse:
         self.graphics.CGEventPost(MAC_TO_ALL, event)
         self.graphics.CFRelease(event)
 
+    def _arrive(self, x, y):
+        """rests on a place where nothing is in the way"""
+        place = [(int(x), int(y))]
+        # a window can open while the mouse is on its way
+        for _ in range(3):
+            if WINDOWS:
+                make_way(place)
+            self.move(x - 3, y)
+            self.move(x, y)
+            time.sleep(0.25)
+            if not WINDOWS or foreign_window_at(place) is None:
+                return
+
     def click(self, x, y, button=0, count=1, wait=0.8):
-        if WINDOWS:
-            wait_for_free_way(int(x), int(y))
-        self.move(x - 3, y)
-        self.move(x, y)
-        time.sleep(0.25)
+        self._arrive(x, y)
         for number in range(1, count + 1):
             self.button(button, True, number)
             self.button(button, False, number)
         time.sleep(wait)
 
     def drag(self, x, y, to_x, to_y, steps=12):
-        if WINDOWS:
-            wait_for_free_way(int(x), int(y))
-        self.move(x, y)
-        time.sleep(0.25)
+        self._arrive(x, y)
         self.button(0, True)
         for i in range(1, steps + 1):
             self.move(x + (to_x - x) * i / steps, y + (to_y - y) * i / steps, 0)
