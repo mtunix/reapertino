@@ -27,6 +27,7 @@ It is more than a colour theme, and it can be undone: one click brings your old 
 | Step Sequencer | `Ctrl+3` | patterns for drums, bass and melodies |
 | Flex | `F` | shows how early or late each hit is, and moves drums, guitars and keys into time. Its Pitch side shows the notes of a voice and tunes them |
 | List Editors | `D` | notes, markers and tempo as exact numbers |
+| MIDI Transform | `Ctrl+9` | changes many notes at once by a rule: humanize, crescendo, half speed and more |
 | New Tracks | `Ctrl+Alt+N` | several tracks at once, with instrument and input |
 | Bounce Regions in Place | `Super+B` | turns regions into an audio file, with their effects, at the same place |
 
@@ -53,6 +54,8 @@ The two for Classic differ in six keys: Undo History and the zoom of single trac
 | ![Piano roll and Browser](docs/dark13-piano-roll.png) | ![Loop Browser](docs/loops.png) |
 | **List Editors** | **New Tracks** |
 | ![List Editors](docs/list-editors.png) | ![New Tracks](docs/new-tracks.png) |
+| **MIDI Transform** | |
+| ![MIDI Transform](docs/midi-transform.png) | |
 
 **Flex:** four drum microphones, moved to the grid together. The numbers are milliseconds, `+5` is late, `-4` is early.
 

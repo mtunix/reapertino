@@ -783,6 +783,19 @@ def bounce(path):
         studio.lab.shot(path + ".png", WITHOUT_MENU_BAR)
 
 
+def transform(path):
+    with Studio("dark13", dock=LOW_DOCK) as studio:
+        studio.show_bars()
+        studio.select("Synth Lead", 1)
+        # the preset that was there last
+        studio.lua('r.SetExtState("ReaPertinoLive", "TransformSet", "-\\tcrescendo\\t\\t", false)')
+        studio.open_panel("TRANSFORM")
+        time.sleep(2)
+        studio.user.move(5, 5)
+        time.sleep(0.5)
+        studio.lab.shot(path + ".png", WITHOUT_MENU_BAR)
+
+
 PICTURES = {
     "hero": hero,
     "classic": classic,
@@ -795,6 +808,7 @@ PICTURES = {
     "lists": lists,
     "newtracks": newtracks,
     "bounce": bounce,
+    "transform": transform,
     "flex": flex,
     "pitch": pitch,
 }

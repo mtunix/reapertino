@@ -60,6 +60,7 @@ It looks crowded, because REAPER needs one file for each command. Only a few nam
 | Flex Time | `panel_flex`, `flex_panel_*` | `flex_engine`, `flex_ear`, `flex_*`, explained in [flex.md](docs/development/flex.md) |
 | Flex Pitch | the same window, `panel_pitch`, `pitch_panel_*` | `pitch_engine`, `pitch_ear`, `pitch_region`, `pitch_*`, explained in [pitch.md](docs/development/pitch.md) |
 | List Editors | `panel_lists`, `list_panel_*` | `list_data`, `list_data_*` |
+| MIDI Transform | `panel_transform` | `transform_engine`, `transform_sets`, explained in [midi-transform.md](docs/development/midi-transform.md) |
 | New Tracks | `panel_newtracks` | `newtracks` |
 | Bounce Regions in Place | `panel_bounce` | `bounce`, `bounce_*` |
 
@@ -89,7 +90,7 @@ with four REAPERs (`-j 4`). Useful parts:
 | `results` | the exact result of each command |
 | `sweep` | every command in ten situations, 15 minutes |
 | `sessions` | whole working sessions, 6 minutes |
-| `inspector`, `library`, `loops`, `smart`, `steps`, `flex`, `pitch`, `bounce`, `lists`, `new tracks` | one panel each |
+| `inspector`, `library`, `loops`, `smart`, `steps`, `flex`, `pitch`, `bounce`, `lists`, `transform`, `new tracks` | one panel each |
 | `installer`, `setup` | installing, updating and removing |
 
 `tests/test_sessions.py random --seed 1` works at random, `tests/test_context_menus.py dark13` clicks every right-click entry,

@@ -47,6 +47,17 @@ function L.lists(page)
   open_panel("LISTS")
 end
 
+-- MIDI Transform. Called from the piano roll or the event list it begins with the notes there. It
+-- always runs as the command of the arrange window, so that its key closes it from everywhere
+function L.transform(section)
+  if section ~= core.SECTION_MIDI_EDITOR and section ~= core.SECTION_MIDI_EVENT_LIST then
+    return L.panel("transform")
+  end
+  suppress_undo_step()
+  r.SetExtState(LIVE, "TransformScope", "editor", false)
+  run_action(own_action("TRANSFORM"))
+end
+
 -- The loops are a view of the library: opens it there. Pressed again while the loops are shown: the
 -- panel closes
 function L.loops()

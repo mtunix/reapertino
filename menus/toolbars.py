@@ -203,6 +203,7 @@ FUNCTIONS = """
 @end_to_playhead/41311        Region End to Playhead
 -
 @bounce_regions/41999         Bounce Regions in Place...
+@transform/-                  MIDI Transform...
 @piano_roll_open/40153        Open in Piano Roll
 -
 40704                         Region Color...
@@ -360,6 +361,8 @@ MIDI_FUNCTIONS = """
 40179  Transpose +12
 40180  Transpose -12
 40759  Transpose...
+-
+@midi_transform/-  MIDI Transform...
 """
 
 MIDI_VIEW = """

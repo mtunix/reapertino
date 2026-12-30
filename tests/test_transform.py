@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """MIDI Transform (scripts/reapertino_transform_*.lua, the window is scripts/reapertino_panel_transform.lua).
 test_transform.py sets (presets, limits, a set as text), conditions, operations, presets (each against a calculation in Python, random notes), regions (loops, takes, play rate, pooled and
-locked regions, trimmed edges, files, tempo), safe (one undo step or none, controllers byte for byte)"""
+locked regions, trimmed edges, files, tempo), safe (one undo step or none, controllers byte for byte), panel (mouse, keys and menus), around (the selection, sets of the user, the piano roll), wm (with i3, in a hidden display and with its own configuration; skipped without i3), look [classic] (100, 150 and 200%)"""
 
 from common import *
-import contextlib, random, struct
+import contextlib, random, re, struct, subprocess
+from PIL import Image
+from test_newtracks import I3
 from test_lists import CODE, READ, put, raw, stream, unstream
 
 ENGINE = ROOT + "/scripts/reapertino_transform_engine.lua"
@@ -927,6 +929,423 @@ def random_set(rnd):
         return tuple(n)
 
     return text, lambda n: all(test(n[at]) for at, test in tests), change
+
+
+TITLE = "MIDI Transform"
+FIND = """function RECT() if not r.BR_Win32_FindWindowEx then return "" end local h=r.BR_Win32_FindWindowEx("0","0","","MIDI Transform",false,true) if not h then return "" end local _,a,b,c,d=r.BR_Win32_GetWindowRect(h) return ("%d %d %d %d"):format(a,b,c,d) end
+function STATE() return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_TRANSFORM")) end"""
+
+
+class Panel:
+    """the panel in an installed copy. Places are pixels at 100% from its corner, see the sizes in the script"""
+
+    X = dict(position=85, channel=210, pitch=316, velocity=426, length=555)
+    Y = dict(c=102, ca=130, cb=156, o=226, oa=254, ob=280)
+    AT = dict(
+        preset=(150, 24),
+        regions=(470, 24),
+        editor=(580, 24),
+        select=(290, 376),
+        operate=(410, 376),
+        both=(550, 376),
+    )
+
+    def __init__(s, r, scale=1):
+        s.r, s.k = r, scale
+        r.close_about()
+        r.lua(SETUP + FIND)
+        s.K = Keys(r.d, r)
+        s.K.numlock()
+
+    def rect(s):
+        text = s.r.lua("return RECT()")
+        return tuple(map(int, text.split())) if text else None
+
+    def is_open(s):
+        return s.r.lua("return STATE()") == "1"
+
+    def open(s, key="cmd+9"):
+        s.K.press(key, seen=False)
+        ok = wait(s.is_open, 8) and wait(s.rect, 8)
+        time.sleep(0.6)
+        s.K.seen()
+        return ok
+
+    def close(s, key="cmd+9"):
+        s.K.press(key, seen=False)
+        ok = wait(lambda: not s.is_open(), 8)
+        time.sleep(0.3)
+        return ok
+
+    def place(s, name):
+        """a name of AT, or "velocity oa": column and row"""
+        if name in s.AT:
+            x, y = s.AT[name]
+        else:
+            column, row = name.split()
+            x, y = s.X[column], s.Y[row]
+        left, top, *_ = s.rect()
+        return left + x * s.k, top + y * s.k
+
+    def click(s, name):
+        s.K.click(*s.place(name))
+        time.sleep(0.15)
+        s.K.seen()
+
+    def fresh(s):
+        """a new project. There is no window manager here, so the main window covers the panel then: it opens again"""
+        was_open = s.is_open()
+        if was_open:
+            s.close()
+        region(s.r, FOUR)
+        s.r.lua("r.SetCursorContext(1,nil) r.BR_Win32_SetFocus(r.GetMainHwnd())")
+        if was_open:
+            s.open()
+
+    def velocities(s, tk="TK"):
+        return [n[3] for n in notes(s.r, tk)]
+
+    def undo(s):
+        return s.r.lua("return r.Undo_CanUndo2(0)")
+
+    def menu(s, name, *keys):
+        s.K.click(*s.place(name))
+        time.sleep(0.4)
+        for key in keys:
+            s.K.press(key, seen=False)
+            time.sleep(0.04)
+        s.K.press("enter", seen=False)
+        time.sleep(0.3)
+        s.K.seen()
+
+    def drag(s, name, up):
+        x, y = s.place(name)
+        s.K.drag(x, y, x, y - up * s.k)
+        time.sleep(0.15)
+        s.K.seen()
+
+    def type(s, name, text):
+        panel_double(s.K, *s.place(name))
+        for key in text:
+            s.K.press(
+                {" ": "space", "#": "shift+3", "-": "minus", ".": "period"}.get(key, key),
+                seen=False,
+            )
+            time.sleep(0.03)
+        s.K.press("enter")
+        s.K.seen()
+
+
+def test_panel(T, variant="dark13"):
+    with installed(variant=variant, ini={"dockheight": 398, "undomaxmem": 100, "undomask": 0}) as r:
+        p = Panel(r)
+
+        fresh, values, undo = p.fresh, p.velocities, p.undo
+        fresh()
+        T.check("the key opens it", p.open())
+        x, y, x2, y2 = p.rect()
+        T.check(
+            "size, and in the middle of the screen",
+            (x2 - x, y2 - y) == (640, 404) and abs(x + x2 - 1920) < 4 and abs(y + y2 - 1080) < 40,
+            (x, y, x2, y2),
+        )
+        T.check("opening it changes nothing", undo() == "start", undo())
+        T.check("the key closes it", p.close())
+        T.check("opened again", p.open())
+
+        # Humanize is there at first
+        p.click("both")
+        before = [(0, 480, 60, 40), (960, 480, 64, 60), (1920, 960, 67, 80), (2880, 960, 72, 100)]
+        after = notes(r)
+        T.check(
+            "Humanize: a little of everything",
+            all(abs(a[i] - b[i]) <= 10 for a, b in zip(after, before) for i in (0, 1, 3))
+            and [n[:4] for n in after] != before,
+            after,
+        )
+        T.check("Humanize: the pitch stays", [n[2] for n in after] == [60, 64, 67, 72])
+        T.check("one undo step", undo() == "ReaPertino: MIDI Transform", undo())
+        r.lua("r.Undo_DoUndo2(0) TK=r.GetActiveTake(r.GetTrackMediaItem(r.GetTrack(0,0),0))")
+        T.check(
+            "... takes it back",
+            [n[:4] for n in notes(r)] == before and undo() == "start",
+            (undo(), notes(r)),
+        )
+        p.K.seen(6)
+        p.click("both")
+        T.check("other random numbers the next time", notes(r) != after, after)
+
+        # Fixed Velocity: the first preset
+        fresh()
+        p.K.seen(6)
+        p.menu("preset", "down")
+        p.click("both")
+        T.check("Fixed Velocity from the menu", values() == [80] * 4, values())
+        p.drag("velocity oa", 20)
+        p.click("both")
+        T.check("a value dragged up: half a step for a pixel", values() == [90] * 4, values())
+        x, y = p.place("velocity oa")
+        p.K.move(x, y)
+        p.K.button(5, 1)
+        p.K.button(5, 0)
+        p.K.seen(4)
+        p.click("both")
+        T.check("the wheel: one step", values() == [89] * 4, values())
+        p.type("velocity oa", "33")
+        p.click("both")
+        T.check("typed", values() == [33] * 4, values())
+        p.type("velocity oa", "900")
+        p.click("both")
+        T.check("typed, too much: the highest value", values() == [127] * 4, values())
+        p.type("velocity oa", "x")
+        p.click("both")
+        T.check(
+            "typed, no number: it stays",
+            values() == [127] * 4 and undo().endswith("MIDI Transform"),
+            values(),
+        )
+
+        # conditions: Pitch = the first one that needs a value
+        fresh()
+        p.K.seen(6)
+        p.menu("pitch c", "down", "down")
+        p.type("pitch ca", "e3")
+        p.type("velocity oa", "127")
+        p.click("select")
+        T.check(
+            "Select Only: E3",
+            [n[5] for n in notes(r)] == [False, True, False, False]
+            and undo() == "ReaPertino: Select notes",
+            (undo(), notes(r)),
+        )
+        T.check("Select Only: nothing else changes", [n[:4] for n in notes(r)] == before)
+        p.click("both")
+        T.check("Select and Operate: only E3", values() == [40, 127, 80, 100], values())
+        r.lua(
+            "local _,n=r.MIDI_CountEvts(TK) for i=0,n-1 do r.MIDI_SetNote(TK,i,i>1,nil,nil,nil,nil,nil,nil,true) end r.MIDI_Sort(TK) r.Undo_OnStateChange_Item(0,'by hand',IT)"
+        )
+        p.K.seen(8)
+        p.click("operate")
+        T.check(
+            "Operate Only: the notes selected by hand", values() == [40, 127, 127, 127], values()
+        )
+        # a place in four parts: position Inside
+        fresh()
+        p.K.seen(6)
+        p.menu("pitch c", "down")
+        p.menu("position c", *["down"] * 6)
+        p.type("position ca", "1 2")
+        p.type("position cb", "1 4")
+        p.click("both")
+        T.check("Position Inside, typed as beats", values() == [40, 127, 127, 100], values())
+        # the bar of the end is the first quarter of the field
+        x, y = p.place("position cb")
+        p.K.drag(x - 46, y, x - 46, y - 13)
+        p.K.seen(4)
+        p.click("both")
+        T.check("... its end dragged on by two bars", values() == [40, 127, 127, 127], values())
+
+
+def test_around(T):
+    """what is around the panel: the selection, the sets of the user, the piano roll"""
+    with installed(ini={"dockheight": 398, "undomaxmem": 100, "undomask": 0}) as r:
+        p = Panel(r)
+        fresh, values, undo = p.fresh, p.velocities, p.undo
+        fresh()
+        p.open()
+        p.menu("preset", "down")
+        # the panel follows the selection
+        r.lua("IB,TB=REGION(T2,0,4,{{0,1,50,50}}) ONLY(IB) r.Undo_OnStateChangeEx2(0,'two',-1,-1)")
+        p.K.seen(8)
+        p.click("both")
+        T.check(
+            "another region is selected: its notes",
+            values("TB") == [80] and values() == [40, 60, 80, 100],
+            (values(), values("TB")),
+        )
+        r.lua("r.SelectAllMediaItems(0,false)")
+        p.K.seen(8)
+        r.lua(
+            'r.Undo_BeginBlock2(0) r.SetMediaItemInfo_Value(IT,"D_VOL",.5) r.Undo_EndBlock2(0,"mark",-1)'
+        )
+        p.K.seen(8)
+        p.click("both")
+        T.check("nothing is selected: the button does nothing", undo() == "mark", undo())
+
+        # a set of the user
+        r.lua("ONLY(IT)")
+        p.K.seen(8)
+        p.type("velocity oa", "21")
+        p.menu("preset", *["down"] * 19)
+        for key in "soft":
+            p.K.press(key, seen=False)
+        p.K.press("enter")
+        p.K.seen(4)
+        own = 'return select(2,r.GetProjExtState(0,"ReaPertino","transform_sets"))'
+        T.check(
+            "Save Transform Set: in the project",
+            r.lua(own) == "soft\to.velocity=fix,21;",
+            repr(r.lua(own)),
+        )
+        T.check("... and the project wants to be saved", r.lua("return r.IsProjectDirty(0)") != "0")
+        p.menu("preset", *["down"] * 18)
+        p.click("both")
+        T.check("No Preset does nothing", values() == [40, 60, 80, 100], values())
+        p.menu("preset", *["down"] * 19)
+        p.click("both")
+        T.check("the own set from the menu", values() == [21] * 4, values())
+        T.check("closed", p.close())
+        r.lua(
+            "r.MIDI_SetNote(TK,0,nil,nil,nil,nil,nil,nil,99,false) r.Undo_OnStateChange_Item(0,'x',IT)"
+        )
+        p.open()
+        p.click("both")
+        T.check("opened again: the set is still there", values() == [21] * 4, values())
+        # the cycle range as a condition
+        r.lua("r.GetSet_LoopTimeRange2(0,true,true,.5,1.5,false)")
+        p.K.seen(4)
+        p.menu("position c", *["down"] * 8)
+        p.type("velocity oa", "50")
+        p.click("both")
+        T.check("Inside Locators", values() == [21, 50, 50, 21], values())
+        p.menu("preset", *["down"] * 21)
+        T.check("Delete Transform Set", r.lua(own) == "", repr(r.lua(own)))
+        p.close()
+
+        # from the piano roll
+        r.lua("ONLY(IB) r.Main_OnCommand(40153,0) r.SelectAllMediaItems(0,false)")
+        time.sleep(0.8)
+        r.lua("r.BR_Win32_SetFocus(r.MIDIEditor_GetActive())")
+        time.sleep(0.2)
+        T.check("the key opens it in the piano roll, too", p.open())
+        p.menu("position c", "down")
+        p.click("both")
+        T.check(
+            "... and it begins with the notes there",
+            values("TB") == [50] and values() == [21, 50, 50, 21],
+            (values(), values("TB")),
+        )
+        # the piano roll shows the selected region, so it follows as well
+        r.lua("ONLY(IT)")
+        p.K.seen(8)
+        p.click("regions")
+        p.K.seen(4)
+        p.click("both")
+        T.check("the switch: now the selected region", values() == [50] * 4, values())
+        r.lua("r.BR_Win32_SetFocus(r.MIDIEditor_GetActive())")
+        T.check("the key closes it from the piano roll", p.close())
+        T.check("no fault", "ReaScript" not in str(r.windows()), r.windows())
+
+
+def test_wm(T):
+    """under a window manager, which leaves the keyboard where the click was"""
+    if subprocess.run("command -v i3", shell=True, capture_output=True).returncode:
+        print("no i3 here: skipped")
+        return
+    with installed(ini={"dockheight": 398, "undomaxmem": 100, "undomask": 0}) as r:
+        p = Panel(r)
+        i = I3(r)
+        try:
+            time.sleep(1)
+            i.msg('[title=" - REAPER v"] focus')
+            region(r, FOUR)
+            r.lua("r.SetCursorContext(1,nil)")
+            T.check("opens", p.open())
+            window = i.windows().get(TITLE)
+            T.check(
+                "floats and has its size",
+                window and window["float"] and p.rect()[2] - p.rect()[0] == 640,
+                window,
+            )
+            p.menu("preset", "down")
+            p.click("both")
+            T.check("Fixed Velocity", [n[3] for n in notes(r)] == [80] * 4, notes(r))
+            p.K.press("cmd+z", seen=False)
+            T.check(
+                "Ctrl+Z after a click: undone",
+                wait(lambda: r.lua("return r.Undo_CanUndo2(0)") == "start", 5),
+                r.lua("return r.Undo_CanUndo2(0)"),
+            )
+            p.K.press("space", seen=False)
+            T.check("Space plays", wait(lambda: r.lua("return r.GetPlayState()") == "1", 5))
+            p.K.press("space", seen=False)
+            wait(lambda: r.lua("return r.GetPlayState()") == "0", 5)
+            p.K.press("delete", seen=False)
+            time.sleep(0.4)
+            T.check("Delete deletes no region", r.lua("return r.CountMediaItems(0)") == "1")
+            p.click("select")
+            T.check("the key closes it after a click", p.close(), i.windows().keys())
+        finally:
+            i.p.terminate()
+            i.p.wait(5)
+
+
+def test_look(T, variant="dark13"):
+    for scale in (1, 1.5, 2):
+        with installed(
+            variant=variant, ini={"dockheight": 398}, **({} if scale == 1 else {"scale": scale})
+        ) as r:
+            p = Panel(r, scale)
+            region(r, FOUR)
+            r.lua("r.SetCursorContext(1,nil)")
+            name = f"{scale * 100:.0f}%"
+            T.check(f"{name}: opens", p.open())
+            p.close()
+            T.check(f"{name}: opens again", p.open())
+            left, top, right, bottom = p.rect()
+            T.check(
+                f"{name}: all of it is on the screen",
+                left >= 0 and top >= 0 and right <= 1920 and bottom <= 1080,
+                p.rect(),
+            )
+            T.check(
+                f"{name}: its size",
+                (right - left, bottom - top) == (640 * scale, 404 * scale),
+                p.rect(),
+            )
+            p.K.move(5, 5)
+            time.sleep(0.4)
+            path = os.environ.get("REAPERTINO_LOOK", r.dir)
+            file = f"{path}/transform-{variant}-{scale}.png"
+            r.shot(file)
+            image = Image.open(file).convert("RGB").crop((left, top, right, bottom))
+
+            def ink(x0, y0, x1, y1, base):
+                """the box of what is not background, in pixels at 100%"""
+                box = [round(v * scale) for v in (x0, y0, x1, y1)]
+                back = image.getpixel((round(base[0] * scale), round(base[1] * scale)))
+                there = [
+                    (x, y)
+                    for x in range(box[0], box[2])
+                    for y in range(box[1], box[3])
+                    if sum(abs(a - b) for a, b in zip(image.getpixel((x, y)), back)) > 150
+                ]
+                if not there:
+                    return None
+                return (
+                    min(x for x, _ in there) / scale,
+                    min(y for _, y in there) / scale,
+                    (max(x for x, _ in there) + 1) / scale,
+                    (max(y for _, y in there) + 1) / scale,
+                )
+
+            for text, x0, x1 in (("Select Only", 240, 340), ("Select and Operate", 484, 616)):
+                box = ink(x0, 366, x1, 386, (x0 + 1, 376))
+                T.check(
+                    f"{name}: {text} in the middle of its button",
+                    box and abs(box[0] + box[2] - x0 - x1) <= 3 and abs(box[1] + box[3] - 752) <= 5,
+                    box,
+                )
+            for column, x in Panel.X.items():
+                box = ink(x - 40, 73, x + 40, 87, (4, 60))
+                T.check(
+                    f"{name}: {column} above its column",
+                    box and abs(box[0] + box[2] - 2 * x) <= 5,
+                    (box, x),
+                )
+            for text, y in (("the first line of numbers", 320), ("the second", 336)):
+                box = ink(8, y - 8, 632, y + 8, (4, 60))
+                T.check(f"{name}: {text} fits", box and 14 <= box[0] <= 20 and box[2] < 620, box)
 
 
 def main():

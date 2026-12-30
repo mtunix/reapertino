@@ -364,6 +364,7 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Ctrl+F | Search in Browser *(Dark 13)* | ≈ opens the library and types into its search field |
 | O | Show/Hide Project Files *(Dark 13)* | ≈ project bay |
 | Ctrl+8 | Open Project Audio | ≈ project bay |
+| Ctrl+9 | Open Transform | notes only |
 | Ctrl+Shift+R | Show Files in Finder | opens the folder of the file in the file manager |
 | D | Show/Hide List Editors |  |
 | Super+Shift+P | Show/Hide Note Pad | needs SWS (installed) |
@@ -480,6 +481,7 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Ctrl+5 | Open Score Editor |  |
 | N | Show/Hide Score Editor | switches to the score, Ctrl+4 goes back |
 | Ctrl+7 | Open Event List |  |
+| Ctrl+9 | Open Transform | notes only |
 
 ## Mouse
 

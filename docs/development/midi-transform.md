@@ -78,6 +78,14 @@ about notes). *Exact Quantize* is our own. A preset with a range begins with the
 
 A set of one's own is saved in the project, also as in Logic.
 
+## The window
+
+It floats at first and keeps the keyboard after a click, unlike a docked panel: some window managers (i3) go on sending the keys to the window
+that was clicked, and REAPER then takes `Ctrl+9` for another command. So the panel hands all keys on itself. Delete and Backspace go nowhere,
+they would hit the regions.
+
+The set that was there last stays until REAPER quits. In another project only its preset stays, because its places belong to the project.
+
 ## Not there
 
 Other events than notes, the modes that delete or copy events, the map, the exchange of columns, Rel.Cres, Expon.

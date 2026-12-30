@@ -326,6 +326,24 @@ Not as in Logic: there is no slicing. The lines are in the panel, not on the tra
 - Bank, program, RPN and NRPN always keep their order, also when they stand at the same tick. Locked regions and markers cannot be changed.
 - The View menu shows times instead of bars, the end instead of the length, and positions from the start of the region.
 
+## MIDI Transform
+
+[Picture](docs/midi-transform.png)
+
+`Ctrl+9`, or MIDI Transform... in the Functions menu and in the right-click menu of a region. It changes many notes at once by a rule. It is a window of its own, drag its title into a docker if you want it there.
+
+- **Selected Regions** or **Piano Roll**: whose notes are meant. Opened from the piano roll it begins with the notes there.
+- **Preset**: 17 rules to begin with, for example Humanize, Crescendo, Half Speed, Reverse Position or Velocity Limiter. You can change everything in them. Save Transform Set... in the same menu keeps your own rule in the project.
+- **Select by Conditions**: which notes. A note has to meet all five conditions, All lets every note through. Inside Locators in the menu of Position takes the cycle range.
+- **Operations on Selected Notes**: what happens to position, channel, pitch, velocity and length. Thru leaves them alone.
+- **Values**: drag a number up or down, with Shift in small steps, turn the wheel over it, or double-click it and type. Bar, beat, division and tick move by themselves.
+- **Select Only** selects the notes and changes nothing. **Operate Only** changes the notes that are selected already, for example the ones you clicked in the piano roll. **Select and Operate** does both. Each is one Undo step.
+- The lines above the buttons say how many notes meet the conditions and how many would change, before you press.
+- Only notes change. Controllers, pitch bend and all other events stay where they are.
+- A note whose new place is outside of its region stays where it is, and the panel says so. After Half Speed a part of the notes lies behind the end of the region: drag its right edge to hear them.
+- Humanize and the random presets give other values each time you press the button.
+- Locked regions are left out. Pooled regions change together.
+
 ## Freeze button
 
 The snowflake beside `M S R I` in the track header. Click it and the track plays from an audio file, with its plug-ins switched off, to save processing power. It is blue while the track is frozen. Click again and the regions, notes and plug-ins are back.
@@ -379,6 +397,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 - The upper right corner of a region does not loop it. Press the loop key, then drag the right edge.
 - Shift-dragging a region ignores the grid. In Logic it keeps the direction, REAPER has no such drag.
 - Super with the mouse (Logic's Control) stays with i3.
+- MIDI Transform works with notes only, not with controllers. It cannot delete or copy events and has no map. The presets Exponential Velocity and Scale 14 Bit PitchBd are missing, Exact Quantize is extra.
 - No Skip Cycle, track alternatives, Smart Tempo or Audio File Editor, so their keys do nothing.
 - The yellow cycle strip is thin and at the bottom of the ruler. It turns grey while Cycle is off.
 - There are two playheads: the grey one with the handle shows where playing starts, the white one runs.

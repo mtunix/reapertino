@@ -91,6 +91,8 @@ REGION = """
 >MIDI
     40920                         Separate by Note Pitch
     40894                         Separate by MIDI Channel
+    -
+    @transform/-                  MIDI Transform...
 <
 >Folder
     @take_next/40125              Next Take
