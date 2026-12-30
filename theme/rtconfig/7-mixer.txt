@@ -293,7 +293,9 @@ macro recordRow
 	set recordWidth		+ recordWidth 1
 	set recordLeft		- + stripLeft stripRow stripButton
 	stripElement mcp.recarm showRecordRow recordLeft recordTop recordWidth MIXER_BUTTON
+	set recordRight		rightEdge
 	stripElement mcp.recmon showRecordRow '+ recordLeft recordWidth' recordTop '- stripButton recordWidth' MIXER_BUTTON
+	set mcp.recarm		?showRecordRow{0} + . - [leftEdge] [recordRight] .			; so that they touch at 125 %, too
 
 	set showPhase		?isNarrow{0} folderstate==1 0 showRecordRow showRecordRow			; a narrow strip has room for one of the two
 	stripElement mcp.phase showPhase '- MIXER_LEFT 1' recordTop 17 MIXER_BUTTON

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """The columns with plug-ins and sends at the right of the track headers, which REAPER's options "Show FX inserts in TCP" and "Show
-sends in TCP" switch on: from which width of the track list on, at 100, 150 and 200 %, and that nothing lies under them.
+sends in TCP" switch on: from which width of the track list on, at 100, 125, 150 and 200 %, and that nothing lies under them.
   python3 tests/test_header_slots.py [classic|dark13] [folder for pictures]"""
 
 from common import *
 from PIL import Image
+
+sys.path.insert(0, ROOT + "/theme")
+from kit import pixels
 
 LOOK = (sys.argv + ["dark13"])[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else None
@@ -208,7 +211,7 @@ def check_places(screen):
 def check_look(screen, tracks):
     """what stands in the slots, with both columns"""
     image = screen.picture()
-    height = screen.pixels(SLOT_HEIGHT)
+    height = pixels(SLOT_HEIGHT, screen.scale)
 
     def slot(track, name, number):
         left, top, right, _ = tracks[track][name]
@@ -244,7 +247,7 @@ def check_look(screen, tracks):
 
 def check_mouse(screen, tracks):
     """a send is turned in its slot, a plug-in is switched off with Shift"""
-    height = screen.pixels(SLOT_HEIGHT)
+    height = pixels(SLOT_HEIGHT, screen.scale)
     left, top, right, _ = tracks[HIGH]["tcp.sendlist"]
     x, y = right - height / 2, top + height * 1.5
     screen.keys.drag(x, y, x, y - 40)
@@ -264,7 +267,7 @@ def check_mouse(screen, tracks):
 
 def main():
     report = Report("header slots " + LOOK)
-    for scale in (1, 1.5, 2):
+    for scale in (1, 1.25, 1.5, 2):
         scaled = {"scale": scale} if scale != 1 else {}
         with installed(0, variant=LOOK, size=(2400, 1500), **scaled) as reaper:
             reaper.close_about()
