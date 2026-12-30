@@ -983,6 +983,23 @@ def test_act(t):
         t.lua("return r.CountTracks(0)") in "12",
     )
 
+    # new regions of our commands
+    t.two_regions()
+    t.step("A.new(T(1))")
+    t.lua("r.SetOnlyTrackSelected(T(1)) r.SetEditCurPos(0, false, false)")
+    t.command("REGION_HERE")
+    wait(lambda: len(t.world().lanes[0].regions) == 1, 4)
+    world = t.world()
+    check(
+        "Create MIDI Region: in the active one, though an inactive one has a region there",
+        len(world.lanes[0].regions) == 1 and world.lanes[1].names() == ["a1", "a2"],
+        world,
+    )
+    t.step("A.new(T(1))")
+    answer = t.lua(f"""local engine = dofile([[{ROOT}/scripts/reapertino_pattern.lua]])
+        local item, why = engine.create_region(T(1), 0, engine.new_pattern(), "Pattern") return tostring(why)""")
+    check("a pattern region too", len(t.world().lanes[0].regions) == 1, (answer, t.world()))
+
     # a copy of the track without regions
     t.two_regions()
     t.step("A.new(T(1))")
