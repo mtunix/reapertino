@@ -108,6 +108,7 @@ def wait_for_free_way(x, y):
         if title.value not in named:
             named.add(title.value)
             print(f"  in the way: a window named '{title.value}'", flush=True)
+            close_notices_on_windows()
         if i > 5:
             library.SetForegroundWindow(main)
         time.sleep(0.5)
@@ -256,7 +257,9 @@ def close_notices_on_windows():
     def look_at(window, _):
         title = ctypes.create_unicode_buffer(99)
         library.GetWindowTextW(window, title, 99)
-        if title.value.startswith("About REAPER") or title.value == "Error opening devices":
+        ours = title.value.startswith("About REAPER") or title.value == "Error opening devices"
+        # the machines at GitHub ask in a terminal whether they may update WSL, for 60 seconds
+        if ours or title.value.lower().endswith("wsl.exe"):
             library.PostMessageW(window, WM_CLOSE, 0, 0)
         return True
 
@@ -444,7 +447,7 @@ class Mouse:
         self.graphics.CGEventPost(MAC_TO_ALL, event)
         self.graphics.CFRelease(event)
 
-    def click(self, x, y, button=0, count=1):
+    def click(self, x, y, button=0, count=1, wait=0.8):
         if WINDOWS:
             wait_for_free_way(int(x), int(y))
         self.move(x - 3, y)
@@ -453,7 +456,7 @@ class Mouse:
         for number in range(1, count + 1):
             self.button(button, True, number)
             self.button(button, False, number)
-        time.sleep(0.8)
+        time.sleep(wait)
 
     def drag(self, x, y, to_x, to_y, steps=12):
         if WINDOWS:

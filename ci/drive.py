@@ -163,6 +163,8 @@ class Drive:
         x2, y2 = self.to_reaper(1910, 1070)
         corners = (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
         self.things = {}
+        if desktop.WINDOWS:
+            desktop.close_notices()
         found = self.reaper.lua(FIND_THINGS % corners, 90)
         if not found:
             raise LookupError("REAPER finds nothing of itself on the screen: is it covered?")
@@ -305,19 +307,20 @@ def context_menu(drive):
     selected = "reaper.CountSelectedMediaItems(0)"
     drive.reaper.lua("reaper.SelectAllMediaItems(0,false) reaper.UpdateArrange() return 1")
     x, y = drive.region(1, 0)
-    drive.mouse.click(x, y, button=1)
-    begin = time.time()
-    opened = wait_for_menu(8)
-    if opened is False:
-        smoke.shot("no-menu")
-        drive.mouse.move(x + 2, y + 2)
-        print("       after a move of the mouse:", wait_for_menu(4), flush=True)
-    time.sleep(1)  # it fades in
-    drive.shot("menu-region", "the menu of a region is open, short and in Logic's words")
-    if opened is not None:
-        check("region: a right click opens the menu", opened, "not within 8 seconds")
-        print(f"       menu after {time.time() - begin - 1:.1f} s", flush=True)
-    desktop.press("escape", to_main=False)
+    # twice: the first menu after a start takes longer
+    for number in (1, 2):
+        begin = time.time()
+        drive.mouse.click(x, y, button=1, wait=0)
+        opened = wait_for_menu(8)
+        passed = time.time() - begin
+        time.sleep(1)  # it fades in
+        if number == 1:
+            drive.shot("menu-region", "the menu of a region is open, short and in Logic's words")
+        if opened is not None:
+            check(f"region: right click {number} opens the menu", opened, "not within 8 seconds")
+            print(f"       it took {passed:.1f} s", flush=True)
+        desktop.press("escape", to_main=False)
+        time.sleep(0.5)
     count = drive.number(selected)
     check("region: a right click selects it", count == 1, count)
 
