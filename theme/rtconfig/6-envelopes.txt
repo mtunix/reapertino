@@ -12,7 +12,7 @@ macro measureEnvelope
 
 	set sliderRight		?showIcon{0} 37 ?showArm{0} 55 33
 	toPixels sliderRight
-	set sliderRight		- w sliderRight
+	set sliderRight		- controlsRight sliderRight
 	set room			/ - sliderRight nameLeft scale
 	set valueWidth		room{0}<150 0 * scale 60
 
@@ -50,6 +50,8 @@ macro envelopePanel
 	set envcp.size		* scale [408 30 120 4]
 	measurePanel
 	measureStacks
+	set oneRow			0						; the controls stand below those of the track, whose height is not known here
+	measureColumns
 	measureEnvelope
 
 	boxSelectable envcp.custom.background '[0 0 w h]' env_selected 'TRACK_HIGHLIGHT' 'TRACK_BACKGROUND'
@@ -75,11 +77,11 @@ macro envelopePanel
 	show envcp.fader '!sliderPlace{2} [0] + sliderPlace * scale [3 0 -6 0]'
 	set envcp.fader.fadermode	[-1]
 
-	show envcp.arm '?tooLow{0} [0] ?showArm{0} + [w nameTop] * scale [-29 0 18 17] [0]'
+	show envcp.arm '?tooLow{0} [0] ?showArm{0} + [controlsRight nameTop] * scale [-29 0 18 17] [0]'
 	show envcp.learn '?tooLow{0} [0] ?showLearn{0} + + [nameLeft nameTop] [nameWidth] * scale [6 0 18 17] [0]'
 	show envcp.mod '?tooLow{0} [0] ?showLearn{0} + + [nameLeft nameTop] [nameWidth] * scale [24 0 18 17] [0]'
 
 	; The cross stands below the icon of the track, or at the right when there is no icon.
 	set hideTop			height100{0}<48 nameTop * scale 4
-	show envcp.hide '?tooLow{0} [0] ?showIcon{0} + [iconX hideTop] * scale [-9 0 18 17] ?showArm{0} + [w nameTop] * scale [-49 0 18 17] + [w nameTop] * scale [-27 0 18 17]'
+	show envcp.hide '?tooLow{0} [0] ?showIcon{0} + [iconX hideTop] * scale [-9 0 18 17] ?showArm{0} + [controlsRight nameTop] * scale [-49 0 18 17] + [controlsRight nameTop] * scale [-27 0 18 17]'
 endmacro

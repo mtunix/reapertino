@@ -6,6 +6,8 @@
 ;	from 66				a third row: automation, FX, routing, phase, input
 ;	from 100			FX, sends and parameters below that, when they are switched on in REAPER
 ;
+;	In a wide list FX and sends stand in columns at the right instead, from 38 on (measureColumns).
+;
 ;	A track with three rows. * is the freeze button:
 ;
 ;	+---+------+--------------------------------------------+
@@ -34,6 +36,15 @@ def VOLUME_LONGEST		111
 ; with less room it is hidden
 def VOLUME_SHORTEST		44
 
+; columns with plug-ins and sends at the right, when they are switched on in REAPER: from which width of the header there is one, and both
+def WIDTH_FOR_COLUMN	480
+def WIDTH_FOR_BOTH		584
+; a column and the space at its right
+def COLUMN_STEP			104
+def COLUMN_SPACE		9
+; the slot itself and a pixel below it
+def SLOT_HEIGHT			18
+
 ; ---- Measures. They only set variables, in pixels of the screen.
 
 ; Where icon and name stand. A project without stacks needs no room for them. Used by tracks and envelopes.
@@ -57,16 +68,34 @@ macro measureStacks
 	set nameLeft		+ nameLeft * levels levelWidth
 endmacro
 
-; Which rows there are, and their upper edges.
-macro measureRows
+; Which rows there are.
+macro countRows
 	set tooLow			height100{0}<17 1 0
 	set oneRow			height100{0}<38 1 0
 	set threeRows		height100{0}<66 0 1
+endmacro
 
+; Which lists have a column at the right, and controlsRight: where the room for everything else ends. A track with one row has none. A list
+; without a column stands below the buttons, and so do the parameters. Used by tracks and envelopes.
+; (A set that begins with a bare state takes only this state, so conditions with one are written with {0}.)
+macro measureColumns
+	set columns			?oneRow{0} 0 width100{0}<WIDTH_FOR_COLUMN 0 width100{0}<WIDTH_FOR_BOTH 1 2
+	set insertsColumn	?tcp_fxlist_enabled{0} columns{0}>0 1 0 0
+	set sendsColumn		?tcp_sends_enabled{0} columns{0}>insertsColumn{0} 1 0 0
+	set bothColumns		+ insertsColumn sendsColumn
+	setPixels columnStep COLUMN_STEP
+	set controlsRight	- w * columnStep bothColumns
+
+	set listBelow		+ tcp_fxparms 0														; REAPER also counts what stands in a column
+	set listBelow		!bothColumns{0} . ?fx_parm_cnt{0} 1 ?tcp_fxembed{0} 1 ?sendsColumn{0} 0 ?tcp_sends_enabled{0} send_cnt 0
+endmacro
+
+; The upper edges of the rows.
+macro measureRows
 	set rowsHeight		?threeRows{0} height100{0}<72 68 71 44
 	toPixels rowsHeight
 	setHalf rowsTop '- h rowsHeight'
-	set rowsTop			height100{0}<100 . !tcp_fxparms . * scale 2								; the slots need the room below
+	set rowsTop			height100{0}<100 . !listBelow{0} . * scale 2								; the slots need the room below
 	setHalf middleY h
 
 	setPixels halfIcon ICON_HALF
@@ -83,7 +112,7 @@ endmacro
 ; The volume takes the room that the buttons leave. When there is not enough, first the pan knob goes, then the volume.
 macro measureVolume
 	setPixels buttonsAndPan 121
-	set volumeWidth		- - - w nameLeft freezeWidth buttonsAndPan
+	set volumeWidth		- - - controlsRight nameLeft freezeWidth buttonsAndPan
 	set volume100		/ volumeWidth scale
 	set showPan			?oneRow{0} 0 volume100{0}<VOLUME_SHORTEST 0 1
 	set volumeWidth		?showPan{0} volumeWidth + volumeWidth * scale 28								; the room of the knob
@@ -93,14 +122,14 @@ macro measureVolume
 	set volumeWidth		volume100{0}>VOLUME_LONGEST longest volume100{0}<VOLUME_SHORTEST 0 .
 	set volumeRight		?showPan{0} 37 9
 	toPixels volumeRight
-	set volumeLeft		- - w volumeRight volumeWidth
+	set volumeLeft		- - controlsRight volumeRight volumeWidth
 endmacro
 
 ; The FX and automation buttons stand in the third row, or in the second one when the track is low but wide.
 macro measureModes
 	set modesLeft		?threeRows{0} nameLeft + + nameLeft freezeWidth * scale 84
 	set modesTop		?threeRows{0} thirdRowTop buttonsTop
-	set roomRight		/ - w nameLeft scale
+	set roomRight		/ - controlsRight nameLeft scale
 	set roomBeside		/ - - - volumeLeft nameLeft freezeWidth * scale 78 scale
 	set showAutomation	?threeRows{0} roomRight{0}<64 0 1 ?oneRow{0} 0 roomBeside{0}>178 1 0
 	set showFx			?threeRows{0} roomRight{0}<108 0 1 ?oneRow{0} 0 roomBeside{0}>178 1 0
@@ -124,7 +153,7 @@ macro colourStripe stripe
 endmacro
 
 macro trackName name fade
-	set nameRight		- ?oneRow{0} ?volumeWidth{0} volumeLeft w w * scale ?oneRow{0} 3 9
+	set nameRight		- ?oneRow{0} ?volumeWidth{0} volumeLeft controlsRight controlsRight * scale ?oneRow{0} 3 9
 	set namePlace		?oneRow{0} + + [nameLeft middleY] [freezeWidth] * scale [86 -8 0 16] + [nameLeft rowsTop] * scale [0 2 0 16]
 	set namePlace		+ namePlace - [0 0 nameRight] [0 0 namePlace{0}]
 	set nameWidth		/ namePlace{2} scale
@@ -141,11 +170,14 @@ macro volumeAndPan groove levelMeter volumeSlider panKnob widthKnob
 	set volumePlace		?tooLow{0} [0] !volumeWidth{0} [0] + [volumeLeft buttonsTop volumeWidth] * scale [0 0 0 17]
 	picture groove reapertino_pill volumePlace
 
-	; The level is a line at the lower edge of the groove. In the middle it would cut the round thumb, because REAPER draws a meter above everything else.
-	; Its last pixel row is for the gain reduction, else that would take the place of the level.
-	set meterHeight		+ hairline * scale 2
-	set meterRise		- 0 meterHeight
-	show levelMeter '!volumePlace{2} [0] + + volumePlace * scale [7 17 -14 -17] [0 meterRise 0 meterHeight]'
+	; The level is a thin line in the middle of the groove. REAPER draws a meter above everything else, and the part without a level is not
+	; transparent either, so the line always crosses the round thumb. It must stay thin, for the thumb to be seen above and below it.
+	; Both channels get the same whole number of rows. With a compressor REAPER takes the last ones for the gain reduction, whose picture has
+	; the colour of the groove. 3 pixels are 2 for the level and that one.
+	setPerScale levelHeight 3 4 6
+	setPixels grooveHeight 17
+	setHalf levelTop '- grooveHeight levelHeight'
+	show levelMeter '!volumePlace{2} [0] + + volumePlace * scale [7 0 -14 -17] [0 levelTop 0 levelHeight]'
 	set levelMeter##.vu.div					[0 -2 0 hairline]
 	set levelMeter##.scale.color.lit.top		[0]
 	set levelMeter##.scale.color.lit.bottom	[0]
@@ -160,10 +192,10 @@ macro volumeAndPan groove levelMeter volumeSlider panKnob widthKnob
 	; Pan knob. Stereo and dual pan have two small sliders instead.
 	setPixels panLeft 31
 	setPerScale panRise 3 4 5
-	set panLeft			- w panLeft
+	set panLeft			- controlsRight panLeft
 	set panTop			- buttonsTop panRise
-	show panKnob '?tooLow{0} [0] !showPan{0} [0] trackpanmode>4 + [w buttonsTop] * scale [-30 -12 20 20] + [panLeft panTop] * scale [0 0 22 22]'
-	show widthKnob '?tooLow{0} [0] !showPan{0} [0] trackpanmode>4 + [w buttonsTop] * scale [-30 6 20 20] [0]'
+	show panKnob '?tooLow{0} [0] !showPan{0} [0] trackpanmode>4 + [controlsRight buttonsTop] * scale [-30 -12 20 20] + [panLeft panTop] * scale [0 0 22 22]'
+	show widthKnob '?tooLow{0} [0] !showPan{0} [0] trackpanmode>4 + [controlsRight buttonsTop] * scale [-30 6 20 20] [0]'
 	set panKnob##.fadermode		[1]
 	set widthKnob##.fadermode		[1]
 endmacro
@@ -186,10 +218,28 @@ macro modeButtons automationButton fxButton fxPower routingButton
 endmacro
 
 macro slots list
-	show list 'height100{0}<100 [0] + [nameLeft 0 w h] - * scale [0 72 -9 -78] [0 0 nameLeft]'
+	show list 'height100{0}<100 [0] + [nameLeft 0 controlsRight h] - * scale [0 72 -9 -78] [0 0 nameLeft]'
 	set list##.font		+ [2] [fontSet]
 	set list##.font		+ list##.font * scale [0 28 70 130]			; height of a slot, and two smallest widths
 	set list##.margin	* scale [4 0 4 0 0 0 0 4]
+endmacro
+
+; A column with slots, the way from its left edge to the right edge of the header is a number of columns.
+macro slotColumn list shown number
+	show list '?shown{0} + + [w slotsTop columnStep slotsHeight] * [-1] * number columnStep * scale [0 0 -COLUMN_SPACE] [0]'
+	set list##.font		+ [2] [fontSet]
+	set list##.font		+ list##.font * scale [0 SLOT_HEIGHT]
+	set list##.margin	* scale [4 0 4]
+endmacro
+
+macro slotColumns inserts sends listBelow
+	; as many whole slots as there is room for, in the middle. In a high track they go down to its lower edge
+	set slotRows		height100{0}<42 1 height100{0}<60 2 height100{0}<78 3 height100{0}<96 4 0
+	set slotsHeight		?slotRows{0} * slotRows * scale SLOT_HEIGHT - h * scale 8
+	setHalf slotsTop '- h slotsHeight'
+	slotColumn inserts insertsColumn bothColumns
+	slotColumn sends sendsColumn 1
+	set listBelow##.visflags	* [0 -1 -1] [0 insertsColumn sendsColumn]			; -1: not here, too
 endmacro
 
 ; Arrow and icon of a stack stand in a frame. It is never lower than the icon and does not reach the edge of the track.
@@ -225,7 +275,7 @@ macro trackNumber
 endmacro
 
 macro inputField
-	show tcp.recinput '?showInput{0} + [nameLeft thirdRowTop w] - * scale [168 0 -177 17] [0 0 nameLeft] [0]'
+	show tcp.recinput '?showInput{0} + [nameLeft thirdRowTop controlsRight] - * scale [168 0 -177 17] [0 0 nameLeft] [0]'
 	textStyle tcp.recinput 2 'TRACK_TEXT' '* scale [5 0 4 0]'
 	set tcp.meter.inputlabel.color		[0]
 	set tcp.meter.inputlabelbox.color	[0]
@@ -239,6 +289,8 @@ macro trackPanel
 	set tcp.dragdropinfo	* scale + [NUMBER_COLUMN NUMBER_COLUMN] [0 22]
 	measurePanel
 	measureStacks
+	countRows
+	measureColumns
 	measureRows
 	roomForFreezeButton																; part 8b: only with our scripts
 	measureVolume
@@ -249,6 +301,7 @@ macro trackPanel
 	background tcp.custom.background tcp.custom.line
 	trackStacks
 	slots tcp.fxparm
+	slotColumns tcp.fxlist tcp.sendlist tcp.fxparm
 	trackName tcp.label tcp.custom.fade
 	numberColumn tcp.custom.colourStripe tcp.custom.numberEdge
 	volumeAndPan tcp.custom.volumeGroove tcp.meter tcp.volume tcp.pan tcp.width
@@ -270,6 +323,9 @@ macro masterTrackPanel
 	set master.tcp.size		* scale [408 44 120 4]
 	measurePanel
 	measureStacks
+	countRows
+	set controlsRight		w												; the master has no columns
+	set listBelow			+ tcp_fxparms 0
 	measureRows
 	set freezeWidth			0
 	measureVolume
