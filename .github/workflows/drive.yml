@@ -34,6 +34,15 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends xvfb xdotool imagemagick x11-utils libgtk-3-0t64 libasound2t64
       - run: pip install pillow==12.1.1
       - run: python -u ci/report.py python -u ci/get_reaper.py ci/files ${{ matrix.reaper }}
+      - name: Close the first questions of Windows 11          # "Choose privacy settings for your device" covers the whole screen. The machine is thrown away afterwards
+        if: matrix.os == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE" /v DisablePrivacyExperience /t REG_DWORD /d 1 /f
+          Get-Process | Where-Object ProcessName -match "WWAHost|OOBE|CloudExperience" | ForEach-Object { $_.ProcessName; Stop-Process -Id $_.Id -Force -ErrorAction Continue }
+          Start-Sleep 5
+          Get-Process | Where-Object SessionId -ne 0 | Select-Object -ExpandProperty ProcessName -Unique
+          exit 0
       - name: Logic Pro 13
         shell: bash
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1920x1080x24"' || '' }} python -u ci/report.py python -u ci/drive.py ci/files dark13 --before before/before.zip --name "${{ matrix.os }}-${{ matrix.reaper || 'now' }}"
