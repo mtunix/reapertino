@@ -23,7 +23,7 @@ local WHITE = { 255, 255, 255 }
 local SAVED, LIVE = "ReaPertino", "ReaPertinoLive"
 -- what the panel had when it was closed, until REAPER quits: the project, preset, name, set
 local LAST_SET = "TransformSet"
--- L.transform leaves here from where it was called
+-- L.midi_transform leaves here that it was called from the piano roll
 local SCOPE = "TransformScope"
 -- the sets of the user, in the project: a line "name <tab> set" for each
 local OWN_SETS = "transform_sets"
