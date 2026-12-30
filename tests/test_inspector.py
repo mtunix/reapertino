@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The inspector in a real installation: test_inspector.py start | mouse | slots | odd, and the quantize memory of regions: test_inspector.py quantize
-(also values | pieces | settings | parts: groups, new settings, group slot, scrolling | look [classic]: places, colours and centred text, measured in a picture)
+(also values | pieces | settings | menu: the menu of plug-ins | parts: groups, new settings, group slot, scrolling | look [classic]: places, colours and centred text, measured in a picture)
 
 The panel is docked at the left of a window of 1920x1080, its upper left corner is at 0,101. The strips stand at x 22-92 (track) and 137-207 (output), the
 lower edge of the panel is at 1074. Places of the strip parts for the scene: two plug-ins, one send."""
@@ -955,6 +955,135 @@ def test_settings(T):
             x == "nil This track is frozen. Unfreeze it first. false 0",
             x,
         )
+
+
+# 1000 plug-ins that do not exist, of 50 makers, in front of those of REAPER
+MANY_PLUGINS = """do local r=reaper local real=r.EnumInstalledFX r.EnumInstalledFX=function(i)
+if i>=1000 then return real(i-1000) end
+return true,("VST3: Thing %04d (Maker %02d)"):format(i,i%50),"/x/"..i end end
+"""
+
+
+def test_menu(T):
+    """the menu of plug-ins: categories, Other, All Plug-ins"""
+    with lab() as r:
+        # a plug-in in the menu is written "Category > Maker > Name"
+        walk = """local r=reaper local own={%s} local real=r.EnumInstalledFX
+          r.EnumInstalledFX=function(i) if own[i+1] then return true,own[i+1],"/x/"..i end return false end
+          local ok,menu=pcall(function() return dofile("%s/scripts/reapertino_plugins.lua").menu(false,function(p) PICKED=p.name end) end)
+          r.EnumInstalledFX=real if not ok then error(menu) end
+          local out={} local function go(list,path) for _,e in ipairs(list) do
+            if e.sub then go(e.sub,path..e[1].." > ") elseif e[1]=="-" then out[#out+1]=path.."-" else out[#out+1]=path..e[1] FIND=FIND or {} FIND[path..e[1]]=e[2] end end end go(menu,"") """
+        menu = lambda names: r.lua(
+            walk % (",".join('"' + n + '"' for n in names), ROOT) + 'return table.concat(out,"\\n")'
+        ).split("\n")
+        names = (
+            "VST3: Soft Vacuum (Robbert)",
+            "VST3: Clean Gain (Robbert)",
+            "VST3: Nice Reverb (Zeta)",
+            "CLAP: Nice Reverb (Zeta)",
+            "VST3: Same Name (Alpha)",
+            "VST3: Same Name (Beta)",
+            "VST2: Same Name (ALPHA)",
+            "VST: Nameless",
+            "VST3i: Some Synth (Zeta)",
+            "JS: Volume Adjustment [utility/volume]",
+            "Video processor",
+        )
+        rows = menu(names)
+        T.check("a name that says nothing is under Other", "Other > Soft Vacuum" in rows, rows)
+        T.check(
+            "Utility keeps only what belongs there",
+            [x for x in rows if x.startswith("Utility")]
+            == [
+                "Utility > Clean Gain",
+                "Utility > Video processor",
+                "Utility > -",
+                "Utility > REAPER JSFX > Volume Adjustment",
+            ],
+            rows,
+        )
+        every = [x[len("All Plug-ins > ") :] for x in rows if x.startswith("All Plug-ins")]
+        T.check(
+            "All Plug-ins: by maker, each once, also instruments, the same name of two makers and one without a maker at the end",
+            every
+            == [
+                "Alpha > Same Name",
+                "Beta > Same Name",
+                "Cockos > Video processor",
+                "JSFX > Volume Adjustment",
+                "Robbert > Clean Gain",
+                "Robbert > Soft Vacuum",
+                "Zeta > Nice Reverb",
+                "Zeta > Some Synth",
+                "Unknown Maker > Nameless",
+            ],
+            every,
+        )
+        T.check("... it stands last, behind a line", rows[-len(every) - 1] == "-", rows)
+        x = r.lua('FIND["All Plug-ins > Beta > Same Name"]() return PICKED')
+        T.check("... and each entry is its own plug-in", x == "VST3: Same Name (Beta)", x)
+        rows = menu(())
+        T.check("no plug-ins at all: no error", rows == ["-"] or not any(rows), rows)
+        known = r.lua(
+            """local P=dofile("%s/scripts/reapertino_plugins.lua") local o={} for _,n in ipairs{"ReaInsert","ReaStream","ReaCast","ReaNINJAM","Channel Mixer","3-Band Splitter","Tone Generator","Autogain Mono","Mixer x4 Mono","Utility","Trim","I/O"} do if P.category(n)~="Utility" then o[#o+1]=n end end return table.concat(o," ")"""
+            % ROOT
+        )
+        T.check("known utilities stay under Utility", known == "", known)
+        # the plug-ins that REAPER really has
+        x = r.lua(
+            """local r=reaper local P=dofile("%s/scripts/reapertino_plugins.lua") local n,seen=0,{} while true do local ok,name=r.EnumInstalledFX(n) if not ok then break end n=n+1 seen[name]=true end
+          local menu=P.menu(false,function(p) seen[p.name]=nil end) local all=menu[#menu] local function go(l) for _,e in ipairs(l) do if e.sub then go(e.sub) elseif e[2] then e[2]() end end end go(all.sub)
+          local left={} for name in pairs(seen) do left[#left+1]=name end return all[1].." "..tostring(n>100).." "..table.concat(left,", ")"""
+            % ROOT
+        )
+        T.check("every plug-in that REAPER lists is there", x == "All Plug-ins true ", x)
+    # with the mouse, and with 1000 more plug-ins
+    r = installed()
+    try:
+        path = r.dir + "/Scripts/ReaPertino/reapertino_plugins.lua"
+        with open(path) as f:
+            code = f.read()
+        with open(path, "w") as f:
+            f.write(MANY_PLUGINS + code)
+        r.start()
+        r.close_about()
+        r.scene()
+        time.sleep(1.2)
+        k = Keys(r.d, r)
+        names = lambda: r.lua(
+            LUA
+            + 'local o={} for i=0,r.TrackFX_GetCount(t)-1 do o[#o+1]=select(2,r.TrackFX_GetFXName(t,i,"")) end return table.concat(o,", ")'
+        )
+        before = names()
+        r.rounds()  # has to be there before a menu holds REAPER
+        times = []
+        for _ in range(3):
+            k.move(57, 631)
+            time.sleep(0.4)
+            k.button(1, 1)
+            start = time.time()
+            time.sleep(0.05)
+            k.button(1, 0)
+            is_open = wait(lambda: "menu" in str(r.windows()), 8, 0.01)
+            times.append(time.time() - start if is_open else 99)
+            time.sleep(0.4)
+            if len(times) < 3:
+                k.press("esc")
+                time.sleep(0.4)
+        T.check("... quickly, with 1000 more plug-ins", max(times) < 1, times)
+        # All Plug-ins, Cockos, its first plug-in
+        for key in ("up", "right", "down", "right", "down", "enter"):
+            k.press(key)
+            time.sleep(0.3)
+        T.until(
+            "the last entry, by keys: the first plug-in of the first maker comes in",
+            lambda: names().startswith(before + ", ") and "Thing" not in names(),
+            names,
+        )
+        T.check("no script error", "ReaScript" not in str(r.windows()))
+    finally:
+        r.stop()
 
 
 def test_loading(T):

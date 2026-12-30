@@ -11,8 +11,9 @@ local P = {}
 
 -- ---------------- Settings ----------------
 
--- Logic's categories. The first line with a word in the name wins, so special words stand first.
--- Words are plain text, "^" and "$" mark the ends of a word
+-- Logic's categories, and one for all that has none of the words below: "Other". The first line with
+-- a word in the name wins, so special words stand first. Words are plain text, "^" and "$" mark the
+-- ends of a word, "_" is a space
 P.CATEGORIES = {
   "Amps and Pedals",
   "Delay",
@@ -28,6 +29,7 @@ P.CATEGORIES = {
   "Pitch",
   "Reverb",
   "Utility",
+  "Other",
 }
 local WORDS = {
   { "MIDI", "midi ^arp arpegg velocit chord sequencer" },
@@ -55,6 +57,10 @@ local WORDS = {
   { "Filter", "filter lowpass highpass low-pass high-pass bandpass" },
   { "Imaging", "stereo width pan$ panner image mid/side m/s surround ambison binaural" },
   { "Multi Effects", "effects ^multi container glitch granular beat_ slicer ^artistic" },
+  {
+    "Utility",
+    "utility gain ^volume ^trim$ ^rout mixer mapper splitter joiner switcher ^send$ ^return$ ^insert$ ^i/o$ polarity phase_inv phase_rot dither ^dc$ tone_gen test_tone signal_gen oscillator$ ^a/b$ referenc ^reainsert ^reastream ^reacast ^reaninjam",
+  },
 }
 
 -- The same plug-in in several formats comes once: the one with the lowest number here
@@ -64,6 +70,8 @@ local LAST_RANK = 9
 -- a longer menu is divided by vendor, and the plug-ins of one vendor into parts
 local LONGEST_MENU = 32
 local MENU_PART = 30
+-- the last entry there, for plug-ins that do not say who made them
+local UNKNOWN_MAKER = "Unknown Maker"
 
 -- links in the folder FXChains may lead back into a folder above or into a whole disk: this is
 -- enough
@@ -137,7 +145,7 @@ function P.category(short, is_instrument)
       return line[1]
     end
   end
-  return "Utility"
+  return "Other"
 end
 
 -- ---------------- Instruments on a track ----------------
@@ -169,6 +177,31 @@ end
 local BUILT_IN = { ["Container"] = "Multi Effects", ["Video processor"] = "Utility" }
 
 local all_plugins
+local of_every_maker -- the same, with plug-ins of the same name from different makers
+
+local function sorted_by_name(plugins)
+  local list = {}
+  for _, plugin in pairs(plugins) do
+    list[#list + 1] = plugin
+  end
+  table.sort(list, function(a, b)
+    local name_a, name_b = a.short:lower(), b.short:lower()
+    if name_a ~= name_b then
+      return name_a < name_b
+    end
+    return a.name < b.name
+  end)
+  return list
+end
+
+-- keeps the plug-in under this key when its format is better than that of the one already there
+local function keep_best(plugins, key, plugin)
+  local other = plugins[key]
+  local rank = FORMAT_RANK[plugin.kind] or LAST_RANK
+  if not other or rank < (FORMAT_RANK[other.kind] or LAST_RANK) then
+    plugins[key] = plugin
+  end
+end
 
 -- All plug-ins, sorted: {name = as REAPER adds it, short, vendor, kind, instrument, ident,
 -- category}. anew: asks REAPER again, else what was found before
@@ -176,7 +209,7 @@ function P.all(anew)
   if all_plugins and not anew then
     return all_plugins
   end
-  local best = {}
+  local best, best_of_maker = {}, {}
   local index = 0
   while true do
     local ok, name, ident = r.EnumInstalledFX(index)
@@ -185,46 +218,25 @@ function P.all(anew)
     end
     index = index + 1
     local short, vendor, kind, is_instrument = P.parse(name)
-    if short ~= "" and kind ~= "" then
+    if short ~= "" and (kind ~= "" or BUILT_IN[name]) then
+      local plugin = {
+        name = name,
+        short = short,
+        vendor = kind == "" and "Cockos" or vendor,
+        kind = kind,
+        instrument = is_instrument,
+        ident = ident,
+        category = BUILT_IN[name] or P.category(short, is_instrument),
+      }
       -- JSFX may have the same name in two folders
       local key = (short .. "/" .. (kind == "JS" and ident or tostring(is_instrument))):lower()
-      local other = best[key]
-      local rank = FORMAT_RANK[kind] or LAST_RANK
-      if not other or rank < (FORMAT_RANK[other.kind] or LAST_RANK) then
-        best[key] = {
-          name = name,
-          short = short,
-          vendor = vendor,
-          kind = kind,
-          instrument = is_instrument,
-          ident = ident,
-          category = P.category(short, is_instrument),
-        }
-      end
-    elseif kind == "" and BUILT_IN[name] then
-      best[name] = {
-        name = name,
-        short = name,
-        vendor = "Cockos",
-        kind = "",
-        instrument = false,
-        ident = ident,
-        category = BUILT_IN[name],
-      }
+      keep_best(best, key, plugin)
+      -- the formats of one plug-in do not always write its maker alike
+      local maker = plugin.vendor:lower():gsub("[%s%p]", "")
+      keep_best(best_of_maker, key .. "/" .. maker, plugin)
     end
   end
-
-  all_plugins = {}
-  for _, plugin in pairs(best) do
-    all_plugins[#all_plugins + 1] = plugin
-  end
-  table.sort(all_plugins, function(a, b)
-    local name_a, name_b = a.short:lower(), b.short:lower()
-    if name_a ~= name_b then
-      return name_a < name_b
-    end
-    return a.name < b.name
-  end)
+  all_plugins, of_every_maker = sorted_by_name(best), sorted_by_name(best_of_maker)
   return all_plugins
 end
 
@@ -251,7 +263,7 @@ end
 local function menu_by_vendor(list, pick)
   local by_vendor, vendors = {}, {}
   for _, plugin in ipairs(list) do
-    local vendor = plugin.vendor ~= "" and plugin.vendor or "Other"
+    local vendor = plugin.vendor:find("%S") and plugin.vendor or UNKNOWN_MAKER
     if not by_vendor[vendor] then
       by_vendor[vendor] = {}
       vendors[#vendors + 1] = vendor
@@ -259,6 +271,9 @@ local function menu_by_vendor(list, pick)
     table.insert(by_vendor[vendor], plugin)
   end
   table.sort(vendors, function(a, b)
+    if (a == UNKNOWN_MAKER) ~= (b == UNKNOWN_MAKER) then
+      return b == UNKNOWN_MAKER
+    end
     return a:lower() < b:lower()
   end)
 
@@ -319,7 +334,8 @@ local function category_menu(category, pick)
   return menu
 end
 
--- instrument: true for the instrument slot, else all effects by category
+-- instrument: true for the instrument slot, else all effects by category, and below them every
+-- plug-in there is, also the instruments, by maker: what is not found above has to be there
 function P.menu(instrument, pick)
   if instrument then
     return instrument_menu(pick)
@@ -331,6 +347,9 @@ function P.menu(instrument, pick)
       menu[#menu + 1] = { category, sub = sub }
     end
   end
+  P.all() -- finds the plug-ins, when nobody has asked before
+  menu[#menu + 1] = { "-" }
+  menu[#menu + 1] = { "All Plug-ins", sub = menu_by_vendor(of_every_maker, pick) }
   return menu
 end
 
