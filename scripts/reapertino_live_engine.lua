@@ -1,0 +1,695 @@
+-- Live Loops: which cells play. Starts and stops cells in time with the project, without a window,
+-- so that it can be tested alone (tests/test_live.py). The window is reapertino_panel_live.lua.
+--
+-- Its parts:
+--   reapertino_live_grid.lua    the cells in the project, and what becomes a cell
+--   reapertino_live_sound.lua   makes the sound of a cell ready: tempo, pitch, length
+--   reapertino_live_link.lua    talks to the effect that plays it, effects/reapertino_live_loops.jsfx
+--
+-- A start goes through these steps, a piece in each round of Engine.step:
+--   1. the sound is made, when there is none for this tempo yet
+--   2. the effect of the track reads it
+--   3. when all cells that were started together have come so far, they get the same beat
+-- After that the effect does everything alone, to the sample. What is started together, begins
+-- together, or it waits together.
+--
+-- REAPER works ahead: what an effect calculates now is heard a moment later. So the beat has to lie
+-- behind everything that is calculated already, and the effects tell how far they are.
+local r = reaper
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+dofile(HERE .. "reapertino_compat.lua")
+local Grid = dofile(HERE .. "reapertino_live_grid.lua")
+local Sound = dofile(HERE .. "reapertino_live_sound.lua")
+local Link = dofile(HERE .. "reapertino_live_link.lua")
+local max, min, abs = math.max, math.min, math.abs
+
+local Engine = {
+  grid = Grid,
+  -- where cells begin, see QUANTIZE
+  quantize = "1 Bar",
+  -- what went wrong last, for the window. It takes it away
+  problem = nil,
+}
+
+-- Quantize Start: bars, or nil for each beat
+Engine.QUANTIZE = {
+  { name = "1 Beat" },
+  { name = "1 Bar", bars = 1 },
+  { name = "2 Bars", bars = 2 },
+  { name = "4 Bars", bars = 4 },
+}
+
+local PLAYING, PAUSED = 1, 2 -- bits of GetPlayState
+local ACTION_REPEAT = 1068
+
+-- seconds between now and the first beat that can still be reached
+local ORDER_TIME = 0.06
+-- the tempo has to stay for so long before all sounds are made again
+local TEMPO_RESTS = 0.4
+-- seconds until an effect should have answered
+local ANSWER_TIME = 3
+-- REAPER can be set to run no effects while it stands still, then nobody answers
+local ANSWER_TIME_STOPPED = 0.5
+-- made sounds that are kept, in values of 4 bytes: about 250 MB
+local MOST_KEPT = 64000000
+local NEARLY = 0.0001 -- beats
+
+local project -- the one that the lines belong to
+-- For each track that has played a cell: {track, line, wish, playing, scene_of, sound_of}
+--   wish      what was asked for and is not heard yet: {scene, cell, group, sound, stage}, scene nil: stop
+--   scene_of  id of a sound -> its scene
+--   sound_of  id of a sound -> the sound
+local voices = {}
+-- What was asked for together: {wishes, target = the beat, once it is known}
+local groups = {}
+-- Made sounds: key -> {id, path, beats, frames, used}
+local sounds, use_count = {}, 0
+local is_starting -- the time when REAPER was told to play, until it does
+local last_tempo, tempo_since
+local was_stopped = true
+
+-- ---------------- The project ----------------
+
+local function is_playing()
+  return r.GetPlayState() & PLAYING ~= 0
+end
+
+local function is_stopped()
+  return r.GetPlayState() == 0
+end
+
+-- Quarter notes in a minute at a beat, as they are heard: with the play rate
+local function tempo_at(beat)
+  local time = r.TimeMap2_QNToTime(0, beat)
+  local quarters = r.TimeMap2_timeToQN(0, time + 0.01) - r.TimeMap2_timeToQN(0, time)
+  return quarters * 6000 * r.Master_GetPlayRate(0)
+end
+
+local function sample_rate()
+  for _, voice in pairs(voices) do
+    local rate = voice.line.state().rate
+    if rate > 0 then
+      return rate
+    end
+  end
+  local ok, rate = r.GetAudioDeviceInfo("SRATE", "")
+  return ok and tonumber(rate) or 48000
+end
+
+-- Up to where the effects have calculated, nil when none is running
+local function calculated_beat()
+  local beat
+  for _, voice in pairs(voices) do
+    local seen = voice.line.state().beat
+    beat = seen and max(beat or 0, seen) or beat
+  end
+  return beat
+end
+
+-- What is heard now, or where it would begin
+local function current_beat()
+  if is_stopped() then
+    return r.TimeMap2_timeToQN(0, r.GetCursorPosition())
+  end
+  local beat, calculated = r.TimeMap2_timeToQN(0, r.GetPlayPosition()), calculated_beat()
+  -- For a moment after the start REAPER still tells the place of a clock that ran before
+  if calculated and beat > calculated + 1 then
+    return calculated
+  end
+  return beat
+end
+
+-- The first line of the quantize grid that is not before this beat
+local function line_after(beat)
+  local bars
+  for _, choice in ipairs(Engine.QUANTIZE) do
+    if choice.name == Engine.quantize then
+      bars = choice.bars
+    end
+  end
+  local measure, first, last = r.TimeMap_QNToMeasures(0, beat + NEARLY)
+  if not bars then
+    return min(last, first + math.ceil(beat - first - NEARLY))
+  end
+  if beat <= first + NEARLY and (measure - 1) % bars == 0 then
+    return first
+  end
+  -- the bars are counted from the beginning of the project
+  repeat
+    measure, first, last = r.TimeMap_QNToMeasures(0, last + NEARLY)
+  until (measure - 1) % bars == 0
+  return first
+end
+
+-- The cycle area in beats, or nil while Cycle mode is off
+local function cycle()
+  if r.GetToggleCommandState(ACTION_REPEAT) ~= 1 then
+    return nil
+  end
+  local first, last = r.GetSet_LoopTimeRange2(0, false, true, 0, 0, false)
+  if last - first < 0.01 then
+    return nil
+  end
+  return r.TimeMap2_timeToQN(0, first), r.TimeMap2_timeToQN(0, last)
+end
+
+-- Runs fn without an undo step: what belongs to playing is nothing to take back
+local function without_undo(fn)
+  if reapertino_compat.view then
+    return reapertino_compat.view(fn)
+  end
+  r.Undo_BeginBlock2(0)
+  local ok, result = xpcall(fn, debug.traceback)
+  r.Undo_EndBlock2(0, "", 8)
+  if not ok then
+    error(result, 0)
+  end
+  return result
+end
+
+-- ---------------- Sounds ----------------
+
+local function forget_old_sounds()
+  local all, total = {}, 0
+  for key, sound in pairs(sounds) do
+    all[#all + 1], total = key, total + sound.frames * 2
+  end
+  table.sort(all, function(a, b)
+    return sounds[a].used < sounds[b].used
+  end)
+  for _, key in ipairs(all) do
+    if total <= MOST_KEPT then
+      break
+    end
+    total = total - sounds[key].frames * 2
+    os.remove(sounds[key].path)
+    sounds[key] = nil
+  end
+end
+
+-- The sound of a cell at this tempo. nil and why when it cannot be made
+local function sound_for(cell, tempo)
+  local rate = sample_rate()
+  local key = table.concat({
+    cell.path,
+    cell.start,
+    cell.sound,
+    cell.length,
+    cell.speed,
+    cell.beats,
+    cell.semitones,
+    cell.gain,
+    ("%.6f"):format(tempo),
+    rate,
+  }, "\n")
+  use_count = use_count + 1
+  if not sounds[key] then
+    local path, why = Sound.make(cell, tempo, rate)
+    if not path then
+      return nil, why
+    end
+    sounds[key] = {
+      id = Link.new_id(),
+      path = path,
+      beats = cell.beats,
+      frames = Sound.frames(cell.beats, tempo, rate),
+      cell = cell,
+      tempo = tempo,
+    }
+    sounds[key].used = use_count
+    forget_old_sounds()
+  end
+  sounds[key].used = use_count
+  return sounds[key]
+end
+
+-- ---------------- Tracks ----------------
+
+-- The voice of a track. nil and why when it cannot have one
+local function voice_of(track)
+  local guid = r.GetTrackGUID(track)
+  local voice = voices[guid]
+  if voice and voice.line.is_open() then
+    return voice
+  end
+  local why = Grid.why_not(track)
+  if why then
+    return nil, why
+  end
+  local line = without_undo(function()
+    return Link.add(track) and Link.open(track) or nil
+  end)
+  if not line then
+    return nil, "The effect that plays the cells is missing. Install ReaPertino again."
+  end
+  voice = { track = track, line = line, scene_of = {}, sound_of = {} }
+  voices[guid] = voice
+  return voice
+end
+
+local function known_voice(track)
+  return voices[r.GetTrackGUID(track)]
+end
+
+-- What the effect is doing: scene that plays (nil: none), scene that waits (false: a stop waits,
+-- nil: nothing), and all it tells
+local function doing(voice)
+  local state = voice.line.state()
+  local waiting
+  if state.next then
+    waiting = voice.scene_of[state.next] or false
+  end
+  return voice.scene_of[state.now], waiting, state
+end
+
+-- ---------------- Wishes ----------------
+
+-- What still waited on this track does not count any more
+local function drop_wish(voice)
+  local wish = voice.wish
+  if not wish then
+    return
+  end
+  voice.wish = nil
+  for i, other in ipairs(wish.group.wishes) do
+    if other == wish then
+      table.remove(wish.group.wishes, i)
+      break
+    end
+  end
+end
+
+-- list: {{track, scene}}, scene nil: stop
+local function ask(list)
+  local group = { wishes = {}, since = r.time_precise() }
+  for _, entry in ipairs(list) do
+    local track, scene = entry[1], entry[2]
+    local cell = scene and Grid.cells(track)[scene]
+    local voice, why = known_voice(track), nil
+    if cell then
+      voice, why = voice_of(track)
+    end
+    if why then
+      Engine.problem = why
+    end
+    if voice then
+      drop_wish(voice)
+      local wish = { voice = voice, scene = cell and scene, cell = cell, group = group }
+      wish.stage = cell and "make" or "ready"
+      voice.wish = wish
+      group.wishes[#group.wishes + 1] = wish
+    end
+  end
+  if #group.wishes > 0 then
+    groups[#groups + 1] = group
+  end
+end
+
+local function fail(wish, why)
+  Engine.problem = why
+  drop_wish(wish.voice)
+end
+
+-- One step for one wish. true when it took time: the others go on in the next round
+local function prepare(wish, tempo)
+  local line = wish.voice.line
+  if wish.stage == "make" then
+    local sound, why = sound_for(wish.cell, tempo)
+    if not sound then
+      fail(wish, why)
+      return true
+    end
+    wish.sound, wish.stage = sound, "load"
+    return true
+  elseif wish.stage == "load" then
+    -- the sound before has to be read first
+    if line.loaded() ~= nil then
+      if not line.load(wish.sound.id, wish.sound.path, wish.sound.beats) then
+        fail(wish, "The path of REAPER's resource folder is too long for the effect.")
+        return false
+      end
+      wish.stage, wish.asked = "loading", r.time_precise()
+    end
+  elseif wish.stage == "loading" then
+    local ok = line.loaded()
+    if ok then
+      wish.stage = "ready"
+      wish.voice.scene_of[wish.sound.id] = wish.scene
+      wish.voice.sound_of[wish.sound.id] = wish.sound
+    elseif ok == false then
+      fail(wish, "The effect that plays the cells cannot read this sound.")
+    end
+  end
+  if wish.asked and wish.stage ~= "ready" and r.time_precise() - wish.asked > ANSWER_TIME then
+    fail(wish, "The effect that plays the cells does not answer.")
+  end
+  return false
+end
+
+-- The first beat that all tracks can still reach
+local function reachable_beat()
+  if is_stopped() then
+    return current_beat()
+  end
+  local beat = calculated_beat() or current_beat()
+  return beat + ORDER_TIME / 60 * tempo_at(beat)
+end
+
+local function next_target()
+  local target = line_after(reachable_beat())
+  -- the project never comes behind the end of the cycle area: there it is the beginning
+  local cycle_start, cycle_end = cycle()
+  local beat = current_beat()
+  if cycle_start and beat >= cycle_start - NEARLY and beat < cycle_end then
+    target = min(target, cycle_end)
+  end
+  return target
+end
+
+local function give_orders(group)
+  group.target = next_target()
+  for _, wish in ipairs(group.wishes) do
+    local line = wish.voice.line
+    if wish.scene then
+      line.start(wish.sound.id, group.target)
+    else
+      line.stop(group.target)
+    end
+    wish.stage = "ordered"
+  end
+  group.ordered = r.time_precise()
+end
+
+-- Everything of the group is there. While REAPER stands still, it begins to play with the first cell
+local function finish_group(group)
+  local has_all, starts = true, false
+  for _, wish in ipairs(group.wishes) do
+    has_all = has_all and wish.voice.line.has_order()
+    starts = starts or wish.scene ~= nil
+  end
+  if not is_playing() then
+    if not starts then
+      return true
+    end
+    if not has_all and r.time_precise() - group.ordered < ANSWER_TIME_STOPPED then
+      return false
+    end
+    if not is_starting then
+      is_starting = r.time_precise()
+      r.OnPlayButton()
+    end
+    return false
+  end
+  return has_all
+end
+
+local function step_groups()
+  local has_worked = false
+  for i = #groups, 1, -1 do
+    local group = groups[i]
+    if not group.target then
+      -- a copy: a wish that fails goes out of the list
+      for _, wish in ipairs({ table.unpack(group.wishes) }) do
+        if not has_worked then
+          has_worked = prepare(wish, tempo_at(line_after(current_beat())))
+        end
+      end
+      local is_ready = true
+      for _, wish in ipairs(group.wishes) do
+        is_ready = is_ready and wish.stage == "ready"
+      end
+      if is_ready and #group.wishes > 0 then
+        give_orders(group)
+      end
+    end
+    if #group.wishes == 0 then
+      table.remove(groups, i)
+    elseif group.target and finish_group(group) then
+      for _, wish in ipairs(group.wishes) do
+        wish.voice.wish = nil
+      end
+      table.remove(groups, i)
+    end
+  end
+end
+
+-- ---------------- What the user does ----------------
+
+-- "playing", "waiting" (it begins soon), "stopping" (it plays and ends soon), or nil
+function Engine.cell_state(track, scene)
+  local voice = known_voice(track)
+  if not voice then
+    return nil
+  end
+  local wish = voice.wish
+  local playing, waiting = doing(voice)
+  if wish then
+    waiting = wish.scene or false
+  end
+  if playing == scene then
+    return waiting ~= nil and waiting ~= scene and "stopping" or "playing"
+  end
+  return waiting == scene and "waiting" or nil
+end
+
+-- The same for the whole track, and the scene
+function Engine.track_state(track)
+  local cells = Grid.cells(track)
+  for scene in pairs(cells) do
+    local state = Engine.cell_state(track, scene)
+    if state == "playing" or state == "stopping" then
+      return state, scene
+    end
+  end
+  for scene in pairs(cells) do
+    if Engine.cell_state(track, scene) then
+      return "waiting", scene
+    end
+  end
+end
+
+-- Where the cell that plays is in its round, 0 to 1. nil: none plays
+function Engine.progress(track)
+  local voice = known_voice(track)
+  if not voice or not is_playing() then
+    return nil
+  end
+  local playing, _, state = doing(voice)
+  if not playing then
+    return nil
+  end
+  local sound = voice.sound_of[state.now]
+  return (current_beat() - state.origin) / sound.beats % 1
+end
+
+function Engine.start(track, scene)
+  ask({ { track, scene } })
+end
+
+function Engine.stop(track)
+  ask({ { track } })
+end
+
+-- Takes back what waits on this track: a start or a stop
+function Engine.take_back(track)
+  local voice = known_voice(track)
+  if not voice then
+    return
+  end
+  drop_wish(voice)
+  local _, _, state = doing(voice)
+  if state.next then
+    voice.line.take_back()
+  end
+end
+
+-- A click on a cell: it starts; a playing one stops; what waits is taken back
+function Engine.click(track, scene)
+  local state = Engine.cell_state(track, scene)
+  if state == "waiting" or state == "stopping" then
+    Engine.take_back(track)
+  elseif state == "playing" then
+    Engine.stop(track)
+  elseif Grid.cells(track)[scene] then
+    Engine.start(track, scene)
+  else
+    Engine.stop(track)
+  end
+end
+
+local function all_tracks()
+  local tracks = {}
+  for i = 0, r.CountTracks(0) - 1 do
+    tracks[i + 1] = r.GetTrack(0, i)
+  end
+  return tracks
+end
+
+-- The whole scene. A track without a cell in it stops
+function Engine.start_scene(scene)
+  local list = {}
+  for _, track in ipairs(all_tracks()) do
+    if Grid.cells(track)[scene] then
+      list[#list + 1] = { track, scene }
+    elseif Engine.track_state(track) then
+      list[#list + 1] = { track }
+    end
+  end
+  ask(list)
+end
+
+function Engine.stop_all()
+  local list = {}
+  for _, track in ipairs(all_tracks()) do
+    if Engine.track_state(track) then
+      list[#list + 1] = { track }
+    end
+  end
+  ask(list)
+end
+
+-- ---------------- In each round ----------------
+
+-- Everything silent at once, and nothing waits: the window closes, or another project is shown
+function Engine.close()
+  for _, voice in pairs(voices) do
+    voice.line.stop()
+  end
+  voices, groups, is_starting = {}, {}, nil
+end
+
+-- The project was stopped: the effects have let go of their cells already
+local function forget_wishes()
+  for _, voice in pairs(voices) do
+    voice.wish = nil
+  end
+  groups = {}
+end
+
+local function watch_transport()
+  if is_starting then
+    if is_playing() then
+      is_starting = nil
+    elseif r.time_precise() - is_starting > ANSWER_TIME then
+      is_starting = nil
+      forget_wishes()
+      Engine.problem = "REAPER does not play. Is its audio device on?"
+    end
+  end
+  local stopped = is_stopped()
+  if stopped and not was_stopped then
+    forget_wishes()
+  end
+  was_stopped = stopped
+end
+
+-- Tracks and effects that are gone, and cells that were taken away while they play
+local function watch_voices()
+  for guid, voice in pairs(voices) do
+    if not voice.line.is_open() then
+      drop_wish(voice)
+      voices[guid] = nil
+    else
+      local playing, waiting = doing(voice)
+      if playing and not voice.wish and waiting == nil and not Grid.cells(voice.track)[playing] then
+        Engine.stop(voice.track)
+      end
+    end
+  end
+end
+
+-- The playhead was moved back: a cell that waits would wait until it comes there again
+local function watch_waiting()
+  if not is_playing() then
+    return
+  end
+  local again = {}
+  for _, voice in pairs(voices) do
+    local _, waiting, state = doing(voice)
+    if waiting ~= nil and not voice.wish and state.beat then
+      -- it was the next line, or the one behind it when that was too near
+      local farthest = line_after(line_after(state.beat) + 2 * NEARLY)
+      if state.target > farthest + NEARLY then
+        again[#again + 1] = { voice.track, waiting or nil }
+      end
+    end
+  end
+  if #again > 0 then
+    ask(again)
+  end
+end
+
+-- The tempo has changed: the same sounds anew, and on in the same place
+local function watch_tempo()
+  if not is_playing() then
+    last_tempo = nil
+    return
+  end
+  local now, tempo = r.time_precise(), tempo_at(current_beat())
+  if not last_tempo or abs(tempo - last_tempo) > 0.0005 then
+    last_tempo, tempo_since = tempo, now
+  end
+  if now - tempo_since < TEMPO_RESTS then
+    return
+  end
+  for _, voice in pairs(voices) do
+    local playing, waiting, state = doing(voice)
+    local sound = playing and voice.sound_of[state.now]
+    if sound and waiting == nil and not voice.wish and abs(sound.tempo - tempo) > 0.0005 then
+      local swap = voice.swap
+      if not swap or swap.from ~= sound then
+        local new_sound, why = sound_for(sound.cell, tempo)
+        if not new_sound then
+          Engine.problem = why
+          sound.tempo = tempo -- not again and again
+        elseif voice.line.loaded() ~= nil then
+          voice.line.load(new_sound.id, new_sound.path, new_sound.beats)
+          voice.swap = { from = sound, to = new_sound }
+        end
+        return -- one in each round
+      elseif voice.line.loaded() then
+        voice.scene_of[swap.to.id], voice.sound_of[swap.to.id] = playing, swap.to
+        voice.line.swap(swap.to.id)
+        voice.swap = nil
+      end
+    end
+  end
+end
+
+-- Call this all the time
+function Engine.step()
+  local current = r.EnumProjects(-1)
+  if current ~= project then
+    Engine.close()
+    project, was_stopped, last_tempo = current, is_stopped(), nil
+  end
+  watch_transport()
+  watch_voices()
+  local cycle_start, cycle_end = cycle()
+  Link.set_cycle(cycle_start ~= nil, cycle_start or 0, cycle_end or 0)
+  step_groups()
+  watch_waiting()
+  watch_tempo()
+end
+
+-- true while something waits: the window blinks
+function Engine.is_waiting()
+  if #groups > 0 then
+    return true
+  end
+  for _, voice in pairs(voices) do
+    local _, waiting = doing(voice)
+    if waiting ~= nil then
+      return true
+    end
+  end
+  return false
+end
+
+Sound.clean()
+r.atexit(function()
+  Engine.close()
+  Sound.clean()
+end)
+
+return Engine

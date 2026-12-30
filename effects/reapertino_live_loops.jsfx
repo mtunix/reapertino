@@ -1,0 +1,245 @@
+desc:ReaPertino Live Loops (the cells of a track)
+//tags: loop player
+//author: ReaPertino
+// Plays the cells of one track in place of what comes in, so the plug-ins behind it work on the cell. It is the first effect of the track.
+// The panel Live Loops prepares the sound (at the tempo and sample rate of the project), names the file here and says at which beat of the
+// project which cell begins. The rest happens in here, sample by sample: a slow panel can not make a cell late.
+// Without a playing cell everything passes as it came, sample for sample, without a delay.
+//
+// scripts/reapertino_live_link.lua is the other side of the shared memory. The numbers of its places stand in both files.
+// GPL-3.0, part of ReaPertino.
+
+options:gmem=reapertino_live_loops
+options:gfx_idle
+options:maxmem=32000000
+
+slider1:0<0,4000,1>-Number of this track
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+@init
+ext_noinit = 1;                 // the sound stays in memory when playing starts
+ext_nodenorm = 1;               // else REAPER adds a very quiet noise
+
+// Names are the same in small and capital letters here, so the places have names of their own. && and || count alike.
+// ---- The shared memory. Place 0 to 15 is for all tracks, then 512 places for each track
+CYCLE_ON = 0; CYCLE_START = 1; CYCLE_END = 2;      // in beats
+FIRST_TRACK = 512; TRACK_SIZE = 512;
+// written by the panel. The number of an order is written last: with a new one the order is complete
+AT_ORDER = 0; AT_ORDER_CELL = 1; AT_ORDER_BEAT = 2;         // cell 0: the track itself again, -1: the order that waits is taken back. beat -1: at once, in the same round
+AT_LOAD = 3; AT_LOAD_CELL = 4; AT_LOAD_BEATS = 5; AT_LOAD_PATH = 128;      // the path: its length, then its bytes
+// written here
+AT_SEEN_BEAT = 16;                 // up to this beat everything is calculated already, REAPER works ahead
+AT_SEEN_ORDER = 17; AT_NOW_CELL = 18; AT_NEXT_CELL = 19; AT_NOW_ORIGIN = 20; AT_LOADED = 21; AT_LOAD_RESULT = 22; AT_ALIVE = 23; AT_LATE = 24; AT_RATE = 25; AT_BEAT_LENGTH = 26; AT_TARGET = 27;
+
+// ---- The sounds: BUFFERS places in memory for one sound each, left and right side by side
+BUFFERS = 4; BUFFER_SIZE = 7900000;
+CELL_OF = 0; BEATS_OF = 8; FRAMES_OF = 16; USED = 24; SOUNDS = 1024;
+FADE_SECONDS = 0.003;
+
+now = -1; next = -1;            // the buffer that plays and the one that waits, -1: none
+now_cell = next_cell = 0;
+is_waiting = 0;                 // an order waits for its beat
+target = 0; origin = 0;         // the beat of the order; the beat where the first round of the cell began
+expected = -1;                  // the beat where the next block should begin
+was_playing = 0; was_stopped = 1;
+order_seen = load_seen = known_number = 0;
+place = left = right = 0;
+last_l = last_r = step_l = step_r = 0; step_gain = 0;
+fade_out = 0;
+clock = 0;
+
+function track_place() ( slider1 > 0 ? FIRST_TRACK + slider1*TRACK_SIZE : 0 );
+
+function buffer_of(cell) local(i, found)
+(
+  found = -1; i = 0;
+  cell > 0 ? loop(BUFFERS, CELL_OF[i] == cell ? found = i; i += 1);
+  found
+);
+
+// ---- Where in the sound? The project counts in beats, a round has round_length samples (not a whole number at most tempos)
+
+function set_round() ( now >= 0 ? (
+  round_length = BEATS_OF[now]*samples_per_beat;
+  is_exact = abs(round_length - FRAMES_OF[now]) < 1;      // made for this tempo: sample for sample. Else it follows with another pitch until the panel has made it anew
+) );
+
+// samples since the first round began -> the round and the place in it
+function go_to(since) ( now >= 0 ? (
+  sample_count = since;
+  round_number = floor(since/round_length);
+  round_start = ceil(round_number*round_length - 0.0001);
+  sample_count < round_start ? ( round_number -= 1; round_start = ceil(round_number*round_length - 0.0001) );
+  next_round_start = ceil((round_number + 1)*round_length - 0.0001);
+  sample_count >= next_round_start ? ( round_number += 1; round_start = next_round_start; next_round_start = ceil((round_number + 1)*round_length - 0.0001) );
+) );
+
+function read_sound() local(at, frames, place, part)
+(
+  frames = FRAMES_OF[now];
+  at = SOUNDS + now*BUFFER_SIZE;
+  is_exact ? (
+    place = sample_count - round_start;
+    place < frames ? ( place = at + 2*place; left = place[0]; right = place[1] ) : left = right = 0;
+  ) : (
+    part = (sample_count - round_start)*frames/round_length; place = floor(part); part -= place;
+    place = min(place, frames - 1);
+    at += 2*place; place += 1 < frames ? 2 : -2*place;
+    left = at[0] + part*(at[place] - at[0]); right = at[1] + part*(at[place + 1] - at[1]);
+  );
+  sample_count += 1;
+  sample_count >= next_round_start ? ( round_number += 1; round_start = next_round_start; next_round_start = ceil((round_number + 1)*round_length - 0.0001) );
+);
+
+// The sound jumps here and nobody knew it before: the step is taken away and comes back within the fade
+function smooth_step() ( step_gain = 1; );
+
+function begin_next(beat)
+(
+  now = next; now_cell = next_cell; next = -1; is_waiting = 0; next_cell = 0;
+  target >= 0 ? origin = target;
+  now >= 0 ? (
+    USED[now] = clock += 1;
+    set_round(); go_to(floor((beat - origin)*samples_per_beat + 0.5));
+  );
+);
+
+function read_order() local(at)
+(
+  at = track_place();
+  at && gmem[at + AT_ORDER] != order_seen ? (
+    order_seen = gmem[at + AT_ORDER];
+    next_cell = gmem[at + AT_ORDER_CELL]; target = gmem[at + AT_ORDER_BEAT];
+    is_waiting = next_cell >= 0;
+    next = buffer_of(next_cell);
+    next < 0 ? next_cell = 0;
+  );
+);
+
+@slider
+// REAPER comes here also when playing starts, with the same number
+slider1 != known_number ? (
+  known_number = slider1;
+  order_seen = load_seen = 0;                                      // the panel gives each number only once and clears its place first
+);
+
+@block
+fade_length = max(8, floor(FADE_SECONDS*srate + 0.5));
+samples_per_beat = srate*60/tempo;
+beat = beat_position;
+is_playing = (play_state & 1) && !(play_state & 2) && tempo > 0;
+switch_at = -1;
+
+!is_playing && was_playing ? ( smooth_step(); expected = -1; );
+// The project was stopped: no cell plays any more. In a pause they keep their place
+is_stopped = play_state == 0;
+is_stopped && !was_stopped ? ( now = next = -1; now_cell = next_cell = is_waiting = 0 );
+was_stopped = is_stopped;
+is_playing ? (
+  !was_playing || expected < 0 ? (
+    now >= 0 ? ( set_round(); go_to(floor((beat - origin)*samples_per_beat + 0.5)) );
+  ) : abs(beat - expected)*samples_per_beat > 2 ? (
+    // The project jumped. At the end of the cycle area everything moves back with it by whole bars, so a long loop is heard to its end
+    gmem[CYCLE_ON] && abs(expected - gmem[CYCLE_END])*samples_per_beat < 4 && abs(beat - gmem[CYCLE_START])*samples_per_beat < 4 ? (
+      bar = ts_num*4/ts_denom;
+      jump = floor((gmem[CYCLE_START] - gmem[CYCLE_END])/bar + 0.5)*bar;
+      origin += jump; target >= 0 ? target += jump;
+    );
+    now >= 0 ? (
+      since = (beat - origin)*samples_per_beat;
+      set_round();
+      abs(since - sample_count) > 2 ? ( go_to(floor(since + 0.5)); smooth_step() );
+    );
+  ) : now >= 0 ? (
+    length_before = round_length;
+    set_round();
+    abs(round_length - length_before) > 0.0001 ? go_to(floor((beat - origin)*samples_per_beat + 0.5));
+  );
+  read_order();
+  is_waiting ? (
+    switch_at = target < 0 ? 0 : ceil((target - beat)*samples_per_beat - 0.01);
+    switch_at < 0 ? ( switch_at = 0; gmem[track_place() + AT_LATE] += 1 );
+  );
+  expected = beat + samplesblock/samples_per_beat;
+) : read_order();
+was_playing = is_playing;
+sample_in_block = 0;
+
+at = track_place();
+at ? (
+  gmem[at + AT_SEEN_BEAT] = is_playing ? expected : -1;
+  gmem[at + AT_SEEN_ORDER] = order_seen;
+  gmem[at + AT_NOW_CELL] = now_cell; gmem[at + AT_NEXT_CELL] = is_waiting ? next_cell : -1; gmem[at + AT_NOW_ORIGIN] = origin; gmem[at + AT_TARGET] = target;
+  gmem[at + AT_RATE] = srate; gmem[at + AT_BEAT_LENGTH] = samples_per_beat;
+  gmem[at + AT_ALIVE] += 1;
+);
+
+@sample
+is_playing ? (
+  is_waiting && sample_in_block >= switch_at ? (
+    is_late = switch_at == 0 && beat - target > 1.5/samples_per_beat;      // it joins where it would be now
+    begin_next(is_late ? beat : target);
+    is_late || fade_out <= 0 ? smooth_step();
+    fade_out = 0;
+  );
+  now >= 0 ? read_sound() : ( left = spl0; right = spl1 );
+  // the old sound is gone when the new one begins
+  is_waiting && target >= 0 && switch_at - sample_in_block <= fade_length ? (
+    fade_out = 1;
+    gain = (switch_at - sample_in_block)/fade_length; left *= gain; right *= gain;
+  ) : (
+    fade_out > 0 ? smooth_step();       // taken back in the last moment
+    fade_out = 0;
+  );
+  sample_in_block += 1;
+) : ( left = spl0; right = spl1 );
+step_gain == 1 ? ( step_l = last_l - left; step_r = last_r - right );
+step_gain > 0 ? ( left += step_l*step_gain; right += step_r*step_gain; step_gain = max(0, step_gain - 1/fade_length) );
+last_l = spl0 = left; last_r = spl1 = right;
+
+@gfx 320 40
+// REAPER calls this some ten times in a second, also while the window is closed. Files are read here and not where the sound is made.
+// It runs at the same time as @block and @sample, so it has variables of its own (load_...) and calls none of their functions: these keep their
+// local variables in one place for both. The two only meet in CELL_OF: a buffer whose cell is 0 is not touched by the sound
+load_at = slider1 > 0 ? FIRST_TRACK + slider1*TRACK_SIZE : 0;
+load_at && slider1 == known_number && gmem[load_at + AT_LOAD] != load_seen ? (
+  load_seen = gmem[load_at + AT_LOAD];
+  load_cell = gmem[load_at + AT_LOAD_CELL];
+  load_result = 1;
+  load_buffer = -1; load_i = 0;
+  loop(BUFFERS, CELL_OF[load_i] == load_cell ? load_buffer = load_i; load_i += 1);
+  load_buffer < 0 ? (
+    // the one that was not needed for the longest time
+    load_oldest = 1000000000000; load_i = 0;
+    loop(BUFFERS,
+      load_i != now && load_i != next && USED[load_i] < load_oldest && (CELL_OF[load_i] == 0 || CELL_OF[load_i] != gmem[load_at + AT_ORDER_CELL]) ? (
+        load_oldest = USED[load_i]; load_buffer = load_i;
+      );
+      load_i += 1;
+    );
+    CELL_OF[load_buffer] = 0;
+    #load_path = ""; load_i = 0;
+    loop(gmem[load_at + AT_LOAD_PATH], str_setchar(#load_path, load_i, gmem[load_at + AT_LOAD_PATH + 1 + load_i]); load_i += 1);
+    load_file = file_open(#load_path);
+    load_file >= 0 ? (
+      file_riff(load_file, load_channels, load_rate);
+      load_values = file_avail(load_file);
+      load_channels == 2 && load_values >= 2 && load_values <= BUFFER_SIZE ? (
+        file_mem(load_file, SOUNDS + load_buffer*BUFFER_SIZE, load_values);
+        BEATS_OF[load_buffer] = gmem[load_at + AT_LOAD_BEATS]; FRAMES_OF[load_buffer] = load_values/2;
+        USED[load_buffer] = clock;
+        CELL_OF[load_buffer] = load_cell;
+      ) : load_result = -2;
+      file_close(load_file);
+    ) : load_result = -1;
+  );
+  gmem[load_at + AT_LOAD_RESULT] = load_result;
+  gmem[load_at + AT_LOADED] = load_seen;
+);
+gfx_r = gfx_g = gfx_b = 0.7;
+gfx_x = 10; gfx_y = 12;
+gfx_drawstr("Plays the cells of the panel Live Loops.");

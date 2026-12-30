@@ -240,6 +240,7 @@ local function file_for_project(path)
   end
   return path
 end
+LoopBrowser.file_for_project = file_for_project -- for the cells of Live Loops
 
 -- ---------------- The region ----------------
 
