@@ -92,7 +92,7 @@ macro displayMenus
 	custom trans.custom.tempoMenu '' _RSREAPERTINO_MENU_TEMPO 'Tempo: tap, time base of the project' 'cb_lcdfield'
 	show trans.custom.tempoMenu '+ [tempoLeft] * scale [4 21 49 24]'
 
-	timeSignature 9 15 20
+	timeSignature 9 12 15 20
 	keyText 'Cmaj' 0
 	keyText 'Dbmaj' 1
 	keyText 'Dmaj' 2
@@ -133,7 +133,7 @@ macro measureRow
 	set showDrag		width100{0}<793 0 1
 	set snapLeft		- w * scale ?showZoom{0} 556 ?showDrag{0} 416 185
 	set zoomLeft		- w * scale 142
-	setPerScale halfTools 41 61 81
+	setPerScale halfTools 41 51 61 81
 	set toolsLeft		- * 0.5 w halfTools											; in the middle of the window,
 	set toolsLeft		width100{0}<1212 - * 0.5 + snapLeft * scale 367 halfTools .		; or of the room between the other groups
 endmacro

@@ -25,8 +25,15 @@ from kit import (
 from parts import icons
 from PIL import Image
 
-# Pixels of the fonts 1 to 5 in theme/rtconfig. 6 to 10 are the copies for 150 %, 11 to 15 those for 200 %
-FONTS = (9, 10, 11, 12, 14)
+# Pixels of the fonts 1 to 16 in theme/rtconfig, REAPER has no more. Each scale needs five that stand one after the other: 9, 10, 11, 12
+# and 14 at 100 %. Those for 125 % share three with them and one with 200 %
+FONTS = (
+    *(9, 10),
+    *(11, 12, 14),  # 100 % ends here, 125 % begins
+    *(15, 18),  # 125 % ends here, 200 % begins with 18
+    *(20, 22, 24, 28),
+    *(14, 15, 16, 18, 21),  # 150 %
+)
 
 PLAYHEAD = (188, 188, 188)  # Logic's playhead while it stands still
 REGION_GREY = (110, 116, 122)  # a region on a track without a colour
@@ -75,9 +82,8 @@ def is_dark13(c):
 
 
 def fonts(c):
-    for i, scale in enumerate((1, 1.5, 2)):
-        for n, px in enumerate(FONTS):
-            c.font(f"user_font{i * len(FONTS) + n}", round(px * scale))
+    for i, px in enumerate(FONTS):
+        c.font(f"user_font{i}", px)
     c.font("lb_font", 11)
     c.font("lb_font2", 12)
     c.font("tl_font", 11)

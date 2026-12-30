@@ -16,7 +16,7 @@ envcp.py (automation lanes) uses the buttons, the thumb and the knob from here."
 import math
 
 import kit
-from kit import CLEAR, ROUND_LEFT, ROUND_RIGHT, WHITE, darken, lighten, mix, shade
+from kit import CLEAR, ROUND_LEFT, ROUND_RIGHT, WHITE, darken, lighten, mix, pixels, shade
 from parts import symbols
 from PIL import Image
 
@@ -321,8 +321,8 @@ def groove(c, name):
 def thumb(c, pen, scale):
     """The round thumb of a slider in the middle of a picture as high as the groove, on whole pixels of the screen: a lighter edge, and
     a dark rim that sets it off from the groove."""
-    height = round(BUTTON_HEIGHT * scale)
-    size = round(THUMB * scale)
+    height = pixels(BUTTON_HEIGHT, scale)
+    size = pixels(THUMB, scale)
     top = (height - size) // 2 / scale
     size /= scale
     colour = look(c)["thumb"]
@@ -498,7 +498,7 @@ def track_icons(c):
     if "icon_strip" in c.p:
         backgrounds.append(("_strip", c.p["icon_strip"]))
     for ending, background in backgrounds:
-        for scale in kit.SCALES:
+        for scale in c.scales:
             for name in symbols.ART:
                 picture = symbols.picture(name, background, scale)
                 c._put(f"reapertino_sym{ending}_{name}.png", scale, picture)
@@ -519,8 +519,8 @@ def end_of_name(c):
 def fade(c, name, background):
     """The colour of the background, fading in from the left. It lies over the end of a name that is too long. Set pixel by pixel:
     scaling down would shift the colour by a shade."""
-    for scale in kit.SCALES:
-        image = Image.new("RGBA", (round(10 * scale), round(16 * scale)))
+    for scale in c.scales:
+        image = Image.new("RGBA", (pixels(10, scale), pixels(16, scale)))
         for x in range(image.width):
             opacity = round(255 * min(1, (x + 1) / (image.width - 1.5 * scale)))
             image.paste((*background, opacity), (x, 0, x + 1, image.height))

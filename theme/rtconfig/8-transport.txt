@@ -200,9 +200,9 @@ macro positionWords
 	displayText trans.custom.wordDiv 'DIV' 'lgShortPosition{0}==2 + [divWordLeft] * scale [104 34.5 40 11] [0]' 1 'LCD_TEXT_DIM' 0.5
 endmacro
 
-; The tops are written out for 100, 150 and 200 %: at 100 % REAPER draws it one pixel lower than the tempo.
-macro timeSignature top100 top150 top200
-	setPerScale signatureTop top100 top150 top200
+; The tops are written out for each scale: at 100 % REAPER draws it one pixel lower than the tempo.
+macro timeSignature top100 top125 top150 top200
+	setPerScale signatureTop top100 top125 top150 top200
 	show trans.curtimesig '+ [tempoLeft signatureTop] * scale [59 0 51 15]'
 	textStyle trans.curtimesig 4 'LCD_TEXT_BRIGHT' '[0 0 0 0 0.5]'
 endmacro

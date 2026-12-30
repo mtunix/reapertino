@@ -14,13 +14,18 @@ endmacro
 useScale 1 0
 allPanels
 
+Layout "125%" "125"
+	useScale 1.25 2
+	allPanels
+EndLayout
+
 Layout "150%" "150"
-	useScale 1.5 5
+	useScale 1.5 11
 	allPanels
 EndLayout
 
 Layout "200%" "200"
-	useScale 2 10
+	useScale 2 6
 	allPanels
 EndLayout
 
@@ -31,13 +36,18 @@ Layout "Narrow" "narrow"
 	mixerNarrow
 EndLayout
 
+Layout "Narrow 125%" "narrow125"
+	useScale 1.25 2
+	mixerNarrow
+EndLayout
+
 Layout "Narrow 150%" "narrow150"
-	useScale 1.5 5
+	useScale 1.5 11
 	mixerNarrow
 EndLayout
 
 Layout "Narrow 200%" "narrow200"
-	useScale 2 10
+	useScale 2 6
 	mixerNarrow
 EndLayout
 
@@ -46,20 +56,28 @@ Layout "Wide" "wide"
 	mixerWide
 EndLayout
 
+Layout "Wide 125%" "wide125"
+	useScale 1.25 2
+	mixerWide
+EndLayout
+
 Layout "Wide 150%" "wide150"
-	useScale 1.5 5
+	useScale 1.5 11
 	mixerWide
 EndLayout
 
 Layout "Wide 200%" "wide200"
-	useScale 2 10
+	useScale 2 6
 	mixerWide
 EndLayout
 
 ; From which scale of the screen on REAPER takes another layout.
+layout_dpi_translate '' 1.12 '125%'
 layout_dpi_translate '' 1.34 '150%'
 layout_dpi_translate '' 1.74 '200%'
+layout_dpi_translate 'Narrow' 1.12 'Narrow 125%'
 layout_dpi_translate 'Narrow' 1.34 'Narrow 150%'
 layout_dpi_translate 'Narrow' 1.74 'Narrow 200%'
+layout_dpi_translate 'Wide' 1.12 'Wide 125%'
 layout_dpi_translate 'Wide' 1.34 'Wide 150%'
 layout_dpi_translate 'Wide' 1.74 'Wide 200%'

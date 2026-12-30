@@ -18,7 +18,7 @@ The panels (panels/build.py) use the fader cap, the knobs and look() from here."
 import math
 
 import kit
-from kit import CLEAR, ROUND_LEFT, ROUND_RIGHT, WHITE, border, darken, lighten, mix, shade
+from kit import CLEAR, ROUND_LEFT, ROUND_RIGHT, WHITE, border, darken, lighten, mix, pixels, shade
 from PIL import Image, ImageDraw
 
 SLOT_HEIGHT = 16  # a row of the plug-ins, sends and parameters
@@ -450,7 +450,7 @@ def send_slots(strip):
 
     def line_start(scale):
         """the place of REAPER's line, a whole pixel of the screen"""
-        pixel = int(LINE_AT * round(width * scale))
+        pixel = int(LINE_AT * pixels(width, scale))
         if scale == 2:
             pixel -= 1
         return pixel / scale
@@ -618,7 +618,7 @@ def fader_groove(strip):
 def add_empty_column(strip, name, nine=None):
     """REAPER leaves out the last column of the cap: it gets an empty one, and the groove too, so that both stay in line"""
     files = strip.c.files
-    for scale in kit.SCALES:
+    for scale in strip.c.scales:
         path = kit.image_path(name, scale, strip.folder)
         image = files[path]
         wider = Image.new("RGBA", (image.width + 1, image.height))
@@ -745,13 +745,13 @@ class Meter:
 
     def _field_top(self, scale):
         """so that the digits of the peak number stand in the middle of the field"""
-        digit_height = {1: 8, 1.5: 11, 2: 15}[scale.factor]
+        digit_height = {1: 8, 1.25: 10, 1.5: 11, 2: 15}[scale.factor]
         digits_end = self._digits_end(scale)
         return digits_end + 1 - digit_height - (self.field_height - digit_height) // 2
 
     def _digits_end(self, scale):
         """row of the last line of the digits that REAPER writes, from the top of the meter (measured)"""
-        first, text_height = {1: (8, 11), 1.5: (12, 16), 2: (16, 21)}[scale.factor]
+        first, text_height = {1: (8, 11), 1.25: (10, 13), 1.5: (12, 16), 2: (16, 21)}[scale.factor]
         return first + max(0, (self.above - text_height) // 2)
 
 
@@ -824,7 +824,7 @@ def draw_peak_fields(strip, scale, image, m, lit):
     elif m.wide:
         lefts = [m.gap]
     else:
-        lefts = [round(2 * scale)]
+        lefts = [pixels(2, scale)]
 
     def draw(pen):
         for x in lefts:
@@ -871,7 +871,7 @@ ROWS_PER_PIXEL = 4
 
 
 def meter(strip):
-    for scale in kit.SCALES:
+    for scale in strip.c.scales:
         picture = meter_picture(strip, scale, master=False)
         strip.c._put("mcp_vu.png", scale, picture, strip.folder)
         if strip.wide:

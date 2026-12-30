@@ -17,7 +17,7 @@ spec = importlib.util.spec_from_file_location("theme_build", ROOT + "/theme/buil
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
 
-SCALES = (1, 1.5, 2)
+SCALES = (1, 1.25, 1.5, 2)
 report = Report("layout")
 ck = report.check
 
@@ -125,7 +125,7 @@ def check_meters(look, text, variant):
             ("meterLeft", [m.x for m in meters]),
             ("meterWidth", [m.w for m in meters]),
         ):
-            found = re.search(rf"setPerScale {value}\s+(\d+) (\d+) (\d+)", macros[name])
+            found = re.search(rf"setPerScale {value}\s+(\d+) (\d+) (\d+) (\d+)", macros[name])
             found = [int(x) for x in found.groups()] if found else None
             ck(f"{look}: {value} in {name}", found == want, (found, want))
 

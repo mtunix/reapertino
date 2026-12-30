@@ -12,6 +12,7 @@ import importlib.util
 import os
 import re
 
+from kit import pixels
 from PIL import Image, ImageOps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -62,7 +63,7 @@ def ink(key, scale, mixer=False):
     function = draw_functions.get(key) or drawings.stack
     if mixer:
         function = MIXER.get(key) or function
-    size = round(W * scale), round(H * scale)
+    size = pixels(W, scale), pixels(H, scale)
     if (function, size) not in masks:
         masks[function, size] = drawings.mask(function, size, scale)
     return masks[function, size]
