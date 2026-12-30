@@ -32,6 +32,7 @@ local PARTS = {
   "automation", -- lanes, points, modes
   "tracks", -- new, delete, solo, hide, heights, stacks, icons, tuner
   "freeze",
+  "mixer", -- moving plug-ins
   "region_select",
   "region_edit", -- delete, cut, paste, split, join, takes, names, colours
   "region_loop", -- the key L

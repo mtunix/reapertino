@@ -142,6 +142,8 @@ def main():
     used = (
         {r["action"][1:] for r in rows if r["action"][0] == "@"}
         | {"setup", "setup_undo", "mouse", "mouse_undo", "nothing", "clear_marquee"}
+        # Logic has no key for them, they are only in the action list
+        | {"plugin_up", "plugin_down"}
         | set(
             re.findall(
                 r"@(\w+)/",

@@ -115,6 +115,8 @@ Opens at the left with REAPER. `I` or the button in the control bar closes and o
 - A thin purple line at the right edge of a strip is the gain reduction of a compressor that reports it to REAPER.
 - **Type a volume:** right-click the fader, the window that opens has the volume selected. A double click on the number does not open it for typing as in Logic, it sets 0 dB, and digits typed after that are key commands.
 - A low mixer has no Audio FX button: click a free slot to add a plug-in.
+- **Sorting plug-ins:** drag one to another place in the list. Dragging it to another track copies it, with Alt it moves there. The mouse wheel scrolls a long list. REAPER shows no line where the plug-in will land and does not scroll while you drag, so make the mixer higher to see more rows.
+- **Move Plug-in Up** and **Move Plug-in Down** move the plug-in under the mouse by one place, also on the Stereo Out. They need REAPER 7.75 or newer. Logic has no key for them. To give them one, open the action list (`Alt+K`), search for `Move plug-in` and choose Add. Press the key again while the mouse rests to move the same plug-in further.
 - **Track stacks:** a click on the arrow of a stack hides its tracks in the mixer, another one shows them again. The installer turns on REAPER's option for it. With the package *ReaPertino Look* alone, run the action `Mixer: Clickable icon for folder tracks to show/hide children` once.
 - Narrow and Wide strips: run REAPER's action `View: Show screensets/layouts window`, tab Layouts, and choose Narrow or Wide for the mixer.
 

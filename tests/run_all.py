@@ -370,6 +370,7 @@ PARTS = [
     ("windows classic", "test_windows.py classic"),
     ("mixer dark13", "test_mixer.py dark13"),
     ("mixer classic", "test_mixer.py classic"),
+    *((f"mixer slots {n}", f"test_mixer_slots.py {n}") for n in ("move",)),
     ("piano dark13", "test_piano.py dark13"),
     ("piano classic", "test_piano.py classic"),
     ("arrange dark13", "test_arrange.py dark13"),

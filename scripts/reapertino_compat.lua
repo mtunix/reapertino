@@ -21,8 +21,10 @@ local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local major, minor = r.GetAppVersion():match("^(%d+)%.(%d+)")
 local version = (tonumber(major) or 7) * 1000 + (tonumber(minor) or 999) -- 7.02 is 7002
 
--- version: see above. view: only set by before_7_50, runs a function that is no undo step
-local compat = { version = version }
+-- version: see above. view: only set by before_7_50, runs a function that is no undo step.
+-- lists_tell_rows: GetThingFromPoint says which row of a list in the mixer is under the mouse. That
+-- cannot be repaired before 7.75, nobody knows how far the list is scrolled
+local compat = { version = version, lists_tell_rows = version >= 7075 }
 reapertino_compat = compat
 
 local ACTION_INSERT_TRACK = 40001
