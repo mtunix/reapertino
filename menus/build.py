@@ -91,6 +91,7 @@ ALWAYS = {
     "stop",
     "tuner",
     # tracks and regions
+    "follow_stacks",
     "freeze_click",
     "freeze_off",
     "freeze_on",

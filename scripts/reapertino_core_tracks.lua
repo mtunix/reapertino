@@ -389,11 +389,13 @@ end
 -- opens or closes the selected stacks
 function L.stack(open)
   without_undo_step(function()
-    for _, stack in ipairs(selected_stacks()) do
-      r.SetMediaTrackInfo_Value(stack, "I_FOLDERCOMPACT", open and 0 or FOLDER_CLOSED)
-    end
-    r.TrackList_AdjustWindows(false)
+    core.load_script("reapertino_track_stacks.lua").set(selected_stacks(), open)
   end)
+end
+
+-- Follow Track Stacks on or off: see reapertino_track_stacks.lua
+function L.follow_stacks()
+  without_undo_step(core.load_script("reapertino_track_stacks.lua").switch)
 end
 
 -- the stack track goes away, its children stay (one level). A stack with regions of its own becomes

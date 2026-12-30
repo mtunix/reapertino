@@ -116,31 +116,26 @@ function core.undo_step(name, change)
   end
 end
 
+-- No step "ReaScript: Run" for a command that changes nothing in the project: REAPER adds none for a
+-- script that is still there for a moment.
+-- Not with an undo block without a name: its end looks for anything that is not in a step yet, makes
+-- a step "(Unknown action)" of it and throws Redo away. The text of a track that was written back
+-- (reapertino_track_stacks.lua) is such a thing
+local function suppress_undo_step()
+  r.defer(function() end)
+end
+core.suppress_undo_step = suppress_undo_step
+
 -- runs fn() without an undo step: for windows, zoom, track heights and the selection
 function core.without_undo_step(fn)
-  if reapertino_compat.view then
-    return reapertino_compat.view(fn)
-  end
-  r.Undo_BeginBlock2(0)
   r.PreventUIRefresh(1)
   local ok, result = xpcall(fn, debug.traceback)
   r.PreventUIRefresh(-1)
-  -- no name and flag 8: REAPER adds no "ReaScript: Run" either
-  r.Undo_EndBlock2(0, "", 8)
+  suppress_undo_step()
   if not ok then
     error(result, 0)
   end
 end
-
--- no step "ReaScript: Run" for a command that changes nothing in the project
-local function suppress_undo_step()
-  if reapertino_compat.view then
-    return reapertino_compat.view(function() end)
-  end
-  r.Undo_BeginBlock2(0)
-  r.Undo_EndBlock2(0, "", 0)
-end
-core.suppress_undo_step = suppress_undo_step
 
 -- says beside the mouse why a command did nothing. The helper takes the hint away again after some
 -- seconds

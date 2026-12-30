@@ -39,6 +39,7 @@ monitor	toggle_monitor()	Toggle input monitoring
 flatten_stack	flatten_stack()	Flatten stack
 stack_open	stack(true)	Open track stack
 stack_close	stack(false)	Close track stack
+follow_stacks	follow_stacks()	Follow track stacks (on/off)
 hide_tracks	hide("selected")	Hide selected tracks
 hide_view	hide("toggle")	Toggle hide view
 unhide_all	hide("all_off")	Unhide all tracks

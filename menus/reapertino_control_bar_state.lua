@@ -9,7 +9,8 @@
 --    scripts, somebody has to tell it.
 -- 3. It helps where REAPER behaves in another way than Logic: the piano roll shows all notes when
 --    it opens and keeps the keys, a range drawn in the ruler switches the cycle on, new tracks get
---    a name, a recording goes on when another track is selected.
+--    a name, a recording goes on when another track is selected, track stacks open and close
+--    together in the track list and the mixer (reapertino_track_stacks.lua).
 -- 4. It notes the place of the mouse and of the playhead for the commands (reapertino_core_*.lua).
 -- 5. At the start it opens the panels that were open when REAPER was closed, and starts
 --    reapertino_track_icons.lua, which finds the symbols for the tracks.
@@ -892,6 +893,17 @@ local function keep_recording()
   switch_automatic_on(project)
 end
 
+-- ---------------- Follow Track Stacks ----------------
+
+local stacks_loaded, track_stacks = pcall(dofile, HERE .. "reapertino_track_stacks.lua")
+
+local function follow_stacks()
+  if stacks_loaded then
+    track_stacks.show_switch()
+    track_stacks.look()
+  end
+end
+
 -- ---------------- Hints ----------------
 
 -- A short hint of our commands ("Select a MIDI region first") goes after three seconds, REAPER
@@ -952,6 +964,7 @@ local function look(now)
   pcall(follow_bypass)
   pcall(look_at_project, now)
   pcall(tick_menus)
+  pcall(follow_stacks)
   pcall(fit_piano_roll)
   pcall(light_editor_buttons, now)
   pcall(follow_ruler, now)
