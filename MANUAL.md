@@ -124,7 +124,7 @@ Opens at the left with REAPER. `I` or the button in the control bar closes and o
 In Dark 13 it is the Browser of Logic 13, in Classic the Library of Logic 11.
 
 - **Click a sound** and the selected track plays it. The arrow keys go to the next one, left and right change the column. Effects, sends and volume stay, Undo brings the old sound back.
-- It finds the sounds of Surge XT, Diva, Hive, Dexed, Decent Sampler, sfizz, Vital and Six Sines, sorted by kind. All other instruments are listed under Instruments. When several sounds have the same name, the right side shows the author, bank or folder.
+- It finds the sounds of Surge XT, Diva, Hive, Dexed, Decent Sampler, sfizz, Vital and Six Sines, sorted by kind. All other instruments are listed under Instruments. When several sounds have the same name, the right side shows the author, bank or folder. Dexed 1.1.0 cannot take sounds from here and says so, older and newer versions can.
 - **Search** looks at names, categories and authors. `Ctrl+F` jumps into it (Dark 13). The heart at the end of a line makes a favourite (in a list). Right-click a sound for more. Your own settings load as in the Inspector: without an instrument in them, the instrument of the track stays. The right-click menu has *Load Audio FX Only* and *Replace Everything*.
 - **Views** (Dark 13): All, Instruments, Effects and your own folders. The wave shows the loops, see below. REAPER's Media Explorer is in the menu with the three dots. In Classic the views are in the menu All Sounds.
 - **Filters** (Dark 13): the button beside the search field shows only favourites, your own sounds, one kind or one plug-in.

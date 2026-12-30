@@ -1037,9 +1037,131 @@ def test_look(T):
         r.stop()
 
 
+JUCE = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+"
+
+
+def juce_bytes(text):
+    """bytes as JUCE writes them into XML: their number, a dot, six bits in each letter"""
+    size, letters = text.split(".", 1)
+    bits = sum(JUCE.index(c) << 6 * i for i, c in enumerate(letters))
+    assert len(letters) == (int(size) * 8 + 5) // 6, (size, len(letters))
+    return bits.to_bytes(int(size) + 1, "little")[: int(size)]
+
+
+def test_dexed(T):
+    """the state of each version of Dexed takes a cartridge or says why not. Without Dexed: its states are written here as the versions write them"""
+    # voice 5: each operator with other values, all of them known
+    packed, plain = b"", b""
+    for op in range(6):
+        knobs = [10 * op + i for i in range(11)]  # envelope, break point, depths
+        left, right, rate, sense, touch, level = op % 4, 3 - op % 4, op + 1, op % 4, 7 - op, 90 + op
+        mode, coarse, fine, detune = op % 2, 20 + op, 50 + op, 14 - op
+        packed += bytes(
+            knobs
+            + [left | right << 2, rate | detune << 3, sense | touch << 2, level]
+            + [mode | coarse << 1, fine]
+        )
+        plain += bytes(knobs + [left, right, rate, sense, touch, level, mode, coarse, fine, detune])
+    pitch = [91, 92, 93, 94, 51, 52, 53, 54]
+    packed += (
+        bytes(pitch + [21, 6 | 1 << 3, 35, 36, 37, 38, 1 | 4 << 1 | 3 << 4, 24])
+        + b"FIVE \\ &<>"[:10]
+    )
+    plain += bytes(pitch + [21, 6, 1, 35, 36, 37, 38, 1, 4, 3, 24]) + b"FIVE \\ &<>"[:10] + bytes(6)
+    assert (len(packed), len(plain)) == (128, 161)
+    cart = bytearray(syx([f"V{i}" for i in range(32)]))
+    cart[6 + 5 * 128 : 6 + 6 * 128] = packed
+    cart[4102] = -sum(cart[6:4102]) & 127
+    cart = bytes(cart)
+
+    head = '<?xml version="1.0" encoding="UTF-8"?> '
+    old = (
+        head
+        + '<dexedState cutoff="0.5" reso="0.0" gain="1.0" currentProgram="17" engineType="1" masterTune="0" opSwitch="101111" %swheelMod="0 0 0 0"%s><dexedBlob base64:sysex="3.abcd" base64:program="3.efgh"/><midiCC><mapping cc="7" target="Cutoff"/></midiCC></dexedState>'
+    )
+    new = (
+        head
+        + '<root version="1.1.0"><parameters><PARAM id="cutoff" value="1.0"/></parameters><tuning scl="" kbm=""/>%s</root>'
+    )
+    states = {
+        "0.9.8": old % ("", ""),
+        "1.0.1": old % ('monoMode="0" portamento="0" ', ' activeFileCartridge="/x/Old.syx"'),
+        "1.1.0": new % "",
+        "1.1.1": new % '<cartridge program="0" voiceName="x" sysex="abcd"/>',
+    }
+    TAIL = b"\0" * 9 + b"JUCEPrivateData\0\1\1Bypass\0"
+    with lab() as r:
+        write(r.dir + "/one.syx", cart)
+        write(r.dir + "/short.syx", cart[:-2])
+        for version, xml in states.items():
+            state = b"VC2!" + struct.pack("<I", len(xml)) + xml.encode() + TAIL
+            chunk = base64.b64encode(struct.pack("<II", len(state), 1) + state + bytes(8)).decode()
+            for name in ("one", "short"):
+                q = r.lua(
+                    f"""local r=reaper local here="{ROOT}/scripts/" local real={{}}
+                    local H,P=dofile(here.."reapertino_sounds_helpers.lua"),dofile(here.."reapertino_plugins.lua")
+                    local S=loadfile(here.."reapertino_sounds_plugins.lua")(H,P)
+                    local chunk,preset="{chunk}",-1
+                    local fake={{TrackFX_GetNamedConfigParm=function() return true,chunk end,TrackFX_SetNamedConfigParm=function(_,_,_,c) chunk=c return true end,
+                      TrackFX_SetPresetByIndex=function(_,_,n) preset=n return true end,TrackFX_GetPresetIndex=function() return preset,32 end}}
+                    for k,f in pairs(fake) do real[k]=r[k] r[k]=f end
+                    local sound={{n=5,path=os.getenv("RP_OUT").."/{name}.syx"}}
+                    local fine,ok,why=pcall(function() local d=assert(S.KINDS.dexed.read(sound)) return S.KINDS.dexed.put(nil,0,d,sound) end)
+                    for k,f in pairs(real) do r[k]=f end
+                    return tostring(fine).."|"..tostring(ok).."|"..tostring(why).."|"..preset.."|"..chunk"""
+                ).split("|")
+                got = base64.b64decode(q[4])
+                what = f"Dexed {version}, {name} cartridge"
+                if version == "1.1.0":
+                    T.check(
+                        what + ": a reason, nothing is changed",
+                        q[1:3]
+                        == [
+                            "false",
+                            "Dexed 1.1.0 cannot load sounds from here. Update it to 1.1.1.",
+                        ]
+                        and q[4] == chunk,
+                        q[:4],
+                    )
+                    continue
+                size, text = struct.unpack("<I", got[:4])[0], got[16:]
+                length = struct.unpack("<I", got[12:16])[0]
+                text, rest = text[:length].decode(), text[length:]
+                T.check(
+                    what + ": taken, the frame is right",
+                    q[:4] == ["true", "true", "nil", "5"]
+                    and size == 8 + length + len(TAIL)
+                    and rest == TAIL + bytes(8),
+                    (q[:4], size, length, rest),
+                )
+                if version == "1.1.1":
+                    sysex = base64.b64decode(re.search('<cartridge .*sysex="([^"]*)"/>', text)[1])
+                    T.check(what + ": another voice is chosen before", 'program="6"' in text)
+                else:
+                    sysex, program = (
+                        juce_bytes(re.search(f'base64:{k}="([^"]*)"', text)[1])
+                        for k in ("sysex", "program")
+                    )
+                    T.check(what + ": the voice with all knobs", program == plain, program)
+                    T.check(
+                        what + ": its number, all operators on, the rest stays",
+                        'currentProgram="5"' in text
+                        and 'opSwitch="111111"' in text
+                        and "activeFileCartridge" not in text
+                        and 'cutoff="0.5"' in text
+                        and '<mapping cc="7" target="Cutoff"/>' in text,
+                        text[:400],
+                    )
+                T.check(
+                    what + ": the cartridge", len(sysex) == 4104 and sysex[:4102] == cart[:4102]
+                )
+
+
 def test_plugins(T):
+    """REAPERTINO_VST3: another folder with plug-ins, for older versions of them"""
     want = ["Surge XT", "Dexed", "DecentSampler", "sfizz", "Vital"]
-    have = [p for p in want if os.path.isdir(f"{REAL}/.vst3/{p}.vst3")]
+    folder = os.environ.get("REAPERTINO_VST3", REAL + "/.vst3")
+    have = [p for p in want if os.path.isdir(f"{folder}/{p}.vst3")]
     if len(have) < len(want):
         print("  not installed, skipped:", ", ".join(p for p in want if p not in have))
     if not have:
@@ -1048,7 +1170,7 @@ def test_plugins(T):
     h = r.dir + "/home"
     os.makedirs(h + "/.vst3")
     for p in have:
-        os.symlink(f"{REAL}/.vst3/{p}.vst3", f"{h}/.vst3/{p}.vst3")
+        os.symlink(f"{folder}/{p}.vst3", f"{h}/.vst3/{p}.vst3")
     t = open(r.dir + "/reaper.ini").read()
     open(r.dir + "/reaper.ini", "w").write(
         "\n".join(

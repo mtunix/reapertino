@@ -73,7 +73,7 @@ PARTS = [
     ),
     *(
         (f"library {n}", f"test_library.py {n}")
-        for n in ("files", "lab", "look", "look classic", "plugins")
+        for n in ("files", "lab", "look", "look classic", "dexed", "plugins")
     ),
     *(
         (f"loops {n}", f"test_loops.py {n}")

@@ -171,7 +171,8 @@ local function wait(seconds)
 end
 
 -- Loads the data into plug-in i and looks whether the plug-in agrees. Returns true and the name
--- that it shows, or false. old_chunk: the state of the plug-in before, if it is known.
+-- that it shows, or false and why (nil: it did not take the sound). old_chunk: the state of the
+-- plug-in before, if it is known.
 local function put(track, i, sound, data, old_chunk)
   local kind = KINDS[sound.kind]
   local wanted_name = kind.want(data, sound)
@@ -181,8 +182,9 @@ local function put(track, i, sound, data, old_chunk)
   if not r.TrackFX_GetEnabled(track, i) then
     r.TrackFX_SetEnabled(track, i, true)
   end
-  if not kind.put(track, i, data, sound, old_chunk) then
-    return false
+  local is_put, why = kind.put(track, i, data, sound, old_chunk)
+  if not is_put then
+    return false, why
   end
   if not wanted_name then
     return true
@@ -210,7 +212,8 @@ local function put_into_same(track, i, sound, data)
   end
   r.TrackFX_SetEnabled(track, i, was_enabled)
   r.TrackFX_SetOffline(track, i, was_offline)
-  return false
+  local why = label
+  return false, why
 end
 
 -- Adds the plug-in with the sound and moves it to the place of the old instrument, which goes.
@@ -225,7 +228,8 @@ local function put_into_new(track, old_place, sound, data, plugin)
   local ok, label = put(track, i, sound, data, nil)
   if not ok then
     r.TrackFX_Delete(track, i)
-    return false
+    local why = label
+    return false, why
   end
   local has_old = old_place >= 0
   local new_place = has_old and old_place or Plugins.behind_midi_effects(track, 0)
