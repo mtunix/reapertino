@@ -10,7 +10,7 @@ A theme consists of three things:
 
     colours and fonts   parts/*.py write them into the .ReaperTheme file
     pictures            parts/*.py draw them. Nothing is taken from REAPER's own theme
-    layout              rtconfig/*.txt, written by hand in WALTER, REAPER's language for layouts
+    layout              rtconfig/*.txt in WALTER, REAPER's language for layouts
 
 The colours of both looks are in palettes/*.toml.
 

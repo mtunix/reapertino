@@ -114,6 +114,22 @@ def main():
                         (f, white),
                     )
             T.check(f"{h} px: one line in all strips", len(set(rows)) == 1, rows)
+        # the arrow on the stack "Drum Stack": REAPER answers it only with the option that the installer turns on
+        k = Keys(r.d)
+        find_arrow = """for y=0,398,2 do for x=231,307,2 do local t,what=reaper.GetThingFromPoint(x,y) if t==reaper.GetTrack(0,3) and what:find("^mcp.folder") then return x+4 ..","..y+4 end end end return "" """
+        shown = lambda: r.lua(
+            'local n=0 for i=4,6 do if reaper.GetMediaTrackInfo_Value(reaper.GetTrack(0,i),"I_MCPW")>0 then n=n+1 end end return n'
+        )
+        r.lua(
+            'local h=reaper.BR_Win32_GetMixerHwnd() reaper.BR_Win32_SetWindowPos(h,"HWND_TOP",0,0,1200,398,0)'
+        )
+        time.sleep(0.5)
+        place = r.lua(find_arrow)
+        if T.check("the stack has an arrow", place != "" and shown() == "3", (place, shown())):
+            for what, tracks in (("closes", "0"), ("opens", "3")):
+                k.click(*(int(v) for v in place.split(",")))
+                time.sleep(0.4)
+                T.check(f"a click on the arrow {what} the stack", shown() == tracks, shown())
         # 20 more tracks: the strips get a scroll bar, and the rows of the master go up with theirs
         r.lua(
             'for i=1,20 do reaper.InsertTrackAtIndex(reaper.CountTracks(0),false) end local h=reaper.BR_Win32_GetMixerHwnd() reaper.BR_Win32_SetWindowPos(h,"HWND_TOP",0,0,1200,398,0)'

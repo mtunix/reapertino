@@ -439,6 +439,19 @@ function Library.open_sound_menu(entry)
     },
   }
   if entry.file then
+    menu[1][1] = "Load Setting"
+    menu[#menu + 1] = {
+      "Load Audio FX Only",
+      function()
+        Library.want(entry, 0, "effects")
+      end,
+    }
+    menu[#menu + 1] = {
+      "Replace Everything",
+      function()
+        Library.want(entry, 0, "all")
+      end,
+    }
     menu[#menu + 1] = {
       "Add to the Plug-ins of This Track",
       function()

@@ -1,4 +1,4 @@
--- The patterns that come with the step sequencer. All drawn up by hand for this project, drums with
+-- The patterns that come with the step sequencer. All made for this project, drums with
 -- the notes of General MIDI. New ones are welcome: add an entry to a group below, that is all.
 --
 -- pattern: {name, drums, swing, mode, legato, len and rate as in reapertino_pattern.lua, then its

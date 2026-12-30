@@ -4,9 +4,9 @@
 -- what the plug-in itself writes:
 --   u32 length, u32 1, state, u32 length of the window's state, u32 0, that state
 -- For each of these plug-ins that state is close to its own patch file. All of it was found by
--- experiment with these versions: Surge XT 1.3.4, DecentSampler 1.49, sfizz 1.2.3, Dexed 1.0.1,
--- Vital 1.6, Diva and Hive 2, Six Sines 1.2. After loading, the name is read back from the plug-in:
--- only when it agrees does the sound count as loaded.
+-- experiment with these versions: Surge XT 1.3.4, DecentSampler 1.49, sfizz 1.2.3, Dexed 0.9.8,
+-- 1.0.1 and 1.1.1, Vital 1.6, Diva and Hive 2, Six Sines 1.2. After loading, the name is read back
+-- from the plug-in: only when it agrees does the sound count as loaded.
 --
 -- This file is called with the helpers and the plug-in list:
 --   loadfile("reapertino_sounds_plugins.lua")(Helpers, Plugins)
@@ -408,8 +408,14 @@ KINDS.sfz = {
   end,
 }
 
--- Dexed: a cartridge is 32 voices. The state takes the cartridge, the voice is then chosen like a
--- preset, which also sets all knobs.
+-- Dexed: a cartridge is 32 voices. How it stands in the state depends on the version:
+--   1.1.1         <root> with <cartridge sysex="...">. The voice is then chosen like a preset, which
+--                 also sets all knobs
+--   before 1.1    <dexedState> with <dexedBlob>: the cartridge and the voice with all its knobs. For
+--                 two seconds after that Dexed ignores that a preset is chosen, so the state must
+--                 have the right voice already
+--   1.1.0         <root> without a cartridge. It still reads the state of before 1.1, but only the
+--                 voice of it: the window then shows the name of another one. So it gets no sounds
 
 local CARTRIDGE_SIZE = 4104
 local VOICE_COUNT = 32
@@ -441,6 +447,106 @@ local function voices(cartridge)
 end
 SoundPlugins.voices = voices
 
+local function whole_cartridge(cartridge)
+  cartridge = cartridge:sub(1, CARTRIDGE_SIZE)
+  if #cartridge < CARTRIDGE_SIZE then
+    cartridge = cartridge .. ("\0"):rep(CARTRIDGE_SIZE - 1 - #cartridge) .. "\xF7"
+  end
+  return cartridge
+end
+
+-- One voice of a cartridge (n from 0) with a byte for each knob, as the synthesizer has it: 6
+-- operators of 21 bytes, 19 bytes for the whole voice, 10 for the name and 6 that are free.
+local function unpack_voice(cartridge, n)
+  local start = 6 + 128 * n
+  local function byte(place)
+    return cartridge:byte(start + place + 1) & 0x7F
+  end
+  local voice = {}
+  local function add(...)
+    for _, value in ipairs({ ... }) do
+      voice[#voice + 1] = value
+    end
+  end
+  for operator = 0, 5 do
+    local first = 17 * operator
+    for i = 0, 10 do
+      add(byte(first + i)) -- envelope, break point and depths
+    end
+    local curves, detune_and_rate = byte(first + 11), byte(first + 12)
+    local sensitivity, ratio = byte(first + 13), byte(first + 15)
+    add(curves & 3, curves >> 2 & 3, detune_and_rate & 7)
+    add(sensitivity & 3, sensitivity >> 2 & 7, byte(first + 14))
+    add(ratio & 1, ratio >> 1 & 31, byte(first + 16), detune_and_rate >> 3)
+  end
+  for i = 102, 109 do
+    add(byte(i)) -- envelope of the pitch
+  end
+  local feedback, lfo = byte(111), byte(116)
+  add(byte(110) & 31, feedback & 7, feedback >> 3 & 1)
+  add(byte(112), byte(113), byte(114), byte(115))
+  add(lfo & 1, lfo >> 1 & 7, lfo >> 4, byte(117))
+  for i = 118, 127 do
+    add(byte(i))
+  end
+  add(0, 0, 0, 0, 0, 0)
+  return string.char(table.unpack(voice))
+end
+
+-- Bytes as JUCE writes them into XML: their number, a dot, then six bits in each letter, the lowest
+-- ones first.
+local JUCE_LETTERS = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+"
+local function juce_text(bytes)
+  local letters = {}
+  local letter_count = (#bytes * 8 + 5) // 6
+  for i = 1, #bytes, 3 do
+    local a, b, c = bytes:byte(i, i + 2)
+    local bits = a | (b or 0) << 8 | (c or 0) << 16
+    for shift = 0, 18, 6 do
+      local place = (bits >> shift & 63) + 1
+      letters[#letters + 1] = JUCE_LETTERS:sub(place, place)
+    end
+  end
+  return #bytes .. "." .. table.concat(letters, "", 1, letter_count)
+end
+
+-- The state of a Dexed before 1.1 with this cartridge and its voice n, from 0.
+local function with_blob(xml, cartridge, n)
+  local first, last = xml:find("<dexedBlob [^>]*/>")
+  if not first then
+    return nil
+  end
+  local blob = ('<dexedBlob base64:sysex="%s" base64:program="%s"/>'):format(
+    juce_text(cartridge),
+    juce_text(unpack_voice(cartridge, n))
+  )
+  local head = xml
+    :sub(1, first - 1)
+    :gsub('currentProgram="%d*"', ('currentProgram="%d"'):format(n), 1)
+    :gsub('opSwitch="%d*"', 'opSwitch="111111"', 1)
+    -- the file of the last cartridge that was opened in its window
+    :gsub(
+      ' activeFileCartridge="[^"]*"',
+      "",
+      1
+    )
+  return head .. blob .. xml:sub(last + 1)
+end
+
+-- The state of Dexed 1.1.1 with this cartridge, nil for 1.1.0. Another voice than n is chosen in it:
+-- choosing n afterwards is a change then.
+local function with_cartridge_tag(xml, cartridge, n)
+  local first, last = xml:find("<cartridge [^>]*/>")
+  if not first then
+    return nil
+  end
+  local tag = ('<cartridge program="%d" voiceName="" sysex="%s"/>'):format(
+    (n + 1) % VOICE_COUNT,
+    Helpers.encode(cartridge)
+  )
+  return xml:sub(1, first - 1) .. tag .. xml:sub(last + 1)
+end
+
 KINDS.dexed = {
   plugin = function()
     return "Dexed"
@@ -462,22 +568,17 @@ KINDS.dexed = {
     end
     local length = string.unpack("<I4", state, 5)
     local xml = state:sub(9, 8 + length)
-    local first, last = xml:find("<cartridge [^>]*/>")
-    if not first then
-      return false
+    cartridge = whole_cartridge(cartridge)
+    if xml:find("<dexedBlob ", 1, true) then
+      xml = with_blob(xml, cartridge, sound.n)
+    else
+      xml = with_cartridge_tag(xml, cartridge, sound.n)
     end
-    cartridge = cartridge:sub(1, CARTRIDGE_SIZE)
-    if #cartridge < CARTRIDGE_SIZE then
-      cartridge = cartridge .. ("\0"):rep(CARTRIDGE_SIZE - 1 - #cartridge) .. "\xF7"
+    if not xml then
+      return false, "Dexed 1.1.0 cannot load sounds from here. Update it to 1.1.1."
     end
-    -- another voice than the wanted one: choosing it then is a change
-    local other_voice = (sound.n + 1) % VOICE_COUNT
-    local tag = ('<cartridge program="%d" voiceName="" sysex="%s"/>'):format(
-      other_voice,
-      Helpers.encode(cartridge)
-    )
-    xml = xml:sub(1, first - 1) .. tag .. xml:sub(last + 1)
     local new_state = "VC2!" .. string.pack("<I4", #xml) .. xml .. state:sub(9 + length)
+    -- also where the state has the voice already: REAPER knows its name only after this
     return set_chunk(track, i, chunk_of(new_state))
       and r.TrackFX_SetPresetByIndex(track, i, sound.n)
       and r.TrackFX_GetPresetIndex(track, i) == sound.n
@@ -488,6 +589,18 @@ KINDS.dexed = {
   end,
   want = function(cartridge, sound)
     return voices(cartridge)[sound.n + 1]
+  end,
+  -- REAPER knows the name of a voice only after it was chosen. That takes back what the user changed
+  -- in it, so the state comes once more.
+  restore = function(track, i, chunk)
+    set_chunk(track, i, chunk)
+    local state = state_in(chunk) or ""
+    local n = state:match('<cartridge [^>]*program="(%d+)"')
+      or state:match('currentProgram="(%d+)"')
+    if n then
+      r.TrackFX_SetPresetByIndex(track, i, tonumber(n))
+      set_chunk(track, i, chunk)
+    end
   end,
 }
 
@@ -665,8 +778,8 @@ end
 
 -- Gives a plug-in back the state it had.
 function SoundPlugins.restore(kind, track, i, chunk)
-  local set = KINDS[kind].anew and set_chunk_anew or set_chunk
-  set(track, i, chunk)
+  local restore = KINDS[kind].restore or KINDS[kind].anew and set_chunk_anew or set_chunk
+  restore(track, i, chunk)
 end
 
 local KINDS_WITH_FIXED_PLUGIN = { "surge", "ds", "sfz", "dexed", "vital", "six" }

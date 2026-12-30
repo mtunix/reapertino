@@ -130,6 +130,10 @@ Installed copies and the projects of users depend on these names:
 `main` is the version to install. New work goes to `dev`, and from there to `main` when all tests at GitHub are green. The branch
 `pictures` is written by the tests: the last screenshots from macOS and Windows.
 
+Before a release, push its branch under a name that begins with `release-`. Then GitHub updates from the last release and uses REAPER
+with a real mouse and real keys, on Windows, macOS and Linux and with older versions. Somebody has to look at the pictures:
+[the test drive](docs/development/release-test.md).
+
 A tag such as `v1.0.1` on `main` builds the ZIP file, the four setup programs and the themes for ReaPack, tries them out and puts them
 into a draft at GitHub. Then:
 

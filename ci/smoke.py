@@ -39,6 +39,8 @@ PROGRAM = {
 # a space in the name, as in "Application Support"
 RESOURCE = f"{OUT}/resource {VARIANT}"
 SHOTS = OUT + "/shots"
+# the names of the pictures begin with it; ci/drive.py has more to say here
+PICTURE = f"{sys.platform}-{VARIANT}"
 LOG = OUT + "/log.txt"
 # Our scripts write their errors here instead of showing them
 FAULTS = RESOURCE + "/faults.txt"
@@ -58,6 +60,12 @@ mixwnd_vis=1
 mixwnd_dock=1
 dockheight=300
 """
+# The machines at GitHub have no sound card, and without one REAPER does not play and shows an error.
+# This is "Dummy Audio"
+if sys.platform == "win32":
+    SETTINGS += b"\n[audioconfig]\nmode=4\n"
+elif sys.platform == "linux":
+    SETTINGS += b"linux_audio_mode=2\n"
 
 ACTION_SHOW_MIXER = 40078
 
@@ -172,7 +180,7 @@ class Reaper:
 def shot(name):
     os.makedirs(SHOTS, exist_ok=True)
     try:
-        desktop.take_picture(f"{SHOTS}/{sys.platform}-{VARIANT}-{name}.png")
+        desktop.take_picture(f"{SHOTS}/{PICTURE}-{name}.png")
     except Exception as e:
         print("  no picture:", name, e)
 
@@ -180,9 +188,10 @@ def shot(name):
 # ---------------- The parts of the test ----------------
 
 
-def installer(*arguments):
+def installer(*arguments, root=ROOT):
+    """root: the folder of the ReaPertino whose installer runs"""
     return subprocess.run(
-        [sys.executable, "-B", ROOT + "/install.py", *arguments, "--resource", RESOURCE],
+        [sys.executable, "-B", root + "/install.py", *arguments, "--resource", RESOURCE],
         capture_output=True,
         text=True,
         encoding="utf-8",

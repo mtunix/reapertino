@@ -59,6 +59,10 @@ local PLAYING = 1 -- a bit of GetPlayState
 local MAX_DEPTH = 16
 -- seconds for the search, then it has failed
 local SEARCH_TIMEOUT = 900
+-- While files are read, the list is saved again and again: after so many seconds, but never before
+-- this many times the seconds that the last time took. So saving takes less than a tenth of the time.
+local SAVE_EVERY = 30
+local SAVE_PAUSE_FACTOR = 12
 -- files of a search that are older were left by a REAPER that was ended in between
 local OLD_SEARCH_MINUTES = 1440
 
@@ -75,6 +79,8 @@ local LoopBrowser = {
   fits = Keys.fits,
   -- Use Project Tempo, Use Project Key, Preview Volume
   opt = { tempo = true, key = false, volume = 1 },
+  -- the tests make it shorter
+  save_every = SAVE_EVERY,
 }
 for _, kind in ipairs(LoopBrowser.KINDS) do
   local key, title = kind[1], kind[2]
@@ -273,6 +279,14 @@ function LoopBrowser.find(id)
   return loop_by_path and loop_by_path[id] or nil
 end
 
+-- The search that is going on, or nil:
+--   coroutine, result_file
+--   is_stopped               it ends as soon as it can, with what it has found
+--   open_file                the new list while it is written
+--   read_count, file_count   how many of the files that are new or changed have been read, and how
+--                            many there are; nil before that
+local search
+
 -- ---------------- The list on the disk ----------------
 -- One line for each loop, and one for each file that cannot be played: they are not read again.
 
@@ -286,12 +300,12 @@ local function number_text(value)
   return ("%.9g"):format(value)
 end
 
-local function loop_line(loop)
+local function loop_line(loop, stamp)
   local flags = (loop.loop and "l" or "o")
     .. (loop.midi and "m" or "a")
     .. (loop.guess and "g" or "s")
   return table.concat({
-    stamps[loop.path] or "0 0",
+    stamp or "0 0",
     flags,
     loop.kind or "",
     number_text(loop.tempo),
@@ -308,12 +322,18 @@ end
 local LOOP_LINE_PATTERN = "^(%d+ %d+)\t(%l%l%l)\t(%l*)\t([%d%.]*)\t(%d*)\t(%d*)\t(%d*)"
   .. "\t([%d%.e%-]*)\t([^\t]+)\t([^\t]*)\t(.+)$"
 
-local function save_list()
+-- Writes the list in small steps. While a search still reads files, new_list and new_stamps are what
+-- it has so far; what it has not looked at yet stays as it was. The file of before stays whole until
+-- the new one is.
+local function save_list(new_list, new_stamps)
   r.RecursiveCreateDirectory(DATA_FOLDER:sub(1, -2), 0)
-  local file = io.open(LIST_FILE .. ".tmp", "wb")
+  -- a name of its own for each search: one that was given up may still have its file open
+  local new_file = search.result_file .. ".list"
+  local file = io.open(new_file, "wb")
   if not file then
     return
   end
+  search.open_file = file
   local lines, ok = { LIST_HEAD }, true
   local function flush()
     if #lines > 0 then
@@ -322,28 +342,53 @@ local function save_list()
     end
     pause()
   end
-  for _, loop in ipairs(LoopBrowser.list) do
-    if not loop.side then
-      lines[#lines + 1] = loop_line(loop)
-      if #lines == 200 then
-        flush()
-      end
-    end
-  end
   local count = 0
-  for path, stamp in pairs(stamps) do
-    if loop_by_path[path] == false then
-      lines[#lines + 1] = stamp .. "\t-\t" .. path
-    end
+  local function add(line)
+    lines[#lines + 1] = line
     count = count + 1
-    if count % 1000 == 0 then
+    if count % 200 == 0 then
       flush()
     end
   end
-  flush()
-  if file:close() and ok then
-    Sounds.files.replace(LIST_FILE .. ".tmp", LIST_FILE)
+
+  local is_written = {}
+  for _, loop in ipairs(new_list) do
+    is_written[loop.path] = true
+    if not loop.side then
+      add(loop_line(loop, new_stamps[loop.path]))
+    end
   end
+  local looked_at = 0
+  local function pause_sometimes()
+    looked_at = looked_at + 1
+    if looked_at % 1000 == 0 then
+      pause()
+    end
+  end
+  for path, stamp in pairs(new_stamps) do
+    if not is_written[path] then
+      add(stamp .. "\t-\t" .. path)
+    end
+    pause_sometimes()
+  end
+  -- after a search these are the same stamps, and nothing is left to do
+  for path, stamp in pairs(new_stamps ~= stamps and stamps or {}) do
+    if not new_stamps[path] then
+      local loop = loop_by_path[path]
+      if not loop then
+        add(stamp .. "\t-\t" .. path)
+      elseif not loop.side then
+        add(loop_line(loop, stamp))
+      end
+    end
+    pause_sometimes()
+  end
+  flush()
+  search.open_file = nil
+  if file:close() and ok and Sounds.files.replace(new_file, LIST_FILE) then
+    return
+  end
+  os.remove(new_file)
 end
 
 -- The loop that a line holds and the stamp of its file, or nil when the line is damaged.
@@ -385,10 +430,14 @@ local function load_list()
     return
   end
   local list, new_stamps, line_count = {}, {}, 0
+  -- a list that was saved in the middle of a search has no order yet
+  local is_sorted = true
   for line in text:gmatch("[^\n]+") do
     local loop, stamp = parse_loop_line(line)
     if loop then
-      list[#list + 1] = add_search_fields(loop)
+      add_search_fields(loop)
+      is_sorted = is_sorted and not (list[1] and comes_before(loop, list[#list]))
+      list[#list + 1] = loop
       new_stamps[loop.path] = stamp
     else
       local other_stamp, path = line:match("^(%d+ %d+)\t%-\t(.+)$")
@@ -401,7 +450,7 @@ local function load_list()
       pause()
     end
   end
-  use_list(list, new_stamps)
+  use_list(is_sorted and list or sort_in_steps(list), new_stamps)
 end
 
 -- ---------------- Finding the files ----------------
@@ -411,11 +460,6 @@ end
 -- those of drum kits.
 local INSTRUMENT_TYPES = { sfz = true, dspreset = true, nki = true, exs = true, xml = true }
 
--- The search that is going on, or nil:
---   coroutine, result_file
---   is_stopped               it ends as soon as it can, with what it has found
---   read_count, file_count   how many of the files that were found have been read; nil before that
-local search
 local search_count = 0
 -- how many files were found so far
 local found_count = 0
@@ -473,8 +517,25 @@ local function files_and_folders_in(folder)
   return files, folders
 end
 
+-- Half lists of a REAPER that was ended while it saved. One that is being written stays: Windows
+-- removes no open file.
+local function remove_old_lists()
+  r.EnumerateFiles(DATA_FOLDER, -1)
+  local names = {}
+  repeat
+    local name = r.EnumerateFiles(DATA_FOLDER, #names)
+    names[#names + 1] = name
+  until not name
+  for _, name in ipairs(names) do
+    if name:find("^find%-.*%.list$") then
+      os.remove(DATA_FOLDER .. name)
+    end
+  end
+end
+
 -- The search on Windows, where there is no find: in small steps.
 local function find_with_reaper(roots)
+  remove_old_lists()
   local found, todo = {}, {}
   for i, root in ipairs(roots) do
     todo[i] = { path = root, depth = 1 }
@@ -670,17 +731,43 @@ local function find_root(folder, is_root)
   return folder
 end
 
+-- Is this file in the list of before, and has it not changed since?
+local function is_known(file)
+  return stamps[file.path] == file.stamp and loop_by_path ~= nil and loop_by_path[file.path] ~= nil
+end
+
+-- How many of the files must be read.
+local function count_unknown(files, belongs_to_instrument)
+  local count, is_counted = 0, {}
+  for i, file in ipairs(files) do
+    local path = file.path
+    if
+      not is_counted[path]
+      and not is_known(file)
+      and not belongs_to_instrument(folder_of(path))
+    then
+      is_counted[path] = true
+      count = count + 1
+    end
+    if i % 500 == 0 then
+      pause()
+    end
+  end
+  return count
+end
+
 -- Reads the files that are new or have changed. side_root: this root holds only files for the view
 -- of the project. Ends early when the search is stopped. Returns the list, its stamps and whether
 -- nothing had to be read.
 local function read_found_files(files, belongs_to_instrument, is_root, side_root)
   local list, new_stamps, nothing_new = {}, {}, true
-  search.file_count = #files
+  search.file_count = count_unknown(files, belongs_to_instrument)
+  search.read_count = 0
+  local next_save = r.time_precise() + LoopBrowser.save_every
   for i, file in ipairs(files) do
     if search.is_stopped then
       break
     end
-    search.read_count = i
     local path, stamp = file.path, file.stamp
     local folder = folder_of(path)
     local is_duplicate = new_stamps[path]
@@ -688,10 +775,11 @@ local function read_found_files(files, belongs_to_instrument, is_root, side_root
       new_stamps[path] = stamp
       local root = find_root(folder, is_root)
       local loop
-      if stamps[path] == stamp and loop_by_path then
+      if is_known(file) then
         loop = loop_by_path[path]
       end
       if loop == nil then
+        search.read_count = search.read_count + 1
         local size = tonumber((stamp:match("^%d+")))
         loop = LoopBrowser.examine(path, size, is_root[root] and root or folder)
         if loop then
@@ -705,6 +793,12 @@ local function read_found_files(files, belongs_to_instrument, is_root, side_root
       if loop then
         list[#list + 1] = loop
         loop.side = root == side_root or nil
+      end
+      local now = r.time_precise()
+      if not nothing_new and now >= next_save then
+        save_list(list, new_stamps)
+        local saved = r.time_precise()
+        next_save = saved + max(LoopBrowser.save_every, SAVE_PAUSE_FACTOR * (saved - now))
       end
     end
   end
@@ -769,13 +863,19 @@ local function run_search(quick, side_folder, result_file)
   if not nothing_new or #list ~= #LoopBrowser.list or LoopBrowser.version == 0 then
     use_list(sort_in_steps(list), new_stamps)
     pause()
-    save_list()
+    save_list(LoopBrowser.list, stamps)
   end
 end
 
 -- Without its script file "find" ends as well.
 local function remove_search_files()
+  -- Windows removes no open file
+  if search.open_file then
+    search.open_file:close()
+    search.open_file = nil
+  end
   os.remove(search.result_file)
+  os.remove(search.result_file .. ".list")
   os.remove(search.result_file .. ".sh")
 end
 
@@ -802,12 +902,12 @@ function LoopBrowser.scanning()
   return search and found_count or nil
 end
 
--- How far the search is: how many files were found so far; later how many of them have been read,
--- and how many there are. nil when no search is going on.
+-- How far the search is: how many files were found so far; later how many of the new and changed
+-- ones have been read, and how many there are. nil when no search is going on.
 function LoopBrowser.progress()
   if not search then
     return nil
-  elseif search.read_count then
+  elseif search.read_count and search.file_count > 0 then
     return search.read_count, search.file_count
   end
   return found_count
@@ -833,7 +933,7 @@ function LoopBrowser.step(seconds)
   repeat
     local ok, result = coroutine.resume(search.coroutine)
     if not ok then
-      os.remove(search.result_file .. ".sh")
+      remove_search_files()
       search = nil
       LoopBrowser.fault = result
       return false

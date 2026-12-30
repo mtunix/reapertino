@@ -102,8 +102,9 @@ Opens at the left with REAPER. `I` or the button in the control bar closes and o
 - **Gain reduction:** the narrow field under Setting shows how much the compressors of the strip turn down, for plug-ins that tell REAPER (ReaComp does). Click it to open the first one.
 - **Two rings beside an audio input:** mono or stereo input. **S of the output** is lit while any track is solo, a click ends all solos.
 - **Plug-in slots:** click opens the plug-in, the left end switches it off, the right end shows a menu. Drag to move it, also to the other strip. Alt-drag copies. On a frozen track they cannot be changed, unfreeze it first.
+- **The menu of plug-ins** sorts them into Logic's categories by words in their names. What has no such word is under **Other**. **All Plug-ins** at the end has every plug-in that REAPER has found, by maker.
 - **Numbers:** drag up or down, or double-click and type. Alt-click resets faders, knobs and numbers.
-- **Setting:** save and load a whole channel strip. It is stored as a normal REAPER FX chain.
+- **Setting:** save and load a whole channel strip. It is stored as a normal REAPER FX chain. A setting with an instrument replaces all plug-ins of the track. One without an instrument replaces only the Audio FX: the instrument stays with its patch, and so do the MIDI effects in front of it. MIDI effects of the setting are added in front of the instrument. For this one time you can decide it yourself, in the menu under **Load Audio FX Only** and **Replace Everything**.
 - The panel is 230 pixels wide, as in Logic. Drag its edge for a wider or narrower one, below 150 it shows one strip.
 
 ## Mixer
@@ -114,6 +115,7 @@ Opens at the left with REAPER. `I` or the button in the control bar closes and o
 - A thin purple line at the right edge of a strip is the gain reduction of a compressor that reports it to REAPER.
 - **Type a volume:** right-click the fader, the window that opens has the volume selected. A double click on the number does not open it for typing as in Logic, it sets 0 dB, and digits typed after that are key commands.
 - A low mixer has no Audio FX button: click a free slot to add a plug-in.
+- **Track stacks:** a click on the arrow of a stack hides its tracks in the mixer, another one shows them again. The installer turns on REAPER's option for it. With the package *ReaPertino Look* alone, run the action `Mixer: Clickable icon for folder tracks to show/hide children` once.
 - Narrow and Wide strips: run REAPER's action `View: Show screensets/layouts window`, tab Layouts, and choose Narrow or Wide for the mixer.
 
 ## Library
@@ -123,14 +125,15 @@ Opens at the left with REAPER. `I` or the button in the control bar closes and o
 In Dark 13 it is the Browser of Logic 13, in Classic the Library of Logic 11.
 
 - **Click a sound** and the selected track plays it. The arrow keys go to the next one, left and right change the column. Effects, sends and volume stay, Undo brings the old sound back.
-- It finds the sounds of Surge XT, Diva, Hive, Dexed, Decent Sampler, sfizz, Vital and Six Sines, sorted by kind. All other instruments are listed under Instruments. When several sounds have the same name, the right side shows the author, bank or folder.
-- **Search** looks at names, categories and authors. `Ctrl+F` jumps into it (Dark 13). The heart at the end of a line makes a favourite (in a list). Right-click a sound for more.
+- It finds the sounds of Surge XT, Diva, Hive, Dexed, Decent Sampler, sfizz, Vital and Six Sines, sorted by kind. All other instruments are listed under Instruments. When several sounds have the same name, the right side shows the author, bank or folder. Dexed 1.1.0 cannot take sounds from here and says so, older and newer versions can.
+- **Search** looks at names, categories and authors. `Ctrl+F` jumps into it (Dark 13). The heart at the end of a line makes a favourite (in a list). Right-click a sound for more. Your own settings load as in the Inspector: without an instrument in them, the instrument of the track stays. The right-click menu has *Load Audio FX Only* and *Replace Everything*.
 - **Views** (Dark 13): All, Instruments, Effects and your own folders. The wave shows the loops, see below. REAPER's Media Explorer is in the menu with the three dots. In Classic the views are in the menu All Sounds.
 - **Filters** (Dark 13): the button beside the search field shows only favourites, your own sounds, one kind or one plug-in.
 - **Two blue buttons at the top** (Dark 13): with Link to Selection an audio track shows the effects, an instrument track the instruments. With Replace Mode a click loads the sound. Without it a click only chooses, and a double click makes a new track with the sound.
 - **Below the list** (Dark 13) are the track and its sound. The arrow loads the sound again, without your changes to it. The other button keeps the track's plug-ins as your own setting. In Classic they are called Revert and Save... For the sound before, use Undo.
 - **The three dots** hold the rest: one list instead of columns, plug-in names, sorting, more sound folders (Add Location...), and a list of the views at the side.
-- **A large folder** takes a while the first time. REAPER goes on working, and a line at the bottom of the Library counts the files. **Stop** ends the search: what it has found stays in the list, and so does everything from before. "Search for Sounds Again" and "Search for Loops Again" in the three dots look for the rest, as does opening the Library again. Loops that have been read already are not read again.
+- **A large folder** takes a while the first time. REAPER goes on working, and a line at the bottom of the Library counts the files. First it counts them, then it reads the loops that are new or have changed. **Stop** ends the search: what it has read stays in the list, and so does everything from before. While it still counts, no loop has been read yet. "Search for Sounds Again" and "Search for Loops Again" in the three dots look for the rest, as does opening the Library again.
+- **Closing the Library** ends the search as well. The loops it has read are saved about every 30 seconds, so at most the last bit is read again. Only the counting begins anew.
 - Tracks with audio regions refuse sounds, because an instrument would silence the audio. Right-click the sound and choose New Track with Patch. Frozen tracks refuse sounds and effects.
 - Decent Sampler presets with key switches ("KS") are left out, they crash the plug-in.
 - Favourites and folders are in `~/.config/REAPER/Data/ReaPertino`. They stay after an uninstall.

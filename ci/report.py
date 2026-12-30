@@ -19,7 +19,7 @@ MESSAGE_LENGTH = 3800
 TITLE_LENGTH = 90
 MOST_ERRORS = 9
 # Lines of ci/smoke.py that are worth a message also when all is well
-NOTICES = ("fonts:", "names of keys:", "screen:", "smoke test ")
+NOTICES = ("fonts:", "playing: not tested", "names of keys:", "screen:", "smoke test ")
 # The tests put details below a line with this indentation
 DETAIL = "       "
 

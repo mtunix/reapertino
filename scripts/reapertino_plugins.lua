@@ -11,8 +11,9 @@ local P = {}
 
 -- ---------------- Settings ----------------
 
--- Logic's categories. The first line with a word in the name wins, so special words stand first.
--- Words are plain text, "^" and "$" mark the ends of a word
+-- Logic's categories, and one for all that has none of the words below: "Other". The first line with
+-- a word in the name wins, so special words stand first. Words are plain text, "^" and "$" mark the
+-- ends of a word, "_" is a space
 P.CATEGORIES = {
   "Amps and Pedals",
   "Delay",
@@ -28,6 +29,7 @@ P.CATEGORIES = {
   "Pitch",
   "Reverb",
   "Utility",
+  "Other",
 }
 local WORDS = {
   { "MIDI", "midi ^arp arpegg velocit chord sequencer" },
@@ -55,6 +57,10 @@ local WORDS = {
   { "Filter", "filter lowpass highpass low-pass high-pass bandpass" },
   { "Imaging", "stereo width pan$ panner image mid/side m/s surround ambison binaural" },
   { "Multi Effects", "effects ^multi container glitch granular beat_ slicer ^artistic" },
+  {
+    "Utility",
+    "utility gain ^volume ^trim$ ^rout mixer mapper splitter joiner switcher ^send$ ^return$ ^insert$ ^i/o$ polarity phase_inv phase_rot dither ^dc$ tone_gen test_tone signal_gen oscillator$ ^a/b$ referenc ^reainsert ^reastream ^reacast ^reaninjam",
+  },
 }
 
 -- The same plug-in in several formats comes once: the one with the lowest number here
@@ -64,6 +70,8 @@ local LAST_RANK = 9
 -- a longer menu is divided by vendor, and the plug-ins of one vendor into parts
 local LONGEST_MENU = 32
 local MENU_PART = 30
+-- the last entry there, for plug-ins that do not say who made them
+local UNKNOWN_MAKER = "Unknown Maker"
 
 -- links in the folder FXChains may lead back into a folder above or into a whole disk: this is
 -- enough
@@ -137,7 +145,30 @@ function P.category(short, is_instrument)
       return line[1]
     end
   end
-  return "Utility"
+  return "Other"
+end
+
+-- ---------------- Instruments on a track ----------------
+
+function P.is_instrument(track, index)
+  local ok, name = r.TrackFX_GetNamedConfigParm(track, index, "original_name")
+  return ok and select(4, P.parse(name))
+end
+
+-- is there an instrument in this container?
+function P.contains_instrument(track, index)
+  local ok, count = r.TrackFX_GetNamedConfigParm(track, index, "container_count")
+  if not ok then
+    return false
+  end
+  for n = 0, (tonumber(count) or 0) - 1 do
+    local _, item = r.TrackFX_GetNamedConfigParm(track, index, "container_item." .. n)
+    item = tonumber(item)
+    if item and (P.is_instrument(track, item) or P.contains_instrument(track, item)) then
+      return true
+    end
+  end
+  return false
 end
 
 -- ---------------- All plug-ins ----------------
@@ -146,6 +177,31 @@ end
 local BUILT_IN = { ["Container"] = "Multi Effects", ["Video processor"] = "Utility" }
 
 local all_plugins
+local of_every_maker -- the same, with plug-ins of the same name from different makers
+
+local function sorted_by_name(plugins)
+  local list = {}
+  for _, plugin in pairs(plugins) do
+    list[#list + 1] = plugin
+  end
+  table.sort(list, function(a, b)
+    local name_a, name_b = a.short:lower(), b.short:lower()
+    if name_a ~= name_b then
+      return name_a < name_b
+    end
+    return a.name < b.name
+  end)
+  return list
+end
+
+-- keeps the plug-in under this key when its format is better than that of the one already there
+local function keep_best(plugins, key, plugin)
+  local other = plugins[key]
+  local rank = FORMAT_RANK[plugin.kind] or LAST_RANK
+  if not other or rank < (FORMAT_RANK[other.kind] or LAST_RANK) then
+    plugins[key] = plugin
+  end
+end
 
 -- All plug-ins, sorted: {name = as REAPER adds it, short, vendor, kind, instrument, ident,
 -- category}. anew: asks REAPER again, else what was found before
@@ -153,7 +209,7 @@ function P.all(anew)
   if all_plugins and not anew then
     return all_plugins
   end
-  local best = {}
+  local best, best_of_maker = {}, {}
   local index = 0
   while true do
     local ok, name, ident = r.EnumInstalledFX(index)
@@ -162,46 +218,25 @@ function P.all(anew)
     end
     index = index + 1
     local short, vendor, kind, is_instrument = P.parse(name)
-    if short ~= "" and kind ~= "" then
+    if short ~= "" and (kind ~= "" or BUILT_IN[name]) then
+      local plugin = {
+        name = name,
+        short = short,
+        vendor = kind == "" and "Cockos" or vendor,
+        kind = kind,
+        instrument = is_instrument,
+        ident = ident,
+        category = BUILT_IN[name] or P.category(short, is_instrument),
+      }
       -- JSFX may have the same name in two folders
       local key = (short .. "/" .. (kind == "JS" and ident or tostring(is_instrument))):lower()
-      local other = best[key]
-      local rank = FORMAT_RANK[kind] or LAST_RANK
-      if not other or rank < (FORMAT_RANK[other.kind] or LAST_RANK) then
-        best[key] = {
-          name = name,
-          short = short,
-          vendor = vendor,
-          kind = kind,
-          instrument = is_instrument,
-          ident = ident,
-          category = P.category(short, is_instrument),
-        }
-      end
-    elseif kind == "" and BUILT_IN[name] then
-      best[name] = {
-        name = name,
-        short = name,
-        vendor = "Cockos",
-        kind = "",
-        instrument = false,
-        ident = ident,
-        category = BUILT_IN[name],
-      }
+      keep_best(best, key, plugin)
+      -- the formats of one plug-in do not always write its maker alike
+      local maker = plugin.vendor:lower():gsub("[%s%p]", "")
+      keep_best(best_of_maker, key .. "/" .. maker, plugin)
     end
   end
-
-  all_plugins = {}
-  for _, plugin in pairs(best) do
-    all_plugins[#all_plugins + 1] = plugin
-  end
-  table.sort(all_plugins, function(a, b)
-    local name_a, name_b = a.short:lower(), b.short:lower()
-    if name_a ~= name_b then
-      return name_a < name_b
-    end
-    return a.name < b.name
-  end)
+  all_plugins, of_every_maker = sorted_by_name(best), sorted_by_name(best_of_maker)
   return all_plugins
 end
 
@@ -228,7 +263,7 @@ end
 local function menu_by_vendor(list, pick)
   local by_vendor, vendors = {}, {}
   for _, plugin in ipairs(list) do
-    local vendor = plugin.vendor ~= "" and plugin.vendor or "Other"
+    local vendor = plugin.vendor:find("%S") and plugin.vendor or UNKNOWN_MAKER
     if not by_vendor[vendor] then
       by_vendor[vendor] = {}
       vendors[#vendors + 1] = vendor
@@ -236,6 +271,9 @@ local function menu_by_vendor(list, pick)
     table.insert(by_vendor[vendor], plugin)
   end
   table.sort(vendors, function(a, b)
+    if (a == UNKNOWN_MAKER) ~= (b == UNKNOWN_MAKER) then
+      return b == UNKNOWN_MAKER
+    end
     return a:lower() < b:lower()
   end)
 
@@ -296,7 +334,8 @@ local function category_menu(category, pick)
   return menu
 end
 
--- instrument: true for the instrument slot, else all effects by category
+-- instrument: true for the instrument slot, else all effects by category, and below them every
+-- plug-in there is, also the instruments, by maker: what is not found above has to be there
 function P.menu(instrument, pick)
   if instrument then
     return instrument_menu(pick)
@@ -308,6 +347,9 @@ function P.menu(instrument, pick)
       menu[#menu + 1] = { category, sub = sub }
     end
   end
+  P.all() -- finds the plug-ins, when nobody has asked before
+  menu[#menu + 1] = { "-" }
+  menu[#menu + 1] = { "All Plug-ins", sub = menu_by_vendor(of_every_maker, pick) }
   return menu
 end
 
@@ -390,9 +432,66 @@ function P.settings(folder, relative, depth, above, counter)
   return settings
 end
 
--- Puts the plug-ins of a setting on a track. keep: they come behind those that are there, else in
--- their place. false when REAPER cannot read it
-function P.load(track, file, keep)
+-- The place of the first instrument among the plug-ins from first to last, or of a container with
+-- one; nil when there is none
+local function find_instrument(track, first, last)
+  -- knows the JSFX that are instruments, but none that is offline
+  local known_to_reaper = r.TrackFX_GetInstrument(track)
+  for i = first, last do
+    if i == known_to_reaper or P.is_instrument(track, i) or P.contains_instrument(track, i) then
+      return i
+    end
+  end
+end
+
+local function delete_plugins(track, first, last)
+  for i = last, first, -1 do
+    r.TrackFX_Delete(track, i)
+  end
+end
+
+-- The place behind the MIDI effects that stand at first and right behind it.
+local function behind_midi_effects(track, first)
+  local i = first
+  while i < r.TrackFX_GetCount(track) do
+    local _, name = r.TrackFX_GetFXName(track, i, "")
+    local short, _, _, is_instrument = P.parse(name)
+    if P.category(short, is_instrument) ~= "MIDI" then
+      break
+    end
+    i = i + 1
+  end
+  return i
+end
+P.behind_midi_effects = behind_midi_effects
+
+-- The instrument of the track stays, and what stands in front of it. The new plug-ins, from
+-- first_new on, take the place of those behind it. MIDI effects of the setting work only in front of
+-- an instrument, so they go there.
+local function replace_audio_effects(track, instrument, first_new)
+  local midi_effects = behind_midi_effects(track, first_new) - first_new
+  delete_plugins(track, instrument + 1, first_new - 1)
+  for i = 0, midi_effects - 1 do
+    local MOVE = true
+    r.TrackFX_CopyToTrack(track, instrument + 1 + i, track, instrument + i, MOVE)
+  end
+end
+
+-- Takes the instrument of a setting away again, and the MIDI effects in front of it.
+local function keep_only_audio_effects(track, first_new)
+  local instrument = find_instrument(track, first_new, r.TrackFX_GetCount(track) - 1)
+  local first_effect = instrument and instrument + 1 or behind_midi_effects(track, first_new)
+  delete_plugins(track, first_new, first_effect - 1)
+end
+
+-- Puts the plug-ins of a setting on a track. how:
+--   nil        a setting with an instrument takes the place of all plug-ins. One without leaves the
+--              instrument of the track, and what stands in front of it
+--   "effects"  only its Audio FX, in the place of those of the track
+--   "all"      in the place of all plug-ins
+--   "add"      behind the plug-ins of the track
+-- Returns false when REAPER cannot read it, else true and whether the instrument of the track stayed
+function P.load(track, file, how)
   if P.frozen(track) then
     return false
   end
@@ -402,14 +501,22 @@ function P.load(track, file, keep)
   if index < 0 or r.TrackFX_GetCount(track) == old_count then
     return false
   end
-  if not keep then
-    for i = old_count - 1, 0, -1 do
-      r.TrackFX_Delete(track, i)
-    end
+  if how == "effects" then
+    keep_only_audio_effects(track, old_count)
+  end
+  local instrument = find_instrument(track, 0, old_count - 1)
+  local has_new_instrument = find_instrument(track, old_count, r.TrackFX_GetCount(track) - 1)
+  local keeps_instrument = instrument ~= nil and how ~= "all" and not has_new_instrument
+  if how == "add" then
+    keeps_instrument = instrument ~= nil
+  elseif keeps_instrument then
+    replace_audio_effects(track, instrument, old_count)
+  else
+    delete_plugins(track, 0, old_count - 1)
   end
   local name = file:gsub("^.*/", ""):gsub("%.[^.]*$", "")
   r.GetSetMediaTrackInfo_String(track, SETTING_KEY, name, true)
-  return true
+  return true, keeps_instrument
 end
 
 -- lines of the FX chain of a track that belong to its window, not to a setting: SHOW, LASTSEL,

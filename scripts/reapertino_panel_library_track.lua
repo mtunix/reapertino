@@ -60,9 +60,10 @@ end
 
 -- A click or an arrow key only says what is wanted. It is loaded a moment later, so a quick run
 -- through the list loads the last sound only and leaves one undo step.
-local wanted -- {entry, track, time, is_shown}
+local wanted -- {entry, track, time, how, is_shown}
 
-function Library.want(entry, delay)
+-- how: for a setting, see Plugins.load
+function Library.want(entry, delay, how)
   local track = state.track
   if not is_track(track) then
     say("Select a track first, or right-click the sound: New Track with Patch.", true)
@@ -76,7 +77,8 @@ function Library.want(entry, delay)
     say(why_not, true)
     return
   end
-  wanted = { entry = entry, track = track, time = r.time_precise() + (delay or CLICK_DELAY) }
+  local time = r.time_precise() + (delay or CLICK_DELAY)
+  wanted = { entry = entry, track = track, time = time, how = how }
   Library.view().chosen = entry.id
   say()
 end
@@ -92,9 +94,9 @@ function Library.loading()
   end
 end
 
--- Puts a sound or setting onto a track, in one undo step. keep: the plug-ins of the track stay.
+-- Puts a sound or setting onto a track, in one undo step. how: for a setting, see Plugins.load.
 -- Returns true, or false and why.
-local function put_on_track(track, entry, keep)
+local function put_on_track(track, entry, how)
   local why = Sounds.why_not(track, entry.file)
   if why then
     return false, why
@@ -106,9 +108,12 @@ local function put_on_track(track, entry, keep)
       ok, why = Sounds.load(track, entry)
       return ok
     end
-    ok = Plugins.load(track, entry.file, keep)
+    local keeps_instrument
+    ok, keeps_instrument = Plugins.load(track, entry.file, how)
     if ok then
-      Sounds.mark(track, nil)
+      if not keeps_instrument then
+        Sounds.mark(track, nil)
+      end
       if not is_master(track) then
         Sounds.listen(track)
       end
@@ -135,13 +140,13 @@ end
 local regain_until = 0
 
 local function load_wanted()
-  local entry, track = wanted.entry, wanted.track
+  local entry, track, how = wanted.entry, wanted.track, wanted.how
   wanted = nil
   if not is_track(track) then
     return
   end
   local had_keyboard = ui.focused
-  local ok, why = put_on_track(track, entry)
+  local ok, why = put_on_track(track, entry, how)
   remember_use(entry)
   if had_keyboard then
     regain_until = r.time_precise() + REGAIN_TIME
@@ -200,7 +205,7 @@ function Library.add_setting(entry)
   if not is_track(state.track) then
     return
   end
-  local ok, why = put_on_track(state.track, entry, true)
+  local ok, why = put_on_track(state.track, entry, "add")
   if not ok then
     say(why, true)
   end
