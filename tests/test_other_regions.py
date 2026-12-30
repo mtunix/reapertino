@@ -701,6 +701,154 @@ def tabs(T):
                 )
 
 
+# "0.1" twice more as copies that share its notes: "0.1p" on its track, "1.1p" on the second one, and
+# "0.0" once more: "0.0p". Then the helper's openings of a region are counted
+POOL_KIT = """function COPY(name,new,track,at) SELECT(name) r.SetOnlyTrackSelected(T(0)) r.Main_OnCommand(40698,0) r.SetOnlyTrackSelected(T(track)) r.SetEditCurPos(at,false,false) r.Main_OnCommand(41072,0)
+  r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(r.GetSelectedMediaItem(0,0)),"P_NAME",new,true) end
+function POOLS() local ids,o={},{} for i=0,r.CountMediaItems(0)-1 do local it=r.GetMediaItem(0,i) local id=select(2,r.GetItemStateChunk(it,"",false)):match("POOLEDEVTS (%S+)") ids[id]=ids[id] or {} table.insert(ids[id],NAME(r.GetActiveTake(it))) end
+  for _,names in pairs(ids) do if names[2] then table.sort(names) o[#o+1]=table.concat(names,"=") end end table.sort(o) return table.concat(o," ") end
+Openings=0 local run=r.Main_OnCommand r.Main_OnCommand=function(action,...) if action==40153 then Openings=Openings+1 end return run(action,...) end return 1"""
+POOL_SONG = (
+    SONG
+    + 'COPY("0.1","0.1p",0,8) COPY("0.1","1.1p",1,10) COPY("0.0","0.0p",0,12) r.SetEditCurPos(0,false,false) SELECT("0.1") r.Undo_OnStateChangeEx2(0,"copies",-1,-1) '
+)
+
+
+def pooled(T):
+    """regions that share their notes: a change of the active one is in all its copies, as always, and in nothing else"""
+    all_pools = "0.0=0.0p 0.1=0.1p=1.1p"
+    family = ["0.1", "0.1p", "1.1p"]
+    others = "0.0 0.0p 0.1p 0.2"
+    with start(T) as r:
+        s = Roll(r, T)
+        s.lua(POOL_KIT)
+
+        def begin():
+            s.lua(POOL_SONG + "if not E() then r.Main_OnCommand(40153,0) end")
+            s.shows("the song with its copies", "0.1", others)
+
+        def pools_are(what, want=all_pools):
+            got = s.lua("return POOLS()")
+            T.check(f"{what}: the same regions share their notes", got == want, got)
+
+        def rests(what):
+            """nothing is opened again and again, the project does not change by itself"""
+            look = lambda: s.lua('return Openings.." "..STEPS().." "..VIEW()')
+            r.rounds(12)
+            before = look()
+            r.rounds(60)
+            T.check(f"{what}: then it is quiet", look() == before, (before, look()))
+
+        def change(what, act, names):
+            before = s.events()
+            act()
+            time.sleep(0.2)
+            s.r.rounds(12)
+            changed = s.changed(before)
+            T.check(f"{what}: changes {' '.join(names) or 'nothing'}", changed == names, changed)
+
+        s.lua(POOL_SONG)
+        s.open()
+        steps, notes = s.lua("return STEPS()"), s.events()
+        s.switch(True)
+        s.shows("on", "0.1", others)
+        T.check(
+            "no step, no change",
+            s.lua("return STEPS()") == steps and s.events() == notes,
+            (steps, s.lua("return STEPS()"), s.changed(notes)),
+        )
+        pools_are("on")
+        rests("on")
+
+        for name, actions in COMMANDS.items():
+            begin()
+            s.lua("r.SetEditCurPos(2.3,false,false)")
+            before = s.events()
+            s.lua(f"DO({SELECT_ALL},{actions})")
+            r.rounds(12)
+            changed = s.changed(before)
+            T.check(f"{name}: all copies change or none", changed in (family, []), changed)
+            if name in ("Delete", "Transpose"):
+                T.check("... all", changed == family, changed)
+            pools_are(name)
+            s.shows(f"{name}: still shown and locked", "0.1", others)
+        rests("after the commands")
+
+        # Undo and Redo, with the helper's turns between them
+        begin()
+        first = s.events()
+        change("Transpose", lambda: s.lua(f"DO({SELECT_ALL},40177)"), family)
+        second = s.events()
+        s.lua(f"r.Main_OnCommand({UNDO},0)")
+        s.shows("Undo", "0.1", others)
+        T.check("... the notes are back", s.events() == first, s.changed(first))
+        pools_are("Undo")
+        s.lua(f"r.Main_OnCommand({REDO},0)")
+        s.shows("Redo", "0.1", others)
+        T.check("... the change is back", s.events() == second, s.changed(second))
+        pools_are("Redo")
+        rests("Redo")
+
+        # the copies as the active region, and one on another track
+        for active, rest in (
+            ("0.1p", "0.0 0.0p 0.1 0.2"),
+            ("1.1p", "1.0 1.1"),
+            ("0.1", others),
+        ):
+            s.select(active)
+            s.shows(f"{active} picked", active, rest)
+            change(f"Transpose in {active}", lambda: s.lua(f"DO({SELECT_ALL},40177)"), family)
+            pools_are(active)
+            rests(active)
+        s.select("0.0p")
+        s.shows("a copy of another region", "0.0p", "0.0 0.1 0.1p 0.2")
+        change("Transpose there", lambda: s.lua(f"DO({SELECT_ALL},40177)"), ["0.0", "0.0p"])
+
+        # with the mouse: a faded copy is as safe as any other region, the active one takes it along
+        begin()
+        s.lua("DO(1011,1011,1011,1011,1011)")
+        r.rounds(12)
+        faded, own = s.place(9.2 + 8, 63), s.place(4.2, 62)
+        T.check("(both are in the picture)", s.x0 < own[0] < faded[0] < 1900, (own, faded))
+        change("a drag of a faded note", lambda: s.k.drag(*faded, faded[0], faded[1] + 24), [])
+        change("a click on it and Delete", lambda: (s.k.click(*faded), s.k.press("delete")), [])
+        change("a drag of an own note", lambda: s.k.drag(*own, own[0], own[1] - 24), family)
+        s.shows("after the mouse", "0.1", others)
+        pools_are("after the mouse")
+
+        # several selected regions, among them copies of one another
+        begin()
+        s.lua("DO(2)")
+        s.lua('SELECT("0.1","0.1p","1.1p","0.0") r.Main_OnCommand(40153,0)')
+        T.until(
+            "opened with four selected regions: one can be edited",
+            lambda: len(s.shown()[2].split()) == 1,
+            s.shown,
+        )
+        rests("four selected regions")
+        active = s.shown()[0]
+        mine = family if active in family else ["0.0", "0.0p"]
+        change("Delete there", lambda: s.lua(f"DO({SELECT_ALL},{DELETE})"), mine)
+        pools_are("four selected regions")
+
+        # what is done with the regions themselves
+        begin()
+        s.lua('r.DeleteTrackMediaItem(T(0),FIND("0.1p")) r.UpdateArrange()')
+        s.shows("a copy is deleted", "0.1", "0.0 0.0p 0.2")
+        pools_are("a copy is deleted", "0.0=0.0p 0.1=1.1p")
+        s.lua('COPY("0.1","0.1q",0,16) SELECT("0.1")')
+        s.shows("another copy is pasted", "0.1", "0.0 0.0p 0.1q 0.2")
+        change(
+            "Transpose with the new copy",
+            lambda: s.lua(f"DO({SELECT_ALL},40177)"),
+            ["0.1", "0.1q", "1.1p"],
+        )
+        rests("at the end")
+        s.lua("SWITCH()")
+        s.shows("off", "0.1", "")
+        pools_are("off", "0.0=0.0p 0.1=0.1q=1.1p")
+
+
 def at_random(T, seeds=(1, 2, 3), steps=70):
     """anything in any order, often without a pause: an editing command changes the active region only, and there is always exactly one that can be edited after a moment"""
     edits = [
@@ -818,7 +966,7 @@ def look(T):
 
 PARTS = {
     f.__name__: f
-    for f in (switch, restarted, mouse, commands, tracks, views, tabs, at_random, look)
+    for f in (switch, restarted, mouse, commands, tracks, views, tabs, pooled, at_random, look)
 }
 
 

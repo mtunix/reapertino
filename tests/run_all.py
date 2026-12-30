@@ -382,6 +382,7 @@ PARTS = [
             "tracks",
             "views",
             "tabs",
+            "pooled",
             "at_random",
             "look",
             "mouse classic",
