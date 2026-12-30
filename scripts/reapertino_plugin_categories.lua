@@ -59,7 +59,7 @@ local OUR_NAMES = {
   ["waveshaper"] = "Distortion",
 }
 
--- Names that plug-ins give themselves when they have nothing better: a compressor is under "Tools",
+-- Names that plug-ins give themselves when they have nothing better: an analyzer is under "Tools",
 -- a delay under "Room", because the old VST has no name for it. The words in the name know more
 local VAGUE = {
   ["analysis"] = true,
