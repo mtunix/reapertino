@@ -23,6 +23,8 @@ from PIL import Image
 BUTTON_HEIGHT = 17  # also the height of the volume groove
 THUMB = 11  # the round thumb of the volume
 KNOB = 22  # the pan knob
+SMALL_KNOB = 18  # in a slot
+SMALL_KNOB_MARGIN = 1.5
 KNOB_STATES = 49  # an odd number, so that one of them is the middle
 KNOB_TURN = 143  # degrees from the middle to each end
 
@@ -374,15 +376,13 @@ def pan_and_width(c):
     c.empty("tcp_width_knob_small.png", 24, 24)
 
 
-def knob(c, name, value_colour=None, size=KNOB, margin=0):
+def knob(c, name, value_colour=None, size=KNOB, margin=0, hidden_at_minimum=False):
     """An open ring that shows the value from the middle on, and in it the knob with a pointer."""
     colours = look(c)
     value_colour = value_colour or colours["pan"]
     middle = size / 2
     ring_radius = middle - margin
-    zoom = (size - 2 * margin) / KNOB  # all other sizes were chosen for the large knob
-    ring_width = 3.3 * zoom
-    radius = 7.5 * zoom
+    ring_width = 3.3 * knob_zoom(size, margin)
     ring = (
         middle - ring_radius,
         middle - ring_radius,
@@ -391,6 +391,8 @@ def knob(c, name, value_colour=None, size=KNOB, margin=0):
     )
 
     def draw(pen, scale, state):
+        if hidden_at_minimum and state == 0:
+            return
         value = state / (KNOB_STATES - 1) * 2 - 1  # -1 to 1
         turned = value * KNOB_TURN  # degrees, 0 is up
 
@@ -399,29 +401,26 @@ def knob(c, name, value_colour=None, size=KNOB, margin=0):
             pen.arc(*ring, min(-90, turned - 90), max(-90, turned - 90), value_colour, ring_width)
         else:
             pen.arc(*ring, -93, -87, value_colour, ring_width)
-
-        pen.oval(
-            middle - radius,
-            middle - radius,
-            middle + radius,
-            middle + radius,
-            lighten(colours["knob"], 0.16),
-        )
-        pen.oval(
-            middle - radius + 0.6,
-            middle - radius + 0.8,
-            middle + radius - 0.6,
-            middle + radius - 0.5,
-            colours["knob"],
-        )
-        angle = math.radians(turned - 90)
-        pointer = [
-            (middle + math.cos(angle) * r * zoom, middle + math.sin(angle) * r * zoom)
-            for r in (3.2, 7.2)
-        ]
-        pen.line(pointer, colours["point"], 1.3)
+        turning_part(pen, colours, middle, middle, knob_zoom(size, margin), turned)
 
     c.vstack(name, size, size, draw, KNOB_STATES)
+
+
+def knob_zoom(size, margin):
+    """all sizes in a knob were chosen for the large one"""
+    return (size - 2 * margin) / KNOB
+
+
+def turning_part(pen, colours, x, y, zoom, turned):
+    """the knob in the ring, with its pointer. x, y: its middle. turned: degrees, 0 is up"""
+    radius = 7.5 * zoom
+    pen.oval(x - radius, y - radius, x + radius, y + radius, lighten(colours["knob"], 0.16))
+    pen.oval(
+        x - radius + 0.6, y - radius + 0.8, x + radius - 0.6, y + radius - 0.5, colours["knob"]
+    )
+    angle = math.radians(turned - 90)
+    pointer = [(x + math.cos(angle) * r * zoom, y + math.sin(angle) * r * zoom) for r in (3.2, 7.2)]
+    pen.line(pointer, colours["point"], 1.3)
 
 
 # ---------------- Stacks (folders) ----------------
@@ -590,7 +589,7 @@ def slots(c):
     PLAIN = (4, 4, 4, 4)
     WITH_KNOB = (4, 4, 22, 4)
 
-    def slot(name, colour, nine):
+    def slot(name, colour, nine, knob_below=False):
         """three states, one below the other. An empty slot has no colour"""
 
         def draw(pen, scale, state):
@@ -599,6 +598,10 @@ def slots(c):
             else:
                 fill = (*WHITE, (14, 36, 52)[state])
             pen.rect(0, 0, 40, 17, fill, r=3)
+            if knob_below:
+                middle = SMALL_KNOB / 2
+                zoom = knob_zoom(SMALL_KNOB, SMALL_KNOB_MARGIN)
+                turning_part(pen, look(c), 40 - middle, middle, zoom, -KNOB_TURN)
 
         c.states(name + ".png", 40, 18, draw, vertical=True, nine=nine)
 
@@ -616,15 +619,18 @@ def slots(c):
     c.empty("tcp_fxlist_bg.png", 8, 8)
     c.empty("tcp_fxparm_bg.png", 8, 8)
 
-    # sends. REAPER asks for a second set with a 2 at the end
+    # Sends. The pictures with a 2 at the end are for the column at the right, the others for the list below the buttons.
+    # In the column REAPER also draws a faint knob on an empty slot, as if it stood at its minimum. So the picture for the minimum is
+    # empty, and the slot of a send has such a knob itself, below the other one.
     for ending in ("", "2"):
-        slot(f"tcp_sendlist_norm{ending}", blue, WITH_KNOB)
-        slot(f"tcp_sendlist_mute{ending}", bypassed, WITH_KNOB)
-        slot(f"tcp_sendlist_midihw{ending}", midi_hardware, WITH_KNOB)
+        in_column = ending == "2"
+        slot(f"tcp_sendlist_norm{ending}", blue, WITH_KNOB, in_column)
+        slot(f"tcp_sendlist_mute{ending}", bypassed, WITH_KNOB, in_column)
+        slot(f"tcp_sendlist_midihw{ending}", midi_hardware, WITH_KNOB, in_column)
         slot(f"tcp_sendlist_empty{ending}", None, WITH_KNOB)
-        small_knob(c, f"tcp_send_knob_stack{ending}.png")
+        small_knob(c, f"tcp_send_knob_stack{ending}.png", hidden_at_minimum=in_column)
         c.empty(f"tcp_sendlist_meter{ending}.png", 8, 8)
 
 
-def small_knob(c, name):
-    knob(c, name, value_colour=WHITE, size=18, margin=1.5)
+def small_knob(c, name, hidden_at_minimum=False):
+    knob(c, name, WHITE, SMALL_KNOB, SMALL_KNOB_MARGIN, hidden_at_minimum)
