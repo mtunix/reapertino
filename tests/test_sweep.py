@@ -460,7 +460,7 @@ class Sweep:
             wait(
                 lambda: (
                     s.L(
-                        f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c == "inspector" else "LISTS" if c[:5] == "lists" else "STEPS" if c == "steps" else "NEW_TRACKS" if c == "new_tracks" else "BOUNCE_REGIONS" if c == "bounce_regions" else "LIBRARY"}"))'
+                        f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c == "inspector" else "LISTS" if c[:5] == "lists" else "STEPS" if c == "steps" else "LIVE_LOOPS" if c == "live_loops" else "NEW_TRACKS" if c == "new_tracks" else "BOUNCE_REGIONS" if c == "bounce_regions" else "LIBRARY"}"))'
                     )
                     == "1"
                 ),
@@ -1096,6 +1096,7 @@ RIGHT = [
     ),
     ("smart", "options", "", "docker", "Smart Controls open in a docker"),
     ("steps", "options", "", "docker", "the panel opens in a docker"),
+    ("live_loops", "options", "", "docker", "the panel opens in a docker"),
     (
         "flex flex_power",
         "options",

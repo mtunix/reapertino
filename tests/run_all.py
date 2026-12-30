@@ -99,7 +99,17 @@ PARTS = [
     ),
     *(
         (f"live {n}", f"test_live.py {n}")
-        for n in ("sound", "engine", "moves", "tempo", "grid", "render", "numbers", "window")
+        for n in (
+            "sound",
+            "engine",
+            "moves",
+            "tempo",
+            "grid",
+            "render",
+            "numbers",
+            "missing",
+            "window",
+        )
     ),
     *(
         (f"loops {n}", f"test_loops.py {n}")

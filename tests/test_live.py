@@ -1182,7 +1182,46 @@ def test_numbers(T):
             )
 
 
+def test_missing(T):
+    """without SWS everything works, without our effect the window says so"""
+    import glob
+
+    for what in ("SWS", "the effect"):
+        r = window_lab()
+        gone = glob.glob(r.dir + "/UserPlugins/*sws*") if what == "SWS" else [r.dir + "/" + EFFECT]
+        T.check(what + " was there", len(gone) > 0, gone)
+        for path in gone:
+            os.remove(path)
+        with r:
+            w = Window(r)
+            w.L(FILL)
+            w.command()
+            T.until(
+                f"without {what}: the window opens", lambda: w.cells() == ["=-"] * 8, timeout=12
+            )
+            w.do(
+                f'panel.commands.drop_files({{"{r.dir}/home/Samples/Pack/Drums/Beat One.wav"}},{{track=panel.tracks[1],scene=1}})'
+            )
+            T.until("... a cell", lambda: w.cells()[0] == "Beat One=-", w.cells, 6)
+            if what == "SWS":
+                T.check(
+                    "... really without it", w.L("return tostring(r.CF_CreatePreview)") == "nil"
+                )
+                T.check("... and no message", not w.said)
+                w.k.click(*w.cell(1, 1))
+                T.until(
+                    "... a click starts it", lambda: w.cells()[0] == "Beat One=playing", w.cells, 9
+                )
+            else:
+                T.check("... a message", w.said)
+                w.do("ui.say()")
+                w.k.click(*w.cell(1, 1))
+                T.until("... and at a click too", lambda: w.said, timeout=6)
+                T.check("... nothing plays", w.cells()[0] == "Beat One=-", w.cells())
+
+
 PARTS = {
+    "missing": test_missing,
     "numbers": test_numbers,
     "render": test_render,
     "sound": test_sound,

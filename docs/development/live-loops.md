@@ -47,7 +47,7 @@ and the longest overlap within a beat around a change.
 | busy: 24 more tracks with four effects each: wrong | **0** | 836,088 | 1,737,120 | 1,587,536 |
 | silent / both | 0 / 0 ms | 185 / 0 ms | 160 / 32 ms | 623 / 0 ms |
 | busy, and the script stands still for 0.3 s again and again: wrong | **0** | 3,307,328 | 4,064,592 | 6,602,032 |
-| the script stands still for 1.5 s again and again: wrong | 49,952 (see below) | 2,301,000 | 443,200 | 337,112 |
+| the script stands still for 1.5 s again and again: wrong | 55,072 (see below) | 2,301,000 | 443,200 | 337,112 |
 
 - No way drifts: whatever plays stands on its sample after four minutes as at the beginning. The faults are holes and late changes, not another speed.
 - With 1.5 seconds of standing still in bars of two seconds, 4 of 27 orders reached the effect after their bar line. It then begins at the place
