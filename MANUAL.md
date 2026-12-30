@@ -116,7 +116,7 @@ Opens at the left with REAPER. `I` or the button in the control bar closes and o
 - **Type a volume:** right-click the fader, the window that opens has the volume selected. A double click on the number does not open it for typing as in Logic, it sets 0 dB, and digits typed after that are key commands.
 - A low mixer has no Audio FX button: click a free slot to add a plug-in.
 - **Track stacks:** a click on the arrow of a stack hides its tracks in the mixer, another one shows them again. The installer turns on REAPER's option for it. With the package *ReaPertino Look* alone, run the action `Mixer: Clickable icon for folder tracks to show/hide children` once.
-- Narrow and Wide strips: run REAPER's action `View: Show screensets/layouts window`, tab Layouts, and choose Narrow or Wide for the mixer.
+- Narrow and Wide strips: run REAPER's action `View: Show screensets/layouts window`, tab Layouts, and choose Narrow or Wide for the mixer. On a screen with another scale REAPER takes the fitting size of them by itself.
 
 ## Library
 
@@ -356,6 +356,7 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 
 ## Good to know
 
+- **Larger screens:** track headers, mixer and control bar have pictures of their own for 100, 125, 150 and 200 %. REAPER chooses by the scale of the screen: 125 % from 112 % on, 150 % from 134 % and 200 % from 174 %. To choose one yourself, run the action `View: Show screensets/layouts window`, open the tab Layouts and double-click the value of Track Panel, Mixer Panel, Master Mixer Panel, Envelope Panel or Transport. `125%`, `Narrow 125%` and `Wide 125%` are in the list, and the empty entry at the top goes back to REAPER's own choice. At 125 % the panels of ReaPertino, such as the inspector, stay as large as at 100 %.
 - **i3 uses Super too.** A few of Logic's Control keys never reach REAPER. They work with Super+Alt instead, for example Super+Alt+R for record enable.
 - **New tracks:** Ctrl+Alt+A makes an audio track, Ctrl+Alt+S an instrument track that is ready to play and opens the library. Both get a name and a colour.
 - **R records on the selected tracks**, as long as you armed none yourself. You can select other tracks while it records, the take goes on.

@@ -82,7 +82,7 @@ So the plan does not chase the last 5 % of lines first. It starts with tests tha
 |---|---|---|
 | Keys with a command of REAPER's own | 183 key rows; each is pressed, and REAPER sees the right key and command | for about 140 no test looks at the effect |
 | Dark 13, the look in use | its own key test, the new session test, all pictures | the big script test and most key-effect tests use the Classic keys |
-| Screen scale | pictures are compared at 100 % | none at 150 % and 200 % |
+| Screen scale | pictures are compared at 100 %, buttons and icons of track headers and mixer also at 125 % (`tests/test_layout_125.py`) | few at 150 % and 200 % |
 | Mouse | 48 mouse settings, a good part used by the drag tests | no list of which are covered |
 | i3 | checked by hand in one review | no automatic test |
 | Big projects | names and icons with 200 to 300 tracks | no time limits for commands and panels in a project like v12 (53 tracks) |
