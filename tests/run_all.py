@@ -120,6 +120,20 @@ PARTS = [
         )
     ),
     *(
+        (f"midi fx {n}", f"test_midi_fx.py {n}")
+        for n in (
+            "files",
+            "arp",
+            "model",
+            "model 2",
+            "blocks",
+            "live",
+            "small",
+            "window",
+            "window classic",
+        )
+    ),
+    *(
         (f"smart {n}", f"test_smart.py {n}")
         for n in (
             "engine",

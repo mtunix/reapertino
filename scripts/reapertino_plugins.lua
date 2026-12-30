@@ -33,7 +33,7 @@ P.CATEGORIES = {
   "Other",
 }
 local WORDS = {
-  { "MIDI", "midi ^arp arpegg velocit chord sequencer" },
+  { "MIDI", "reapertino_transposer midi ^arp arpegg velocit chord sequencer" },
   {
     "Metering",
     "meter analy spectrum loudness oscilloscope tuner correlat goniometer phase_detector profiler latency",
@@ -108,8 +108,8 @@ local slot_names = {} -- [name in REAPER] = name on the slot
 function P.slot_name(track, index)
   local _, name = r.TrackFX_GetFXName(track, index, "")
   if not slot_names[name] then
-    -- without the folders of a JSFX
-    slot_names[name] = P.parse(name):gsub("^.*/", "")
+    -- without the folders of a JSFX, and our own without our name
+    slot_names[name] = P.parse(name):gsub("^.*/", ""):gsub("^ReaPertino ", "")
   end
   return slot_names[name]
 end

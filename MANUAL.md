@@ -176,6 +176,24 @@ The most important knobs of the selected track without opening a plug-in: `Y` (`
 - **Automation:** in Touch or Latch a drag is written while the project plays. In Read and Trim a line decides, so its knob does not turn. A small sign beside the value marks a control with an automation line, right-click shows or hides the line.
 - The two buttons at the right open the window of the plug-in and the FX chain.
 
+## MIDI effects
+
+[Picture](docs/midi-fx.png)
+
+Four effects that change notes before the instrument plays them. Click the free field **MIDI FX** above the instrument in the Inspector: they are at the top of the menu. The Smart Controls show their most important knobs.
+
+- **Arpeggiator:** plays the keys you hold one after the other. The nine buttons choose the order. Rate has dotted and triplet values, Range goes up to four octaves.
+  - **Pattern:** up to 16 steps. Drag the bars for the velocity. A click on the field below changes the step: note, tie, rest, chord. A click on a number makes this step the last one.
+  - **Latch** goes on when you let go. **Clear** ends that, and so does Stop.
+  - **Start With: First Key** begins the pattern anew with each new chord. **Project** counts from the start of the project, so it plays the same from wherever you start.
+  - Random orders are the same in each playback and in a bounce. Another number under **Dice** gives another result.
+- **Chord Trigger:** one key plays a chord. **Single** moves one chord with the key, **Multi** has another one for each key. For a chord of your own click **Learn**, play the key, let go, then play the chord. Click Learn again to finish.
+- **Transposer:** moves notes by up to 24 semitones and puts them on the nearest note of a scale. Click the keys in the window for a scale of your own.
+- **Velocity Processor:** makes velocities more even or more different, keeps them between two values, or makes all louder, softer or a little random.
+- **Knobs:** drag, with Shift in small steps, or use the wheel. Double-click for the normal value. **Show Sliders** shows REAPER's own sliders, the last of them brings the drawing back.
+- Switch an effect off with its bypass or the button in its window, both end its notes. Deleting it or setting it offline in the middle of a note can leave that note sounding: press Stop, or use REAPER's action "Send all-notes-off and all-sounds-off to all MIDI outputs/plug-ins".
+- Where the tempo changes, a step can be a few milliseconds off. The next one is right again.
+
 ## Step Sequencer
 
 [Picture](docs/step-sequencer.png)
@@ -384,7 +402,7 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 
 - Dark 13: the header of a selected track is brighter than the header of a stack. In Logic 13 both have the same grey and are hard to tell apart.
 - The menus of the row above the tracks and of the piano roll open at the pointer, not below their button.
-- No Live Loops or Session Players. Flex Pitch works with single notes, not with chords. Smart Controls have one look for all plug-ins, no scaling graphs and no arpeggiator. Input FX are not shown.
+- No Live Loops or Session Players. Flex Pitch works with single notes, not with chords. Smart Controls have one look for all plug-ins, no scaling graphs. The Arpeggiator is a [MIDI effect](#midi-effects) and has no window of its own there; it has no keyboard splits, remote keys or live pattern. Of Logic's other MIDI plug-ins there are three, not Modifier, Modulator, Note Repeater and Scripter. Input FX are not shown.
 - Notes and waveforms use the full height of a region. Behind the name a field in the colour of the region hides them.
 - A region that starts left of the view shows its name with `<<` in front. No stereo or loop sign follows a name.
 - The lanes for markers and regions are above the bar numbers, Logic's are below. All lines in the ruler have the colour of the bar numbers.

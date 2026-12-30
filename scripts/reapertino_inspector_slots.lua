@@ -77,11 +77,12 @@ return function(inspector)
   end
 
   local function midi_effect_menu(pick)
-    local effects, jsfx = {}, {}
+    local own, effects, jsfx = {}, {}, {}
     for _, plugin in ipairs(plugins.all()) do
-      if plugins.is_in(plugin, "MIDI") then
-        table.insert(plugin.kind == "JS" and jsfx or effects, {
-          plugin.short,
+      if plugins.is_in(plugin, "MIDI") and not plugin.instrument then
+        local own_name = plugin.short:match("^ReaPertino (.+)")
+        table.insert(own_name and own or plugin.kind == "JS" and jsfx or effects, {
+          own_name or plugin.short,
           function()
             pick(plugin)
           end,
@@ -94,10 +95,14 @@ return function(inspector)
       effects[#effects + 1] = { "-" }
       effects[#effects + 1] = { "REAPER JSFX", sub = jsfx }
     end
-    if #effects == 0 then
+    if #own == 0 and #effects == 0 then
       return { { "No MIDI effects found", off = true } }
     end
-    return effects
+    -- ours first
+    if #own > 0 and #effects > 0 then
+      own[#own + 1] = { "-" }
+    end
+    return table.move(effects, 1, #effects, #own + 1, own)
   end
 
   function slots.open_effect_menu(track, x, y)

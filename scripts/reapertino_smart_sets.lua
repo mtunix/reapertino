@@ -700,6 +700,79 @@ return {
       },
     },
   },
+  -- our own MIDI effects. The ident of a control is the number of its slider - 1
+  {
+    name = "ReaPertino Arpeggiator",
+    keys = "reapertinoarpeggiator",
+    groups = {
+      {
+        "Arpeggio",
+        { "Rate", "1", "Rate", 0.7273, kind = "menu" },
+        { "Order", "2", "Order", 0, kind = "menu" },
+        { "Range", "3", "Range", 0 },
+        { "Latch", "10", "Latch", 0, kind = "menu" },
+      },
+      {
+        "Feel",
+        { "Length", "5", "Length (%)", 0.5302 },
+        { "Swing", "6", "Swing (%)", 0 },
+      },
+      {
+        "Velocity",
+        { "As Played", "7", "Key Velocity (%)", 1 },
+        { "Fixed", "8", "Fixed Velocity", 0.7857 },
+        { "Random", "9", "Random (%)", 0 },
+      },
+    },
+  },
+  {
+    name = "ReaPertino Chord Trigger",
+    keys = "reapertinochordtrigger",
+    groups = {
+      {
+        "Chord",
+        { "Mode", "1", "Mode", 0, kind = "switch" },
+        { "Chord", "2", "Chord", 0.1667, kind = "menu" },
+        { "Transpose", "5", "Transpose (semitones)", 0.5 },
+      },
+    },
+  },
+  {
+    name = "ReaPertino Transposer",
+    keys = "reapertinotransposer",
+    groups = {
+      {
+        "Transpose",
+        { "Transpose", "1", "Transpose (semitones)", 0.5 },
+        { "Root", "2", "Root", 0, kind = "menu" },
+        { "Scale", "3", "Scale", 0, kind = "menu" },
+      },
+    },
+  },
+  {
+    name = "ReaPertino Velocity Processor",
+    keys = "reapertinovelocityprocessor",
+    groups = {
+      { "Velocity", { "Mode", "1", "Mode", 0, kind = "menu" } },
+      {
+        "Compress/Expand",
+        { "Threshold", "3", "Threshold", 0.5 },
+        { "Ratio", "4", "Ratio", 0.1837 },
+        { "Make-Up", "5", "Make-Up", 0.5 },
+      },
+      {
+        "Value/Range",
+        { "Lowest", "6", "Lowest", 0 },
+        { "Highest", "7", "Highest", 1 },
+      },
+      {
+        "Add/Scale",
+        { "Add", "8", "Add", 0.5 },
+        { "Scale", "9", "Scale (%)", 0.25 },
+      },
+      { "Chance", { "Random", "10", "Random (%)", 0 } },
+    },
+  },
   {
     name = "ReaComp",
     keys = "reacomp",

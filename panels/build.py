@@ -6,6 +6,9 @@
   look.lua       the colours of this look, and where each picture stands in the sheets
   sheet-100.png  all pictures for 100 % (sheet-150.png, sheet-200.png). A panel loads only the sheet
                  of its scale
+  reapertino_midi_colours.jsfx-inc
+                 the colours of the MIDI effects (effects/reapertino_midi_drawing.jsfx-inc). An
+                 effect cannot ask REAPER for its look, so the installer puts this beside them
 
 To change a colour, edit colours.py (all panels) or parts/<panel>.py (one panel). The pictures are
 drawn in parts/<panel>.py.
@@ -33,6 +36,11 @@ from PIL import Image  # noqa: E402
 
 SHEET_WIDTH = 1024  # at 100 %
 VARIANTS = {"classic": "panels", "dark13": "panels-dark13"}  # look: folder
+EFFECT_COLOURS_FILE = "reapertino_midi_colours.jsfx-inc"
+# the colours of all panels that the windows of the MIDI effects use
+EFFECT_COLOURS = (
+    "panel card line field text dim faint groove knob button button_text on on_text accent"
+).split()
 
 
 def features():
@@ -226,6 +234,16 @@ def lua_table(rows):
     return ",".join(f"{name}={{{','.join(map(str, numbers))}}}" for name, numbers in rows.items())
 
 
+def effect_colours(rgb):
+    """the text of the file with the colours of the MIDI effects"""
+    lines = [
+        "// Colours of the MIDI effects. Written by panels/build.py, do not edit.",
+        "@init",
+        *("look_%s = 0x%02X%02X%02X;" % (name, *rgb[name]) for name in EFFECT_COLOURS),
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def build(variant, folder):
     context = Ctx(variant)
     mcp.build(context)
@@ -246,6 +264,8 @@ def build(variant, folder):
     look.append("}}")
     with open(folder + "/look.lua", "w") as f:
         f.write("\n".join(look) + "\n")
+    with open(f"{folder}/{EFFECT_COLOURS_FILE}", "w") as f:
+        f.write(effect_colours(rgb))
     print(f"{folder}: sheets of {picture.width}x{picture.height} at 200%, {len(places)} pictures")
 
 

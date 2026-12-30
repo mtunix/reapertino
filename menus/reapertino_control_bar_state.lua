@@ -15,6 +15,7 @@
 -- 4. It notes the place of the mouse and of the playhead for the commands (reapertino_core_*.lua).
 -- 5. At the start it opens the panels that were open when REAPER was closed, and starts
 --    reapertino_track_icons.lua, which finds the symbols for the tracks.
+-- 6. It ends the notes of a MIDI effect of ours that is bypassed: reapertino_midi_quiet.lua.
 --
 -- Each job is one function here; the end of the file says which one runs how often.
 local r = reaper
@@ -963,6 +964,8 @@ local function look(now)
   write_parameters()
 end
 
+local there, end_notes_of_bypassed_effects = pcall(dofile, HERE .. "reapertino_midi_quiet.lua")
+
 -- true to go on
 local function update()
   if another_copy_runs() then
@@ -974,6 +977,9 @@ local function update()
   pcall(keep_keys_in_editor)
   pcall(keep_other_regions)
   pcall(keep_recording)
+  if there then
+    pcall(end_notes_of_bypassed_effects, now)
+  end
   if now >= next_look then
     next_look = now + PAUSE_BETWEEN_LOOKS
     look(now)

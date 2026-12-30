@@ -1,0 +1,142 @@
+// What the MIDI effects of ReaPertino share about notes. Imported by reapertino_arpeggiator.jsfx and the others, does nothing alone.
+//
+//   midi_next(), midi_*      reads what comes in, one event after the other
+//   note_begin(), note_end() send a note and remember that it sounds, so that notes_silence() can end all of them
+//   chance()                 a number that looks random, but is the same each time for the same place in the project
+//   life()                   for scripts/reapertino_midi_quiet.lua, which ends the notes of a bypassed effect
+//
+// Memory below MIDI_FIRST_FREE is used here. GPL-3.0, part of ReaPertino.
+
+@init
+MIDI_BUFFER = 0;          // the event that was read last
+MIDI_BUFFER_SIZE = 65536; // a longer one passes through REAPER without us
+SOUNDING = 65536;         // [channel * 128 + key]: how often this note was begun and not ended yet
+MIDI_FIRST_FREE = SOUNDING + 2048;
+
+NOTE_ON = 0x90;
+NOTE_OFF = 0x80;
+CONTROL = 0xB0;
+
+notes_sounding = 0; // all of them together
+
+// ---------------- What comes in ----------------
+
+// The next event: midi_at is its sample in this block, midi_kind its kind without the channel, midi_channel, midi_key, midi_velocity. Returns 0 when there is none.
+// A beginning with the velocity 0 is an end
+function midi_next()
+(
+  midi_at = 0;
+  midi_length = midirecv_buf(midi_at, MIDI_BUFFER, MIDI_BUFFER_SIZE);
+  midi_length > 0 ? (
+    midi_kind = MIDI_BUFFER[0] & 0xF0;
+    midi_channel = MIDI_BUFFER[0] & 0x0F;
+    midi_key = MIDI_BUFFER[1];
+    midi_velocity = MIDI_BUFFER[2];
+    midi_length > 3 ? midi_kind = 0xF0;
+    midi_kind == NOTE_ON && midi_velocity == 0 ? midi_kind = NOTE_OFF;
+  );
+  midi_length > 0;
+);
+
+function midi_is_note()
+(
+  midi_kind == NOTE_ON || midi_kind == NOTE_OFF;
+);
+
+// "all sound off" and "all notes off"
+function midi_is_panic()
+(
+  midi_kind == CONTROL && (midi_key == 120 || midi_key == 123);
+);
+
+function midi_pass()
+(
+  midisend_buf(midi_at, MIDI_BUFFER, midi_length);
+);
+
+// ---------------- What goes out ----------------
+
+// Two keys can begin the same note, with a chord for each. It is begun anew then, and ends with the last of them
+function note_begin(at, channel, key, velocity)
+  local(place)
+(
+  place = SOUNDING + channel * 128 + key;
+  place[0] > 0 ? midisend(at, NOTE_OFF + channel, key, 0);
+  midisend(at, NOTE_ON + channel, key, velocity);
+  place[0] += 1;
+  notes_sounding += 1;
+);
+
+function note_end(at, channel, key, velocity)
+  local(place)
+(
+  place = SOUNDING + channel * 128 + key;
+  place[0] > 0 ? (
+    place[0] -= 1;
+    notes_sounding -= 1;
+    place[0] == 0 ? midisend(at, NOTE_OFF + channel, key, velocity);
+  );
+);
+
+function note_sounds(channel, key)
+(
+  SOUNDING[channel * 128 + key] > 0;
+);
+
+function notes_silence(at)
+  local(i)
+(
+  notes_sounding > 0 ? (
+    i = 0;
+    loop(2048,
+      SOUNDING[i] > 0 ? (
+        midisend(at, NOTE_OFF + (i >> 7), i & 127, 0);
+        SOUNDING[i] = 0;
+      );
+      i += 1;
+    );
+  );
+  notes_sounding = 0;
+);
+
+// ---------------- Chance ----------------
+
+// From 0 to below 1. place: a whole number for the place in the project. purpose: another number gives another chance at the same place. dice: chosen by the user.
+// All numbers stay below 2^53, so every computer gets the same
+function chance(place, purpose, dice)
+  local(x)
+  global()
+(
+  x = place * 7919 + purpose * 104729 + dice * 1299709 + 15485863;
+  loop(4,
+    x -= floor(x / 67108859) * 67108859;
+    x = x * x + 31337 * x + 1013;
+  );
+  x -= floor(x / 67108859) * 67108859;
+  x / 67108859;
+);
+
+// ---------------- The end of the notes when the effect is bypassed ----------------
+
+// Shared memory of all our effects and of scripts/reapertino_midi_quiet.lua, both have to agree on it:
+//   [0]                       how many effects there were since REAPER started
+//   [LIFE + 4 * number]       counts the blocks
+//   [LIFE + 4 * number + 1]   how many notes sound
+//   [LIFE + 4 * number + 2]   1: end them and be quiet
+LIFE = 16;
+LIFE_PLACES = 4096;
+life_place = LIFE + 4 * ((atomic_add(gmem[0], 1) - 1) % LIFE_PLACES);
+gmem[life_place + 2] = 0;
+
+// At the end of each block
+function life_tell()
+(
+  gmem[life_place] += 1;
+  gmem[life_place + 1] = notes_sounding;
+);
+
+// At its start. 1: this block belongs to a bypassed effect that has to end its notes
+function life_is_over()
+(
+  gmem[life_place + 2] == 1;
+);

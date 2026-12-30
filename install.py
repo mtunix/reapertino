@@ -141,8 +141,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Our files in the project, build.py makes them. The two looks have the same file names, so only one
 # can be installed at a time. The names in the resource folder are in installer/names.py.
 ICONS = {"classic": "dist/toolbar_icons", "dark13": "dist/toolbar_icons-dark13"}
-# pictures and colours of our panels
+# pictures and colours of our panels, and there too the colours of the windows of our MIDI effects
 PANELS = {"classic": "dist/panels", "dark13": "dist/panels-dark13"}
+EFFECT_COLOURS = "reapertino_midi_colours.jsfx-inc"
 # with our keys (True) and without them: REAPER does not know most of our scripts then
 MENUS = {True: "dist/reaper-menu.ini", False: "dist/reaper-menu-nokeys.ini"}
 
@@ -473,6 +474,10 @@ def add_scripts(parts, args):
     # when the folder is missing, the message should name the file
     for name in names_ending(".jsfx", "effects") or [VOICE]:
         parts.copy("effects/" + name, f"{EFFECTS}/{name}")
+    # what the MIDI effects share, and the colours of their windows
+    for name in names_ending(".jsfx-inc", "effects"):
+        parts.copy("effects/" + name, f"{EFFECTS}/{name}")
+    parts.copy(f"{PANELS[args.variant]}/{EFFECT_COLOURS}", f"{EFFECTS}/{EFFECT_COLOURS}")
     for name in ("look.lua", "sheet-100.png", "sheet-150.png", "sheet-200.png"):
         parts.copy(f"{PANELS[args.variant]}/{name}", f"{SCRIPTS}/panels/{name}")
     helper = parts.copy("menus/" + HELPER, f"{SCRIPTS}/{HELPER}")
@@ -1688,7 +1693,7 @@ class Cleaner:
 
     @staticmethod
     def is_our_file(name):
-        return name.startswith(FILE) and name.endswith((".lua", ".png", ".jsfx"))
+        return name.startswith(FILE) and name.endswith((".lua", ".png", ".jsfx", ".jsfx-inc"))
 
     def name_dead_menus(self):
         """one message for each menu that keeps entries which no longer work"""
