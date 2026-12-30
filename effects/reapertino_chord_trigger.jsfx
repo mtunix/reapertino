@@ -22,6 +22,7 @@ slider4:0<0,127,1>-Lowest Key
 slider5:127<0,127,1>-Highest Key
 slider6:0<-48,48,1>-Transpose (semitones)
 slider7:0<0,1,1{Off,On}>-Learn
+slider8:0<0,1,1{-,Show the Drawing}>-Back to the Drawing
 
 @init
 ext_noinit = 1;
@@ -198,6 +199,9 @@ file_var(0, SINGLE[0]);
 file_mem(0, SINGLE + 1, MOST_NOTES);
 file_mem(0, MULTI, 128 * CHORD_SIZE);
 
+@slider
+sliders_back(8);
+
 @block
 life_is_over() ? end_all(0);
 slider7 != was_learning ? (
@@ -345,7 +349,7 @@ was_changed ? (
   was_changed = 0;
   sliderchange(-1);
 );
-sliders_button(7, 552, 237);
+sliders_button(7, 8, 552, 237);
 text(slider7 == 0 ? "Click a key to hear its chord. Learn: a chord of your own"
   : learn_key >= 0 ? "Now play the chord, all keys at once or one after the other, and let go"
   : "Play the key that gets a chord. Or click it above, and the notes of the chord below", 16, 236, 530, 18, TEXT_SMALL, slider7 ? look_accent : look_faint, AT_LEFT);

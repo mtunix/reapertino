@@ -17,11 +17,13 @@ Logic's public user guide. Texts, pictures and presets are our own.
 
 - **The same every time.** What an effect plays depends only on the notes, the controls and the place in the project. Playing twice, a render, another
   block size or another sample rate give the same events. Chance too: it is worked out from the place in the project and the number *Dice*.
-- **No note hangs.** Each note that was begun is ended: on stop, pause, seek, at the end of the cycle, when a control moves, when the effect is
+- **No note hangs.** Each note that was begun is ended: on stop, seek, at the end of the cycle, when a control moves, when the effect is
   switched off.
 - **What is not a note goes through** untouched: controllers, pitch bend, system exclusive.
 - **Everything is a slider.** The drawn interface only moves sliders, so automation, Smart Controls, Undo and presets work. The one exception are
-  the chords of the Chord Trigger, which are kept with the effect. *Show Sliders* in the lower right corner shows REAPER's own sliders.
+  the chords of the Chord Trigger, which are kept with the effect. *Show Sliders* in the lower right corner shows REAPER's own sliders. They push the
+  drawing out of the window, so only as many are shown as fit, and the last one, *Back to the Drawing*, hides them again. The others (steps, user
+  scale) are in REAPER's list of parameters.
 - The interface has the colours of the look that is installed.
 
 ## Files
@@ -50,11 +52,13 @@ Tried with 7.86:
   chance follow the new count from there on, always in the same way.
 - A block is *not* cut at a tempo marker. `tempo` belongs to its first sample, so a step between the marker and the end of that block can be early or
   late by a part of the block. The next block puts it right: a step that is late is played at once, none is lost or played twice.
-- Stop, seek and the end of the cycle send the ends of the notes from regions, Pause does not. After Pause, Play sends their beginnings once more.
+- Stop, seek and the end of the cycle send the ends of the notes from regions, Pause does not. While it is paused REAPER asks no effect
+  for sound, so nothing is heard and nothing can be ended: our effects end their notes in the first block after it. Play then sends the beginnings
+  of held notes once more.
 - **A JSFX is not told that it is bypassed**, and the instrument behind it is not told either: the last note would hang. So the effects write into
   shared memory (`gmem`) how many notes they have sounding and that they are alive. When one falls silent with notes sounding, our helper in REAPER
   looks for a bypassed effect of ours, switches it on for a moment with the order to end its notes, and off again. The button *On* in the effect needs
-  no helper.
+  no helper. Not covered: an effect that is deleted or set offline while it plays, one in a container, and effects of a take.
 
 ## Arpeggiator
 
@@ -109,7 +113,8 @@ A scale is the job of the Transposer behind it.
 
 ## Transposer
 
-Up to 24 semitones up or down, then to the nearest note of the scale (between two notes: the lower one). Scale *User* has a switch for each of the 12 notes.
+Up to 24 semitones up or down, then to the nearest note of the scale (between two notes: the lower one). *Order* turns the two round. A held note
+keeps its pitch when a control moves. Scale *User* has a switch for each of the 12 notes.
 
 ## Velocity Processor
 

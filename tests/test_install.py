@@ -486,6 +486,7 @@ def test_files():
                         "toolbar_icons does not exist",
                         "reaper-menu.ini does not exist",
                         "reapertino_voice.jsfx does not exist",
+                        "reapertino_midi_colours.jsfx-inc does not exist",
                     )
                 )
                 and I.Ini(rd(d, "reaper.ini")).get("reaper", "lastthemefn5")

@@ -15,7 +15,6 @@ KNOB_TURN = 2.4;         // radians to both sides of the top
 KNOB_WAY = 160;          // pixels for the whole range
 FINE = 8;                // so much slower with Shift or Ctrl
 DOUBLE_CLICK_TIME = 0.35;     // seconds
-SLIDERS_SHOWN = 0;
 knob_step = 1;           // an effect sets 0.1 for a knob with one digit behind the point, and 1 again
 
 // ---------------- The window and the mouse ----------------
@@ -331,16 +330,33 @@ function key_field(number, normal, x, y, w, h)
 // ---------------- REAPER's own sliders ----------------
 
 // a small button in the lower right corner for those who want them: they stand above the picture then
-function sliders_button(last, x, y)
-  local(i, mask)
+// The sliders push the drawing out of the window, and this button with it. So only as many are shown as the window has room for, the first ones up
+// to last, and below them the slider back, which hides them again
+function sliders_button(last, back, x, y)
+  local(i)
 (
-  button(SLIDERS_SHOWN ? "Hide Sliders" : "Show Sliders", x, y, 84, 18, SLIDERS_SHOWN) ? (
-    SLIDERS_SHOWN = !SLIDERS_SHOWN;
+  button("Show Sliders", x, y, 84, 18, 0) ? (
     i = 1;
     loop(last,
-      slider_show(2 ^ (i - 1), SLIDERS_SHOWN ? 1 : 0);
+      slider_show(2 ^ (i - 1), 1);
       i += 1;
     );
+    slider_show(2 ^ (back - 1), 1);
+  );
+);
+
+// for @slider: was the slider back moved?
+function sliders_back(back)
+  local(i)
+(
+  slider(back) > 0 ? (
+    i = 1;
+    loop(back,
+      slider_show(2 ^ (i - 1), 0);
+      i += 1;
+    );
+    slider(back) = 0;
+    sliderchange(2 ^ (back - 1));
   );
 );
 

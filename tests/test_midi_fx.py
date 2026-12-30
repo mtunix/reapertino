@@ -5,13 +5,14 @@ python3 tests/test_midi_fx.py model      the Arpeggiator with controls and notes
 python3 tests/test_midi_fx.py blocks     the same events at other block sizes and sample rates, and with tempo markers
 python3 tests/test_midi_fx.py live       playing: the same as a render; stop, pause, seek, cycle, speed, switching off, moving controls: nothing hangs
 python3 tests/test_midi_fx.py files      names and numbers, without REAPER
+python3 tests/test_midi_fx.py window [classic]   an installation: names, menus, Smart Controls, the windows with the mouse
 python3 tests/test_midi_fx.py small      Chord Trigger, Transposer and Velocity Processor"""
 
 import math, random
 from common import *
 
 PART = (sys.argv + ["arp"])[1]
-SEED = int((sys.argv + ["", "", "1"])[2]) if len(sys.argv) > 2 else 1
+SEED = int(sys.argv[2]) if sys.argv[2:] and sys.argv[2].isdigit() else 1
 FOLDER = "Effects/ReaPertino/"
 ARP, CHORD, TRANSPOSER, VELOCITY = (
     f"reapertino_{n}.jsfx" for n in ("arpeggiator", "chord_trigger", "transposer", "velocity")
@@ -509,20 +510,27 @@ def by_hand(T):
             m.track([(0, 16, k, 100) for k in (60, 62, 64, 65, 67)], **{"order": 6, **controls})
         m.track([(0, 16, 60, 100)], random=100)
         m.track([(0, 16, 60, 100)], random=10)
-        a, b, c, once, once3, loud, less = (
-            [e for e in x if e[1] == ON] for x in m.render(16)
-        )
+        a, b, c, once, once3, loud, less = ([e for e in x if e[1] == ON] for x in m.render(16))
         T.check("Random: the same dice give the same", a == b and len(a) == 64, apart(a, b))
         T.check("Random: other dice give another order", [e[2] for e in a] != [e[2] for e in c])
         T.check("Random: every key comes", {e[2] for e in a} == {60, 62, 64, 65, 67})
         for x in (once, once3):
             rounds = [sorted(e[2] for e in x[i : i + 5]) for i in range(0, 60, 5)]
-            T.check("Random Once: each round has each key once", all(q == [60, 62, 64, 65, 67] for q in rounds), rounds)
-            T.check("Random Once: the rounds differ", len({tuple(e[2] for e in x[i : i + 5]) for i in range(0, 60, 5)}) > 6)
+            T.check(
+                "Random Once: each round has each key once",
+                all(q == [60, 62, 64, 65, 67] for q in rounds),
+                rounds,
+            )
+            T.check(
+                "Random Once: the rounds differ",
+                len({tuple(e[2] for e in x[i : i + 5]) for i in range(0, 60, 5)}) > 6,
+            )
         v = [e[3] for e in loud]
         T.check("random velocity: wide", min(v) < 50 and max(v) > 120 and len(set(v)) > 25, v)
         v = [e[3] for e in less]
-        T.check("random velocity: 10 % are 6 up or down", 93 <= min(v) < 97 and 103 < max(v) <= 107, v)
+        T.check(
+            "random velocity: 10 % are 6 up or down", 93 <= min(v) < 97 and 103 < max(v) <= 107, v
+        )
 
 
 # ---------------- By chance ----------------
@@ -578,10 +586,20 @@ def model(T, cases=60):
                 wanted.append((c, notes))
             for (c, notes), found in zip(wanted, m.render(18)):
                 want = in_order(Model(bpm, sr, **c).run(notes, 18))
-                T.check(f"{bpm} bpm, {sr} Hz: as in Python {c}", near(want, found) is None, (near(want, found), notes[:12]))
-                T.check(f"  nothing sounds twice at once ({len(found)} events)", not [w for w in hanging(found) if w[0] != "hangs"], hanging(found)[:3])
+                T.check(
+                    f"{bpm} bpm, {sr} Hz: as in Python {c}",
+                    near(want, found) is None,
+                    (near(want, found), notes[:12]),
+                )
+                T.check(
+                    f"  nothing sounds twice at once ({len(found)} events)",
+                    not [w for w in hanging(found) if w[0] != "hangs"],
+                    hanging(found)[:3],
+                )
                 if c["latch"] == 0:
-                    T.check("  nothing hangs after the last key", not hanging(found), hanging(found))
+                    T.check(
+                        "  nothing hangs after the last key", not hanging(found), hanging(found)
+                    )
 
 
 # ---------------- Blocks and rates ----------------
@@ -622,9 +640,17 @@ def blocks(T):
                 # the same notes in the same order, late or early by at most a part of a block
                 shape = lambda x: [e[2:] for e in x if e[1] == ON]
                 same = sum(shape(a) == shape(b) for a, b in zip(first, found))
-                T.check(f"{name} markers, blocks of {size}: the same notes", same >= (24 if size <= 512 else 20), same)
+                T.check(
+                    f"{name} markers, blocks of {size}: the same notes",
+                    same >= (24 if size <= 512 else 20),
+                    same,
+                )
                 for x in found:
-                    T.check("  none twice, none without a beginning", not [w for w in hanging(x) if w[0] != "hangs"], hanging(x)[:3])
+                    T.check(
+                        "  none twice, none without a beginning",
+                        not [w for w in hanging(x) if w[0] != "hangs"],
+                        hanging(x)[:3],
+                    )
             # other time signatures change nothing for an arpeggio that began with a key. Chance does change: it counts from the place that REAPER gives
             plain = [
                 (c | {"project": 0, "random": 0, "order": c["order"] % 6}, notes)
@@ -642,12 +668,24 @@ def blocks(T):
     with Midi(T, renderbsnew=512) as m:
         m.project(120, 48000, markers)
         m.track([(a, a + 1, 60 + a, 100) for a in range(14)], rate=5)
-        at = float(m.L("return r.TimeMap2_QNToTime(0,4)..''")), float(m.L("return r.TimeMap2_QNToTime(0,8)..''")), float(m.L("return r.TimeMap2_QNToTime(0,11)..''"))
+        at = (
+            float(m.L("return r.TimeMap2_QNToTime(0,4)..''")),
+            float(m.L("return r.TimeMap2_QNToTime(0,8)..''")),
+            float(m.L("return r.TimeMap2_QNToTime(0,11)..''")),
+        )
         found = [e for e in m.render(14)[0] if e[1] == ON]
         for t, key in zip(at, (64, 68, 71)):
             first = next((e for e in found if e[2] == key), None)
-            T.check(f"key {key} begins on its marker", first and abs(first[0] - t * 48000) < 2, (first, t * 48000))
-        T.check("two steps for each quarter, also in 6/8", [e[2] for e in found] == [60 + i // 2 for i in range(28)], [e[2] for e in found])
+            T.check(
+                f"key {key} begins on its marker",
+                first and abs(first[0] - t * 48000) < 2,
+                (first, t * 48000),
+            )
+        T.check(
+            "two steps for each quarter, also in 6/8",
+            [e[2] for e in found] == [60 + i // 2 for i in range(28)],
+            [e[2] for e in found],
+        )
 
 
 # ---------------- Playing ----------------
@@ -682,10 +720,19 @@ def live(T):
         for c, a, b in zip(cases, rendered, played):
             b = in_order(e[:4] for e in b if e[4] & 1)
             n = min(len(a), len(b)) - 4
-            T.check(f"played as rendered {c}", n > 0 and near(a[:n], b[:n]) is None, near(a[:n], b[:n]))
+            T.check(
+                f"played as rendered {c}", n > 0 and near(a[:n], b[:n]) is None, near(a[:n], b[:n])
+            )
         for c, b in zip(cases, played):
-            T.check("  stop: nothing hangs", not hanging(b, False) and not on([e for e in b if not e[4] & 1]), (hanging(b, False), b[-4:]))
-        T.check("  a render after that is the same: nothing is left of the latched keys", m.render(6) == rendered)
+            T.check(
+                "  stop: nothing hangs",
+                not hanging(b, False) and not on([e for e in b if not e[4] & 1]),
+                (hanging(b, False), b[-4:]),
+            )
+        T.check(
+            "  a render after that is the same: nothing is left of the latched keys",
+            m.render(6) == rendered,
+        )
 
         m.clear()
         play(0.7)
@@ -697,8 +744,14 @@ def live(T):
         time.sleep(0.6)
         stop()
         for c, b in zip(cases, [m.events(i) for i in range(m.tracks)]):
-            T.check(f"pause: goes on after it, nothing hangs {c}", len(on(b)) > 1 and not hanging(b, False), (len(b), hanging(b, False)))
-        T.check("  some more notes", all(len(m.events(i)) > n + 1 for i, n in enumerate(before)), before)
+            T.check(
+                f"pause: goes on after it, nothing hangs {c}",
+                len(on(b)) > 1 and not hanging(b, False),
+                (len(b), hanging(b, False)),
+            )
+        T.check(
+            "  some more notes", all(len(m.events(i)) > n + 1 for i, n in enumerate(before)), before
+        )
 
         m.clear()
         play(0.6)
@@ -707,7 +760,11 @@ def live(T):
             time.sleep(0.4)
         stop()
         for c, b in zip(cases, [m.events(i) for i in range(m.tracks)]):
-            T.check(f"three seeks: nothing hangs {c}", len(on(b)) > 2 and not hanging(b, False), hanging(b, False))
+            T.check(
+                f"three seeks: nothing hangs {c}",
+                len(on(b)) > 2 and not hanging(b, False),
+                hanging(b, False),
+            )
 
         m.clear()
         m.L("r.GetSet_LoopTimeRange(true,true,0.5,1.5,false) r.GetSetRepeat(1)")
@@ -721,9 +778,15 @@ def live(T):
                     passes.append([])
                 passes[-1].append(e[:4])
                 last = e[0]
-            good = len(passes) >= 3 and (passes[0] == passes[1] or near(passes[0], passes[1]) is None)
+            good = len(passes) >= 3 and (
+                passes[0] == passes[1] or near(passes[0], passes[1]) is None
+            )
             # a latched chord goes on over the end of the cycle: its first pass began with the first key
-            T.check(f"cycle: each pass is the same {c}", good, (len(passes), passes[0][:3], passes[1][:3] if len(passes) > 1 else 0))
+            T.check(
+                f"cycle: each pass is the same {c}",
+                good,
+                (len(passes), passes[0][:3], passes[1][:3] if len(passes) > 1 else 0),
+            )
             T.check("  nothing hangs", not hanging(b, False), hanging(b, False))
 
         m.clear()
@@ -732,7 +795,11 @@ def live(T):
         stop()
         m.L("r.CSurf_OnPlayRateChange(1)")
         b = m.events(0)
-        T.check("another speed: no step is missing", [e[2] for e in on(b)][:12] == [60, 64, 67] * 4 and not hanging(b, False), on(b)[:12])
+        T.check(
+            "another speed: no step is missing",
+            [e[2] for e in on(b)][:12] == [60, 64, 67] * 4 and not hanging(b, False),
+            on(b)[:12],
+        )
 
         # everything at once: controls, transport, tracks
         rand = random.Random(SEED + 7)
@@ -763,7 +830,11 @@ def live(T):
         time.sleep(0.2)
         for i in range(6):
             b = m.events(i)
-            T.check(f"60 turns of everything, track {i + 1}: nothing hangs ({len(b)} events)", not hanging(b, False), hanging(b, False)[:4])
+            T.check(
+                f"60 turns of everything, track {i + 1}: nothing hangs ({len(b)} events)",
+                not hanging(b, False),
+                hanging(b, False)[:4],
+            )
 
         by_keys(T, m)
 
@@ -772,11 +843,18 @@ def by_keys(T, m):
     """a keyboard, while the project stands still"""
     m.project(120, 44100)
     m.track()
-    m.L("local t=r.GetTrack(0,0) for k,v in pairs{I_RECINPUT=4096+(62<<5),I_RECARM=1,I_RECMON=1} do r.SetMediaTrackInfo_Value(t,k,v) end")
+    m.L(
+        "local t=r.GetTrack(0,0) for k,v in pairs{I_RECINPUT=4096+(62<<5),I_RECARM=1,I_RECMON=1} do r.SetMediaTrackInfo_Value(t,k,v) end"
+    )
     time.sleep(0.2)
 
     def key(*notes, down=True):
-        m.L(" ".join(f"r.StuffMIDIMessage(0,{ON if down else OFF},{k},{90 if down else 0})" for k in notes))
+        m.L(
+            " ".join(
+                f"r.StuffMIDIMessage(0,{ON if down else OFF},{k},{90 if down else 0})"
+                for k in notes
+            )
+        )
 
     def param(n, v):
         m.L(f"r.TrackFX_SetParam(r.GetTrack(0,0),0,{n - 1},{v})")
@@ -793,12 +871,20 @@ def by_keys(T, m):
     time.sleep(0.2)
     b = m.events(0)
     keys = [e[2] for e in b if e[1] == ON]
-    T.check("standing still: plays held keys", 4 <= len(keys) <= 6 and keys[:4] == [60, 64, 60, 64] and not hanging(b, False), b)
+    T.check(
+        "standing still: plays held keys",
+        4 <= len(keys) <= 6 and keys[:4] == [60, 64, 60, 64] and not hanging(b, False),
+        b,
+    )
     T.check("  and is silent after them", not heard(0.3))
     m.clear()
     m.L("r.StuffMIDIMessage(0,0xB0,1,77) r.StuffMIDIMessage(0,0xE0,3,70)")
     time.sleep(0.15)
-    T.check("controllers and pitch bend go through", [e[1:] for e in m.events(0)] == [(CC, 1, 77), (0xE0, 3, 70)], m.events(0))
+    T.check(
+        "controllers and pitch bend go through",
+        [e[1:] for e in m.events(0)] == [(CC, 1, 77), (0xE0, 3, 70)],
+        m.events(0),
+    )
     param(SLIDERS["stopped"][0], 1)
     m.clear()
     key(60, 64)
@@ -806,7 +892,11 @@ def by_keys(T, m):
     key(60, 64, down=False)
     time.sleep(0.15)
     b = m.events(0)
-    T.check("While Stopped, Pass Through: the keys themselves", [e[1:3] for e in b] == [(ON, 60), (ON, 64), (OFF, 60), (OFF, 64)], b)
+    T.check(
+        "While Stopped, Pass Through: the keys themselves",
+        [e[1:3] for e in b] == [(ON, 60), (ON, 64), (OFF, 60), (OFF, 64)],
+        b,
+    )
     param(SLIDERS["stopped"][0], 0)
     param(SLIDERS["latch"][0], 1)
     key(60)
@@ -816,7 +906,13 @@ def by_keys(T, m):
     param(16, 1)
     time.sleep(0.3)
     b = m.events(0)
-    T.check("Clear ends it and jumps back", not heard(0.3) and m.L("return r.TrackFX_GetParam(r.GetTrack(0,0),0,15)..''") == "0.0" and sum(1 if e[1] == ON else -1 for e in b) in (0, -1), b)
+    T.check(
+        "Clear ends it and jumps back",
+        not heard(0.3)
+        and m.L("return r.TrackFX_GetParam(r.GetTrack(0,0),0,15)..''") == "0.0"
+        and sum(1 if e[1] == ON else -1 for e in b) in (0, -1),
+        b,
+    )
     param(1, 0)
     time.sleep(0.1)
     m.clear()
@@ -831,26 +927,45 @@ def by_keys(T, m):
 
     # bypassed by REAPER: the script of the helper ends the note
     param(SLIDERS["latch"][0], 1)
-    m.L(f"""quiet=dofile("{ROOT}/scripts/reapertino_midi_quiet.lua") local function go() if quiet then quiet(r.time_precise()) r.defer(go) end end go()""")
+    m.L(
+        f"""quiet=dofile("{ROOT}/scripts/reapertino_midi_quiet.lua") local function go() if quiet then quiet(r.time_precise()) r.defer(go) end end go()"""
+    )
     param(SLIDERS["length"][0], 150)
     param(SLIDERS["rate"][0], 0)
-    for enable in ("r.TrackFX_SetEnabled(r.GetTrack(0,0),0,false)", "r.Undo_BeginBlock() r.TrackFX_SetEnabled(r.GetTrack(0,0),0,false) r.Undo_EndBlock('off',-1)"):
+    for enable in (
+        "r.TrackFX_SetEnabled(r.GetTrack(0,0),0,false)",
+        "r.Undo_BeginBlock() r.TrackFX_SetEnabled(r.GetTrack(0,0),0,false) r.Undo_EndBlock('off',-1)",
+    ):
         m.clear()
         key(60)
         key(60, down=False)
         time.sleep(0.4)
-        T.check("bypass: a note sounds", hanging(m.events(0), False) == [("hangs", 60)], m.events(0))
+        T.check(
+            "bypass: a note sounds", hanging(m.events(0), False) == [("hangs", 60)], m.events(0)
+        )
         before = m.L("return r.Undo_CanUndo2(0) or ''")
         m.L(enable)
-        T.until("bypass: it is ended", lambda: not hanging(m.events(0), False), lambda: m.events(0), 2)
+        T.until(
+            "bypass: it is ended", lambda: not hanging(m.events(0), False), lambda: m.events(0), 2
+        )
         time.sleep(0.6)
-        T.check("  the effect is still bypassed, and silent", m.L("return tostring(r.TrackFX_GetEnabled(r.GetTrack(0,0),0))") == "false" and not heard(0.3))
-        T.check("  no undo step of its own", m.L("return r.Undo_CanUndo2(0) or ''") in (before, "off"))
+        T.check(
+            "  the effect is still bypassed, and silent",
+            m.L("return tostring(r.TrackFX_GetEnabled(r.GetTrack(0,0),0))") == "false"
+            and not heard(0.3),
+        )
+        T.check(
+            "  no undo step of its own", m.L("return r.Undo_CanUndo2(0) or ''") in (before, "off")
+        )
         m.clear()
         key(50)
         key(50, down=False)
         time.sleep(0.15)
-        T.check("  keys go through it", [e[1:3] for e in m.events(0)] == [(ON, 50), (OFF, 50)], m.events(0))
+        T.check(
+            "  keys go through it",
+            [e[1:3] for e in m.events(0)] == [(ON, 50), (OFF, 50)],
+            m.events(0),
+        )
         m.L("r.TrackFX_SetEnabled(r.GetTrack(0,0),0,true)")
         time.sleep(0.3)
         T.check("  switched on again: silent until the next key", not heard(0.3))
@@ -894,16 +1009,34 @@ def small(T):
         # ---- Transposer
         m.project()
         cases = [dict(s4=i, s3=(5 * i) % 12, s2=(i * 7) % 25 - 12, s5=i % 2) for i in range(17)]
-        cases += [dict(s2=24), dict(s2=-24), dict(s4=17, **{f"s{i}": 0 for i in range(6, 18)}), dict(s4=17, s3=4, **{f"s{i}": int(i in (6, 10)) for i in range(6, 18)}), dict(s1=0, s2=5)]
+        cases += [
+            dict(s2=24),
+            dict(s2=-24),
+            dict(s4=17, **{f"s{i}": 0 for i in range(6, 18)}),
+            dict(s4=17, s3=4, **{f"s{i}": int(i in (6, 10)) for i in range(6, 18)}),
+            dict(s1=0, s2=5),
+        ]
         for c in cases:
             m.track(every, TRANSPOSER, **c)
         for c, found in zip(cases, m.render(32)):
             number, root, by = c.get("s4", 0), c.get("s3", 0), c.get("s2", 0) * c.get("s1", 1)
             name = "User" if number == 17 else list(SCALES)[number]
-            steps, base = (SCALES[name], root) if number < 17 else ([n for n in range(12) if c[f"s{n + 6}"]], 0)
-            to = (lambda k: inside(into_scale(k, steps, base) + by)) if c.get("s5") else (lambda k: into_scale(inside(k + by), steps, base))
+            steps, base = (
+                (SCALES[name], root)
+                if number < 17
+                else ([n for n in range(12) if c[f"s{n + 6}"]], 0)
+            )
+            to = (
+                (lambda k: inside(into_scale(k, steps, base) + by))
+                if c.get("s5")
+                else (lambda k: into_scale(inside(k + by), steps, base))
+            )
             want = [(at(k), to(k), v) for _, _, k, v in every]
-            T.check(f"Transposer: {name}, root {root}, {by:+d}", begun(found) == want, apart(begun(found), want))
+            T.check(
+                f"Transposer: {name}, root {root}, {by:+d}",
+                begun(found) == want,
+                apart(begun(found), want),
+            )
             T.check("  all end", not hanging(found), hanging(found)[:3])
 
         # ---- Velocity Processor
@@ -931,12 +1064,23 @@ def small(T):
             T.check("Velocity: " + name, begun(x) == want and not hanging(x), apart(begun(x), want))
         x, y = found[-2:]
         v = [e[2] for e in begun(x)]
-        T.check("Velocity: chance is the same each time, and 32 up or down at 50 %", x == y and 32 <= min(v) < 40 and 88 < max(v) <= 96, (min(v), max(v)))
+        T.check(
+            "Velocity: chance is the same each time, and 32 up or down at 50 %",
+            x == y and 32 <= min(v) < 40 and 88 < max(v) <= 96,
+            (min(v), max(v)),
+        )
 
         # ---- Chord Trigger
         m.project()
         apart_keys = [(i, i + 0.5, 20 + 3 * i, 50 + i) for i in range(30)]
-        cases = [dict(s3=i) for i in range(1, 19)] + [dict(s3=0), dict(s3=3, s4=30, s5=60), dict(s3=3, s6=-7), dict(s1=0), dict(s2=1), dict(s3=3, s6=48)]
+        cases = [dict(s3=i) for i in range(1, 19)] + [
+            dict(s3=0),
+            dict(s3=3, s4=30, s5=60),
+            dict(s3=3, s6=-7),
+            dict(s1=0),
+            dict(s2=1),
+            dict(s3=3, s6=48),
+        ]
         for c in cases:
             m.track(apart_keys, CHORD, **c)
         # held keys whose chords share notes
@@ -957,10 +1101,31 @@ def small(T):
                     if key not in keys:
                         keys.append(key)
                 want += [(a * 24000, key, v) for key in keys]
-            T.check(f"Chord Trigger {c}", begun(x) == want and not hanging(x), (apart(begun(x), want), hanging(x)[:3]))
-        want = [(0, ON, 60), (0, ON, 64), (0, ON, 67), (1, OFF, 64), (1, ON, 64), (1, ON, 68), (1, ON, 71), (2, OFF, 60), (2, OFF, 67), (3, OFF, 64), (3, OFF, 68), (3, OFF, 71)]
+            T.check(
+                f"Chord Trigger {c}",
+                begun(x) == want and not hanging(x),
+                (apart(begun(x), want), hanging(x)[:3]),
+            )
+        want = [
+            (0, ON, 60),
+            (0, ON, 64),
+            (0, ON, 67),
+            (1, OFF, 64),
+            (1, ON, 64),
+            (1, ON, 68),
+            (1, ON, 71),
+            (2, OFF, 60),
+            (2, OFF, 67),
+            (3, OFF, 64),
+            (3, OFF, 68),
+            (3, OFF, 71),
+        ]
         x = [(e[0] / 24000, e[1], e[2]) for e in found[-1]]
-        T.check("two chords share a note: it is begun anew and ends with the second", sorted(x[:3]) == sorted(want[:3]) and sorted(x[3:]) == sorted(want[3:]), x)
+        T.check(
+            "two chords share a note: it is begun anew and ends with the second",
+            sorted(x[:3]) == sorted(want[:3]) and sorted(x[3:]) == sorted(want[3:]),
+            x,
+        )
 
         # ---- by chance: nothing hangs, one after the other in one chain too
         m.project()
@@ -968,11 +1133,31 @@ def small(T):
             _, notes = by_chance(rand, 16)
             if i < 9:
                 fx = (CHORD, TRANSPOSER, VELOCITY)[i % 3]
-                m.track(notes, fx, **{f"s{n}": rand.randint(a, b) for n, a, b in {CHORD: ((3, 1, 18), (6, -48, 48)), TRANSPOSER: ((2, -24, 24), (3, 0, 11), (4, 0, 17)), VELOCITY: ((2, 0, 2), (3, 0, 2), (11, 0, 100))}[fx]})
+                m.track(
+                    notes,
+                    fx,
+                    **{
+                        f"s{n}": rand.randint(a, b)
+                        for n, a, b in {
+                            CHORD: ((3, 1, 18), (6, -48, 48)),
+                            TRANSPOSER: ((2, -24, 24), (3, 0, 11), (4, 0, 17)),
+                            VELOCITY: ((2, 0, 2), (3, 0, 2), (11, 0, 100)),
+                        }[fx]
+                    },
+                )
             else:
-                m.track(notes, (CHORD, ARP, TRANSPOSER, VELOCITY), s3=rand.randint(1, 18), s6=rand.randint(-12, 12))
+                m.track(
+                    notes,
+                    (CHORD, ARP, TRANSPOSER, VELOCITY),
+                    s3=rand.randint(1, 18),
+                    s6=rand.randint(-12, 12),
+                )
         for i, x in enumerate(m.render(20)):
-            T.check(f"by chance {i}: {len(x)} events, none hangs", len(begun(x)) > 5 and not hanging(x, False), hanging(x, False)[:3])
+            T.check(
+                f"by chance {i}: {len(x)} events, none hangs",
+                len(begun(x)) > 5 and not hanging(x, False),
+                hanging(x, False)[:3],
+            )
         learning(T, m)
 
 
@@ -980,12 +1165,18 @@ def learning(T, m):
     """Learn, with a keyboard; and the chords come back with the project"""
     m.project(120, 44100)
     m.track((), CHORD)
-    m.L("local t=r.GetTrack(0,0) for k,v in pairs{I_RECINPUT=4096+(62<<5),I_RECARM=1,I_RECMON=1} do r.SetMediaTrackInfo_Value(t,k,v) end")
+    m.L(
+        "local t=r.GetTrack(0,0) for k,v in pairs{I_RECINPUT=4096+(62<<5),I_RECARM=1,I_RECMON=1} do r.SetMediaTrackInfo_Value(t,k,v) end"
+    )
     time.sleep(0.2)
 
     def press(*keys):
         for state in (ON, OFF):
-            m.L(" ".join(f"r.StuffMIDIMessage(0,{state},{k},{90 if state == ON else 0})" for k in keys))
+            m.L(
+                " ".join(
+                    f"r.StuffMIDIMessage(0,{state},{k},{90 if state == ON else 0})" for k in keys
+                )
+            )
             time.sleep(0.12)
 
     def param(n, v):
@@ -1002,8 +1193,13 @@ def learning(T, m):
     press(48)
     press(50, 53, 57)
     param(7, 0)
-    T.check("Single, learned: the chord follows the key", heard(60) == ([62, 65, 69], []), heard(60))
-    T.check("  the menu shows Learned", m.L("return r.TrackFX_GetParam(r.GetTrack(0,0),0,2)..''") == "0.0")
+    T.check(
+        "Single, learned: the chord follows the key", heard(60) == ([62, 65, 69], []), heard(60)
+    )
+    T.check(
+        "  the menu shows Learned",
+        m.L("return r.TrackFX_GetParam(r.GetTrack(0,0),0,2)..''") == "0.0",
+    )
     param(2, 1)
     param(7, 1)
     press(36)
@@ -1011,11 +1207,21 @@ def learning(T, m):
     press(67)  # the next key is a trigger already
     press(71, 74)
     param(7, 0)
-    T.check("Multi: each key has its own", (heard(36), heard(67)) == (([60, 64], []), ([71, 74], [])), (heard(36), heard(67)))
+    T.check(
+        "Multi: each key has its own",
+        (heard(36), heard(67)) == (([60, 64], []), ([71, 74], [])),
+        (heard(36), heard(67)),
+    )
     T.check("  a key without a chord is silent", heard(40) == ([], []), heard(40))
-    m.L("local t=r.GetTrack(0,0) local _,c=r.GetTrackStateChunk(t,'',false) r.TrackFX_Delete(t,0) r.SetTrackStateChunk(t,c,false)")
+    m.L(
+        "local t=r.GetTrack(0,0) local _,c=r.GetTrackStateChunk(t,'',false) r.TrackFX_Delete(t,0) r.SetTrackStateChunk(t,c,false)"
+    )
     time.sleep(0.4)
-    T.check("saved and loaded: the chords are there", (heard(36), heard(67)) == (([60, 64], []), ([71, 74], [])), (heard(36), heard(67)))
+    T.check(
+        "saved and loaded: the chords are there",
+        (heard(36), heard(67)) == (([60, 64], []), ([71, 74], [])),
+        (heard(36), heard(67)),
+    )
 
 
 def files(T):
@@ -1024,13 +1230,21 @@ def files(T):
 
     for name in (ARP, CHORD, TRANSPOSER, VELOCITY):
         text = open(f"{ROOT}/effects/{name}").read()
-        T.check(f"{name}: REAPER and the menus know it by its name", text.startswith("desc:ReaPertino "))
+        T.check(
+            f"{name}: REAPER and the menus know it by its name", text.startswith("desc:ReaPertino ")
+        )
         numbers = [int(n) for n in re.findall(r"^slider(\d+):", text, re.M)]
-        T.check(f"{name}: the sliders are numbered without gaps", numbers == list(range(1, len(numbers) + 1)), numbers)
+        T.check(
+            f"{name}: the sliders are numbered without gaps",
+            numbers == list(range(1, len(numbers) + 1)),
+            numbers,
+        )
         for file in re.findall(r"^import (\S+)", text, re.M):
             path = f"{ROOT}/effects/{file}"
             text += open(path if os.path.exists(path) else f"{ROOT}/dist/panels/{file}").read()
-        text = re.sub(r"^(slider\d+:|desc:|//|in_pin|out_pin|options|import).*", "", text, flags=re.M)
+        text = re.sub(
+            r"^(slider\d+:|desc:|//|in_pin|out_pin|options|import).*", "", text, flags=re.M
+        )
         text = re.sub(r"//.*|\"[^\"]*\"|'.'|#\w+", "", text)
         names = {}
         for word in re.findall(r"(?<![\w$])[A-Za-z_]\w*", text):
@@ -1039,7 +1253,216 @@ def files(T):
         T.check(f"{name}: no name in capital and in small letters", not twice, twice)
 
 
-PARTS = {"files": files, "arp": by_hand, "model": model, "blocks": blocks, "live": live, "small": small}
+# ---------------- In a real installation: names, menus, Smart Controls, windows ----------------
+
+OURS = {  # name on the slot -> (file, size of the window)
+    "Arpeggiator": (ARP, (660, 372)),
+    "Chord Trigger": (CHORD, (660, 262)),
+    "Transposer": (TRANSPOSER, (620, 236)),
+    "Velocity Processor": (VELOCITY, (620, 290)),
+}
+BACK = {
+    "Arpeggiator": 49,
+    "Chord Trigger": 8,
+    "Transposer": 18,
+    "Velocity Processor": 14,
+}  # the slider that brings the drawing back
+PICTURES = os.environ.get("MIDI_FX_PICTURES")  # a folder for pictures to look at
+BAR = 29  # height of what REAPER draws above the picture of a JSFX
+
+
+def window(T, look="dark13"):
+    r = installed(variant=look)
+    r.start()
+    try:
+        r.close_about()
+        r.lua("reaper.InsertTrackAtIndex(0,true)")
+        k = Keys(r.d, r)
+        L = lambda code: r.lua("local r=reaper local t=r.GetTrack(0,0) " + code)
+        value = lambda slider: float(L(f"return r.TrackFX_GetParam(t,0,{slider - 1})"))
+        names_and_menus(T, L)
+        for name, (file, (width, height)) in OURS.items():
+            L(
+                f'while r.TrackFX_GetCount(t)>0 do r.TrackFX_Delete(t,0) end r.TrackFX_AddByName(t,"JS:ReaPertino/{file}",false,-1) r.TrackFX_Show(t,0,3)'
+            )
+            time.sleep(0.8)
+            left, top, right, bottom = (
+                int(float(v))
+                for v in L(
+                    "local _,a,b,c,d=r.BR_Win32_GetWindowRect(r.TrackFX_GetFloatingWindow(t,0)) return a..' '..b..' '..c..' '..d"
+                ).split()
+            )
+            T.check(
+                f"{name}: the window has the size it is drawn for",
+                (right - left, abs(bottom - top) - BAR) == (width, height),
+                (left, top, right, bottom),
+            )
+            at = lambda x, y: (left + x, top + BAR + y)
+            click = lambda x, y: (k.click(*at(x, y)), time.sleep(0.15))
+            if PICTURES:
+                r.shot(
+                    f"{PICTURES}/{file[11:-5]}-{look}.png",
+                    crop=f"{width}x{height + BAR}+{left}+{top}",
+                )
+            click(23, 20)
+            T.until(f"{name}: the button at the top switches it off", lambda: value(1) == 0)
+            click(23, 20)
+            T.until("  and on", lambda: value(1) == 1)
+            if look == "dark13":
+                BY_MOUSE[name](T, L, k, value, at, click)
+            # the sliders, and back
+            click(width - 108 + 42, height - 17)
+            time.sleep(0.4)
+            if PICTURES:
+                r.shot(
+                    f"{PICTURES}/{file[11:-5]}-{look}-sliders.png",
+                    crop=f"{width}x{height + BAR}+{left}+{top}",
+                )
+            back = BACK[name]
+            L(f"r.TrackFX_SetParam(t,0,{back - 1},1)")
+            T.until("  the slider Back to the Drawing jumps back", lambda: value(back) == 0)
+            time.sleep(0.4)
+            was = value(1)
+            click(23, 20)
+            T.until("  and the drawing is there again", lambda: value(1) != was)
+            click(23, 20)
+            if name == "Arpeggiator" and look == "dark13":
+                helper_ends_notes(T, L)
+            T.check("  no error", "error" not in str(r.windows()).lower(), r.windows())
+    finally:
+        r.stop()
+
+
+def helper_ends_notes(T, L):
+    """the helper of the control bar runs in an installation: a bypassed effect gets its order from there"""
+    # how many notes sound, over all places in the shared memory (effects/reapertino_midi_notes.jsfx-inc)
+    sounding = lambda: float(
+        L(
+            'r.gmem_attach("ReaPertinoMidi") local n=0 for i=0,r.gmem_read(0) do n=n+r.gmem_read(16+4*i+1) end return n'
+        )
+    )
+    L(
+        "for k,v in pairs{I_RECINPUT=4096+(62<<5),I_RECARM=1,I_RECMON=1} do r.SetMediaTrackInfo_Value(t,k,v) end r.TrackFX_SetParam(t,0,1,0) r.TrackFX_SetParam(t,0,5,150) r.TrackFX_SetParam(t,0,10,1)"
+    )
+    time.sleep(0.3)
+    L("r.StuffMIDIMessage(0,0x90,60,90) r.StuffMIDIMessage(0,0x80,60,0)")
+    T.until("  latched, a note sounds", lambda: sounding() > 0)
+    L("r.TrackFX_SetEnabled(t,0,false)")
+    T.until("  bypassed: the installed helper ends it", lambda: sounding() == 0, sounding)
+    T.check("  and it stays bypassed", L("return tostring(r.TrackFX_GetEnabled(t,0))") == "false")
+    L(
+        "r.TrackFX_SetEnabled(t,0,true) r.TrackFX_SetParam(t,0,15,1) r.SetMediaTrackInfo_Value(t,'I_RECARM',0)"
+    )
+
+
+def names_and_menus(T, L):
+    found = L(
+        f"""P=dofile("{ROOT}/scripts/reapertino_plugins.lua") local o={{}} for _,p in ipairs(P.all()) do if p.name:find("ReaPertino") or p.name:lower():find("reapertino_") then o[#o+1]=p.name.."="..p.category end end return table.concat(o,"|")"""
+    ).split("|")
+    want = sorted(f"JS: ReaPertino {n}" for n in OURS)
+    T.check(
+        "REAPER finds the four, all are MIDI effects, and no shared file is among them",
+        sorted(f.split(" [")[0].split("=")[0] for f in found if f.endswith("=MIDI")) == want
+        and not any("inc" in f or "notes" in f or "drawing" in f for f in found),
+        found,
+    )
+    # the menu of the MIDI FX field, as the inspector makes it
+    menu = L(f"""local shown local none=setmetatable({{}},{{__index=function() return 0 end}})
+      local inspector={{plugins=P,eq={{}},U={{c=none,mouse={{}},px=function(x) return x end,menu=function(m) shown=m end,change=function(_,f) f() end}},
+        common={{SLOT=17,ROUND=3,can_change_plugins=function() return true end}}}}
+      local slots=dofile("{ROOT}/scripts/reapertino_inspector_slots.lua")(inspector) slots=slots or inspector.slots
+      slots.open_midi_effect_menu(t,0,0,0) MENU=shown local o={{}} for _,e in ipairs(shown) do o[#o+1]=e[1] end return table.concat(o,"|")""").split(
+        "|"
+    )
+    T.check(
+        "the menu of the field MIDI FX: ours first, without our name",
+        menu[:5] == [*sorted(OURS), "-"],
+        menu,
+    )
+    for i, (name, (file, _)) in enumerate(sorted(OURS.items())):
+        got = L(
+            f"while r.TrackFX_GetCount(t)>0 do r.TrackFX_Delete(t,0) end MENU[{i + 1}][2]() local n=P.slot_name(t,0) r.TrackFX_Show(t,0,2) return n..' '..r.TrackFX_GetCount(t)"
+        )
+        T.check(
+            f"  {name}: chosen, it is there, and the slot shows its name", got == f"{name} 1", got
+        )
+        got = L(f"""local E=dofile("{ROOT}/scripts/reapertino_smart_engine.lua") local b=E.layout(t).blocks[1] local bad,n={{}},0
+          for _,g in ipairs(b.groups) do for _,c in ipairs(g) do n=n+1 local p=c.maps[1].p local _,name=r.TrackFX_GetParamName(t,0,p)
+            if name~=c.maps[1].name then bad[#bad+1]=c.label.." turns "..name end
+            local now=r.TrackFX_GetParamNormalized(t,0,p) if math.abs(now-E.normal(t,c))>.002 then bad[#bad+1]=c.label.." is "..now.." and not "..E.normal(t,c) end
+            if c.kind~="knob" then local s=E.steps(t,0,p) if not s or #s<2 then bad[#bad+1]=c.label.." has no steps" end end end end
+          return b.source.." "..n.." "..table.concat(bad,"; ")""").split(" ", 2)
+        T.check(
+            "  Smart Controls: a prepared layout, all controls are there and stand on their normal values",
+            got[0] == "prepared" and int(got[1]) >= 3 and got[2] == "",
+            got,
+        )
+
+
+def arp_by_mouse(T, L, k, value, at, click):
+    click(118, 74)
+    T.until("Arpeggiator: a click on the order", lambda: value(3) == 2)
+    k.drag(*at(56, 136), *at(56, 176))
+    T.until("  a knob, dragged down", lambda: value(6) < 60, lambda: value(6))
+    k.click(*at(56, 136))
+    k.click(*at(56, 136))
+    x = 24 + 612 / 16 * 2.5
+    k.drag(*at(x, 230), *at(x, 290))
+    T.until("  the bar of a step", lambda: value(35) < 70, lambda: value(35))
+
+
+def chord_by_mouse(T, L, k, value, at, click):
+    white = 612 / 75
+    click(520, 73)
+    T.until("Chord Trigger: Learn", lambda: value(7) == 1)
+    click(24 + white * 35.5, 155)
+    # C3 E3 below become its chord: taken out of and put into Major
+    click(24 + white * 36.5, 215)
+    T.until("  a click below makes the chord from the list a learned one", lambda: value(3) == 0)
+    click(520, 73)
+    T.until("  Learn off", lambda: value(7) == 0)
+
+
+def transposer_by_mouse(T, L, k, value, at, click):
+    white = 200 / 7
+    click(396 + white * 1.5, 138)
+    T.until(
+        "Transposer: a click on the scale makes it the user's own",
+        lambda: (value(4), value(8), value(6)) == (17, 0, 1),
+        lambda: (value(4), value(8), value(6)),
+    )
+    k.drag(*at(72, 88), *at(72, 58))
+    T.until("  the knob", lambda: value(2) > 3, lambda: value(2))
+
+
+def velocity_by_mouse(T, L, k, value, at, click):
+    k.drag(*at(362, 140), *at(362, 110))
+    T.until(
+        "Velocity Processor: the ratio moves in tenths",
+        lambda: value(5) > 2 and abs(value(5) * 10 - round(value(5) * 10)) < 1e-6,
+        lambda: value(5),
+    )
+    k.drag(*at(340, 224), *at(340, 200))
+    T.until("  the lowest key", lambda: value(12) > 0, lambda: value(12))
+
+
+BY_MOUSE = {
+    "Arpeggiator": arp_by_mouse,
+    "Chord Trigger": chord_by_mouse,
+    "Transposer": transposer_by_mouse,
+    "Velocity Processor": velocity_by_mouse,
+}
+
+
+PARTS = {
+    "window": lambda T: window(T, *sys.argv[2:3]),
+    "files": files,
+    "arp": by_hand,
+    "model": model,
+    "blocks": blocks,
+    "live": live,
+    "small": small,
+}
 
 
 def main():

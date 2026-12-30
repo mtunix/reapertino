@@ -142,6 +142,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # can be installed at a time. The names in the resource folder are in installer/names.py.
 ICONS = {"classic": "dist/toolbar_icons", "dark13": "dist/toolbar_icons-dark13"}
 # pictures and colours of our panels
+EFFECT_COLOURS = "reapertino_midi_colours.jsfx-inc"
 PANELS = {"classic": "dist/panels", "dark13": "dist/panels-dark13"}
 # with our keys (True) and without them: REAPER does not know most of our scripts then
 MENUS = {True: "dist/reaper-menu.ini", False: "dist/reaper-menu-nokeys.ini"}
@@ -473,6 +474,10 @@ def add_scripts(parts, args):
     # when the folder is missing, the message should name the file
     for name in names_ending(".jsfx", "effects") or [VOICE]:
         parts.copy("effects/" + name, f"{EFFECTS}/{name}")
+    # what the MIDI effects share, and the colours of their windows
+    for name in names_ending(".jsfx-inc", "effects"):
+        parts.copy("effects/" + name, f"{EFFECTS}/{name}")
+    parts.copy(f"{PANELS[args.variant]}/{EFFECT_COLOURS}", f"{EFFECTS}/{EFFECT_COLOURS}")
     for name in ("look.lua", "sheet-100.png", "sheet-150.png", "sheet-200.png"):
         parts.copy(f"{PANELS[args.variant]}/{name}", f"{SCRIPTS}/panels/{name}")
     helper = parts.copy("menus/" + HELPER, f"{SCRIPTS}/{HELPER}")

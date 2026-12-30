@@ -31,6 +31,7 @@ slider14:1<0,1,1{Off,On}>-User Ab
 slider15:1<0,1,1{Off,On}>-User A
 slider16:1<0,1,1{Off,On}>-User Bb
 slider17:1<0,1,1{Off,On}>-User B
+slider18:0<0,1,1{-,Show the Drawing}>-Back to the Drawing
 
 @init
 ext_noinit = 1;
@@ -115,6 +116,9 @@ function end_all(at)
   notes_silence(at);
   memset(BECAME, 0, 2048);
 );
+
+@slider
+sliders_back(18);
 
 @block
 life_is_over() ? end_all(0);
@@ -207,6 +211,6 @@ menu(5, "Transpose First|Scale First", 150, 111, 230, 24);
 draw_octave(396, 48, 200, 98);
 round_box(12, 162, 596, 40, 6, look_card);
 draw_keyboard();
-sliders_button(17, 512, 210);
+sliders_button(5, 18, 512, 210);
 text("Click the keys at the right for a scale of your own. Below: what is heard", 16, 210, 430, 18, TEXT_SMALL, look_faint, AT_LEFT);
 window_end();

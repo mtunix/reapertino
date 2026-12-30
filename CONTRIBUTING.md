@@ -34,7 +34,7 @@ All folders:
 | `trackicons/` | the drawings of the track icons | `python3 trackicons/build.py`, then the theme |
 | `installer/` | the parts of `install.py` | |
 | `setup/` | the setup window (`window.py`; what can be chosen and the texts: `choices.py`), its preview pictures, and the script that opens it from REAPER | `python3 ci/setup_app.py v1.0.1` makes a program of it, `python3 lab/pictures.py OUT preview-dark13-all` the pictures |
-| `effects/` | the voice of Flex Pitch, an effect for REAPER. Projects refer to its path, so it must keep its name | |
+| `effects/` | effects for REAPER: the voice of Flex Pitch and the MIDI effects. Projects refer to their paths and the numbers of their sliders, so both must stay | |
 | `lab/`, `tests/` | a separate REAPER on a hidden screen, and the tests that use it | |
 | `ci/`, `.github/` | what GitHub runs after each push, and the releases | |
 | `site/` | the [website](https://mtunix.github.io/reapertino/) | `python3 site/make.py` |

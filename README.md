@@ -25,6 +25,7 @@ It is more than a colour theme, and it can be undone: one click brings your old 
 | Loop Browser | | plays your loops in the tempo of the project, drag them into the tracks |
 | Smart Controls | `Y` | the most important knobs of a track, without opening the plug-in |
 | Step Sequencer | `Ctrl+3` | patterns for drums, bass and melodies |
+| MIDI effects | | Arpeggiator, Chord Trigger, Transposer and Velocity Processor, in the MIDI FX slot of the Inspector |
 | Flex | `F` | shows how early or late each hit is, and moves drums, guitars and keys into time. Its Pitch side shows the notes of a voice and tunes them |
 | List Editors | `D` | notes, markers and tempo as exact numbers |
 | New Tracks | `Ctrl+Alt+N` | several tracks at once, with instrument and input |

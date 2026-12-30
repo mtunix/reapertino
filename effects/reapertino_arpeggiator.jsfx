@@ -71,6 +71,7 @@ slider45:100<1,127,1>-Step 13 Velocity (%)
 slider46:100<1,127,1>-Step 14 Velocity (%)
 slider47:100<1,127,1>-Step 15 Velocity (%)
 slider48:100<1,127,1>-Step 16 Velocity (%)
+slider49:0<0,1,1{-,Show the Drawing}>-Back to the Drawing
 
 @init
 // what is held and latched stays when playing begins
@@ -552,6 +553,7 @@ function play_step(k, at)
 );
 
 @slider
+sliders_back(49);
 slider16 > 0 ? (
   must_clear = 1;
   slider16 = 0;
@@ -727,7 +729,7 @@ function step_picture(kind, x, y, w, h, is_playing)
   is_playing ? box(x + 3, y + h + 2, w - 6, 2, look_accent);
 );
 
-function choose_slider(FIRST_STEP + step)
+function choose_kind(step)
   local(chosen, now)
 (
   now = slider(FIRST_STEP + step);
@@ -770,7 +772,7 @@ function draw_pattern()
     is_in ? step_picture(kind, x, 284, 36, 26, step == step_shown && is_on) : round_box(x, 284, 36, 26, 4, look_field);
     mouse_in(x, 284, 36, 26) && !grabbed ? (
       pressed ? slider_set(FIRST_STEP + step, (kind + 1) % 4);
-      pressed_right ? choose_slider(FIRST_STEP + step);
+      pressed_right ? choose_kind(step);
     );
     // the ruler: a click makes this the last step
     sprintf(#value, "%d", step + 1);
@@ -841,6 +843,6 @@ label("While Stopped", 506, 150, 120);
 menu(15, "Play|Pass Through", 506, 167, 130, 24);
 
 draw_pattern();
-sliders_button(48, 552, 346);
+sliders_button(16, 49, 552, 346);
 text("Turn a control with the mouse or the wheel, with Shift in small steps. Double-click: back to normal", 16, 346, 520, 18, TEXT_SMALL, look_faint, AT_LEFT);
 window_end();

@@ -26,6 +26,7 @@ slider10:100<0,400,1>-Scale (%)
 slider11:0<0,100,1>-Random (%)
 slider12:0<0,127,1>-Lowest Key
 slider13:127<0,127,1>-Highest Key
+slider14:0<0,1,1{-,Show the Drawing}>-Back to the Drawing
 
 @init
 ext_noinit = 1;
@@ -57,6 +58,9 @@ function in_range(key)
 (
   slider12 <= slider13 ? key >= slider12 && key <= slider13 : key > slider12 || key < slider13;
 );
+
+@slider
+sliders_back(14);
 
 @block
 // where the project is, for chance: 960 parts of a quarter, as in a region. Without playing each note counts
@@ -154,6 +158,6 @@ label("to", 380, 215, 20);
 key_field(13, 127, 402, 212, 60, 24);
 label(slider12 > slider13 ? "left alone" : "", 474, 215, 70);
 
-sliders_button(13, 512, 262);
+sliders_button(11, 14, 512, 262);
 text("From left to right: as played. Upwards: as heard", 16, 262, 430, 18, TEXT_SMALL, look_faint, AT_LEFT);
 window_end();
