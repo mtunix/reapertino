@@ -201,19 +201,23 @@ def switch(T):
         s.lua("SWITCH()")
         s.shows("off with three selected regions: one is left", s.shown()[0], "")
         T.check("... and they stay selected", s.lua("return r.CountSelectedMediaItems(0)") == "3")
-        # an option of the piano roll makes REAPER write all its settings, also those of the switch
+        # an option of the piano roll makes REAPER write its settings, also those of the switch
         s.switch(True)
-        s.lua("DO(40891) return 1")
-        r.rounds(10)
+        for name, action in (("unlocks the others", 40891), ("has nothing to do with it", 40826)):
+            s.lua(f"DO({action}) return 1")
+            r.rounds(10)
+            bits = int(s.lua('return BITS("midieditor")')) & OTHERS_BITS
+            T.check(f"an option that {name}: the others are locked", bits == OTHERS_ON, hex(bits))
+            bits = ini("midieditor") & OTHERS_BITS
+            T.check(
+                "... and the file has the values of the user",
+                bits == own["midieditor"] & OTHERS_BITS,
+                hex(bits),
+            )
+        T.check("... with that option", ini("midieditor") & 0x80 == 0x80, hex(ini("midieditor")))
+        s.lua("DO(40826) SWITCH()")
         T.check(
-            "an option that unlocks the others is locked again",
-            int(s.lua('return BITS("midieditor")')) & OTHERS_BITS == OTHERS_ON,
-        )
-        s.lua("SWITCH()")
-        T.check(
-            "off: the file is clean again",
-            ini("midieditor") & OTHERS_BITS == own["midieditor"] & OTHERS_BITS,
-            hex(ini("midieditor")),
+            "off: the file is clean", ini("midieditor") == own["midieditor"], hex(ini("midieditor"))
         )
 
 

@@ -4,8 +4,8 @@
 -- several times a second whether the piano roll still shows the right regions.
 --
 -- REAPER can do all of it, but only while it opens a region: new regions and those of another track
--- come late or not at all, and each action that adds regions (40799 "Display all MIDI media items on
--- this track" and its neighbours) makes them editable. So the active region is opened again, with
+-- come late or not at all, and each action that adds regions (40799 "Display all MIDI media items
+-- on this track" and its neighbours) makes them editable. So the active region is opened again, with
 -- the settings that this file needs, and everything that REAPER moves by that is put back: the
 -- view, the selection, the keyboard focus. That is no undo step and no change of the project.
 --
@@ -68,7 +68,7 @@ local function set_own_settings()
 end
 
 -- Sets what this file needs, at the start of REAPER too. The user's own settings first: when an
--- option of the piano roll is switched, REAPER writes all of them into its file, also ours
+-- option of the piano roll is switched, REAPER writes the whole number into its file, also our bits
 function Other.apply_settings()
   set_own_settings()
   set_bits("midivu", OPACITY_BITS, OPACITY_40_PERCENT, IN_MEMORY)
@@ -326,15 +326,19 @@ local function is_piano_roll()
     or r.GetToggleCommandStateEx(SECTION_MIDI_EDITOR, EDITOR_DRUM_MODE) == 1
 end
 
+-- "midieditor" at the last look
+local known_setting
+
 -- What was tried last. When REAPER shows other regions than expected, the same is not tried again
 -- and again
 local last_try = {}
 
 -- Shows the regions that belong into the piano roll now, if they are not there yet
 function Other.refresh()
-  -- an option or the preferences may have unlocked the others
-  if Other.is_on() and get_setting("midieditor") & EDITOR_BITS ~= EDITOR_WITH_OTHERS then
-    set_bits("midieditor", EDITOR_BITS, EDITOR_WITH_OTHERS, IN_MEMORY)
+  -- An option or the preferences were changed: that may have unlocked the others
+  if Other.is_on() and get_setting("midieditor") ~= known_setting then
+    Other.apply_settings()
+    known_setting = get_setting("midieditor")
   end
   local editor = r.MIDIEditor_GetActive()
   local take = editor and r.MIDIEditor_GetTake(editor)
