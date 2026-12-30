@@ -8,7 +8,10 @@
 --   mixer        stands only in the text of the track (GetTrackStateChunk), as the second number of
 --                BUSCOMP. Action 41665 changes it, but makes an undo step, marks the project as
 --                changed and works on the selected tracks. The text written back does none of that,
---                and the plug-ins run on.
+--                and the plug-ins run on. But when REAPER is just working on the stack, one block of
+--                its sound is missing: a gap of 12 ms at 512 samples, measured 2 times out of 100, and
+--                every second time with a text of 1 MB.
+-- So the mixer waits while the project plays, see has_to_wait. The track list follows at once.
 --
 -- The text of a track with big plug-ins is long, so it is never read just to have a look. What can be
 -- asked for next to nothing is how wide a strip is: a subtrack is 0 pixels wide while its stack is
@@ -30,8 +33,9 @@ local LIVE, LIVE_COMMAND = "ReaPertinoLive", "StacksByCommand"
 local LIST_OPEN, LIST_CLOSED = 0, 2
 local FIRST_TRACK_OF_STACK = 1 -- I_FOLDERDEPTH
 local MIXER_STATE = "(\nBUSCOMP %-?%d+ )(%-?%d+)"
-local PLAYING, RECORDING = 1, 4 -- bits of GetPlayState
-local FIRST_WRITING_AUTOMATION_MODE = 2 -- 0 and 1 are Trim/Read and Read
+local PLAYING = 1 -- bit of GetPlayState, also while it records
+local SILENCE = 0.0001 -- -80 dB
+local LONGEST_FADE = 5 -- seconds
 -- CSurf_OnScroll moves the track list in steps of this many pixels (measured)
 local SCROLL_STEP = 8
 local PAUSE_BETWEEN_SEARCHES = 2 -- seconds
@@ -53,7 +57,9 @@ end
 --     followed   we have changed one side of it: older undo steps can hold two different ones
 --     misleading the width of the subtrack says this, but the text does not (another option of the
 --                mixer hides it, or the mixer lies behind another window in the docker)
---     was_visible could the mixer show it at the last look? }
+--     was_visible could the mixer show it at the last look?
+--     is_late    the mixer has to follow, but waits
+--     waits_since the project stands still, but the stack still sounds since then }
 local stacks
 local next_search = 0
 -- at the last look: project, changes, tracks, undo, redo
@@ -135,18 +141,12 @@ local function came_with_undo(present)
   return seen.redo ~= nil and seen.redo == present.undo
 end
 
--- Did the click that was made last change the mixer? present: see look
+-- Did the last click change the mixer? present: see look
 local function mixer_was_first(stack, list_has_changed, present)
   if present.came_with_undo then
     return mixer_steps[present.undo] == true
   end
-  if list_has_changed or not stack.confirmed then
-    return false
-  end
-  if present.undo then
-    mixer_steps[present.undo] = true
-  end
-  return true
+  return not list_has_changed and stack.confirmed
 end
 
 -- ---------------- The place of the list and the mixer ----------------
@@ -217,31 +217,42 @@ local function write_mixer_side(stack, text, closed)
   return r.SetTrackStateChunk(stack.track, new_text, FOR_UNDO)
 end
 
--- is REAPER just writing into this track?
-local function is_being_recorded(track)
-  local state = r.GetPlayState()
-  if state & RECORDING ~= 0 and track_value(track, "I_RECARM") == 1 then
+-- Would a gap in the sound of the stack be heard? Behind the stop its echoes fade out, but somebody
+-- may also play through it all the time
+local function has_to_wait(stack)
+  if r.GetPlayState() & PLAYING ~= 0 then
+    stack.waits_since = nil
     return true
   end
-  return state & PLAYING ~= 0 and r.GetTrackAutomationMode(track) >= FIRST_WRITING_AUTOMATION_MODE
+  local peak = math.max(r.Track_GetPeakInfo(stack.track, 0), r.Track_GetPeakInfo(stack.track, 1))
+  if peak < SILENCE then
+    return false
+  end
+  local now = r.time_precise()
+  stack.waits_since = stack.waits_since or now
+  return now - stack.waits_since < LONGEST_FADE
 end
 
 local function has_to_be_read(stack, present)
-  if closed_in_list(stack) ~= stack.closed then
-    return true
+  local in_list, looks_closed = closed_in_list(stack), looks_closed_in_mixer(stack)
+  if in_list ~= stack.closed then
+    if looks_closed ~= in_list or looks_closed == stack.misleading then
+      return true
+    end
+    -- the user has done the same on the other side
+    stack.closed = in_list
   end
-  local looks_closed = looks_closed_in_mixer(stack)
   local was_visible = stack.was_visible
   stack.was_visible = looks_closed ~= nil
   if looks_closed == nil then
     -- The stack around it was closed in the mixer, and this one maybe with it, when both were
     -- selected. Or Undo has gone back to before we followed
-    return was_visible and present.mixer_is_visible
+    return stack.is_late
+      or was_visible and present.mixer_is_visible
       or present.changed and present.came_with_undo and stack.followed
   end
   if looks_closed == stack.closed then
-    stack.confirmed = true
-    stack.misleading = nil
+    stack.confirmed, stack.is_late, stack.misleading = true, nil, nil
     return false
   end
   return looks_closed ~= stack.misleading
@@ -264,6 +275,9 @@ local function link(stack, present)
       stack.misleading = looks_closed
     end
   elseif mixer_was_first(stack, in_list ~= stack.closed, present) then
+    if present.undo then
+      mixer_steps[present.undo] = true
+    end
     set_list(stack.track, not in_mixer)
     in_list = in_mixer
     changed = "list"
@@ -272,6 +286,7 @@ local function link(stack, present)
     changed = "mixer"
   end
   stack.closed, stack.confirmed = in_list, true
+  stack.is_late, stack.waits_since = nil, nil
   stack.followed = stack.followed or changed ~= nil
   return changed
 end
@@ -338,9 +353,14 @@ local function look()
 
   local to_link = {}
   for _, stack in pairs(stacks) do
-    -- a track that is being recorded has its turn when that is over
-    if has_to_be_read(stack, present) and not is_being_recorded(stack.track) then
-      to_link[#to_link + 1] = stack
+    if has_to_be_read(stack, present) then
+      local list_has_changed = closed_in_list(stack) ~= stack.closed
+      if mixer_was_first(stack, list_has_changed, present) or not has_to_wait(stack) then
+        to_link[#to_link + 1] = stack
+      else
+        -- the next look comes here again, and the track list still counts then
+        stack.confirmed, stack.is_late = false, true
+      end
     end
   end
   seen = present

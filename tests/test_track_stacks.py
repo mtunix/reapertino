@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Follow Track Stacks: stacks open and close together in the track list and the mixer.
 
-test_track_stacks.py [clicks] [undo] [projects] [harmless] [switch] [load] [behind] [bare]      without a name: all"""
+test_track_stacks.py [clicks] [undo] [projects] [harmless] [heard] [switch] [load] [behind] [bare]      without a name: all"""
 
 from common import *
 
@@ -380,41 +380,45 @@ def harmless(rep):
         time.sleep(1)
         s.L("Text,Things,Inits,Samples=text(),things(),r.gmem_read(0),r.gmem_read(1)")
         s.L('list("C",2)')
-        s.shows("a stack full of things closes while it plays", "C21")
-        v = s.L(
-            'return tostring(text()==Text).." "..tostring(things()==Things).." "..r.gmem_read(0)-Inits.." "..tostring(r.gmem_read(1)>Samples).." "..r.GetPlayState()'
-        )
-        rep.check(
-            "... its text is the same, so are its regions, automation and windows, the plug-ins run on",
-            v == "true true 0.0 true 1",
-            v,
+        s.stays(
+            "the track list closes a stack full of things while it plays: the mixer waits", "C20"
         )
         s.L('list("C",0)')
-        s.shows("(open)", "C00")
-        # automation that is being written, a recording
-        s.L('r.SetTrackAutomationMode(track("C"),2) list("C",2)')
-        s.stays("while automation may be written into the stack, the mixer waits", "C20")
-        s.L("r.OnStopButton()")
-        s.shows("... until it stops", "C21")
-        s.L('r.SetTrackAutomationMode(track("C"),0) list("C",0)')
-        s.shows("(open)", "C00")
+        s.stays("... opened again: nothing to do", "C00")
+        s.L('list("C",2) r.OnStopButton()')
+        s.shows("... closed, and the project stops", "C21")
+        v = s.L(
+            'return tostring(text()==Text).." "..tostring(things()==Things).." "..r.gmem_read(0)-Inits.." "..tostring(r.gmem_read(1)>Samples)'
+        )
+        rep.check(
+            "... its text is the same, so are its regions, automation and windows, no plug-in began anew",
+            v == "true true 0.0 true",
+            v,
+        )
+        s.L('list("A",0) list("C",0)')
+        s.shows("(open)", OPEN_ALL)
+        # a recording
         s.L(
             'local t=track("C") r.SetMediaTrackInfo_Value(t,"I_RECARM",1) r.SetMediaTrackInfo_Value(t,"I_RECMODE",1) r.SetEditCurPos(20,false,false) Items=r.CountTrackMediaItems(t) r.Main_OnCommand(1013,0)'
         )
         time.sleep(0.5)
         s.L('list("A",2) list("C",2)')
-        s.stays("a recording: other stacks follow, the one that records waits", "A21 C20")
+        s.stays("a recording: the mixer waits", "A20 C20")
+        s.L(f'select_only("A") {MIXER_ACTION}')
+        s.stays("... closed in the mixer as well", "A21 C20")
+        s.L(MIXER_ACTION)
+        s.shows("... the track list follows at once", "A00 C20")
         rep.check(
             "... it goes on", s.L("return r.GetPlayState()") == "5", s.L("return r.GetPlayState()")
         )
         time.sleep(1)
         s.L("r.Main_OnCommand(40667,0)")
-        s.shows("... the recording is over: this one too", "A21 C21")
+        s.shows("... the recording is over: the mixer too", "A00 C21")
         v = s.L(
             'local t=track("C") local n=r.CountTrackMediaItems(t)-Items local long=0 for i=0,r.CountTrackMediaItems(t)-1 do local item=r.GetTrackMediaItem(t,i) if r.GetMediaItemInfo_Value(item,"D_POSITION")>=20 then long=r.GetMediaItemInfo_Value(item,"D_LENGTH") end end return n.." "..tostring(long>1.4)'
         )
         rep.check("... with one long region", v == "1 true", v)
-        s.L('r.SetMediaTrackInfo_Value(track("C"),"I_RECARM",0) list("A",0) list("C",0)')
+        s.L('r.SetMediaTrackInfo_Value(track("C"),"I_RECARM",0) list("C",0)')
         s.shows("(open)", OPEN_ALL)
         # the places
         s.L(
@@ -451,6 +455,124 @@ def harmless(rep):
                 (was, y("solo")),
             )
         s.shows("(open)", "A00")
+
+
+# On the master: keeps the sound, by its place in the project
+TAP = b"""desc:tap
+options:gmem=reapertino_tap
+@block
+at=floor(play_position*srate+0.5);
+@sample
+(play_state&1) && at>=0 && at<400000 ? (gmem[at*2]=spl0; gmem[at*2+1]=spl1);
+at+=1;
+"""
+RATE, BLOCK = 44100, 512
+# C holds a tone through a reverb and a synth with a long note. C itself has another synth with a note
+# of its own, a volume curve, plug-ins with a memory, and gets the sound of "solo"
+SONG = r"""
+r.gmem_attach("reapertino_tap")
+r.TrackFX_AddByName(r.GetMasterTrack(0),"JS:tap.jsfx",false,-1)
+local function effects(name,...) for _,effect in ipairs{...} do r.TrackFX_AddByName(track(name),effect,false,-1) end end
+local function tone(name,from,to)
+  local item=r.AddMediaItemToTrack(track(name)) r.SetMediaItemTake_Source(r.AddTakeToMediaItem(item),r.PCM_Source_CreateFromFile(os.getenv("RP_OUT").."/tone.wav"))
+  r.SetMediaItemInfo_Value(item,"D_POSITION",from) r.SetMediaItemInfo_Value(item,"D_LENGTH",to-from) end
+local function note(name,from,to,pitch)
+  local take=r.GetActiveTake(r.CreateNewMIDIItemInProj(track(name),from,to)) local at=function(t) return r.MIDI_GetPPQPosFromProjTime(take,t) end
+  r.MIDI_InsertNote(take,false,false,at(from),at(to),0,pitch,80,false) end
+tone("c1",0,3) effects("c1","ReaVerbate") note("c2",.5,7.5,57) effects("c2","ReaSynth")
+note("C",1,7,64) effects("C","ReaSynth","ReaEQ","ReaComp","ReaDelay") tone("solo",2,8) r.CreateTrackSend(track("solo"),track("C"))
+select_only("C") r.Main_OnCommand(40406,0) local curve=r.GetTrackEnvelopeByName(track("C"),"Volume")
+for i=0,8 do r.InsertEnvelopePoint(curve,i,r.ScaleToEnvelopeMode(r.GetEnvelopeScalingMode(curve),i%2==0 and 1 or .2),0,0,false,true) end r.Envelope_SortPoints(curve)
+"""
+
+
+def heard(rep):
+    """the sound with and without following, sample by sample"""
+    import array, math, wave
+
+    with lab_with_stacks(8, files={"Effects/tap.jsfx": TAP}) as r:
+        s = Stage(rep, r)
+        with wave.open(r.dir + "/tone.wav", "wb") as w:
+            w.setparams((1, 2, RATE, 0, "NONE", ""))
+            tone = (int(9000 * math.sin(2 * math.pi * 220 * i / RATE)) for i in range(RATE * 6))
+            w.writeframes(array.array("h", tone).tobytes())
+        s.tree()
+        s.L(SONG)
+        s.calm()
+        position = lambda: float(s.L("return r.GetPlayPosition()"))
+
+        def play(act=None, seconds=8.5):
+            """plays from the start, act(number) all the time between 1 and 8 s. The sound of the left side"""
+            s.L(
+                "for i=0,800000 do r.gmem_write(i,0) end r.SetEditCurPos(0,false,false) r.OnPlayButton()"
+            )
+            number = 0
+            while position() < seconds:
+                if act and 1 < position() < 8:
+                    number += 1
+                    act(number)
+                time.sleep(0.25)
+            s.L("r.OnStopButton()")
+            path = r.dir + "/tap.bin"
+            s.L(
+                f'local f=io.open("{path}","wb") for i=0,{int(8.2 * RATE)} do f:write(string.pack("<d",r.gmem_read(i*2))) end f:close()'
+            )
+            return array.array("d", open(path, "rb").read())
+
+        def other_blocks(sound):
+            """the places in seconds where it is not the same as at first"""
+            differ = lambda i: any(
+                abs(a - b) > 1e-6 for a, b in zip(sound[i : i + BLOCK], first[i : i + BLOCK])
+            )
+            return [round(i / RATE, 2) for i in range(0, len(first), BLOCK) if differ(i)]
+
+        first = play()
+        rep.check("there is sound", max(first) > 0.2, max(first))
+        rep.check("... the same each time", not other_blocks(play()), other_blocks(play()))
+        lists = []
+
+        def both_sides(number):
+            """in turns: an arrow in the track list, one in the mixer"""
+            if number % 4 < 2:
+                s.L(f'list("C",{number % 2 * 2})')
+            else:
+                s.L(f'select_only("C") {MIXER_ACTION}')
+                time.sleep(0.35)
+                lists.append(s.sides("C"))
+
+        v = other_blocks(play(both_sides))
+        rep.check("stacks open and close while it plays: every sample is the same", not v, v)
+        rep.check(
+            "... the track list has followed the mixer",
+            len(lists) > 4 and set(lists) == {"C00", "C21"},
+            lists,
+        )
+        s.L('list("C",0)')
+        s.shows("(open)", "C00")
+        # behind the stop the echoes fade out before the mixer follows
+        s.L("r.SetEditCurPos(3,false,false) r.OnPlayButton()")
+        time.sleep(1.5)
+        s.L('list("C",2)')
+        s.calm()
+        s.L(
+            "Loud=0 Looks=0 local write=r.SetTrackStateChunk r.SetTrackStateChunk=function(t,...) Loud=math.max(Loud,r.Track_GetPeakInfo(t,0)) Looks=Looks+1 return write(t,...) end r.OnStopButton()"
+        )
+        rep.until(
+            "it stops: the mixer follows", lambda: s.sides("C") == "C21", lambda: s.sides("C"), 8
+        )
+        v = s.L('return Looks.." "..Loud').split()
+        rep.check("... when the stack is silent", v[0] == "1" and float(v[1]) < 0.001, v)
+        s.L('list("C",0)')
+        s.shows("(open)", "C00")
+        v = other_blocks(play())
+        rep.check("played once more: as at first", not v, v)
+        # Does this test notice a gap? The text of the stack written while it plays, as it was at first
+        s.L(
+            'r.GetSetMediaTrackInfo_String(track("C"),"P_EXT:big",("x"):rep(2000000),true) function many() if r.GetPlayState()==0 then return end set_mixer("C",0) r.defer(many) end'
+        )
+        started = []
+        v = other_blocks(play(lambda _: started or started.append(s.L("many()"))))
+        rep.check("(this test would notice: written while it plays, sound is missing)", v, v)
 
 
 def switch(rep):
@@ -550,7 +672,7 @@ def bare(rep):
         s.stays("... which only changes the track list", "A20 C01")
 
 
-ALL = {f.__name__: f for f in (clicks, undo, projects, harmless, switch, load, behind, bare)}
+ALL = {f.__name__: f for f in (clicks, undo, projects, harmless, heard, switch, load, behind, bare)}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(ALL)
