@@ -1507,6 +1507,7 @@ def uninstall_without_backup(args):
             Before.SCRIPTS,
             Before.SCRIPTS + "/panels",
             EFFECTS,
+            "Data/toolbar_icons/125",
             "Data/toolbar_icons/150",
             "Data/toolbar_icons/200",
             "Data/" + PICTURES,
@@ -1675,7 +1676,12 @@ class Cleaner:
 
     def remove_scripts(self):
         # the user has other pictures there, they are not worth a message
-        for folder in ("Data/toolbar_icons", "Data/toolbar_icons/150", "Data/toolbar_icons/200"):
+        for folder in (
+            "Data/toolbar_icons",
+            "Data/toolbar_icons/125",
+            "Data/toolbar_icons/150",
+            "Data/toolbar_icons/200",
+        ):
             for name in self.folder.names(folder):
                 if self.is_our_file(name):
                     self.remove(f"{folder}/{name}")

@@ -129,7 +129,7 @@ macro slotLists lists inserts sends parameters
 	set rowLeft			leftEdge
 	stripPlace stripLeft '+ stripRow 2'
 	set leftEdge		scale{0}==1.25 rowLeft .
-	set elementWidth	scale{0}==1.25 - . [1] .		; made whole, the list would end one pixel right of the buttons
+	set elementWidth	scale{0}==1.25 - elementWidth 1 elementWidth		; made whole, the list would end one pixel right of the buttons
 	set lists##.position	?showLists{0} [leftEdge listsTop elementWidth listsHeight] [0]
 	set lists##.mode		[1]
 	front lists

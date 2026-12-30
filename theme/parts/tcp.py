@@ -15,7 +15,6 @@ envcp.py (automation lanes) uses the buttons, the thumb and the knob from here."
 
 import math
 
-import kit
 from kit import CLEAR, ROUND_LEFT, ROUND_RIGHT, WHITE, darken, lighten, mix, pixels, shade
 from parts import symbols
 from PIL import Image

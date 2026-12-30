@@ -295,6 +295,10 @@ def check_sharp(report):
             there = is_shown(screen, area, next(iter(icon.values())))
             report.check(f"{place}: the icon is shown as it was drawn", there)
 
+            # the lists have no picture of their own that says how wide they are
+            slots = boxes[track, "mcp.fxlist"]
+            lined = (slots[0], slots[2]) == (left, right)
+            report.check(f"{place}: the slots are as wide as the buttons", lined, slots)
             edges = {boxes[track, name][2] for name in ("mcp.solo", "mcp.recmon", "mcp.env")}
             report.check(f"{place}: the buttons end at one line", len(edges) == 1, edges)
             edges = {boxes[track, name][0] for name in ("mcp.mute", "mcp.env")}

@@ -537,9 +537,9 @@ def test_files():
         d = built(d)
         sets[v] = {os.path.relpath(os.path.join(p, f), d) for p, _, fs in os.walk(d) for f in fs}
         T(
-            v + ": every icon in three sizes and no other files",
-            sets[v] == {q + f for f in used for q in ("", "150/", "200/")},
-            sets[v] ^ {q + f for f in used for q in ("", "150/", "200/")},
+            v + ": every icon in four sizes and no other files",
+            sets[v] == {q + f for f in used for q in ("", "125/", "150/", "200/")},
+            sets[v] ^ {q + f for f in used for q in ("", "125/", "150/", "200/")},
         )
         for f in sorted(used):
             w = [Image.open(f"{d}/{q}{f}").size for q in ("", "150/", "200/")]
