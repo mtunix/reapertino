@@ -6,6 +6,7 @@ in front of an instrument)
 What REAPER writes and when stands in docs/development/plugin-categories.md."""
 
 from common import *
+from common import panel_double as double
 
 FROM_USER, FROM_PLUGIN = "reaper-fxfolders.ini", "reaper-fxtags.ini"
 
@@ -170,9 +171,20 @@ def test_rules(T):
             plugin=[f"{key(i)}={names[i % 4]}" for i in range(1, 1001)],
         )
         first, later, changed = (
-            float(r.lua(f"{code} local t=reaper.time_precise() {open_menu} return (reaper.time_precise()-t)*1000"))
-            for open_menu in ["P=P or dofile('%s/scripts/reapertino_plugins.lua') P.menu(false,function() end)" % ROOT]
-            for code in ("P=nil", "", "io.open(reaper.GetResourcePath()..'/reaper-fxfolders.ini','a'):close()")
+            float(
+                r.lua(
+                    f"{code} local t=reaper.time_precise() {open_menu} return (reaper.time_precise()-t)*1000"
+                )
+            )
+            for open_menu in [
+                "P=P or dofile('%s/scripts/reapertino_plugins.lua') P.menu(false,function() end)"
+                % ROOT
+            ]
+            for code in (
+                "P=nil",
+                "",
+                "io.open(reaper.GetResourcePath()..'/reaper-fxfolders.ini','a'):close()",
+            )
         )
         T.check("1000 plug-ins: the first menu in under half a second", first < 500, first)
         T.check("... and later ones in under 50 ms", later < 50, (later, changed))
@@ -194,7 +206,9 @@ def test_browse(T):
     try:
         r.close_about()
         k = Keys(r.d, r)
-        read = lambda: open(r.dir + "/" + FROM_USER).read() if os.path.exists(r.dir + "/" + FROM_USER) else ""
+        read = lambda: (
+            open(r.dir + "/" + FROM_USER).read() if os.path.exists(r.dir + "/" + FROM_USER) else ""
+        )
         places = lambda name: [
             x.split(" > ")[0] for x in r.lua(MENU).split("\n") if x.endswith("> " + name)
         ]
@@ -222,7 +236,9 @@ def test_browse(T):
             lambda: "reacomp.vst.so=Delay" in read(),
             read,
         )
-        T.check("... and the next menu has it there", places("ReaComp") == ["Delay"], places("ReaComp"))
+        T.check(
+            "... and the next menu has it there", places("ReaComp") == ["Delay"], places("ReaComp")
+        )
         put_into("Reverb")
         x = places("ReaComp")
         T.check("a second category: it stands in both", x == ["Delay", "Reverb"], (x, read()))
@@ -240,6 +256,11 @@ def test_browse(T):
         r.stop()
 
 
+# ---- the Library at the right of the screen, with REAPER's own plug-ins ----
+EFFECTS, FIRST_EFFECT, SECOND_EFFECT = (1826, 183), (1800, 209), (1800, 228)
+IN_LIBRARY = {"Delay": 209, "MIDI": 342, "Reverb": 418}
+
+
 def test_library(T):
     r = installed()
     put(r, user=("reacomp.vst.so=Delay|Reverb", "reaverbate.vst.so=MIDI", "midi_choke=Utility"))
@@ -253,6 +274,29 @@ def test_library(T):
             % ROOT
         )
         T.check("in front of the instrument: by name, and what the user calls MIDI", x == "2", x)
+        # the Library, its page Effects: what the user has put there is inserted
+        r.lua(
+            """local r=reaper local t=r.GetTrack(0,0) for i=2,0,-1 do r.TrackFX_Delete(t,i) end r.SetOnlyTrackSelected(t)
+            r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"),0)"""
+        )
+        time.sleep(2)
+        k = Keys(r.d, r)
+        plugins = lambda: r.lua(
+            """local r=reaper local t=r.GetTrack(0,0) local o={} for i=0,r.TrackFX_GetCount(t)-1 do o[#o+1]=select(2,r.TrackFX_GetFXName(t,i,"")):match(": (%w+)") end
+            return table.concat(o," ")"""
+        )
+        k.click(*EFFECTS)
+        time.sleep(0.8)
+        for category, row, want in (
+            ("Delay", FIRST_EFFECT, "ReaSynth ReaComp"),
+            ("MIDI", SECOND_EFFECT, "ReaVerbate ReaSynth ReaComp"),
+            ("Reverb", FIRST_EFFECT, "ReaVerbate ReaSynth ReaComp ReaComp"),
+        ):
+            k.click(1680, IN_LIBRARY[category])
+            time.sleep(0.8)
+            double(k, *row)
+            T.until(f"Library: a plug-in of {category}", lambda: plugins() == want, plugins)
+            time.sleep(0.5)
     finally:
         r.stop()
 

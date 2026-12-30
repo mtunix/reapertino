@@ -52,7 +52,7 @@ It looks crowded, because REAPER needs one file for each command. Only a few nam
 
 | Panel | Window | What is behind it |
 |---|---|---|
-| Inspector | `panel_inspector`, `inspector_*` | `plugins` |
+| Inspector | `panel_inspector`, `inspector_*` | `plugins`, `plugin_categories` (explained in [plugin-categories.md](docs/development/plugin-categories.md)) |
 | Browser / Library | `panel_library`, `panel_library_*` | `sounds`, `sounds_*` |
 | Loop Browser | the same window | `loop_browser`, `loop_*` |
 | Smart Controls | `panel_smart`, `smart_panel_*` | `smart_engine`, `smart_engine_*`, `smart_sets` |
