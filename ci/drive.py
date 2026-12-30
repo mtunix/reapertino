@@ -302,10 +302,21 @@ def regions(drive):
 
 
 def context_menu(drive):
+    selected = "reaper.CountSelectedMediaItems(0)"
+    drive.reaper.lua("reaper.SelectAllMediaItems(0,false) reaper.UpdateArrange() return 1")
     drive.mouse.click(*drive.region(1, 0), button=1)
+    time.sleep(2)  # the first menu takes its time on a slow Mac
     drive.shot("menu-region", "the menu of a region is open, short and in Logic's words")
     desktop.press("escape", to_main=False)
-    check("REAPER goes on after the menu", drive.reaper.lua("return 1") == "1")
+    # the picture shows the menu, and that the click arrived can be asked
+    count = drive.number(selected)
+    check("region: a right click selects it", count == 1, count)
+    if count != 1:
+        drive.mouse.click(*drive.region(1, 0), button=1)
+        time.sleep(4)
+        smoke.shot("menu-second-try")
+        desktop.press("escape", to_main=False)
+        print("       a second right click selects:", drive.number(selected), flush=True)
 
 
 def piano_roll(drive):
