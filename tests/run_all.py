@@ -386,7 +386,7 @@ PARTS = [
     ("icons lab", "test_track_icons.py lab"),
     *(
         (f"stacks {n}", f"test_track_stacks.py {n}")
-        for n in ("clicks", "undo", "projects", "harmless", "switch load", "behind bare")
+        for n in ("clicks", "undo", "projects", "harmless", "heard", "switch load", "behind bare")
     ),
 ]
 # what older REAPERs do differently (scripts/reapertino_compat.lua): CI runs these with some of them
