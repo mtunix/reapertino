@@ -283,6 +283,44 @@ def close_start_menu():
         time.sleep(1)
 
 
+def menu_is_open():
+    """whether a context menu is on the screen. None: this system cannot tell"""
+    if MAC:
+        return MAC_MENU_LAYER in mac_window_layers()
+    if WINDOWS:
+        library = user32()
+        menu = library.FindWindowW("#32768", None)
+        return bool(menu and library.IsWindowVisible(ctypes.c_void_p(menu)))
+    return None
+
+
+def mac_window_layers():
+    """the layers of all windows on the screen: 0 are usual windows, 101 are open menus"""
+    graphics = mac_graphics()
+    foundation = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+    pointer, number = ctypes.c_void_p, ctypes.c_long
+    graphics.CGWindowListCopyWindowInfo.restype = pointer
+    graphics.CGWindowListCopyWindowInfo.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+    foundation.CFArrayGetCount.restype = number
+    foundation.CFArrayGetCount.argtypes = [pointer]
+    foundation.CFArrayGetValueAtIndex.restype = pointer
+    foundation.CFArrayGetValueAtIndex.argtypes = [pointer, number]
+    foundation.CFDictionaryGetValue.restype = pointer
+    foundation.CFDictionaryGetValue.argtypes = [pointer, pointer]
+    foundation.CFNumberGetValue.argtypes = [pointer, number, pointer]
+    foundation.CFRelease.argtypes = [pointer]
+    key = pointer.in_dll(graphics, "kCGWindowLayer")
+    windows = graphics.CGWindowListCopyWindowInfo(1, 0)  # 1: only what is on the screen
+    layers = []
+    for i in range(foundation.CFArrayGetCount(windows)):
+        value = foundation.CFDictionaryGetValue(foundation.CFArrayGetValueAtIndex(windows, i), key)
+        layer = ctypes.c_int32()
+        foundation.CFNumberGetValue(value, 3, ctypes.byref(layer))  # 3: a number of 32 bits
+        layers.append(layer.value)
+    foundation.CFRelease(windows)
+    return layers
+
+
 # ---------------- Keys ----------------
 
 # Keys that are no letter or digit: (macOS: key code, Windows: virtual key, Linux: name)
@@ -365,6 +403,7 @@ MAC_DOWN, MAC_UP, MAC_DRAGGED = (1, 3), (2, 4), (6, 7)
 MAC_MOVED = 5
 MAC_CLICK_COUNT = 1  # the field of an event that says "this is the second click"
 MAC_TO_ALL = 0  # kCGHIDEventTap
+MAC_MENU_LAYER = 101  # kCGPopUpMenuWindowLevel
 # Flags of Windows: (left, right)
 WINDOWS_DOWN, WINDOWS_UP = (0x02, 0x08), (0x04, 0x10)
 

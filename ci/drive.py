@@ -304,19 +304,33 @@ def regions(drive):
 def context_menu(drive):
     selected = "reaper.CountSelectedMediaItems(0)"
     drive.reaper.lua("reaper.SelectAllMediaItems(0,false) reaper.UpdateArrange() return 1")
-    drive.mouse.click(*drive.region(1, 0), button=1)
-    time.sleep(2)  # the first menu takes its time on a slow Mac
+    x, y = drive.region(1, 0)
+    drive.mouse.click(x, y, button=1)
+    begin = time.time()
+    opened = wait_for_menu(8)
+    if opened is False:
+        smoke.shot("no-menu")
+        drive.mouse.move(x + 2, y + 2)
+        print("       after a move of the mouse:", wait_for_menu(4), flush=True)
+    time.sleep(1)  # it fades in
     drive.shot("menu-region", "the menu of a region is open, short and in Logic's words")
+    if opened is not None:
+        check("region: a right click opens the menu", opened, "not within 8 seconds")
+        print(f"       menu after {time.time() - begin - 1:.1f} s", flush=True)
     desktop.press("escape", to_main=False)
-    # the picture shows the menu, and that the click arrived can be asked
     count = drive.number(selected)
     check("region: a right click selects it", count == 1, count)
-    if count != 1:
-        drive.mouse.click(*drive.region(1, 0), button=1)
-        time.sleep(4)
-        smoke.shot("menu-second-try")
-        desktop.press("escape", to_main=False)
-        print("       a second right click selects:", drive.number(selected), flush=True)
+
+
+def wait_for_menu(seconds):
+    """True, False, or None where the system cannot tell"""
+    end = time.time() + seconds
+    while time.time() < end:
+        is_open = desktop.menu_is_open()
+        if is_open is not False:
+            return is_open
+        time.sleep(0.2)
+    return False
 
 
 def piano_roll(drive):
