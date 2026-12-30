@@ -78,6 +78,21 @@ local function scroll_to_item(item)
   end
 end
 
+-- Called just before a command selects a region. After a moment without a selected region the piano
+-- roll does not follow the first one that a script selects (a click it does follow). It does when
+-- its own region was selected before, and was not deselected by SetMediaItemSelected
+local function keep_piano_roll_following()
+  if r.CountSelectedMediaItems(0) > 0 then
+    return
+  end
+  local editor = r.MIDIEditor_GetActive()
+  local take = editor and r.MIDIEditor_GetTake(editor)
+  if take and r.ValidatePtr2(0, take, "MediaItem_Take*") then
+    r.SetMediaItemSelected(r.GetMediaItemTake_Item(take), true)
+    r.SelectAllMediaItems(0, false)
+  end
+end
+
 -- Arrow right (1) and left (-1): the next or previous region on the same track; without a selection
 -- the one next to the playhead on the focused track. The playhead stays. add: the old selection
 -- stays, too. With a marquee its end moves, with Shift its start
@@ -101,6 +116,7 @@ function L.select_item(direction, add)
     if not item then
       return false
     end
+    keep_piano_roll_following()
     if not add then
       r.SelectAllMediaItems(0, false)
     end
@@ -126,6 +142,7 @@ function L.select_end(direction)
     if #items == 0 then
       return false
     end
+    keep_piano_roll_following()
     select_only_items({ direction < 0 and items[1] or items[#items] })
     focus_arrange()
   end)
