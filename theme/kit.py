@@ -6,8 +6,8 @@ To find the drawing of a picture, look at build() near the top of these files. I
 
 How a picture is made
 ---------------------
-REAPER wants a picture three times: for screens at 100 %, 150 % and 200 %. So a part does not make pictures. It has functions
-that draw, and the kit calls them once for each size:
+REAPER wants a picture three times: for screens at 100 %, 150 % and 200 %, and what is in a layout (tracks, mixer, control bar) also
+for 125 %. So a part does not make pictures. It has functions that draw, and the kit calls them once for each size:
 
     def build(c):
 
@@ -20,7 +20,8 @@ that draw, and the kit calls them once for each size:
 Units       All places and sizes are in pixels of a screen at 100 %, from the top left corner. Fractions are welcome.
 Edges       The pen draws six times larger, then the picture is made small (supersampling, SS). So edges are smooth, and an edge
             between two pixels gives a soft pixel. That is why many numbers here are fine tuned, like 0.6 or 12.3.
-scale       1, 1.5 or 2. Only a few drawings need it, to end on a whole pixel of the screen.
+scale       1, 1.25, 1.5 or 2. Only a few drawings need it, to end on a whole pixel of the screen.
+            At 125 % hardly any size is whole. There the pen moves the edges of a box that are whole numbers to whole pixels.
 Colours     (red, green, blue) or (red, green, blue, opacity), 0 to 255. A shape replaces what is below it, also when it is
             translucent: painting with CLEAR cuts a hole.
 
@@ -71,6 +72,12 @@ FONTS = os.path.join(os.path.dirname(HERE), "fonts")
 FONT_FILES = {400: "Inter-Regular.ttf", 500: "Inter-Medium.ttf"}  # by weight
 
 SCALES = (1, 1.5, 2)  # build.py --fast leaves only the first
+LAYOUT_SCALES = (
+    1,
+    1.25,
+    1.5,
+    2,
+)  # of pictures in layouts (theme/rtconfig/9-layouts.txt) and in toolbars
 SS = 6  # so much larger is a picture while it is drawn
 
 WHITE = (255, 255, 255)
@@ -171,6 +178,17 @@ def read_palette(variant, own_colours):
     return palette
 
 
+# ---------------- Sizes ----------------
+
+
+def pixels(units, scale):
+    """the size of a picture in whole pixels of the screen. At 125 % as REAPER rounds the place of an element, so that no picture is
+    stretched by a pixel. round() goes to the even number at a half, and the pictures for 150 % have always been made with it"""
+    if scale == 1.25:
+        return Scale(scale)(units)
+    return round(units * scale)
+
+
 # ---------------- Pen ----------------
 
 
@@ -181,11 +199,13 @@ def font_file(weight=500):
 class Pen:
     """Draws into an image that is `factor` times as large as the units. left and top move everything that is drawn."""
 
-    def __init__(self, image, factor, left=0, top=0):
+    def __init__(self, image, factor, left=0, top=0, scale=None):
+        """scale: that of the screen, when boxes shall have sharp edges at 125 %"""
         self.image = image
         self.factor = factor
         self.left = left
         self.top = top
+        self.scale = scale
         self.canvas = ImageDraw.Draw(image)
 
     def smaller(self, x, y, factor):
@@ -208,6 +228,15 @@ class Pen:
         right, bottom = self._point(x1, y1)
         return [left, top, max(left, right - 1), max(top, bottom - 1)]
 
+    def _sharp(self, start, end):
+        """At 125 %: the two edges of a box on whole pixels, and a line of one unit is one pixel. Only for whole numbers. A fraction
+        says that the edge shall be soft"""
+        if self.scale != 1.25 or start != int(start) or end != int(end):
+            return start, end
+        last = pixels(end, self.scale)
+        first = last - pixels(end - start, self.scale)
+        return first / self.scale, last / self.scale
+
     def _width(self, lw):
         return max(1, round(lw * self.factor))
 
@@ -221,6 +250,8 @@ class Pen:
 
     def rect(self, x0, y0, x1, y1, fill=None, r=0, line=None, lw=1, corners=None):
         """a box. r: radius of its corners, corners: which ones are round, such as ROUND_LEFT. line: colour of the outline"""
+        x0, x1 = self._sharp(x0, x1)
+        y0, y1 = self._sharp(y0, y1)
         self.canvas.rounded_rectangle(
             self._box(x0, y0, x1, y1),
             r * self.factor,
@@ -322,7 +353,7 @@ def border(image, nine, scale):
     """Adds the border of one pixel that tells REAPER what must not be stretched. The pink lines begin in two corners: at the top left
     for the parts at the left and at the top, at the bottom right for those at the right and at the bottom."""
     width, height = image.size
-    left, top, right, bottom = (round(margin * scale) for margin in nine)
+    left, top, right, bottom = (pixels(margin, scale) for margin in nine)
     if left + right > width or top + bottom > height:
         raise ValueError(f"9-slice margins {nine} do not fit {width}x{height}")
     framed = Image.new("RGBA", (width + 2, height + 2), CLEAR)
@@ -354,6 +385,7 @@ class Ctx:
         self.variant = variant
         palette = read_palette(variant, own_colours or {})
         self.p, self.track, self.mixer = (palette[section] for section in PALETTE_SECTIONS)
+        self.scales = SCALES  # of the pictures that are made now
         self.files = {}  # path in the theme -> picture. None: missing on purpose
         self.colors = {}
         self.fonts = {}
@@ -388,30 +420,50 @@ class Ctx:
 
     def _render(self, width, height, scale, paint):
         """one picture for one scale. paint(image, factor) draws into the large image"""
-        size = round(width * scale), round(height * scale)
+        size = pixels(width, scale), pixels(height, scale)
         large = Image.new("RGBA", (size[0] * SS, size[1] * SS), CLEAR)
         paint(large, scale * SS)
         return large.resize(size, Image.BOX)
 
     def img(self, name, width, height, draw, nine=None, folder=""):
         """one picture: draw(pen, scale)"""
-        for scale in SCALES:
-            image = self._render(width, height, scale, lambda im, f: draw(Pen(im, f), scale))
+        for scale in self.scales:
+            image = self._render(
+                width, height, scale, lambda im, f: draw(Pen(im, f, scale=scale), scale)
+            )
             if nine:
                 image = border(image, nine, scale)
             self._put(name, scale, image, folder)
 
     def states(self, name, width, height, draw, count=3, vertical=False, nine=None, folder=""):
         """several states in one file: draw(pen, scale, state). nine counts from the edges of the whole file"""
-        for scale in SCALES:
+        for scale in self.scales:
             image = self._render_states(width, height, scale, draw, count, vertical)
             if nine:
                 image = border(image, nine, scale)
             self._put(name, scale, image, folder)
 
+    def toolbar_states(self, name, width, height, draw):
+        """the three states of a button in a toolbar: draw(pen, state, width)
+
+        REAPER takes the size of the picture, computes the one at 100 % from it and from that the one on the screen, and cuts off the
+        fraction both times. At 125 % a button of 38 pixels becomes 37 and blurred. Only multiples of 5 pixels, or 4 units, stay."""
+        for scale in self.scales:
+            drawn = width // 4 * 4 if scale == 1.25 else width
+            image = self._render_states(
+                drawn, height, scale, lambda pen, scale, state: draw(pen, state, drawn), 3
+            )
+            if scale == 1.25:
+                spare = image.height % 5
+                top = spare // 2
+                image = image.crop((0, top, image.width, top + image.height - spare))
+            self._put(name, scale, image)
+
     def _render_states(self, width, height, scale, draw, count, vertical=False):
         images = [
-            self._render(width, height, scale, lambda im, f: draw(Pen(im, f), scale, state))
+            self._render(
+                width, height, scale, lambda im, f: draw(Pen(im, f, scale=scale), scale, state)
+            )
             for state in range(count)
         ]
         return join(images, vertical)

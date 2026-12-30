@@ -64,7 +64,7 @@ macro displayWidths
 endmacro
 
 macro displayMenus
-	timeSignature 6 10 13
+	timeSignature 6 8 10 13
 	displayText trans.custom.wordSignature 'TIME' '+ [tempoLeft] * scale [59 34.5 51 11]' 1 'LCD_TEXT_DIM' 0.5
 endmacro
 
@@ -77,7 +77,7 @@ macro measureRow
 	set showFit			width100{0}<276 0 1
 	set snapLeft		- w * scale ?showZoom{0} 270 ?showFit{0} 130 68
 	set zoomLeft		- w * scale 142
-	setPerScale halfTools 27 41 54
+	setPerScale halfTools 27 34 41 54
 	set toolsLeft		- * 0.5 w halfTools											; in the middle of the window,
 	set toolsLeft		width100{0}<614 - * 0.5 + snapLeft * scale 136 halfTools .		; or of the room between the other groups
 endmacro

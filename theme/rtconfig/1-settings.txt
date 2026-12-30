@@ -32,12 +32,14 @@ mcp_master_vol_zeroline 00000000
 mcp_pan_zeroline 00000000
 item_volknobfg FFFFFFFF FFFFFFFF FFFFFFFF
 
-; which pictures are used from which screen scale on (percent)
+; Which pictures are used from which screen scale on (percent), for all that is in no layout. The heights of new tracks grow with it, too.
 misc_dpi_translate 50 100
+misc_dpi_translate 112 125
 misc_dpi_translate 134 150
 misc_dpi_translate 174 200
 
 ; Fonts, set in the .ReaperTheme file:
-;	number	1	2	3	4	5
-;	pixels	9	10	11	12	14
-; 6 to 10 are the same for 150 %, 11 to 15 for 200 %. "+ [3] [fontSet]" takes font 3 in the right size.
+;	number	1	2	3	4	5	6	7	8	9	10	11	12	13	14	15	16
+;	pixels	9	10	11	12	14	15	18	20	22	24	28	14	15	16	18	21
+; The first five are those for 100 %. The other scales have five of the same kind: 125 % from number 3 on, 200 % from 7 on, 150 % from 12 on.
+; "+ [3] [fontSet]" takes font 3 in the right size. REAPER has no more than 16, so some belong to two scales.

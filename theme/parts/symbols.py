@@ -4,7 +4,7 @@ A theme cannot tint pictures. So every picture is a mask in the colour of the ba
 lies a box in the track colour (theme/rtconfig/4-track-icons.txt). There is one set of pictures for each background: track_icons()
 in tcp.py writes them.
 
-The drawings themselves are in trackicons/build.py, and they are drawn at the real size for 100, 150 and 200 %. Which track gets which
+The drawings themselves are in trackicons/build.py, and they are drawn at the real size for 100, 125, 150 and 200 %. Which track gets which
 one is found by scripts/reapertino_track_icons.lua. It gives the theme the number of the icon, its place in M.SYMBOLS of
 scripts/reapertino_track_names.lua (0 = none). So the order there and the order here must be the same."""
 
@@ -12,6 +12,7 @@ import importlib.util
 import os
 import re
 
+from kit import pixels
 from PIL import Image, ImageOps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -62,7 +63,7 @@ def ink(key, scale, mixer=False):
     function = draw_functions.get(key) or drawings.stack
     if mixer:
         function = MIXER.get(key) or function
-    size = round(W * scale), round(H * scale)
+    size = pixels(W, scale), pixels(H, scale)
     if (function, size) not in masks:
         masks[function, size] = drawings.mask(function, size, scale)
     return masks[function, size]

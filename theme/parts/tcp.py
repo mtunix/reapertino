@@ -15,8 +15,7 @@ envcp.py (automation lanes) uses the buttons, the thumb and the knob from here."
 
 import math
 
-import kit
-from kit import CLEAR, ROUND_LEFT, ROUND_RIGHT, WHITE, darken, lighten, mix, shade
+from kit import CLEAR, ROUND_LEFT, ROUND_RIGHT, WHITE, darken, lighten, mix, pixels, shade
 from parts import symbols
 from PIL import Image
 
@@ -321,8 +320,8 @@ def groove(c, name):
 def thumb(c, pen, scale):
     """The round thumb of a slider in the middle of a picture as high as the groove, on whole pixels of the screen: a lighter edge, and
     a dark rim that sets it off from the groove."""
-    height = round(BUTTON_HEIGHT * scale)
-    size = round(THUMB * scale)
+    height = pixels(BUTTON_HEIGHT, scale)
+    size = pixels(THUMB, scale)
     top = (height - size) // 2 / scale
     size /= scale
     colour = look(c)["thumb"]
@@ -352,8 +351,10 @@ def level_meter(c):
     def draw(pen, scale):
         for x in range(length):
             colour = colour_at(x / (length - 1))
+            # At 125 % a column of one unit is only one pixel wide. There each goes on to the end, the next ones cover the rest of it.
+            right = length if scale == 1.25 else x + 1
             for band in (1, 3, 5, 7):
-                pen.rect(x, band * 4, x + 1, band * 4 + 4, colour)
+                pen.rect(x, band * 4, right, band * 4 + 4, colour)
 
     c.img("meter_strip_h.png", length, 32, draw)
     c.img("meter_strip_h_rms.png", length, 32, draw)
@@ -493,19 +494,29 @@ def grounds(c):
 
 def track_icons(c):
     """One set for each background, see symbols.py. The mixer uses the first two, or its own second one ("_strip"). Its larger tiles
-    ("_m_") are made for these three only."""
+    ("_m_") are made for these three only.
+
+    Narrow and wide strips have their own folders. What is missing there REAPER takes from the pictures for 100 % and makes it larger. So
+    at 125 % the icons of the mixer are in these folders, too."""
     backgrounds = grounds(c)
     if "icon_strip" in c.p:
         backgrounds.append(("_strip", c.p["icon_strip"]))
+    in_mixer = ("", "_strip") if "icon_strip" in c.p else ("", "_sel")
+
+    def put(name, scale, picture, folders):
+        for folder in folders:
+            c._put(name, scale, picture, folder)
+
     for ending, background in backgrounds:
-        for scale in kit.SCALES:
+        for scale in c.scales:
+            folders = ("", "narrow", "wide") if scale == 1.25 and ending in in_mixer else ("",)
             for name in symbols.ART:
                 picture = symbols.picture(name, background, scale)
-                c._put(f"reapertino_sym{ending}_{name}.png", scale, picture)
+                put(f"reapertino_sym{ending}_{name}.png", scale, picture, folders)
             if ending in ("", "_sel", "_strip"):
                 for name in symbols.MIXER:
                     picture = symbols.picture(name, background, scale, mixer=True)
-                    c._put(f"reapertino_sym{ending}_m_{name}.png", scale, picture)
+                    put(f"reapertino_sym{ending}_m_{name}.png", scale, picture, folders)
 
 
 def end_of_name(c):
@@ -519,8 +530,8 @@ def end_of_name(c):
 def fade(c, name, background):
     """The colour of the background, fading in from the left. It lies over the end of a name that is too long. Set pixel by pixel:
     scaling down would shift the colour by a shade."""
-    for scale in kit.SCALES:
-        image = Image.new("RGBA", (round(10 * scale), round(16 * scale)))
+    for scale in c.scales:
+        image = Image.new("RGBA", (pixels(10, scale), pixels(16, scale)))
         for x in range(image.width):
             opacity = round(255 * min(1, (x + 1) / (image.width - 1.5 * scale)))
             image.paste((*background, opacity), (x, 0, x + 1, image.height))

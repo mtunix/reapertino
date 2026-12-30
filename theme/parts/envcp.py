@@ -6,7 +6,7 @@ knob, and buttons for learning a controller and for modulation. Buttons, thumb a
 
 import math
 
-from kit import ROUND_LEFT, ROUND_RIGHT, WHITE, mix
+from kit import ROUND_LEFT, ROUND_RIGHT, WHITE, mix, pixels
 from parts.tcp import (
     BUTTON_HEIGHT,
     KNOB,
@@ -100,7 +100,7 @@ def hide(c):
     colours = (normal, WHITE, (190, 190, 190))
 
     def draw(pen, scale, state):
-        size = round(13 * scale) / scale
+        size = pixels(13, scale) / scale
         left = (18 - size) / 2
         top = (BUTTON_HEIGHT - size) / 2
         pen.oval(left, top, left + size, top + size, colours[state])

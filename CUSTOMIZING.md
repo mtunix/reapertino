@@ -41,7 +41,7 @@ its picture library: `python3 -m pip install pillow`.
 2. Write down the colours that shall be different, and nothing else. All names, and what they are for, are in
    [`theme/palettes/dark13.toml`](theme/palettes/dark13.toml) and [`classic.toml`](theme/palettes/classic.toml).
 3. Build it: `python3 theme/build.py my-theme.toml`. While you try things out, add `--fast`: that leaves out the pictures for
-   screens at 150 % and 200 %.
+   screens at 125, 150 and 200 %.
 4. Copy `dist/ColorThemes/My ReaPertino.ReaperThemeZip` to the folder `ColorThemes` in REAPER's resource folder
    (*Options > Show REAPER resource path in explorer/finder*), and choose it in *Options > Themes*.
 
@@ -86,7 +86,7 @@ Some pictures have a size that belongs to the layout, for example the fader and 
 
 All pictures are drawn by the Python files in [`theme/parts/`](theme/parts), one file for each part of the window. To use a picture of
 your own, unpack the theme as above and replace the PNG file in its folder. REAPER needs the same name, and three sizes: in the
-folder itself, in `150` and in `200`. The [list of all pictures](https://www.reaper.fm/sdk/walter/images.php) is at REAPER's site.
+folder itself, in `150` and in `200`. Track headers, mixer, control bar and toolbars need a fourth one in `125`. The [list of all pictures](https://www.reaper.fm/sdk/walter/images.php) is at REAPER's site.
 
 ## Sharing
 

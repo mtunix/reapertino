@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The level in the track headers is a thin line in the middle of the volume slider, at 100, 150 and 200 %. The thumb shows above
+"""The level in the track headers is a thin line in the middle of the volume slider, at 100, 125, 150 and 200 %. The thumb shows above
 and below it, gain reduction draws no second line, the master track looks the same, and the slider moves with the mouse on the line.
   python3 tests/test_header_level.py [classic|dark13] [folder for pictures]"""
 
@@ -197,7 +197,7 @@ def check_scale(report, scale, offset):
 
 def main():
     report = Report("header level " + LOOK)
-    for scale in (1, 1.5, 2):
+    for scale in (1, 1.25, 1.5, 2):
         check_scale(report, scale, 0)
     return report.end()
 

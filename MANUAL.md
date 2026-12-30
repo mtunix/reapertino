@@ -128,7 +128,7 @@ Opens at the left with REAPER. `I` or the button in the control bar closes and o
 - **Move Plug-in Up** and **Move Plug-in Down** move the plug-in under the mouse by one place, also on the Stereo Out. They need REAPER 7.75 or newer. Logic has no key for them. To give them one, open the action list (`Alt+K`), search for `Move plug-in` and choose Add. Press the key again while the mouse rests to move the same plug-in further.
 - **Track stacks:** a click on the arrow of a stack hides its tracks in the mixer, another one shows them again. The installer turns on REAPER's option for it. With the package *ReaPertino Look* alone, run the action `Mixer: Clickable icon for folder tracks to show/hide children` once.
 - **Follow Track Stacks:** a stack that you open or close in the track list does the same in the mixer, and the other way round. When a project opens and the two differ, the track list counts. To keep them apart, right-click beside the strips and switch off Follow Track Stacks; it holds for all projects. Following is no undo step and does not mark the project as changed. While the project plays, the track list follows the mixer at once, but the mixer waits until you stop: changing it earlier could leave a short gap in the sound.
-- Narrow and Wide strips: run REAPER's action `View: Show screensets/layouts window`, tab Layouts, and choose Narrow or Wide for the mixer.
+- Narrow and Wide strips: run REAPER's action `View: Show screensets/layouts window`, tab Layouts, and choose Narrow or Wide for the mixer. On a screen with another scale REAPER takes the fitting size of them by itself.
 
 ## Library
 
@@ -404,6 +404,7 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 
 ## Good to know
 
+- **Larger screens:** track headers, mixer, control bar and toolbars have pictures of their own for 100, 125, 150 and 200 %. REAPER chooses by the scale of the screen: 125 % from 112 % on, 150 % from 134 % and 200 % from 174 %. To choose one yourself, run the action `View: Show screensets/layouts window`, open the tab Layouts and double-click the value of Track Panel, Mixer Panel, Master Mixer Panel, Envelope Panel or Transport. `125%`, `Narrow 125%` and `Wide 125%` are in the list, and the empty entry at the top goes back to REAPER's own choice. At 125 % the panels of ReaPertino, such as the inspector, and REAPER's own windows stay as large as at 100 %.
 - **i3 uses Super too.** A few of Logic's Control keys never reach REAPER. They work with Super+Alt instead, for example Super+Alt+R for record enable.
 - **New tracks:** Ctrl+Alt+A makes an audio track, Ctrl+Alt+S an instrument track that is ready to play and opens the library. Both get a name and a colour.
 - **R records on the selected tracks**, as long as you armed none yourself. You can select other tracks while it records, the take goes on.

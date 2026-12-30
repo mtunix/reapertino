@@ -4,7 +4,7 @@
     python3 theme/build.py                  both looks
     python3 theme/build.py dark13           only one (classic or dark13)
     python3 theme/build.py my-theme.toml    your own theme, see theme/my-theme.example.toml
-    python3 theme/build.py dark13 --fast    without the pictures for 150 % and 200 %, to try something out
+    python3 theme/build.py dark13 --fast    only the pictures for 100 %, to try something out
 
 A theme consists of three things:
 
@@ -33,6 +33,8 @@ import kit
 NAMES = {"classic": "ReaPertinoClassic", "dark13": "ReaPertinoDark13"}
 LOOKS = {"classic": "Classic", "dark13": "Dark 13"}
 PARTS = ["arrange", "tcp", "envcp", "mcp", "transport", "toolbar", "rest"]
+# REAPER shows the pictures of these also at 125 %: layouts and toolbars. The others grow at 150 % only
+LAYOUT_PARTS = ("tcp", "envcp", "mcp", "transport", "toolbar")
 
 
 def layout_files(variant, scripts=True):
@@ -92,6 +94,7 @@ def build(variant, out=None, name=None, own_colours=None):
     """builds one look and returns the path of its file. name and own_colours: for a theme of a user"""
     c = kit.Ctx(variant, own_colours)
     for part in PARTS:
+        c.scales = kit.LAYOUT_SCALES if part in LAYOUT_PARTS else kit.SCALES
         importlib.import_module("parts." + part).build(c)
 
     name = name or NAMES[variant]
@@ -127,7 +130,7 @@ def build_own(path):
 def main():
     wanted = [a for a in sys.argv[1:] if not a.startswith("-")]
     if "--fast" in sys.argv:
-        kit.SCALES = (1,)
+        kit.SCALES = kit.LAYOUT_SCALES = (1,)
     for look in wanted or NAMES:
         if look in NAMES:
             build(look)

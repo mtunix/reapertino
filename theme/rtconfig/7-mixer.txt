@@ -42,7 +42,8 @@ macro measureStrip usableHeight
 	set showFx			?showLists{0} height100{0}<520 0 1 height100{0}<SHOW_FX 0 1		; between these heights the button stands for the lists
 
 	setPixels rowHeight MIXER_ROW
-	set nameHeight		* scale height100{0}<440 20 22
+	set nameHeight		height100{0}<440 20 22
+	toPixels nameHeight
 	set nameTop			- usableHeight nameHeight
 	set muteToName		+ MIXER_BUTTON 3
 	toPixels muteToName
@@ -58,6 +59,7 @@ macro measureStrip usableHeight
 						height100{0}<186 120 \
 						140
 	set meterHeight		* meter100 scale
+	setWholeAt125 meterHeight meter100{0}
 	set meterTop		- faderBottom meterHeight
 	findMeterField
 	findCapLine
@@ -81,20 +83,27 @@ macro measureStrip usableHeight
 endmacro
 
 ; For findMeterField in part 2: when the meter has this height, remember these places (seen from its upper edge).
-macro meterField height top100 top150 top200 bottom100 bottom150 bottom200 digits100 digits150 digits200
-	set fieldTop		meter100{0}==height scale{0}==1 top100 scale{0}==2 top200 top150 .
-	set fieldBottom		meter100{0}==height scale{0}==1 bottom100 scale{0}==2 bottom200 bottom150 .
-	set digitsBottom	meter100{0}==height scale{0}==1 digits100 scale{0}==2 digits200 digits150 .
+macro meterField height top100 top125 top150 top200 bottom100 bottom125 bottom150 bottom200 digits100 digits125 digits150 digits200
+	setPerScale topHere top100 top125 top150 top200
+	setPerScale bottomHere bottom100 bottom125 bottom150 bottom200
+	setPerScale digitsHere digits100 digits125 digits150 digits200
+	set fieldTop		meter100{0}==height topHere .
+	set fieldBottom		meter100{0}==height bottomHere .
+	set digitsBottom	meter100{0}==height digitsHere .
 endmacro
 
 ; ---- Parts of a strip
 
 ; Left edge and width of something in a row. Both edges are made whole one after the other, so that neighbours touch each other at 150 %, too.
+; At 125 % that would make some buttons a pixel narrower than their picture. So there the width is made whole, and the right edge.
 macro stripPlace left width
 	set leftEdge		left
 	set rightEdge		+ leftEdge width
+	set widthAt125		width
 	toPixels leftEdge
 	toPixels rightEdge
+	toPixels widthAt125
+	set leftEdge		scale{0}==1.25 - rightEdge widthAt125 .
 	set elementWidth	- rightEdge leftEdge
 endmacro
 
@@ -109,13 +118,19 @@ endmacro
 macro stripBackground area behindMeter line
 	set lineLeft		- stripWidth 1
 	toPixels lineLeft
+	set lineLeft		scale{0}==1.25 - stripRight hairline .
 	boxSelectable area '[0 0 w h]' track_selected 'STRIP_HIGHLIGHT' 'STRIP_BACKGROUND'
 	box behindMeter '?track_selected + [0 meterTop lineLeft meterHeight] * scale [0 0 0 3] [0]' 'STRIP_BACKGROUND'
 	box line '- [lineLeft 0 stripRight h] [0 0 lineLeft]' 'STRIP_LINE'
 endmacro
 
 macro slotLists lists inserts sends parameters
+	stripPlace stripLeft stripRow
+	set rowLeft			leftEdge
+	set rowWidth		elementWidth
 	stripPlace stripLeft '+ stripRow 2'
+	set leftEdge		scale{0}==1.25 rowLeft .
+	set elementWidth	scale{0}==1.25 + rowWidth 2 elementWidth		; REAPER leaves 2 pixels free at the right, so the slots end with the buttons
 	set lists##.position	?showLists{0} [leftEdge listsTop elementWidth listsHeight] [0]
 	set lists##.mode		[1]
 	front lists
@@ -240,6 +255,7 @@ endmacro
 macro nameBarFade element fromRight opacity noColour
 	custom element '' 0 ''
 	stripElement element always '- stripWidth fromRight' nameTop 1 0
+	set element			scale{0}==1.25 + - [lineLeft nameTop 1] [fromRight] [1] .
 	set element			+ . [0 0 0 nameHeight]
 	set element##.color	?trackcolor_valid [0 0 0 0 nameRed nameGreen nameBlue opacity] [0 0 0 0 noColour opacity]
 endmacro
@@ -279,7 +295,9 @@ macro recordRow
 	set recordWidth		+ recordWidth 1
 	set recordLeft		- + stripLeft stripRow stripButton
 	stripElement mcp.recarm showRecordRow recordLeft recordTop recordWidth MIXER_BUTTON
+	set recordRight		rightEdge
 	stripElement mcp.recmon showRecordRow '+ recordLeft recordWidth' recordTop '- stripButton recordWidth' MIXER_BUTTON
+	set mcp.recarm		?showRecordRow{0} + . - [leftEdge] [recordRight] .			; so that they touch at 125 %, too
 
 	set showPhase		?isNarrow{0} folderstate==1 0 showRecordRow showRecordRow			; a narrow strip has room for one of the two
 	stripElement mcp.phase showPhase '- MIXER_LEFT 1' recordTop 17 MIXER_BUTTON
@@ -293,6 +311,7 @@ endmacro
 macro mixerPanel
 	clear mcp.*
 	set stripRight		* scale stripWidth
+	setWholeAt125 stripRight stripWidth{0}
 	set mcp.size		+ [stripRight 0 stripRight] * scale [0 400 0 112]
 	measureStrip h
 	readTrackIcon
@@ -328,6 +347,7 @@ endmacro
 macro masterMixerPanel
 	clear master.mcp.*
 	set stripRight		* scale stripWidth
+	setWholeAt125 stripRight stripWidth{0}
 	set master.mcp.size	+ [stripRight 0 stripRight] * scale [0 400 0 112]
 	; The scroll bar below the strips makes them lower than the master. Its height comes from a script, so that all rows stand on one line.
 	set withoutScrollBar	- h lgBar

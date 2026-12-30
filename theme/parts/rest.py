@@ -82,7 +82,6 @@ def build(c):
     wiring(c)
     groups(c)
     lanes_and_pins(c)
-    free_font(c)
 
 
 # ---------------- Small helpers ----------------
@@ -649,8 +648,3 @@ def lanes_and_pins(c):
     c.raw("linkedlane_unsynced_mode", draw_mode(0.6))
     c.color("pinned_track_gap_unreachable", c.p["rec"])
     c.raw("pinned_track_gap_mode", draw_mode(1))
-
-
-def free_font(c):
-    """number 16 of theme/rtconfig, nothing uses it yet"""
-    c.font("user_font15", 29)
