@@ -419,6 +419,35 @@ def smart(path):
         studio.shot_playing(path + ".png", 17, 1.2)
 
 
+# in the header of the Smart Controls, before SCALE
+BUTTON_EQ = (1115, 702)
+BUTTON_ANALYZER = (1805, 702)
+# parameters of ReaEQ from 0 to 1: frequency, gain and width of its first four bands
+CURVE = {0: 0.24, 1: 0.10, 3: 0.44, 4: 0.17, 6: 0.62, 7: 0.33, 9: 0.80, 10: 0.36}
+
+
+def equalizer(path):
+    with Studio("dark13") as studio:
+        studio.show_bars(1, 33)
+        studio.select("Lead Vocal", 1)
+        studio.open_panel("SMART")
+        time.sleep(1.5)
+        for x, y in (BUTTON_EQ, BUTTON_ANALYZER):
+            studio.user.click(x * SCALE, y * SCALE)
+            time.sleep(1)
+        values = ", ".join(f"[{number}] = {value}" for number, value in CURVE.items())
+        studio.lua(
+            f"""
+            local track = r.GetSelectedTrack(0, 0)
+            local equalizer = r.TrackFX_AddByName(track, "ReaEQ", false, 0)
+            for number, value in pairs({{ {values} }}) do
+              r.TrackFX_SetParam(track, equalizer, number, value)
+            end
+            """
+        )
+        studio.shot_playing(path + ".png", 17, 2.2)
+
+
 def piano(path):
     with Studio("dark13") as studio:
         studio.show_bars(9, 31)
@@ -789,6 +818,7 @@ PICTURES = {
     "stock": stock,
     "steps": steps,
     "smart": smart,
+    "equalizer": equalizer,
     "piano": piano,
     "library": library,
     "loops": loops,

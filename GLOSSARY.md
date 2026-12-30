@@ -137,6 +137,11 @@ _Avoid_: Smart Control (that is the whole set), macro
 The user's own screen controls for a plug-in, used in all projects. Own word.
 _Avoid_: default, template
 
+**Analyzer**:
+The live spectrum behind the curve of a ReaEQ in the **Smart Controls**, and the small effect of ours behind that ReaEQ which hears the sound for it.
+The user has not added it, so our lists of plug-ins leave it out.
+_Avoid_: spectrum (in the panel), meter
+
 ### Editing
 
 **Pattern**:
