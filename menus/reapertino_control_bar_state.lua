@@ -8,8 +8,9 @@
 -- 2. It ticks our own entries in the menus and lights our buttons: REAPER knows no state for
 --    scripts, somebody has to tell it.
 -- 3. It helps where REAPER behaves in another way than Logic: the piano roll shows all notes when
---    it opens and keeps the keys, a range drawn in the ruler switches the cycle on, new tracks get
---    a name, a recording goes on when another track is selected.
+--    it opens, keeps the keys and can show the other regions of the track, a range drawn in the
+--    ruler switches the cycle on, new tracks get a name, a recording goes on when another track is
+--    selected.
 -- 4. It notes the place of the mouse and of the playhead for the commands (reapertino_core_*.lua).
 -- 5. At the start it opens the panels that were open when REAPER was closed, and starts
 --    reapertino_track_icons.lua, which finds the symbols for the tracks.
@@ -18,6 +19,7 @@
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 pcall(dofile, HERE .. "reapertino_compat.lua")
+local other_regions = dofile(HERE .. "reapertino_other_regions.lua")
 
 -- seconds between two looks. Only a few jobs run more often: each time REAPER lets scripts run,
 -- about 30 times a second
@@ -463,42 +465,12 @@ end
 
 -- ---------------- Piano roll: what it shows ----------------
 
--- The numbers behind the last line `name` of a take in the state of its region, or nil when there
--- are fewer than four
-local function numbers_in_state(take, name)
-  local item = r.GetMediaItemTake_Item(take)
-  local _, state = r.GetItemStateChunk(item, "", false)
-  local takes_before = r.GetMediaItemTakeInfo_Value(take, "IP_TAKENUMBER")
-  local line = ""
-  for found in state:gmatch("\n" .. name .. " ([^\n]+)") do
-    line = found
-    if takes_before == 0 then
-      break
-    end
-    takes_before = takes_before - 1
-  end
-  local numbers = {}
-  for word in line:gmatch("%S+") do
-    numbers[#numbers + 1] = tonumber(word)
-  end
-  return numbers[4] and numbers
-end
-
--- first place on the left (ppq), pixels per ppq, [4] = height of a key in pixels
-local function editor_view(take)
-  local numbers = numbers_in_state(take, "CFGEDITVIEW")
-  if not numbers then
-    return nil
-  end
-  return { left = numbers[1], pixels_per_ppq = numbers[2], key_height = numbers[4] }
-end
-
 -- does most of this region lie beside the part that is shown?
 local function is_out_of_sight(editor, take)
   if not r.BR_Win32_GetWindowRect then
     return false
   end
-  local view = editor_view(take)
+  local view = other_regions.editor_view(take)
   local ok, window_left, _, window_right = r.BR_Win32_GetWindowRect(editor)
   if not view or not ok or view.pixels_per_ppq <= 0 then
     return false
@@ -550,7 +522,7 @@ local function fit_piano_roll()
   end
   fitted_takes[guid] = true
   r.MIDIEditor_OnCommand(editor, EDITOR_ZOOM_TO_CONTENT)
-  local view = editor_view(take)
+  local view = other_regions.editor_view(take)
   if not view then
     return
   end
@@ -560,6 +532,14 @@ local function fit_piano_roll()
   end
   for _ = HIGHEST_KEY + 1, math.min(view.key_height, 60) do
     r.MIDIEditor_OnCommand(editor, EDITOR_LOWER_KEYS)
+  end
+end
+
+-- ---------------- Piano roll: the other regions of the track ----------------
+
+local function keep_other_regions()
+  if other_regions.is_on() then
+    other_regions.refresh()
   end
 end
 
@@ -602,6 +582,7 @@ local function light_editor_buttons(now)
   end
   local shows_all_keys = r.GetToggleCommandStateEx(MIDI_EDITOR, EDITOR_SHOW_ALL_KEYS) ~= 0
   light_editor_button("COLLAPSE", not shows_all_keys)
+  light_editor_button("OTHER_REGIONS", other_regions.is_on())
 
   local changes = r.GetProjectStateChangeCount(0)
   if take == lanes_of.take then
@@ -978,6 +959,7 @@ local function update()
   pcall(note_mouse, now)
   pcall(note_cursor)
   pcall(keep_keys_in_editor)
+  pcall(keep_other_regions)
   pcall(keep_recording)
   if now >= next_look then
     next_look = now + PAUSE_BETWEEN_LOOKS
@@ -989,6 +971,11 @@ end
 -- __startup.lua may start other scripts too, and all of them share one Lua state: an error in here
 -- must never leave this function. After an error it goes on, but not for ever
 local errors = 0
+
+-- REAPER's file has only the user's own settings
+if other_regions.is_on() then
+  pcall(other_regions.apply_settings)
+end
 
 local function loop()
   local ok, go_on = pcall(update)

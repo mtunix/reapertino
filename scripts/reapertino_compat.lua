@@ -74,7 +74,7 @@ local function before_7_78()
   end
 end
 
--- ---------------- 7.74: values of plug-ins, new tracks below a stack ----------------
+-- ---------------- 7.74: values of plug-ins, new tracks below a stack, settings ----------------
 
 local function before_7_74()
   -- It forgot here that the middle of a control may not be the middle of its values: ReaEQ said 6
@@ -112,6 +112,20 @@ local function before_7_74()
       r.SetMediaTrackInfo_Value(above, "I_FOLDERDEPTH", 0)
       r.SetMediaTrackInfo_Value(new_track, "I_FOLDERDEPTH", depth)
     end
+  end
+
+  -- it did not exist. This one knows only whole numbers. Without SWS it does nothing and returns 0
+  -- like REAPER when it fails
+  function r.set_config_var_string(name, value, where)
+    local number = math.tointeger(tonumber(value))
+    if not number or not r.SNM_SetIntConfigVar or not r.SNM_SetIntConfigVar(name, number) then
+      return 0
+    end
+    local IN_FILE_TOO = 1
+    if where == IN_FILE_TOO then
+      r.BR_Win32_WritePrivateProfileString("reaper", name, value, r.get_ini_file())
+    end
+    return 1
   end
 end
 

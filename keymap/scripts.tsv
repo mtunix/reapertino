@@ -139,6 +139,7 @@ midi_following	midi_following(S)	Select all following notes
 midi_quantize_half	midi_quantize_half(S)	Quantize notes half way to the grid
 midi_draw	midi_draw(S)	Show/hide the velocity and controller lanes
 midi_collapse	midi_collapse(S)	Collapse mode: only the keys that have notes
+midi_other_regions	midi_other_regions()	Show the other regions of the track in the piano roll
 screenset_1	screenset(1)	Recall screenset 1
 screenset_2	screenset(2)	Recall screenset 2
 screenset_3	screenset(3)	Recall screenset 3
