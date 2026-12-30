@@ -9,8 +9,8 @@
 -- the settings that this file needs, and everything that REAPER moves by that is put back: the
 -- view, the selection, the keyboard focus. That is no undo step and no change of the project.
 --
--- The settings are changed in memory only, reaper.ini keeps those of the user. So they are set again
--- at each start of REAPER (by the helper), and nothing is left behind after uninstalling.
+-- The settings are changed in memory only, reaper.ini keeps those of the user: so an uninstallation
+-- finds them there. The helper sets ours at each start of REAPER.
 local r = reaper
 
 local Other = {}
@@ -97,18 +97,25 @@ local function is_heard_lane(track, item)
     or r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0
 end
 
--- What was found last: with many regions it takes a while
+-- What was found last: with hundreds of regions it takes too long for every turn. No number tells
+-- about every change, those of scripts count only after an undo step
 local found = {}
+local FOUND_IS_GOOD_FOR = 0.15 -- seconds
 
 -- the takes that should be visible, with the active one, as a set and their number
 local function takes_of_track(active_take)
-  local changes = r.GetProjectStateChangeCount(0)
-  if found.active_take == active_take and found.changes == changes then
+  local now = r.time_precise()
+  local track = r.GetMediaItemTake_Track(active_take)
+  local item_count = r.CountTrackMediaItems(track)
+  if
+    found.active_take == active_take
+    and found.item_count == item_count
+    and now - found.at < FOUND_IS_GOOD_FOR
+  then
     return found.takes, found.count
   end
-  local track = r.GetMediaItemTake_Track(active_take)
   local takes, count = { [active_take] = true }, 1
-  for i = 0, r.CountTrackMediaItems(track) - 1 do
+  for i = 0, item_count - 1 do
     local item = r.GetTrackMediaItem(track, i)
     local take = r.GetActiveTake(item)
     if take and not takes[take] and r.TakeIsMIDI(take) and is_heard_lane(track, item) then
@@ -116,7 +123,13 @@ local function takes_of_track(active_take)
       count = count + 1
     end
   end
-  found = { active_take = active_take, changes = changes, takes = takes, count = count }
+  found = {
+    active_take = active_take,
+    item_count = item_count,
+    at = now,
+    takes = takes,
+    count = count,
+  }
   return takes, count
 end
 
@@ -350,7 +363,12 @@ function Other.refresh()
     return
   end
   local changes = r.GetProjectStateChangeCount(0)
-  if last_try.take == take and last_try.changes == changes and last_try.wanted == wanted_count then
+  local is_known = last_try.take == take
+    and last_try.changes == changes
+    and last_try.wanted == wanted_count
+  -- But others that can be edited are never left alone. With several selected regions REAPER may
+  -- unlock them once more, a moment after they were locked here
+  if is_known and are_locked then
     return
   end
   last_try = { take = take, changes = changes, wanted = wanted_count }

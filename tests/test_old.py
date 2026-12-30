@@ -51,6 +51,21 @@ def main():
           local a=TAKES() STEP(function() r.MIDI_SetNote(TK,0,nil,nil,nil,nil,nil,72) end) local b=TAKES() local n=UNDO() local c=TAKES() r.Undo_DoRedo2(0) local d=TAKES() return #a.." "..tostring(b[1]==b[2] and b[1]~=a[1]).." "..n.." "..tostring(c[1]==a[1] and c[2]==a[1]).." "..tostring(d[1]==b[1] and d[2]==b[1])"""),
             "2 true step true true",
         )
+        # settings of REAPER: in memory only, and into its file too
+        in_file = lambda: [
+            line.strip() for line in open(r.dir + "/reaper.ini") if line.startswith("midivu=")
+        ]
+        before = in_file()
+        eq(
+            "a setting, in memory only",
+            L(
+                'local ok=r.set_config_var_string("midivu","33554435",0) return ok.." "..select(2,r.get_config_var_string("midivu"))'
+            ),
+            "1 33554435",
+        )
+        eq("... the file stays", in_file(), before)
+        L('r.set_config_var_string("midivu","7",1)')
+        eq("... and into the file", in_file(), ["midivu=7"])
         # locked regions
         eq(
             "split at the playhead or the locators, crop, split by a script: a locked region stays whole",

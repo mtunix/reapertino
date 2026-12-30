@@ -746,8 +746,8 @@ def at_random(T, seeds=(1, 2, 3), steps=70):
                     continue
                 edit = rnd.choice(edits)
                 s.lua(f"r.SetEditCurPos({rnd.randrange(90) / 10},false,false)")
-                # one call: nothing can come between
-                got = s.lua(f"""local take=r.MIDIEditor_GetTake(E()) local _,g=r.GetSetMediaItemInfo_String(r.GetMediaItemTake_Item(take),"GUID","",false) local before=EVENTS() local on=r.GetExtState("ReaPertino","other_regions")~="" DO({edit}) local a,b={{}},{{}}
+                # one call: nothing can come between. A region that was emptied gets notes first
+                got = s.lua(f"""local take=r.MIDIEditor_GetTake(E()) local _,g=r.GetSetMediaItemInfo_String(r.GetMediaItemTake_Item(take),"GUID","",false) if select(2,r.MIDI_CountEvts(take))==0 then for i=0,2 do r.MIDI_InsertNote(take,false,false,i*480,i*480+240,0,60+i,90) end end local before=EVENTS() local on=r.GetExtState("ReaPertino","other_regions")~="" DO({edit}) local a,b={{}},{{}}
                   for x in before:gmatch("[^\\n]+") do a[x:match("%S+")]=x end for x in EVENTS():gmatch("[^\\n]+") do b[x:match("%S+")]=x end local o={{}} for k,x in pairs(a) do if k~=g and b[k]~=x then o[#o+1]=x:match("%S+ (%S+)") end end return tostring(on).." "..tostring(a[g]~=b[g]).." "..table.concat(o,",")""").split(
                     " "
                 )
@@ -755,7 +755,7 @@ def at_random(T, seeds=(1, 2, 3), steps=70):
                 if got[0] == "true" and got[2]:
                     bad.append((step, edit, got[2], done[-4:]))
             T.check(f"seed {seed}: no region is changed by mistake", not bad, bad[:3])
-            T.check(f"seed {seed}: it did edit", edited > steps / 4, edited)
+            T.check(f"seed {seed}: it did edit", edited > steps / 2, edited)
             s.switch(True)
             s.lua(
                 f"if not E() then r.SetMediaItemSelected(r.GetMediaItem(0,0),true) r.Main_OnCommand(40153,0) end DO({PIANO})"
@@ -802,7 +802,8 @@ def look(T):
         s.k.click(x, 705)
         time.sleep(1)
         s.r.shot(f"{PICTURES or r.dir}/other-regions-{VAR}-menu.png")
-        s.k.press("escape", seen=False)
+        s.k.click(x + 80, 890)
+        s.shows("a click on it switches it off", "0.1", "")
 
 
 PARTS = {
