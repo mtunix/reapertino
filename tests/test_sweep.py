@@ -196,7 +196,14 @@ CLEAN = {
     "timebase_beats": 'r.SNM_SetIntConfigVar("itemtimelock",ITL)',
     "timebase_time": 'r.SNM_SetIntConfigVar("itemtimelock",ITL)',
 }
-CLEAN["transform"] = 'run"TRANSFORM"'
+# a window of its own, which the commands of the piano roll open as well
+FLOATING = ("transform", "midi_transform")
+CLEAN.update(
+    dict.fromkeys(
+        FLOATING,
+        'if r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_TRANSFORM"))==1 then run"TRANSFORM" end',
+    )
+)
 CLEAN["smart"] = 'run"SMART"'
 CLEAN.update(dict.fromkeys(("steps",), 'run"STEPS"'))
 CLEAN.update(dict.fromkeys(("lists", "lists_tempo", "lists_marker"), 'run"LISTS"'))
@@ -459,7 +466,7 @@ class Sweep:
             ms = "99999"
         x["ms"] = float(ms)
         x["asked"] = bool(seen)
-        if c in LATE and not ed:
+        if c in LATE and (not ed or c in FLOATING):
             wait(
                 lambda: (
                     s.L(
@@ -482,7 +489,7 @@ class Sweep:
             x["B"] = B_ = s.parts(s.L("return now()"))
         step = B_["undo"].split("|")[0] != A["undo"].split("|")[0]
         if step or seen or c in CLEAN or any(B_[q] != A[q] for q in SAME):
-            late = c in LATE and not ed
+            late = c in LATE and (not ed or c in FLOATING)
             # REAPER makes a step when we close the window of a plug-in
             if step and c == "tuner":
                 wait(lambda: "Tuner" not in str(s.k.list()), 2, 0.02)
@@ -493,7 +500,7 @@ class Sweep:
                     if step
                     else 'local u,v=rest() and "rest" or "","" '
                 )
-                + (CLEAN.get(c, "") if not ed else "")
+                + (CLEAN.get(c, "") if not ed or c in FLOATING else "")
                 + ' back() return u.."\2"..v.."\2"..now()'
             ).split("\2")
             if step:
