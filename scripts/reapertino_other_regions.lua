@@ -5,8 +5,8 @@
 --
 -- REAPER can do all of it, but only while it opens a region: new regions and those of another track
 -- come late or not at all, and each action that adds regions (40799 "Display all MIDI media items
--- on this track" and its neighbours) makes them editable. So the active region is opened again, with
--- the settings that this file needs, and everything that REAPER moves by that is put back: the
+-- on this track" and its neighbours) makes them editable. So the active region is opened again,
+-- with the settings that this file needs, and everything that REAPER moves by that is put back: the
 -- view, the selection, the keyboard focus. That is no undo step and no change of the project.
 --
 -- The settings are changed in memory only, reaper.ini keeps those of the user: so an uninstallation
