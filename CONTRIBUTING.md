@@ -63,6 +63,7 @@ It looks crowded, because REAPER needs one file for each command. Only a few nam
 | New Tracks | `panel_newtracks` | `newtracks` |
 | Bounce Regions in Place | `panel_bounce` | `bounce`, `bounce_*` |
 
+- **Skip Cycle** is `reapertino_core_skip.lua`; what REAPER can do there, with numbers: [skip-cycle.md](docs/development/skip-cycle.md).
 - **`reapertino_ui.lua`** is the toolkit that all panels draw with: window, mouse, keys, menus, buttons.
 - **`reapertino_compat.lua`** adds what older versions of REAPER 7 lack.
 - **`reapertino_files.lua`** writes the files of the user (favourites, patterns, settings), each one whole or not at all.

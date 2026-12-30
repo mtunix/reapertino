@@ -358,6 +358,11 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 - **Right-click menus may show a key that i3 keeps**, for example Super+L for Loop. Add Alt. The menus of the row above the tracks show the one that works.
 - **Clicking an empty spot no longer moves the playhead**, as in Logic. Click in the ruler.
 - **A click on the cycle strip** switches Cycle on or off. A cycle without a range gets the first four bars.
+- **Skip Cycle** leaves out a part while playing, to hear what a cut would sound like. Set the locators around the part and press `=` (also the one of the keypad), or right-click the ruler. The strip in the ruler and the cycle button turn orange, and the part is dark on all tracks.
+  - Playing starts at the playhead and jumps over the part, exactly in time. Effects go on over the jump, so a reverb rings out. If you start inside the part, it plays from there.
+  - `=` again makes a normal cycle of it, `C` switches the cycle off and on. The commands that move the locators or change their length move the part. `U` and the commands that set the locators by a marker make a normal cycle.
+  - Recording goes through the part, and the cycle is off as long as you record. Bouncing and exporting ignore Skip Cycle, as in Logic: cut the part out with Cut Section if you want it gone.
+  - The project remembers it. Without ReaPertino the project opens with a normal cycle.
 - **A click on a marquee splits the regions** at its borders. Esc takes the marquee away.
 - **Right-click menus** have Logic's names and order. The last entry, REAPER, holds the complete original menu. If you already have menus of your own, yours stay and these are left out.
 - **The piano roll follows the selected region** and only edits that one. The yellow link button switches this off.
@@ -379,7 +384,8 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 - The upper right corner of a region does not loop it. Press the loop key, then drag the right edge.
 - Shift-dragging a region ignores the grid. In Logic it keeps the direction, REAPER has no such drag.
 - Super with the mouse (Logic's Control) stays with i3.
-- No Skip Cycle, track alternatives, Smart Tempo or Audio File Editor, so their keys do nothing.
+- Skip Cycle: the cycle strip is orange, not striped, and drawing it from right to left does not switch it on. Press `=`.
+- No track alternatives, Smart Tempo or Audio File Editor, so their keys do nothing.
 - The yellow cycle strip is thin and at the bottom of the ruler. It turns grey while Cycle is off.
 - There are two playheads: the grey one with the handle shows where playing starts, the white one runs.
 - Piano roll: no line for the velocity inside the notes, only their colour. The keyboard is wider and the ruler higher than in Logic, REAPER fixes both. The bar with the region name is off, View > Region Lane shows it at the bottom.

@@ -103,9 +103,23 @@ function core.start_playing()
   set_live_flag(WAY, skip)
 end
 
--- Goes on playing at this time in the way that is right now. At GetPlayPosition2, where the next
--- block of sound begins, not one sample is lost or repeated
-local function play_on_from(time)
+-- The place where the next block of sound begins, read when a block has just begun: so there is the
+-- most time to do something there
+local function start_of_next_block()
+  local LONGEST_BLOCK = 0.05 -- seconds
+  local position = r.GetPlayPosition2()
+  local give_up_at = r.time_precise() + LONGEST_BLOCK
+  local present = position
+  while present == position and r.time_precise() < give_up_at do
+    present = r.GetPlayPosition2()
+  end
+  return present
+end
+
+-- Goes on playing in the way that is right now. At the next block no sample is lost or repeated.
+-- offset: so many seconds later in the project
+local function play_on(offset)
+  local time = start_of_next_block() + (offset or 0)
   local cursor = r.GetCursorPosition()
   r.PreventUIRefresh(1)
   r.SetEditCurPos2(0, time, false, false)
@@ -121,7 +135,7 @@ end
 -- for commands that touch the time selection or the cycle: while it plays, REAPER is told again
 function core.renew_skip()
   if is_only_playing() and (skips_cycle() or live_flag(WAY)) then
-    play_on_from(r.GetPlayPosition2())
+    play_on()
   end
 end
 
@@ -188,8 +202,7 @@ local last = { project = nil, area = nil, area_changed_at = 0, moved = false, po
 -- REAPER's normal playing in the meantime
 local function ran_into_area(position, left, right)
   local LONGEST_ROUND = 0.5 -- seconds; more is a jump of the playhead
-  return last.position ~= nil
-    and last.position < left
+  return last.position < left
     and position >= left
     and position < right
     and position - last.position < LONGEST_ROUND
@@ -220,21 +233,24 @@ function L.follow_skip()
   end
 
   local state = r.GetPlayState()
-  if state == 0 then
+  if state & PAUSED ~= 0 then
+    set_live_flag(WAY, false) -- after a pause REAPER goes on in the normal way
+    position = nil
+  elseif state == 0 then
     set_live_flag(WAY, false)
     last.moved = false
     position = nil
-  elseif state & PAUSED == 0 then
+  elseif last.position and position > last.position then -- not in the first moment, it would stumble
     local skip = skips_cycle()
     if skip ~= live_flag(WAY) then
-      play_on_from(position)
+      play_on()
       last.moved = false
     elseif last.moved and now - last.area_changed_at > SETTLED_AFTER then
       last.moved = false
       core.renew_skip()
     elseif skip and not last.moved and ran_into_area(position, left, right) then
-      play_on_from(right + position - left)
-      position = right + position - left
+      play_on(right - left)
+      position = position + right - left
     end
   end
   last.position = position
