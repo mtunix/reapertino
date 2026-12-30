@@ -29,6 +29,7 @@ both	main	Play and record	Global Commands	Toggle Count-in	Shift-K	shift+k	SWS_AW
 both	main	Cycle and markers	Global Commands	Toggle Cycle Mode	C	c	1068	Transport: Toggle repeat	same	
 both	main	Cycle and markers	Global Commands	Set Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	Command-U	cmd+u	@cycle_selection	ReaPertino: Set locators by selection and enable cycle	same	
 both	main	Cycle and markers	Global Commands	Set Rounded Locators/Loop by Regions/Events/Marquee and Enable Cycle/Loop	U	u	@cycle_selection_bars	ReaPertino: Set rounded locators by selection and enable cycle	same	rounds each end to the nearest bar
+both	main	Cycle and markers	-	Skip Cycle	𝍖 Equal Sign (=)	equal	@skip_cycle	ReaPertino: Skip cycle: swap the locators	same	playing jumps over the area between the locators. REAPER does not tell the = of the keypad from the other one
 both	main	Cycle and markers	Global Commands	Go to Left Locator	Control-Shift-Comma (,)	ctrl+shift+comma	40632	Go to start of loop	same	
 both	main	Cycle and markers	Global Commands	Go to Right Locator	Control-Shift-Period (.)	ctrl+shift+period	40633	Go to end of loop	same	
 both	main	Cycle and markers	Global Commands	Move Locators Forward by Cycle Length / Loop Forward by Loop Length	Shift-Command-Period (.)	shift+cmd+period	@cycle_right	ReaPertino: Move locators forward by cycle length	same	

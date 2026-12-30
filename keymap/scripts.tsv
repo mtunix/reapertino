@@ -15,6 +15,7 @@ goto_selection_start	goto_selection("start")	Go to selection start
 goto_selection_end	goto_selection("end")	Go to selection end
 cycle_selection	cycle_from_selection(false, S)	Set locators by selection and enable cycle
 cycle_selection_bars	cycle_from_selection(true, S)	Set rounded locators by selection and enable cycle
+skip_cycle	skip_cycle()	Skip cycle: swap the locators
 cycle_right	shift_locators(1)	Move locators forward by cycle length
 cycle_left	shift_locators(-1)	Move locators backwards by cycle length
 cycle_double	scale_locators(2)	Double cycle length

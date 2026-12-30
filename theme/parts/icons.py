@@ -168,6 +168,14 @@ def i_cycle(pen, ink, back):
     head(pen, left + 1.4, 12.8, 180, ink, 3)
 
 
+def i_skip(pen, ink, back):
+    """an arrow that jumps over a gap in the line"""
+    ln(pen, arc_points(9, 11.2, 6, 200, 335, 14), ink, 1.4)
+    head(pen, 15.2, 10.6, 70, ink, 3.2)
+    for left, right in ((0.8, 5.2), (12.8, 17.2)):
+        pen.rect(left, 13.2, right, 15.4, ink, 0.6)
+
+
 # ---------------- Views ----------------
 
 

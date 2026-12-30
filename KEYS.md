@@ -59,6 +59,7 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | C | Toggle Cycle Mode |  |
 | Ctrl+U | Cycle exactly around the selection |  |
 | U | Cycle around the selection, whole bars | rounds each end to the nearest bar |
+| = | Skip Cycle | playing jumps over the area between the locators. REAPER does not tell the = of the keypad from the other one |
 | Super+Shift+, | Go to Left Locator |  |
 | Super+Shift+. | Go to Right Locator |  |
 | Ctrl+Shift+. | Move the cycle right by its length |  |

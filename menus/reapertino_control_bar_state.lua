@@ -9,7 +9,8 @@
 --    scripts, somebody has to tell it.
 -- 3. It helps where REAPER behaves in another way than Logic: the piano roll shows all notes when
 --    it opens and keeps the keys, a range drawn in the ruler switches the cycle on, new tracks get
---    a name, a recording goes on when another track is selected.
+--    a name, a recording goes on when another track is selected, playing jumps over the cycle area
+--    while Skip Cycle is on.
 -- 4. It notes the place of the mouse and of the playhead for the commands (reapertino_core_*.lua).
 -- 5. At the start it opens the panels that were open when REAPER was closed, and starts
 --    reapertino_track_icons.lua, which finds the symbols for the tracks.
@@ -239,6 +240,21 @@ end
 -- found by look_at_project
 local has_tuner = false
 
+-- the commands, loaded when they are needed
+local commands
+
+local function load_commands()
+  commands = commands or dofile(HERE .. "reapertino_core.lua")
+  return commands
+end
+
+-- Skip Cycle: does playing jump over the cycle area? (reapertino_core_skip.lua). Most projects
+-- never use it
+local function skips_cycle()
+  local _, swapped = r.GetProjExtState(0, SAVED, "skip_cycle")
+  return swapped == "1" and load_commands().skips_cycle()
+end
+
 -- the functions below for STATE: is this action, this command of ours on?
 local function action(id)
   return function()
@@ -277,6 +293,7 @@ local STATE = {
   lgSolo = function()
     return r.AnyTrackSolo(0)
   end,
+  lgSkip = skips_cycle,
   lgPaused = function()
     return r.GetPlayState() & PAUSED ~= 0
   end,
@@ -371,18 +388,35 @@ end
 
 -- The cycle strip in the ruler is yellow while the cycle is on and grey while it is off, as in
 -- Logic. REAPER has one colour for both. The handle of the playhead takes the same colour for its
--- outline
-local strip_colour
+-- outline. Skip Cycle: the strip is orange, and what is skipped is dark on all tracks
+local COLOUR_OF_THEME = -1
+local STRIP_OFF = r.ColorToNative(104, 104, 104)
+local STRIP_SKIP = r.ColorToNative(226, 112, 46)
+local SHADE_COLOUR = r.ColorToNative(0, 0, 0)
+local SHADE_MODE = 0x20000 | 115 << 8 -- as the theme writes it: normal, 115 of 256
+local strip_colour, area_is_dark
 
 local function colour_cycle_strip()
-  local COLOUR_OF_THEME = -1
   local colour = COLOUR_OF_THEME
-  if theme_is_ours() and r.GetSetRepeat(-1) == 0 then
-    colour = r.ColorToNative(104, 104, 104)
+  local skip = false
+  if theme_is_ours() then
+    skip = skips_cycle()
+    if skip then
+      colour = STRIP_SKIP
+    elseif r.GetSetRepeat(-1) == 0 then
+      colour = STRIP_OFF
+    end
   end
   if colour ~= strip_colour then
     strip_colour = colour
     r.SetThemeColor("col_tl_bgsel2", colour, 0)
+    r.UpdateTimeline()
+  end
+  if skip ~= area_is_dark then
+    area_is_dark = skip
+    r.SetThemeColor("col_tl_bgsel", skip and SHADE_COLOUR or COLOUR_OF_THEME, 0)
+    r.SetThemeColor("timesel_drawmode", skip and SHADE_MODE or COLOUR_OF_THEME, 0)
+    r.UpdateArrange()
     r.UpdateTimeline()
   end
 end
@@ -405,6 +439,7 @@ local function tick_menus()
   set_light(0, own_action("LCD_DIVISIONS"), shows_divisions())
   set_light(0, own_action("TIMEBASE_BEATS"), item_timebase ~= 0)
   set_light(0, own_action("TIMEBASE_TIME"), item_timebase == 0)
+  set_light(0, own_action("SKIP_CYCLE"), skips_cycle())
 end
 
 local function an_automation_lane_is_visible()
@@ -675,7 +710,6 @@ end
 -- The round + below the tracks and a double click there make a track without name and colour. It
 -- gets both, like those of our own commands (L.dress_track). That is no undo step of its own: Undo
 -- takes the track away as before.
-local core -- reapertino_core.lua, loaded when it is needed
 local last_tracks = { project = nil, changes = nil, guids = nil } -- at the last look; guids: [GUID] = true
 local dressed = {} -- [GUID] = true: tracks that got their name here
 
@@ -716,8 +750,7 @@ local function dress_new_track()
   if was_there or not is_bare(track) then
     return -- another track without a name, selected later
   end
-  core = core or dofile(HERE .. "reapertino_core.lua")
-  core.dress_track(track, false)
+  load_commands().dress_track(track, false)
   dressed[guid] = true
 end
 
@@ -817,6 +850,13 @@ local function follow_ruler(now)
     and now - mouse_moved_at < 0.6
   if moved_by_mouse and to > from and r.GetSetRepeatEx(0, -1) == 0 and mouse_is_over_ruler() then
     r.GetSetRepeatEx(0, 1)
+  end
+end
+
+-- Skip Cycle, as soon as it was used once in this session: also when it was just switched off
+local function follow_skip()
+  if commands or skips_cycle() then
+    load_commands().follow_skip()
   end
 end
 
@@ -961,7 +1001,7 @@ local function look(now)
 
   local file = r.GetLastColorThemeFile()
   if file ~= theme_file then
-    theme_file, strip_colour = file, nil
+    theme_file, strip_colour, area_is_dark = file, nil, nil
     find_parameters()
   end
   read_position()
@@ -979,6 +1019,7 @@ local function update()
   pcall(note_cursor)
   pcall(keep_keys_in_editor)
   pcall(keep_recording)
+  pcall(follow_skip)
   if now >= next_look then
     next_look = now + PAUSE_BETWEEN_LOOKS
     look(now)

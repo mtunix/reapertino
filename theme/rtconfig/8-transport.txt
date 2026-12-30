@@ -39,6 +39,7 @@ define_parameter lgMarquee 'Marquee tool' 0 0 1
 define_parameter lgRazor 'Razor tool' 0 0 1
 define_parameter lgSnap 'Snap is on' 0 0 1
 define_parameter lgWave 'Waveform zoom is on' 0 0 1
+define_parameter lgSkip 'Skip Cycle is on' 0 0 1
 define_parameter lgPaused 'Paused (REAPER keeps its play button lit then, Logic does not)' 0 0 1
 define_parameter lgBarMinus 'The bar number is negative' 0 0 1
 define_parameter lgBeatDigits 'The beat has two digits' 0 0 1
@@ -138,6 +139,13 @@ macro pausedPlayButton
 	show trans.custom.playPaused '?lgPaused{0} trans.play [0]'
 endmacro
 
+; Skip Cycle: a picture of our own in the place of the cycle button. A click switches the cycle off, as always.
+macro skipButton
+	custom trans.custom.skip '' 1068 'Cycle: playing jumps over the area between the locators. Click: off' 'cb_skip'
+	show trans.custom.skip '?lgSkip{0} trans.repeat [0]'
+	set trans.repeat			?lgSkip{0} [0] .
+endmacro
+
 macro transportButtons
 	set transportButtonCount	?showLong{0} 8 6
 	picture trans.custom.transportGroup cb_group '+ [transportLeft] * scale * [BAR_BUTTON_SIZE] + [1 1 0 1] [0 0 transportButtonCount]'
@@ -150,6 +158,7 @@ macro transportButtons
 	custom trans.custom.capture '' 40211 'Keep the MIDI that was just played' 'cb_capture'
 	transportButton trans.custom.capture 6 0
 	transportButton trans.repeat 7 5
+	skipButton
 	set trans.pause				?showLong{0} . [0]
 	set trans.custom.capture	?showLong{0} . [0]
 

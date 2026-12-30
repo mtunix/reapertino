@@ -53,8 +53,10 @@ local function cycle_range()
   return r.GetSet_LoopTimeRange2(0, false, true, 0, 0, false)
 end
 
+-- does it go back to the start at its end? With Skip Cycle (reapertino_core_skip.lua) it does not
 local function is_cycle_on()
-  return r.GetSetRepeatEx(0, -1) == 1
+  local _, swapped = r.GetProjExtState(0, "ReaPertino", "skip_cycle")
+  return r.GetSetRepeatEx(0, -1) == 1 and swapped ~= "1"
 end
 
 -- ---------------- Live record: writing ----------------

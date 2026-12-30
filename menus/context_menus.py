@@ -132,6 +132,7 @@ RULER = """
 40018                      Import Audio File...
 -
 1068                       Cycle On/Off
+@skip_cycle/-              Skip Cycle
 @cycle_selection/41039     Set Locators by Selection and Enable Cycle
 @cycle_marker/-            Set Locators by Marker
 @zoom_locators/40031       Zoom to Locators
