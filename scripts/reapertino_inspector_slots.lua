@@ -79,7 +79,7 @@ return function(inspector)
   local function midi_effect_menu(pick)
     local effects, jsfx = {}, {}
     for _, plugin in ipairs(plugins.all()) do
-      if plugin.category == "MIDI" and not plugin.instrument then
+      if plugins.is_in(plugin, "MIDI") then
         table.insert(plugin.kind == "JS" and jsfx or effects, {
           plugin.short,
           function()
