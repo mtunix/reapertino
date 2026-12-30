@@ -384,6 +384,10 @@ PARTS = [
     ),
     ("icons names", "test_track_icons.py names"),
     ("icons lab", "test_track_icons.py lab"),
+    *(
+        (f"stacks {n}", f"test_track_stacks.py {n}")
+        for n in ("clicks", "undo", "projects", "harmless", "switch load bare")
+    ),
 ]
 # what older REAPERs do differently (scripts/reapertino_compat.lua): CI runs these with some of them
 OLD = (
@@ -399,6 +403,8 @@ OLD = (
     "smart engine",
     "steps modes",
     "inspector mouse",
+    "stacks clicks",
+    "stacks undo",
     "results tracks auto",
     "results tracks lines",
     "behaviour main",

@@ -119,6 +119,7 @@ KEYLESS_CLICK = {
     "Show Plug-ins",
     "Show Sends",
     "Show Track Icons",
+    "Follow Track Stacks",
     "Dock Mixer",
     "Bars",
     "Bars and Beats",

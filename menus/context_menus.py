@@ -238,6 +238,7 @@ MIXER = """
 40549              Show Plug-ins
 40557              Show Sends
 40903              Show Track Icons
+@follow_stacks/-   Follow Track Stacks
 -
 40078              Show Mixer
 40083              Dock Mixer

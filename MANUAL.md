@@ -37,7 +37,7 @@ Classic has the keys of Logic 11.2. For those of Logic 12.3 add `--logic 12.3`, 
 | `--no-mouse` | the mouse stays as it is |
 | `--no-menus` | your menus and toolbars stay as they are |
 | `--no-prefs` | REAPER behaves as before when it plays, records and edits. Only the settings that the look and the panels need are changed |
-| `--no-startup` | nothing is added to `Scripts/__startup.lua`. The control bar buttons then never light up, and track icons only appear after you use one of the icon commands. The inspector does not open with REAPER, key `I` opens it |
+| `--no-startup` | nothing is added to `Scripts/__startup.lua`. The control bar buttons then never light up, track icons only appear after you use one of the icon commands, and Follow Track Stacks does nothing. The inspector does not open with REAPER, key `I` opens it |
 | `--wait` | wait until no REAPER is running |
 
 **Undo:** close REAPER, then `python3 install.py uninstall`. REAPER looks and works as it did before the first installation (not like an older version of ReaPertino), and changes you made since then stay. A toolbar or menu of this project that you added something to stays too, and uninstall names it, because those buttons no longer work.
@@ -63,7 +63,7 @@ After updating REAPER, start and close it once, then install ReaPertino again. T
 ## What it changes
 
 - Theme, toolbars, menus, menu colours, keys, mouse actions, and a few settings such as region titles, track height and middle C as C3.
-- One marked block at the top of `Scripts/__startup.lua`. It starts the small scripts that light up the control bar buttons and show the track icons. Your own lines stay.
+- One marked block at the top of `Scripts/__startup.lua`. It starts the small scripts that light up the control bar buttons, show the track icons and open and close track stacks in the mixer together with the track list. Your own lines stay.
 - The icon pictures go to `Data/track_icons/ReaPertino`.
 - Existing projects keep their own track height, ruler height and ruler units. Colours and the look of the regions change in all projects at once.
 - **Dockers:** docker 1 moves to the left for the inspector, docker 2 to the right for the library. Windows you keep in them move along, and the installer names them. The Media Explorer and the list of markers and regions open at the right too, unless you have put them somewhere else.
@@ -116,6 +116,7 @@ Opens at the left with REAPER. `I` or the button in the control bar closes and o
 - **Type a volume:** right-click the fader, the window that opens has the volume selected. A double click on the number does not open it for typing as in Logic, it sets 0 dB, and digits typed after that are key commands.
 - A low mixer has no Audio FX button: click a free slot to add a plug-in.
 - **Track stacks:** a click on the arrow of a stack hides its tracks in the mixer, another one shows them again. The installer turns on REAPER's option for it. With the package *ReaPertino Look* alone, run the action `Mixer: Clickable icon for folder tracks to show/hide children` once.
+- **Follow Track Stacks:** a stack that you open or close in the track list does the same in the mixer, and the other way round. When a project opens and the two differ, the track list counts. To keep them apart, right-click beside the strips and switch off Follow Track Stacks; it holds for all projects. Following is no undo step and does not mark the project as changed. While something is recorded into a stack, or its automation is written, that stack waits until you stop.
 - Narrow and Wide strips: run REAPER's action `View: Show screensets/layouts window`, tab Layouts, and choose Narrow or Wide for the mixer.
 
 ## Library

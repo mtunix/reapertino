@@ -63,6 +63,8 @@ It looks crowded, because REAPER needs one file for each command. Only a few nam
 | New Tracks | `panel_newtracks` | `newtracks` |
 | Bounce Regions in Place | `panel_bounce` | `bounce`, `bounce_*` |
 
+- **`reapertino_track_stacks.lua`** opens and closes track stacks in the mixer together with the track list. `menus/reapertino_control_bar_state.lua`,
+  which runs in the background, calls it.
 - **`reapertino_ui.lua`** is the toolkit that all panels draw with: window, mouse, keys, menus, buttons.
 - **`reapertino_compat.lua`** adds what older versions of REAPER 7 lack.
 - **`reapertino_files.lua`** writes the files of the user (favourites, patterns, settings), each one whole or not at all.
