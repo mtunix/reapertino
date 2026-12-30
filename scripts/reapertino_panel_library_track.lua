@@ -264,7 +264,7 @@ function Library.insert_effect(entry)
     end
     -- a MIDI effect plays into the instrument
     local instrument = Sounds.place(track)
-    if entry.cat == "MIDI" and instrument >= 0 and instrument < slot then
+    if Plugins.is_midi_effect(entry.fx) and instrument >= 0 and instrument < slot then
       r.TrackFX_CopyToTrack(track, slot, track, instrument, true)
       slot = instrument
     end

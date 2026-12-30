@@ -1,11 +1,12 @@
 -- What the panels know about plug-ins: the list of what REAPER has found, sorted into Logic's
--- categories by name, menus to choose from, and channel strip settings (REAPER calls them FX
--- chains: files in the folder FXChains). Used by the inspector, the library, the New Tracks window
--- and others.
+-- categories, menus to choose from, and channel strip settings (REAPER calls them FX chains: files
+-- in the folder FXChains). Used by the inspector, the library, the New Tracks window and others.
+-- What REAPER's own categories say about a plug-in comes from reapertino_plugin_categories.lua.
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 dofile(HERE .. "reapertino_compat.lua")
 local files = dofile(HERE .. "reapertino_files.lua")
+local reaper_categories = dofile(HERE .. "reapertino_plugin_categories.lua")
 
 local P = {}
 
@@ -62,6 +63,8 @@ local WORDS = {
     "utility gain ^volume ^trim$ ^rout mixer mapper splitter joiner switcher ^send$ ^return$ ^insert$ ^i/o$ polarity phase_inv phase_rot dither ^dc$ tone_gen test_tone signal_gen oscillator$ ^a/b$ referenc ^reainsert ^reastream ^reacast ^reaninjam",
   },
 }
+
+reaper_categories.start(P.CATEGORIES)
 
 -- The same plug-in in several formats comes once: the one with the lowest number here
 local FORMAT_RANK = { CLAP = 1, VST3 = 2, VST = 3, LV2 = 4, AU = 5, DX = 6, JS = 7 }
@@ -135,6 +138,7 @@ local function has_word(name, words)
   return false
 end
 
+-- by the words in the name alone
 function P.category(short, is_instrument)
   if is_instrument then
     return "Instrument"
@@ -146,6 +150,45 @@ function P.category(short, is_instrument)
     end
   end
   return "Other"
+end
+
+-- Where an effect stands, a list with at least one category:
+--   1. where the user has put it in REAPER, that may be several
+--   2. what it says about itself
+--   3. what the words in its name say
+--   4. what it says about itself, when that is as vague as "Tools"
+-- A name with "MIDI" goes before 2: the menu of the MIDI effects shows only this category
+local function categories_of(plugin)
+  local chosen = reaper_categories.from_user(plugin)
+  if #chosen > 0 then
+    return chosen
+  end
+  local by_words = P.category(plugin.short, false)
+  local brought, vague = reaper_categories.from_plugin(plugin)
+  if by_words == "MIDI" then
+    return { "MIDI" }
+  elseif brought then
+    return { brought }
+  elseif by_words == "Other" and vague then
+    return { vague }
+  end
+  return { by_words }
+end
+
+-- plugin: one of P.all()
+function P.is_in(plugin, category)
+  for _, its_category in ipairs(plugin.categories) do
+    if its_category == category then
+      return true
+    end
+  end
+  return false
+end
+
+-- Does this effect belong in front of the instrument? One with such a name does also when the user has
+-- put it into another category: it would do nothing behind the instrument.
+function P.is_midi_effect(plugin)
+  return P.is_in(plugin, "MIDI") or P.category(plugin.short, false) == "MIDI"
 end
 
 -- ---------------- Instruments on a track ----------------
@@ -176,6 +219,7 @@ end
 -- plug-ins of REAPER itself without a format
 local BUILT_IN = { ["Container"] = "Multi Effects", ["Video processor"] = "Utility" }
 
+local installed -- all that REAPER has found, in every format
 local all_plugins
 local of_every_maker -- the same, with plug-ins of the same name from different makers
 
@@ -194,22 +238,24 @@ local function sorted_by_name(plugins)
   return list
 end
 
--- keeps the plug-in under this key when its format is better than that of the one already there
+-- Is this one the better of two formats of a plug-in? The one that the user has put into a category is
+-- what he wants to find there
+local function is_better(plugin, other)
+  if plugin.is_sorted_by_user ~= other.is_sorted_by_user then
+    return plugin.is_sorted_by_user
+  end
+  return (FORMAT_RANK[plugin.kind] or LAST_RANK) < (FORMAT_RANK[other.kind] or LAST_RANK)
+end
+
 local function keep_best(plugins, key, plugin)
-  local other = plugins[key]
-  local rank = FORMAT_RANK[plugin.kind] or LAST_RANK
-  if not other or rank < (FORMAT_RANK[other.kind] or LAST_RANK) then
+  if not plugins[key] or is_better(plugin, plugins[key]) then
     plugins[key] = plugin
   end
 end
 
--- All plug-ins, sorted: {name = as REAPER adds it, short, vendor, kind, instrument, ident,
--- category}. anew: asks REAPER again, else what was found before
-function P.all(anew)
-  if all_plugins and not anew then
-    return all_plugins
-  end
-  local best, best_of_maker = {}, {}
+-- asks REAPER for all plug-ins
+local function find_installed()
+  installed = {}
   local index = 0
   while true do
     local ok, name, ident = r.EnumInstalledFX(index)
@@ -219,24 +265,62 @@ function P.all(anew)
     index = index + 1
     local short, vendor, kind, is_instrument = P.parse(name)
     if short ~= "" and (kind ~= "" or BUILT_IN[name]) then
-      local plugin = {
+      installed[#installed + 1] = {
         name = name,
         short = short,
         vendor = kind == "" and "Cockos" or vendor,
         kind = kind,
         instrument = is_instrument,
         ident = ident,
-        category = BUILT_IN[name] or P.category(short, is_instrument),
       }
-      -- JSFX may have the same name in two folders
-      local key = (short .. "/" .. (kind == "JS" and ident or tostring(is_instrument))):lower()
-      keep_best(best, key, plugin)
-      -- the formats of one plug-in do not always write its maker alike
-      local maker = plugin.vendor:lower():gsub("[%s%p]", "")
-      keep_best(best_of_maker, key .. "/" .. maker, plugin)
     end
   end
+end
+
+-- Instruments have a menu of their own, so they stay there, whatever category they have.
+local function put_into_categories(plugin)
+  plugin.is_sorted_by_user = false
+  if plugin.instrument then
+    plugin.categories = { "Instrument" }
+  else
+    plugin.is_sorted_by_user = #reaper_categories.from_user(plugin) > 0
+    if BUILT_IN[plugin.name] and not plugin.is_sorted_by_user then
+      plugin.categories = { BUILT_IN[plugin.name] }
+    else
+      plugin.categories = categories_of(plugin)
+    end
+  end
+  plugin.category = plugin.categories[1]
+end
+
+local function sort_installed()
+  local best, best_of_maker = {}, {}
+  for _, plugin in ipairs(installed) do
+    put_into_categories(plugin)
+    local is_js = plugin.kind == "JS"
+    -- JSFX may have the same name in two folders
+    local key = plugin.short .. "/" .. (is_js and plugin.ident or tostring(plugin.instrument))
+    key = key:lower()
+    keep_best(best, key, plugin)
+    -- the formats of one plug-in do not always write its maker alike
+    local maker = plugin.vendor:lower():gsub("[%s%p]", "")
+    keep_best(best_of_maker, key .. "/" .. maker, plugin)
+  end
   all_plugins, of_every_maker = sorted_by_name(best), sorted_by_name(best_of_maker)
+end
+
+-- All plug-ins, sorted: {name = as REAPER adds it, short, vendor, kind, instrument, ident,
+-- categories = where it stands, category = the first of them}. anew: asks REAPER again, else what was
+-- found before. The categories are always those that REAPER has now
+function P.all(anew)
+  local has_new_categories = reaper_categories.read()
+  local has_new_plugins = anew or not installed
+  if has_new_plugins then
+    find_installed()
+  end
+  if has_new_plugins or has_new_categories then
+    sort_installed()
+  end
   return all_plugins
 end
 
@@ -314,12 +398,12 @@ local function instrument_menu(pick)
   return plugin_menu(instruments, pick)
 end
 
--- the menu of one category, or nil when it is empty. REAPER's JSFX stand in a menu of their own
--- below the others
-local function category_menu(category, pick)
+-- the menu of one category with those of all plug-ins that are in it, or nil when it is empty.
+-- REAPER's JSFX stand in a menu of their own below the others
+local function category_menu(all, category, pick)
   local plugins, jsfx = {}, {}
-  for _, plugin in ipairs(P.all()) do
-    if plugin.category == category then
+  for _, plugin in ipairs(all) do
+    if P.is_in(plugin, category) then
       table.insert(plugin.kind == "JS" and jsfx or plugins, plugin)
     end
   end
@@ -341,13 +425,13 @@ function P.menu(instrument, pick)
     return instrument_menu(pick)
   end
   local menu = {}
+  local all = P.all()
   for _, category in ipairs(P.CATEGORIES) do
-    local sub = category_menu(category, pick)
+    local sub = category_menu(all, category, pick)
     if sub then
       menu[#menu + 1] = { category, sub = sub }
     end
   end
-  P.all() -- finds the plug-ins, when nobody has asked before
   menu[#menu + 1] = { "-" }
   menu[#menu + 1] = { "All Plug-ins", sub = menu_by_vendor(of_every_maker, pick) }
   return menu
@@ -450,15 +534,23 @@ local function delete_plugins(track, first, last)
   end
 end
 
+local function is_midi_effect_on(track, index)
+  local _, name = r.TrackFX_GetFXName(track, index, "")
+  local short, vendor, kind, is_instrument = P.parse(name)
+  if is_instrument then
+    return false
+  end
+  local _, ident = r.TrackFX_GetNamedConfigParm(track, index, "fx_ident")
+  local plugin = { short = short, vendor = vendor, kind = kind, ident = ident or "" }
+  plugin.categories = reaper_categories.from_user(plugin)
+  return P.is_midi_effect(plugin)
+end
+
 -- The place behind the MIDI effects that stand at first and right behind it.
 local function behind_midi_effects(track, first)
+  reaper_categories.read()
   local i = first
-  while i < r.TrackFX_GetCount(track) do
-    local _, name = r.TrackFX_GetFXName(track, i, "")
-    local short, _, _, is_instrument = P.parse(name)
-    if P.category(short, is_instrument) ~= "MIDI" then
-      break
-    end
+  while i < r.TrackFX_GetCount(track) and is_midi_effect_on(track, i) do
     i = i + 1
   end
   return i

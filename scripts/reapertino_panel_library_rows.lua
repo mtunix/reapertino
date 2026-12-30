@@ -144,7 +144,9 @@ end
 local function sound_tip(entry)
   local vendor = entry.by and entry.by ~= "" and ", " .. entry.by or ""
   local lines = { entry.name, Library.type_of(entry) .. vendor }
-  if entry.cat then
+  if entry.fx then
+    lines[3] = table.concat(entry.fx.categories, ", ")
+  elseif entry.cat then
     lines[3] = Library.category_title(entry.cat)
   end
   return lines

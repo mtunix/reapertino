@@ -6,6 +6,8 @@ This is where the project started. The first plan, the prototype and the drafts 
 **This is the research from before the build.** Where building and testing showed something else, a line marked *Update* says so.
 The final key mapping is `keymap/mapping.tsv`, the readable list is [KEYS.md](../../KEYS.md).
 
+Research from later: [how REAPER keeps the categories of plug-ins](plugin-categories.md).
+
 How to read the labels:
 
 - **[tested]**: tried in an isolated copy of REAPER 7.86 on this laptop.

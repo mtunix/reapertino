@@ -63,7 +63,9 @@ function Library.read_effects()
         fx = plugin,
         right = vendor,
         cat = plugin.category,
-        low = Sounds.fold(plugin.short .. " " .. vendor .. " " .. plugin.category),
+        low = Sounds.fold(
+          plugin.short .. " " .. vendor .. " " .. table.concat(plugin.categories, " ")
+        ),
         js = is_js,
       }
     end
@@ -138,7 +140,7 @@ Library.type_of = type_of
 -- The categories of effects begin with "fx:" as filters, so that they differ from kinds of sounds.
 local function in_category(category, entry)
   if entry.fx then
-    return entry.cat == category:match("^fx:(.*)")
+    return Plugins.is_in(entry.fx, category:match("^fx:(.*)"))
   end
   return not entry.file and Sounds.inside(category, entry)
 end
@@ -424,7 +426,9 @@ local function filter_by_category(entries)
   for _, entry in ipairs(entries) do
     if entry.cat then
       if entry.fx then
-        found["fx:" .. entry.cat] = true
+        for _, category in ipairs(entry.fx.categories) do
+          found["fx:" .. category] = true
+        end
       else
         found[entry.cat] = true
         local parent = Sounds.category[entry.cat].parent
@@ -476,7 +480,7 @@ local function effect_rows(folder)
   local rows = {}
   if folder then
     for _, effect in ipairs(effects) do
-      if effect.cat == folder then
+      if Plugins.is_in(effect.fx, folder) then
         rows[#rows + 1] = entry_row(effect)
       end
     end
@@ -484,7 +488,9 @@ local function effect_rows(folder)
   end
   local is_used = {}
   for _, effect in ipairs(effects) do
-    is_used[effect.cat] = true
+    for _, category in ipairs(effect.fx.categories) do
+      is_used[category] = true
+    end
   end
   for _, category in ipairs(Plugins.CATEGORIES) do
     if is_used[category] then
