@@ -12,7 +12,6 @@ concurrency:
   cancel-in-progress: true
 env:
   PYTHONDONTWRITEBYTECODE: "1"
-  PYTHONUTF8: "1"
 jobs:
   build:
     name: Build
@@ -33,48 +32,23 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: {name: before, path: before.zip, retention-days: 7}
 
-  drive:
-    name: ${{ matrix.os }}, REAPER ${{ matrix.reaper || 'now' }}
+  windows-and-linux:
     needs: build
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:          # no "reaper": the present one. windows-11-arm is the only Windows 11, it runs the usual REAPER for x64
-          - {os: windows-11-arm}
-          - {os: windows-2025}
-          - {os: windows-2025, reaper: "7.42"}
-          - {os: windows-2025, reaper: "7.18"}
-          - {os: windows-2022}
-          - {os: macos-26}
-          - {os: macos-15}
-          - {os: macos-15, reaper: "7.42"}
-          - {os: macos-15, reaper: "7.18"}
-          - {os: macos-15-intel}
-          - {os: ubuntu-24.04}
-          - {os: ubuntu-24.04, reaper: "7.18"}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: {python-version: "3.13"}
-      - uses: actions/download-artifact@v8
-        with: {name: dist, path: dist}
-      - uses: actions/download-artifact@v8
-        with: {name: before, path: before}
-      - uses: actions/cache@v6
-        with: {path: ci/files/cache, key: "reaper-${{ runner.os }}-${{ runner.arch }}${{ matrix.reaper }}-${{ hashFiles('ci/get_reaper.py') }}"}
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends xvfb xdotool imagemagick x11-utils libgtk-3-0t64 libasound2t64
-      - run: pip install pillow==12.1.1
-      - run: python -u ci/report.py python -u ci/get_reaper.py ci/files ${{ matrix.reaper }}
-      - name: Logic Pro 13
-        shell: bash
-        run: ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1920x1080x24"' || '' }} python -u ci/report.py python -u ci/drive.py ci/files dark13 --before before/before.zip --name "${{ matrix.os }}-${{ matrix.reaper || 'now' }}"
-      - name: Classic
-        if: "!cancelled()"
-        shell: bash
-        run: ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1920x1080x24"' || '' }} python -u ci/report.py python -u ci/drive.py ci/files classic --before before/before.zip --name "${{ matrix.os }}-${{ matrix.reaper || 'now' }}"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: {name: "drive-${{ matrix.os }}-${{ matrix.reaper || 'now' }}", path: ci/files/shots, if-no-files-found: ignore, retention-days: 30}
+    uses: ./.github/workflows/drive.yml
+    with:          # windows-11-arm is the only Windows 11, it runs the usual REAPER for x64
+      at_once: 8
+      machines: |
+        [{"os": "windows-11-arm"},
+         {"os": "windows-2025"}, {"os": "windows-2025", "reaper": "7.42"}, {"os": "windows-2025", "reaper": "7.18"},
+         {"os": "windows-2022"},
+         {"os": "ubuntu-24.04"}, {"os": "ubuntu-24.04", "reaper": "7.18"}]
+
+  mac:
+    needs: build
+    uses: ./.github/workflows/drive.yml
+    with:          # GitHub has few Macs: a job that waits 15 minutes for one is thrown away, also one of the workflow "Tests"
+      at_once: 2
+      machines: |
+        [{"os": "macos-26"},
+         {"os": "macos-15"}, {"os": "macos-15", "reaper": "7.42"}, {"os": "macos-15", "reaper": "7.18"},
+         {"os": "macos-15-intel"}]

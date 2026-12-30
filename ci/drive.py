@@ -15,6 +15,7 @@ FOLDER/shots/NAME.md says what has to be seen on it: docs/development/release-te
 """
 
 import argparse
+import contextlib
 import os
 import shutil
 import sys
@@ -90,6 +91,21 @@ class Drive:
         self.mouse = desktop.Mouse()
         self.things = {}
         self.pictures = []
+        self.last_windows = ""  # what was open when something went wrong
+
+    @contextlib.contextmanager
+    def running(self):
+        """with drive.running(): REAPER runs. When something goes wrong in there, a picture is taken
+        before REAPER ends"""
+        self.reaper.start()
+        try:
+            yield
+        except (RuntimeError, LookupError, TimeoutError):
+            smoke.shot("error")
+            self.last_windows = desktop.open_windows()
+            raise
+        finally:
+            self.reaper.stop()
 
     # ---------------- Looking ----------------
 
@@ -147,7 +163,10 @@ class Drive:
         x2, y2 = self.to_reaper(1910, 1070)
         corners = (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
         self.things = {}
-        for line in self.reaper.lua(FIND_THINGS % corners, 90).split("\n"):
+        found = self.reaper.lua(FIND_THINGS % corners, 90)
+        if not found:
+            raise LookupError("REAPER finds nothing of itself on the screen: is it covered?")
+        for line in found.split("\n"):
             name, *box = line.split("\t")
             left, top = self.to_screen(float(box[0]), float(box[1]))
             right, bottom = self.to_screen(float(box[2]), float(box[3]))
@@ -306,6 +325,10 @@ def keys(drive):
     playing = "reaper.GetPlayState()"
     drive.reaper.lua("reaper.SetCursorContext(1,nil) return 1")
     desktop.press("space")
+    # a Mac opens its sound device only now
+    end = time.time() + 8
+    while drive.number(playing) != 1 and time.time() < end:
+        time.sleep(0.3)
     on = drive.number(playing)
     desktop.press("space")
     check("Space plays and stops", on == 1 and drive.number(playing) == 0, on)
@@ -392,6 +415,14 @@ def start(drive, title):
     theme = drive.reaper.lua("return reaper.GetLastColorThemeFile()")
     check(f"{title}: REAPER {version} starts with the theme", smoke.NAME in theme, theme)
     time.sleep(4)
+    clear_the_way()
+
+
+def clear_the_way():
+    """REAPER can ask for a sound device late, and then it takes no click before the answer"""
+    if desktop.answer_no():
+        print("  answered No to a question of REAPER", flush=True)
+        time.sleep(1)
     desktop.close_notices()
 
 
@@ -406,13 +437,10 @@ def begin_with_release(drive, archive):
     print("  before:", os.path.basename(root), flush=True)
     result = smoke.installer("install", "--variant", smoke.VARIANT, root=root)
     check("the released version installs", result.returncode == 0, result.stdout + result.stderr)
-    drive.reaper.start()
-    try:
+    with drive.running():
         start(drive, "released version")
         make_project(drive)
         project = drive.project()
-    finally:
-        drive.reaper.stop()
     result = smoke.installer("install")
     check("the update installs", result.returncode == 0, result.stdout + result.stderr)
     return project
@@ -432,20 +460,19 @@ def save(drive):
 def open_project(drive):
     drive.reaper.lua(f"reaper.Main_openProject([[noprompt:{PROJECT}]]) return 1", 60)
     time.sleep(2)
-    desktop.close_notices()
+    clear_the_way()
 
 
 def drive_through(drive, project):
     """project: what the released version has saved, or None"""
-    drive.reaper.start()
-    try:
+    with drive.running():
         start(drive, "this version")
         if project:
             open_project(drive)
             check("the project of the released version is the same", drive.project() == project)
         else:
             make_project(drive)
-        desktop.close_notices()
+        clear_the_way()
         drive.calibrate()
         drive.look()
         drive.shot(
@@ -455,22 +482,13 @@ def drive_through(drive, project):
             attempt(step, drive)
         save(drive)
         project = drive.project()
-    except (RuntimeError, TimeoutError) as e:
-        smoke.shot("error")
-        check("REAPER answers", False, f"{e}\n{desktop.open_windows()}")
-        return
-    finally:
-        drive.reaper.stop()
-    drive.reaper.start()
-    try:
+    with drive.running():
         start(drive, "once more")
         open_project(drive)
         check("saved, closed and opened: the project is the same", drive.project() == project)
         drive.shot(
             "opened-again", "the window as on the first picture, tracks 1 and 3 are turned down"
         )
-    finally:
-        drive.reaper.stop()
 
 
 def main():
@@ -486,13 +504,17 @@ def main():
     desktop.enlarge_screen()
     drive = Drive(name)
     project = None
-    if options.before:
-        project = begin_with_release(drive, options.before)
-    else:
-        result = smoke.installer("install", "--variant", smoke.VARIANT)
-        check("install", result.returncode == 0, result.stdout + result.stderr)
-    drive_through(drive, project)
-    smoke.check_uninstall(files)
+    try:
+        if options.before:
+            project = begin_with_release(drive, options.before)
+        else:
+            result = smoke.installer("install", "--variant", smoke.VARIANT)
+            check("install", result.returncode == 0, result.stdout + result.stderr)
+        drive_through(drive, project)
+        smoke.check_uninstall(files)
+    except (RuntimeError, LookupError, TimeoutError) as e:
+        log = smoke.read_text(smoke.LOG)[-1200:]
+        check("the drive gets to its end", False, f"{e}\n{drive.last_windows}\nlog: {log}")
     drive.write_list_of_pictures()
     print(f"test drive {name}: {len(smoke.passed)} ok, {len(smoke.failed)} failed")
     return bool(smoke.failed)

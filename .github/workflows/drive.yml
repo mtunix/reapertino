@@ -1,0 +1,46 @@
+name: Test drive
+# ci/drive.py on the machines that "Release test" names. Needs the artifacts "dist" and "before"
+on:
+  workflow_call:
+    inputs:
+      machines: {type: string, required: true}          # JSON: [{"os": ..., "reaper": an older version, or left out for the present one}]
+      at_once: {type: number, required: true}
+permissions:
+  contents: read
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
+jobs:
+  drive:
+    name: ${{ matrix.os }}, REAPER ${{ matrix.reaper || 'now' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ inputs.at_once }}
+      matrix:
+        include: ${{ fromJSON(inputs.machines) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13"}
+      - uses: actions/download-artifact@v8
+        with: {name: dist, path: dist}
+      - uses: actions/download-artifact@v8
+        with: {name: before, path: before}
+      - uses: actions/cache@v6
+        with: {path: ci/files/cache, key: "reaper-${{ runner.os }}-${{ runner.arch }}${{ matrix.reaper }}-${{ hashFiles('ci/get_reaper.py') }}"}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends xvfb xdotool imagemagick x11-utils libgtk-3-0t64 libasound2t64
+      - run: pip install pillow==12.1.1
+      - run: python -u ci/report.py python -u ci/get_reaper.py ci/files ${{ matrix.reaper }}
+      - name: Logic Pro 13
+        shell: bash
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1920x1080x24"' || '' }} python -u ci/report.py python -u ci/drive.py ci/files dark13 --before before/before.zip --name "${{ matrix.os }}-${{ matrix.reaper || 'now' }}"
+      - name: Classic
+        if: "!cancelled()"
+        shell: bash
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1920x1080x24"' || '' }} python -u ci/report.py python -u ci/drive.py ci/files classic --before before/before.zip --name "${{ matrix.os }}-${{ matrix.reaper || 'now' }}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: "drive-${{ matrix.os }}-${{ matrix.reaper || 'now' }}", path: ci/files/shots, if-no-files-found: ignore, retention-days: 30}
