@@ -120,6 +120,13 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Ctrl+Super+B | Bounce Tracks in Place | ≈ new audio track on top, the original is muted |
 | Ctrl+Alt+Shift+C | Color Tracks by Region Color |  |
 | Ctrl+Alt+Shift+N | Name Tracks by Region Name |  |
+| Ctrl+Super+Alt+N | New Track Alternative |  |
+| Ctrl+Super+Alt+D | Duplicate Track Alternative |  |
+| Ctrl+Super+Alt+Enter | Rename Track Alternative |  |
+| Super+Alt+Up | Activate Next Track Alternative | after the last comes the first |
+| Super+Alt+Down | Activate Previous Track Alternative |  |
+| Super+Alt+A | Show/Hide Inactive Track Alternatives | for the selected tracks |
+| Ctrl+Super+Alt+Delete | Delete Inactive Track Alternatives |  |
 
 ## Mixer and plug-ins
 
@@ -177,7 +184,7 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Ctrl+Shift+V | Paste Replace |  |
 | Backspace or Delete | Delete | marquee, automation points, regions, then empty selected tracks |
 | Ctrl+R | Repeat Regions | ≈ one copy per press, no dialog |
-| Super+Alt+A | Convert Alias to a Region Copy | MIDI regions that share their notes |
+| Ctrl+Super+Alt+Shift+A | Convert Alias to a Region Copy | MIDI regions that share their notes |
 | L | Loop Regions On/Off *(Classic)* | repeats until the next region on the track or the project end |
 | Super+Alt+L | Convert Loops to Regions *(Classic)* | ≈ for regions looped with the key L |
 | Super+Alt+L | Loop Regions On/Off *(Dark 13)* | repeats until the next region on the track or the project end |
@@ -522,7 +529,7 @@ i3 uses Super+letter for itself, so some of Logic's Control keys never reach REA
 | Super+L | Super+Alt+L | Convert Loops to Regions *(Classic)*, Loop Regions On/Off *(Dark 13)* |
 | Super+H | Super+Alt+H | Hide/Show Selected Tracks |
 | Super+X | Super+Alt+Shift+X | Remove Silence from Audio Region |
-| Super+A | Super+Alt+A | Convert Alias to a Region Copy |
+| Super+A | Ctrl+Super+Alt+Shift+A | Convert Alias to a Region Copy |
 | Super+F | Super+Alt+Shift+F | Flex On/Off *(Dark 13)*, Flex/Follow Tempo On/Off *(Classic)* |
 | Super+S | Super+Alt+Shift+S | Engage Solo Tracks (Channel Strips) of Selected Regions |
 | Super+Shift+T | Ctrl+Super+Alt+Shift+T | Move Selected Regions to Focused Track |

@@ -125,6 +125,7 @@ endmacro
 
 macro trackName name fade
 	set nameRight		- ?oneRow{0} ?volumeWidth{0} volumeLeft w w * scale ?oneRow{0} 3 9
+	set nameRight		- nameRight letterWidth
 	set namePlace		?oneRow{0} + + [nameLeft middleY] [freezeWidth] * scale [86 -8 0 16] + [nameLeft rowsTop] * scale [0 2 0 16]
 	set namePlace		+ namePlace - [0 0 nameRight] [0 0 namePlace{0}]
 	set nameWidth		/ namePlace{2} scale
@@ -244,6 +245,7 @@ macro trackPanel
 	measureVolume
 	measureModes
 	readTrackIcon
+	roomForAlternative																; part 8b, too
 	readTileColour
 
 	background tcp.custom.background tcp.custom.line
@@ -255,6 +257,7 @@ macro trackPanel
 	muteAndSolo tcp.mute tcp.solo
 	recordButtons
 	freezeButton																	; part 8b, too
+	alternativeButton																; part 8b, too
 	modeButtons tcp.env tcp.fx tcp.fxbyp tcp.io
 	show tcp.phase '?showPhase{0} + [nameLeft thirdRowTop] * scale [144 0 18 17] [0]'
 	inputField
@@ -272,6 +275,7 @@ macro masterTrackPanel
 	measureStacks
 	measureRows
 	set freezeWidth			0
+	set letterWidth			0
 	measureVolume
 	measureModes
 

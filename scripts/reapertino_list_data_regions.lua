@@ -42,7 +42,9 @@ function Regions.regions(selected_tracks_only)
   for i = 0, r.CountMediaItems(0) - 1 do
     local item = r.GetMediaItem(0, i)
     local track = r.GetMediaItem_Track(item)
-    if not selected_tracks_only or r.IsTrackSelected(track) then
+    -- below 0: in an inactive track alternative
+    local is_there = r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") >= 0
+    if is_there and (not selected_tracks_only or r.IsTrackSelected(track)) then
       local take = r.GetActiveTake(item)
       local position = r.GetMediaItemInfo_Value(item, "D_POSITION")
       local length = r.GetMediaItemInfo_Value(item, "D_LENGTH")

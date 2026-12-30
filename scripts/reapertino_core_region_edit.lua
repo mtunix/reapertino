@@ -68,6 +68,7 @@ function L.region_here()
     if not item then
       return false
     end
+    core.load_script("reapertino_alternatives.lua").put_into_active(item)
     select_only_items({ item })
     r.SetOnlyTrackSelected(track)
     focus_arrange()

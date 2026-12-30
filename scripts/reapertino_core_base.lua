@@ -61,6 +61,8 @@ function core.begin()
   end
   r.DeleteExtState(LIVE, "again", false)
 
+  core.deselect_hidden_items()
+
   local finished = false
   r.set_action_options(3)
   r.defer(function()
@@ -225,6 +227,30 @@ local function item_locked(item)
 end
 core.item_locked = item_locked
 
+-- Is it in an inactive track alternative that is not shown? Then it is not there for any command.
+-- REAPER sees it the same way in most of its own, but "Select all" selects it
+local function item_hidden(item)
+  return r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") < 0
+end
+core.item_hidden = item_hidden
+
+-- A hidden item can be selected by REAPER's "Select all", or by a click on a partner in its group.
+-- REAPER's Join would then bring it back into the alternative that is heard
+function core.deselect_hidden_items()
+  local LANES_HIDDEN = 2
+  for i = 0, r.CountTracks(0) - 1 do
+    local track = r.GetTrack(0, i)
+    if r.GetMediaTrackInfo_Value(track, "C_LANESCOLLAPSED") == LANES_HIDDEN then
+      for k = 0, r.CountTrackMediaItems(track) - 1 do
+        local item = r.GetTrackMediaItem(track, k)
+        if r.IsMediaItemSelected(item) and item_hidden(item) then
+          r.SetMediaItemSelected(item, false)
+        end
+      end
+    end
+  end
+end
+
 -- by track when there are many, because GetSelectedMediaItem gets slow with thousands
 local function selected_items()
   local list = {}
@@ -234,7 +260,10 @@ local function selected_items()
   end
   if count < 50 then
     for i = 0, count - 1 do
-      list[#list + 1] = r.GetSelectedMediaItem(0, i)
+      local item = r.GetSelectedMediaItem(0, i)
+      if not item_hidden(item) then
+        list[#list + 1] = item
+      end
     end
     return list
   end
@@ -242,7 +271,7 @@ local function selected_items()
     local track = r.GetTrack(0, i)
     for k = 0, r.CountTrackMediaItems(track) - 1 do
       local item = r.GetTrackMediaItem(track, k)
-      if r.IsMediaItemSelected(item) then
+      if r.IsMediaItemSelected(item) and not item_hidden(item) then
         list[#list + 1] = item
       end
     end
@@ -264,18 +293,24 @@ end
 function core.items_on_track(track)
   local list = {}
   for i = 0, r.CountTrackMediaItems(track) - 1 do
-    list[#list + 1] = r.GetTrackMediaItem(track, i)
+    local item = r.GetTrackMediaItem(track, i)
+    if not item_hidden(item) then
+      list[#list + 1] = item
+    end
   end
   return list
 end
 
 -- the next (1) or previous (-1) item on the same track, or nil
 function core.neighbour_item(item, direction)
-  local index = math.floor(r.GetMediaItemInfo_Value(item, "IP_ITEMNUMBER")) + direction
-  if index < 0 then
-    return nil
-  end
-  return r.GetTrackMediaItem(r.GetMediaItem_Track(item), index)
+  local track = r.GetMediaItem_Track(item)
+  local index = math.floor(r.GetMediaItemInfo_Value(item, "IP_ITEMNUMBER"))
+  local neighbour
+  repeat
+    index = index + direction
+    neighbour = index >= 0 and r.GetTrackMediaItem(track, index) or nil
+  until not neighbour or not item_hidden(neighbour)
+  return neighbour
 end
 
 -- The unlocked items that are grouped with the ones in the list, but are not in it themselves:
@@ -301,7 +336,7 @@ local function group_partners(list)
   for i = 0, r.CountMediaItems(0) - 1 do
     local item = r.GetMediaItem(0, i)
     local first = first_of_group[r.GetMediaItemInfo_Value(item, "I_GROUPID")]
-    if first and not in_list[item] and not item_locked(item) then
+    if first and not in_list[item] and not item_locked(item) and not item_hidden(item) then
       table.insert(partners[first], item)
     end
   end

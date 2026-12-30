@@ -12,6 +12,13 @@ macro roomForFreezeButton
 	set freezeWidth		0
 endmacro
 
+macro roomForAlternative
+	set letterWidth		0
+endmacro
+
+macro alternativeButton
+endmacro
+
 macro freezeButton
 endmacro
 

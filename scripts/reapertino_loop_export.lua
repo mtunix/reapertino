@@ -54,7 +54,7 @@ local function why_not(item, length)
     return "This region is muted. Unmute it first."
   end
   local has_lanes = r.GetMediaTrackInfo_Value(r.GetMediaItem_Track(item), "I_FREEMODE") == 2
-  if has_lanes and r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") == 0 then
+  if has_lanes and r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") <= 0 then
     return "This region lies in a lane that is not heard."
   end
 end

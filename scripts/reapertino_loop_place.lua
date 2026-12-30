@@ -113,7 +113,8 @@ function LoopBrowser.is_there(track, loop, position)
     local item = r.GetTrackMediaItem(track, i)
     local take = r.GetActiveTake(item)
     local is_near = abs(item_value(item, "D_POSITION") - position) < 1e-4
-    if take and is_near and r.GetTakeName(take) == loop.name then
+    local is_active = item_value(item, "C_LANEPLAYS") >= 0 -- the track alternative
+    if take and is_near and is_active and r.GetTakeName(take) == loop.name then
       return true
     end
   end

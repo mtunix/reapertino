@@ -67,11 +67,11 @@ local function feeds_tracks_outside(track, stack)
 end
 
 local function has_items(track)
-  if r.CountTrackMediaItems(track) > 0 then
+  if #core.items_on_track(track) > 0 then
     return true
   end
   for _, child in ipairs(tracks_inside(track)) do
-    if r.CountTrackMediaItems(child) > 0 then
+    if #core.items_on_track(child) > 0 then
       return true
     end
   end

@@ -54,7 +54,7 @@ return function(panel)
         break
       end
       local is_there = first + item_value(item, "D_LENGTH") > time
-      local is_heard = not (has_lanes and item_value(item, "C_LANEPLAYS") == 0)
+      local is_heard = not (has_lanes and item_value(item, "C_LANEPLAYS") <= 0)
       if is_there and is_heard and (regions.audio_take(item) or not found) then
         found = item
       end

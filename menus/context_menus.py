@@ -203,6 +203,21 @@ TRACK = """
     @automation_del_visible/-  Delete Visible Automation
     @automation_del_all/-      Delete All Automation
 <
+>Track Alternatives
+    @alternative_new/-               New
+    @alternative_duplicate/-         Duplicate
+    -
+    @alternatives_menu/-             Choose...
+    @alternative_next/-              Next
+    @alternative_prev/-              Previous
+    -
+    @alternative_rename/-            Rename...
+    @alternative_rename_by_region/-  Rename by Region
+    @alternative_show/-              Show or Hide Inactive
+    -
+    @alternative_delete/-            Delete Active
+    @alternative_delete_inactive/-   Delete Inactive
+<
 >Freeze
     @freeze_on/41223           Freeze Track
     @freeze_off/41644          Unfreeze Track

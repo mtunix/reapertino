@@ -218,6 +218,7 @@ local function remove_contents(track)
   for i = r.CountTrackMediaItems(track) - 1, 0, -1 do
     r.DeleteTrackMediaItem(track, r.GetTrackMediaItem(track, i))
   end
+  core.load_script("reapertino_alternatives.lua").forget(track)
   for i = 0, r.CountTrackEnvelopes(track) - 1 do
     local envelope = r.GetTrackEnvelope(track, i)
     core.empty_envelope(envelope)
