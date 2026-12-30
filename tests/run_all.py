@@ -183,6 +183,10 @@ PARTS = [
         )
     ),
     *(
+        (f"analyzer mixer {n}", f"test_analyzer_mixer.py {n}")
+        for n in ("move", "slots", "names", "names 1.25", "names classic 2", "midi", "stacks")
+    ),
+    *(
         (f"analyzer {n}", f"test_analyzer.py {n}")
         for n in (
             "chain",

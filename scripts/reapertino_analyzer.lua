@@ -19,6 +19,7 @@ local r = reaper
 local Analyzer = {}
 
 local NAME, FILE = "JS:ReaPertino/reapertino_analyzer.jsfx", "reapertino_analyzer.jsfx"
+local SHOWN_NAME = "Analyzer" -- in the lists of REAPER, where its own name is too long
 -- Projects contain this key: "{GUID of the Analyzer} {GUID of its ReaEQ}", one pair in each line
 local LINKS_KEY = "P_EXT:reapertino_analyzer"
 -- for TrackFX_AddByName: -1000 is the first place, -1001 the second ...
@@ -162,6 +163,7 @@ function Analyzer.switch_on(track, reaeq)
   if fx < 0 then
     return false
   end
+  r.TrackFX_SetNamedConfigParm(track, fx, "renamed_name", SHOWN_NAME)
   -- REAPER can be set to open the window of every new plug-in
   r.TrackFX_SetOpen(track, fx, false)
   write_links(track)
@@ -206,11 +208,13 @@ local function find_plugins(lines, chain_depth)
       end
       depth = depth - 1
     elseif depth == chain_depth then
-      -- "PARALLEL" stands in front of "BYPASS", which every plug-in has; "WAK" is its last line
+      -- "PARALLEL" stands in front of "BYPASS", which every plug-in has; "WAK" is its last line,
+      -- but for the wish for a slot in the mixer
       if line:match("^%s*PARALLEL ") or line:match("^%s*BYPASS ") then
         first = first or i
       elseif line:match("^%s*WAK ") and first then
-        plugins[#plugins + 1] = { first, i }
+        local has_wish = lines[i + 1] and lines[i + 1]:match("^%s*FX_SLOT_HINT ")
+        plugins[#plugins + 1] = { first, has_wish and i + 1 or i }
         first = nil
       end
     end
@@ -241,8 +245,8 @@ end
 
 -- a new Analyzer as REAPER writes it into the state of a track
 local function new_plugin()
-  local text = '<JS ReaPertino/%s ""\n0\n>\nFLOATPOS 0 0 0 0\nFXID %s\nWAK 0 0'
-  return "BYPASS 0 0 0\n" .. text:format(FILE, r.genGuid(""))
+  local text = '<JS ReaPertino/%s "%s"\n0\n>\nFLOATPOS 0 0 0 0\nFXID %s\nWAK 0 0'
+  return "BYPASS 0 0 0\n" .. text:format(FILE, SHOWN_NAME, r.genGuid(""))
 end
 
 -- plan: the numbers of the Analyzers that stay, and of the plug-ins behind which a new one comes:
