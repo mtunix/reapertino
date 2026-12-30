@@ -11,7 +11,8 @@
 --    it opens and keeps the keys, a range drawn in the ruler switches the cycle on, new tracks get
 --    a name, a recording goes on when another track is selected.
 -- 4. It notes the place of the mouse and of the playhead for the commands (reapertino_core_*.lua).
--- 5. At the start it opens the panels that were open when REAPER was closed, and starts
+-- 5. It keeps every Analyzer right behind its ReaEQ, also when REAPER itself moves plug-ins.
+-- 6. At the start it opens the panels that were open when REAPER was closed, and starts
 --    reapertino_track_icons.lua, which finds the symbols for the tracks.
 --
 -- Each job is one function here; the end of the file says which one runs how often.
@@ -745,6 +746,20 @@ local function follow_bypass()
   last_bypass = { project = project, changes = changes, mark = mark }
 end
 
+-- ---------------- The Analyzers of the equalizers ----------------
+
+local analyzer -- reapertino_analyzer.lua, false: it cannot be loaded
+
+local function keep_analyzers()
+  if analyzer == nil then
+    local ok, loaded = pcall(dofile, HERE .. "reapertino_analyzer.lua")
+    analyzer = ok and loaded
+  end
+  if analyzer then
+    analyzer.keep_settled()
+  end
+end
+
 -- ---------------- Places for the commands ----------------
 
 -- The place of the mouse, for the right-click menus "Create Empty MIDI Region", "Create Marker"
@@ -950,6 +965,7 @@ local function look(now)
   end
   pcall(clear_hint, now)
   pcall(follow_bypass)
+  pcall(keep_analyzers)
   pcall(look_at_project, now)
   pcall(tick_menus)
   pcall(fit_piano_roll)

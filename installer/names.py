@@ -23,7 +23,7 @@ SCRIPTS = "Scripts/ReaPertino"
 # keeps the control bar up to date; __startup.lua starts it together with REAPER
 HELPER = "reapertino_control_bar_state.lua"
 STARTUP = "Scripts/__startup.lua"
-# Our effects. The voice of Flex Pitch: projects that use it look for it at this place
+# Our effects. Projects that use them look for them at this place. The voice of Flex Pitch:
 EFFECTS = "Effects/ReaPertino"
 VOICE = "reapertino_voice.jsfx"
 # REAPER and its user write to these too. They are swapped in together, at the last moment
