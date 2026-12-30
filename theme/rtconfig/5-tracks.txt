@@ -141,11 +141,14 @@ macro volumeAndPan groove levelMeter volumeSlider panKnob widthKnob
 	set volumePlace		?tooLow{0} [0] !volumeWidth{0} [0] + [volumeLeft buttonsTop volumeWidth] * scale [0 0 0 17]
 	picture groove reapertino_pill volumePlace
 
-	; The level is a line at the lower edge of the groove. In the middle it would cut the round thumb, because REAPER draws a meter above everything else.
-	; Its last pixel row is for the gain reduction, else that would take the place of the level.
-	set meterHeight		+ hairline * scale 2
-	set meterRise		- 0 meterHeight
-	show levelMeter '!volumePlace{2} [0] + + volumePlace * scale [7 17 -14 -17] [0 meterRise 0 meterHeight]'
+	; The level is a thin line in the middle of the groove. REAPER draws a meter above everything else, and the part without a level is not
+	; transparent either, so the line always crosses the round thumb. It must stay thin, for the thumb to be seen above and below it.
+	; Both channels get the same whole number of rows. With a compressor REAPER takes the last ones for the gain reduction, whose picture has
+	; the colour of the groove. 3 pixels are 2 for the level and that one.
+	setPerScale levelHeight 3 4 6
+	setPixels grooveHeight 17
+	setHalf levelTop '- grooveHeight levelHeight'
+	show levelMeter '!volumePlace{2} [0] + + volumePlace * scale [7 0 -14 -17] [0 levelTop 0 levelHeight]'
 	set levelMeter##.vu.div					[0 -2 0 hairline]
 	set levelMeter##.scale.color.lit.top		[0]
 	set levelMeter##.scale.color.lit.bottom	[0]

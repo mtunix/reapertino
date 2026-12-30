@@ -8,8 +8,8 @@ Stacks: Logic 13 paints the header of a stack and a band beside its tracks in th
 its own to tell them apart. Logic 11 has a line beside them.
 
 Volume and level: in Logic the level runs through the middle of the volume groove, behind the round thumb. REAPER draws a meter after
-everything else and always opaque, so it would cut the thumb. That is why the level is a line at the lower edge inside the groove, and
-the thumb ends where the line begins.
+everything else and always opaque, also where there is no level. So the level is a thin line in the middle of the groove, and the thumb
+shows above and below it.
 
 envcp.py (automation lanes) uses the buttons, the thumb and the knob from here."""
 

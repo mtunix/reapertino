@@ -377,6 +377,7 @@ PARTS = [
     *((f"bars {n}", f"test_bars.py {n}") for n in ("look", "click", "narrow")),
     ("headers dark13", "test_headers.py dark13"),
     ("headers classic", "test_headers.py classic"),
+    *((f"headers level {v}", f"test_header_level.py {v}") for v in ("dark13", "classic")),
     ("setup", "test_setup.py"),
     *(
         (f"setup window {n}", f"test_window.py {n}")
