@@ -16,7 +16,8 @@
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local Grid = { SCENES = 8 }
-local floor, max, abs = math.floor, math.max, math.abs
+local floor, max, min, abs = math.floor, math.max, math.min, math.abs
+local NEARLY = 0.001 -- seconds
 
 -- Projects depend on this name and on the text behind it, see write_text
 local KEY = "P_EXT:reapertino_live"
@@ -225,14 +226,14 @@ function Grid.from_file(path)
   return Grid.from_loop(loop)
 end
 
--- The part of a file that a region plays: path, start, length in the file; nil when it is not a
--- plain part of a sound file
+-- The part of a file that a region plays: path, start, length in the file, speed. nil when it is not a
+-- plain part of a sound file, and why when there is a better word than "changed"
 local function played_part(item, take)
   local source = r.GetMediaItemTake_Source(take)
-  local offset, is_reversed = 0, false
-  local is_section, section_start, _, reversed = r.PCM_Source_GetSectionInfo(source)
+  local offset, round, is_reversed = 0, r.GetMediaSourceLength(source), false
+  local is_section, section_start, section_length, reversed = r.PCM_Source_GetSectionInfo(source)
   if is_section then
-    offset, is_reversed = section_start, reversed
+    offset, round, is_reversed = section_start, section_length, reversed
     source = r.GetMediaSourceParent(source) or source
   end
   local path = r.GetMediaSourceFileName(source)
@@ -242,13 +243,17 @@ local function played_part(item, take)
   local speed = r.GetMediaItemTakeInfo_Value(take, "D_PLAYRATE")
   local start = r.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS")
   local seconds = r.GetMediaItemInfo_Value(item, "D_LENGTH") * speed
-  local file_length = r.GetMediaSourceLength(source)
-  -- a region that repeats its file: one round of it
-  local is_repeated = r.GetMediaItemInfo_Value(item, "B_LOOPSRC") == 1
-    and not is_section
-    and seconds > file_length + 0.001
-  if is_repeated then
-    start, seconds = 0, file_length
+  if r.GetMediaItemInfo_Value(item, "B_LOOPSRC") == 1 and round > 0 then
+    -- it begins anew behind the end of the file. A cell cannot do that inside of its round
+    start = start % round
+    if round - start < NEARLY then
+      start = 0
+    end
+    if start > NEARLY and start + seconds > round + NEARLY then
+      return nil, "This region begins in the middle of its loop. Bounce it in place first."
+    end
+    -- a region that repeats its file: one round of it
+    seconds = min(seconds, round)
   end
   return path, start + offset, seconds, speed
 end
@@ -269,8 +274,9 @@ function Grid.from_region(item)
     path, start, seconds, speed = played_part(item, take)
   end
   if not path then
+    local why = start
     return nil,
-      "This region has Flex, plug-ins, envelopes or is reversed. Bounce it in place first."
+      why or "This region has Flex, plug-ins, envelopes or is reversed. Bounce it in place first."
   end
   local position = r.GetMediaItemInfo_Value(item, "D_POSITION")
   local beats = beats_between(position, position + seconds / speed)

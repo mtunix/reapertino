@@ -641,6 +641,21 @@ def test_grid(T):
             q.startswith("Region|Beat 110bpm.wav|0.0000|4.6636|"),
             q,
         )
+        middle = "!This region begins in the middle of its loop. Bounce it in place first."
+        for what, more in (
+            ("the second half of a repeated region, cut", 'I("D_LENGTH",4) K("D_STARTOFFS",2.5)'),
+            ("... with several rounds", 'I("D_LENGTH",20) K("D_STARTOFFS",2.5)'),
+        ):
+            q = R('I("B_LOOPSRC",1) ' + more)
+            C(what + ": a word, else a part would be silent or late", q == middle, q)
+        section = """r.UpdateItemInProject(it) local _,c=r.GetItemStateChunk(it,"",false) local a,b=c:find("<SOURCE .-\\n>")
+          r.SetItemStateChunk(it,c:sub(1,a-1).."<SOURCE SECTION\\nLENGTH 1.5\\nMODE 0\\nSTARTPOS 1\\nOVERLAP 0\\n"..c:sub(a,b).."\\n>"..c:sub(b+1),false)"""
+        q = R('I("D_LENGTH",9) I("B_LOOPSRC",1) ' + section)
+        C(
+            "a region that repeats a part of its file: one round of this part",
+            q.startswith("Region|Beat 110bpm.wav|1.0000|1.5000|"),
+            q,
+        )
         for what, more in (
             ("Flex Time", "r.SetTakeStretchMarker(tk,-1,.5)"),
             ("a plug-in", 'r.TakeFX_AddByName(tk,"ReaEQ",-1)'),
