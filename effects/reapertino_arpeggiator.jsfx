@@ -1,0 +1,843 @@
+desc:ReaPertino Arpeggiator
+//tags: MIDI processing arpeggiator
+//author: ReaPertino
+// Plays the held keys one after the other, on the grid of the project. What each control does and why: docs/development/midi-fx.md.
+//
+// Which notes are played depends only on the keys, the sliders and the place in the project, never on what was before or on the size of the blocks.
+// All places and lengths are counted in quarter notes. In the order of the file:
+//   the clock     where are we, and did somebody jump
+//   the grid      when is step number k, and which one is the first
+//   the keys      which are held, which are latched
+//   the order     which key does the next step play
+//   a step        plays it
+//   @block        goes through what comes in, notes that end and steps in the order of time
+//   @gfx          the window, it only moves sliders
+// GPL-3.0, part of ReaPertino.
+
+options:gmem=ReaPertinoMidi
+in_pin:none
+out_pin:none
+
+import reapertino_midi_notes.jsfx-inc
+import reapertino_midi_drawing.jsfx-inc
+import reapertino_midi_colours.jsfx-inc
+
+// Projects remember the numbers of the sliders and their ranges: a new one gets a new number
+slider1:1<0,1,1{Off,On}>-On
+slider2:8<0,11,1{1/2,1/4 Dotted,1/4,1/4 Triplet,1/8 Dotted,1/8,1/8 Triplet,1/16 Dotted,1/16,1/16 Triplet,1/32,1/32 Triplet}>-Rate
+slider3:0<0,8,1{Up,Down,Up/Down,Up/Down Once,Outside In,Inside Out,Random,Random Once,As Played}>-Order
+slider4:1<1,4,1>-Range
+slider5:0<0,1,1{Octaves,Inversions}>-Range Mode
+slider6:80<1,150,1>-Length (%)
+slider7:0<0,100,1>-Swing (%)
+slider8:100<0,100,1>-Key Velocity (%)
+slider9:100<1,127,1>-Fixed Velocity
+slider10:0<0,100,1>-Random (%)
+slider11:0<0,4,1{Off,Reset,Transpose,Add,Through}>-Latch
+slider12:0<0,1,1{First Key,Project}>-Start With
+slider13:16<1,16,1>-Pattern Steps
+slider14:1<1,99,1>-Dice
+slider15:0<0,1,1{Play,Pass Through}>-While Stopped
+slider16:0<0,1,1{-,Clear}>-Clear Latch
+
+slider21:0<0,3,1{Note,Tie,Rest,Chord}>-Step 1
+slider22:0<0,3,1{Note,Tie,Rest,Chord}>-Step 2
+slider23:0<0,3,1{Note,Tie,Rest,Chord}>-Step 3
+slider24:0<0,3,1{Note,Tie,Rest,Chord}>-Step 4
+slider25:0<0,3,1{Note,Tie,Rest,Chord}>-Step 5
+slider26:0<0,3,1{Note,Tie,Rest,Chord}>-Step 6
+slider27:0<0,3,1{Note,Tie,Rest,Chord}>-Step 7
+slider28:0<0,3,1{Note,Tie,Rest,Chord}>-Step 8
+slider29:0<0,3,1{Note,Tie,Rest,Chord}>-Step 9
+slider30:0<0,3,1{Note,Tie,Rest,Chord}>-Step 10
+slider31:0<0,3,1{Note,Tie,Rest,Chord}>-Step 11
+slider32:0<0,3,1{Note,Tie,Rest,Chord}>-Step 12
+slider33:0<0,3,1{Note,Tie,Rest,Chord}>-Step 13
+slider34:0<0,3,1{Note,Tie,Rest,Chord}>-Step 14
+slider35:0<0,3,1{Note,Tie,Rest,Chord}>-Step 15
+slider36:0<0,3,1{Note,Tie,Rest,Chord}>-Step 16
+slider41:100<1,127,1>-Step 1 Velocity (%)
+slider42:100<1,127,1>-Step 2 Velocity (%)
+slider43:100<1,127,1>-Step 3 Velocity (%)
+slider44:100<1,127,1>-Step 4 Velocity (%)
+slider45:100<1,127,1>-Step 5 Velocity (%)
+slider46:100<1,127,1>-Step 6 Velocity (%)
+slider47:100<1,127,1>-Step 7 Velocity (%)
+slider48:100<1,127,1>-Step 8 Velocity (%)
+slider49:100<1,127,1>-Step 9 Velocity (%)
+slider50:100<1,127,1>-Step 10 Velocity (%)
+slider51:100<1,127,1>-Step 11 Velocity (%)
+slider52:100<1,127,1>-Step 12 Velocity (%)
+slider53:100<1,127,1>-Step 13 Velocity (%)
+slider54:100<1,127,1>-Step 14 Velocity (%)
+slider55:100<1,127,1>-Step 15 Velocity (%)
+slider56:100<1,127,1>-Step 16 Velocity (%)
+
+@init
+// what is held and latched stays when playing begins
+ext_noinit = 1;
+
+// ---------------- Names for the numbers of the sliders ----------------
+
+ORDER_UP = 0; ORDER_DOWN = 1; ORDER_UP_DOWN = 2; ORDER_UP_DOWN_ONCE = 3; ORDER_OUTSIDE_IN = 4; ORDER_INSIDE_OUT = 5; ORDER_RANDOM = 6;
+ORDER_RANDOM_ONCE = 7; ORDER_AS_PLAYED = 8;
+LATCH_OFF = 0; LATCH_RESET = 1; LATCH_TRANSPOSE = 2; LATCH_ADD = 3; LATCH_THROUGH = 4;
+STEP_NOTE = 0; STEP_TIE = 1; STEP_REST = 2; STEP_CHORD = 3;
+FIRST_STEP = 21;     // slider with the kind of step 1
+FIRST_VELOCITY = 41; // and with its velocity
+MOST_STEPS = 16;
+
+// ---------------- Memory ----------------
+
+MOST_KEYS = 64;
+next_free = MIDI_FIRST_FREE;
+function memory(size) local(place) ( place = next_free; next_free += size; place );
+
+// Rate -> length of a step, and the plain note value on whose grid the first one stands
+RATE_LENGTH = memory(16);
+RATE_GRID = memory(16);
+function rate(number, length, grid) ( RATE_LENGTH[number] = length; RATE_GRID[number] = grid; );
+rate(0, 2, 2);
+rate(1, 1.5, 1);        rate(2, 1, 1);        rate(3, 2/3, 1);
+rate(4, 0.75, 0.5);     rate(5, 0.5, 0.5);    rate(6, 1/3, 0.5);
+rate(7, 0.375, 0.25);   rate(8, 0.25, 0.25);  rate(9, 1/6, 0.25);
+                        rate(10, 0.125, 0.125); rate(11, 1/12, 0.125);
+
+KEYS_DOWN = memory(2048);       // [channel * 128 + key]: 1 while this key is down
+PASSED = memory(2048);          // the same for keys that went to the instrument as they were
+KEYS = memory(MOST_KEYS);       // the keys that are arpeggiated, in the order in which they were played
+KEY_CHANNELS = memory(MOST_KEYS);
+KEY_VELOCITIES = memory(MOST_KEYS);
+SORTED = memory(MOST_KEYS);     // their places in KEYS, the lowest key first
+DEAL = memory(MOST_KEYS);       // an order of chance
+ENDS = memory(256 * 4);         // the notes that sound: channel, key, where it ends, how far that is behind the end of its last step
+MOST_ENDS = 256;
+
+held_count = key_count = ends_count = 0;
+
+NEVER = -1000000000;
+SOON = 0.000001;         // two places that are nearer than this are the same
+LATE_PART = 1/3;         // so much of a step ...
+LATE_SECONDS = 0.06;     // ... and never more than this may the first key be late
+RANDOM_VELOCITY = 64;
+MOST_TIMES_SPEED = 5;    // a larger step of the place from one block to the next is a jump
+SPEED_TOLERANCE = 0.5;
+
+clock = 0;               // the place of the first sample of this block
+is_running = 0;          // the project plays
+was_running = 0;
+last_step = NEVER;       // where the step stands that was played last, without swing
+step_shown = -1;         // for the window
+notes_shown = 0;
+
+// ---------------- The clock ----------------
+
+function sample_of(place)
+(
+  // rounded as REAPER rounds the notes of a region. What should have been before this block comes now
+  max(floor((place - clock) / per_sample + 0.501), 0);
+);
+
+function place_of(sample)
+(
+  clock + sample * per_sample;
+);
+
+// a whole number for each place in the project: the shortest step has 8 of them
+function number_of(place)
+(
+  floor(place * 96 + 0.5);
+);
+
+// did the place in the project move by something else than playing? Seconds are compared, a tempo marker does not matter for them
+function has_jumped()
+  local(moved, played, jumped)
+(
+  moved = play_position - last_position;
+  played = last_block / srate;
+  speed = moved / max(played, 0.000001);
+  jumped = moved <= 0 || speed > MOST_TIMES_SPEED || (last_speed > 0 && abs(speed - last_speed) > SPEED_TOLERANCE * last_speed);
+  last_speed = jumped ? 0 : speed;
+  jumped;
+);
+
+// ---------------- The grid ----------------
+
+// Step number k stands at origin + k * step_length, every second one is moved by the swing.
+// Start With First Key: origin is the place of the first step, k begins at 0. Start With Project: origin is the beginning of the project
+
+function plain_place(k)
+(
+  origin + k * step_length;
+);
+
+function step_place(k)
+(
+  plain_place(k) + (((k + odd_origin) & 1) ? swing * step_length * 0.5 : 0);
+);
+
+function is_after_last(place)
+(
+  place > last_step + SOON;
+);
+
+// the first step at or after this place, or a bit before when nothing was played there yet
+function step_from(place, late)
+  local(k)
+(
+  k = floor((place - late - origin) / step_length) - 1;
+  while (step_place(k) < place - late - SOON || !is_after_last(plain_place(k))) ( k += 1 );
+  k;
+);
+
+function begin_at(place)
+  local(late, grid)
+(
+  must_begin = 0;
+  grid_runs = 1;
+  late = min(step_length * LATE_PART, LATE_SECONDS * tempo / 60);
+  odd_origin = 0;
+  start_with_project ? (
+    origin = 0;
+    next_step = step_from(place, is_running ? late : 0);
+  ) : (
+    grid = RATE_GRID[slider2];
+    is_running ? (
+      late = min(late, grid * LATE_PART);
+      origin = ceil((place - late - SOON) / grid) * grid;
+      while (!is_after_last(origin)) ( origin += grid );
+      // a plain rate has the same swing wherever the arpeggio begins
+      grid == step_length ? odd_origin = floor(origin / grid + 0.5) & 1;
+    ) : (
+      origin = place;
+    );
+    next_step = 0;
+  );
+);
+
+// after a change of rate or swing: goes on with the first step that is still to come
+function find_next_step(place)
+(
+  grid_runs && !must_begin ? (
+    next_step = step_from(place, 0);
+    !start_with_project ? next_step = max(next_step, 0);
+  );
+);
+
+// ---------------- The notes that sound ----------------
+
+function forget_end(i)
+(
+  ends_count -= 1;
+  memcpy(ENDS + 4 * i, ENDS + 4 * ends_count, 4);
+);
+
+function play_note(at, channel, key, velocity, until, behind)
+  local(i, end)
+(
+  // the same note is ended before it begins again
+  i = 0;
+  while (i < ends_count) (
+    end = ENDS + 4 * i;
+    end[0] == channel && end[1] == key ? (
+      note_end(at, channel, key, 0);
+      forget_end(i);
+    ) : i += 1;
+  );
+  ends_count < MOST_ENDS ? (
+    note_begin(at, channel, key, velocity);
+    end = ENDS + 4 * ends_count;
+    end[0] = channel;
+    end[1] = key;
+    end[2] = until;
+    end[3] = behind;
+    ends_count += 1;
+  );
+);
+
+// number of the note that ends first, -1: none sounds
+function first_end()
+  local(i, first)
+(
+  first = ends_count > 0 ? 0 : -1;
+  i = 1;
+  while (i < ends_count) (
+    ENDS[4 * i + 2] < ENDS[4 * first + 2] ? first = i;
+    i += 1;
+  );
+  first;
+);
+
+function silence(at)
+(
+  notes_silence(at);
+  memset(PASSED, 0, 2048);
+  ends_count = 0;
+  step_shown = -1;
+);
+
+// ---------------- The keys ----------------
+
+function sort_keys()
+  local(i, j)
+(
+  i = 0;
+  loop(key_count,
+    j = i;
+    while (j > 0 && KEYS[SORTED[j - 1]] > KEYS[i]) (
+      SORTED[j] = SORTED[j - 1];
+      j -= 1;
+    );
+    SORTED[j] = i;
+    i += 1;
+  );
+);
+
+function clear_keys()
+(
+  key_count = 0;
+  key_shift = 0;
+);
+
+function remove_key(channel, key)
+  local(i, behind)
+(
+  i = 0;
+  while (i < key_count) (
+    KEYS[i] == key && KEY_CHANNELS[i] == channel ? (
+      behind = key_count - i - 1;
+      memcpy(KEYS + i, KEYS + i + 1, behind);
+      memcpy(KEY_CHANNELS + i, KEY_CHANNELS + i + 1, behind);
+      memcpy(KEY_VELOCITIES + i, KEY_VELOCITIES + i + 1, behind);
+      key_count -= 1;
+    ) : i += 1;
+  );
+  sort_keys();
+);
+
+function add_key(channel, key, velocity)
+(
+  slider11 != LATCH_ADD ? remove_key(channel, key);
+  key_count < MOST_KEYS ? (
+    KEYS[key_count] = key;
+    KEY_CHANNELS[key_count] = channel;
+    KEY_VELOCITIES[key_count] = velocity;
+    key_count += 1;
+    sort_keys();
+  );
+);
+
+// all keys are up, or Clear: the arpeggio is over. A tied note stops with the step that is playing
+function release(place)
+  local(i, end, k)
+(
+  clear_keys();
+  grid_runs ? (
+    k = next_step;
+    while (step_place(k) < place - 0.5 * per_sample) ( k += 1 );
+    i = 0;
+    loop(ends_count,
+      end = ENDS + 4 * i;
+      end[2] = min(end[2], step_place(k) + end[3]);
+      i += 1;
+    );
+  );
+  grid_runs = 0;
+  must_begin = 0;
+);
+
+function forget_held()
+(
+  memset(KEYS_DOWN, 0, 2048);
+  held_count = 0;
+);
+
+function add_held_keys()
+  local(i)
+(
+  i = 0;
+  loop(2048,
+    KEYS_DOWN[i] > 0 ? add_key(i >> 7, i & 127, KEYS_DOWN[i]);
+    i += 1;
+  );
+);
+
+function key_down(place, channel, key, velocity)
+  local(is_first)
+(
+  is_first = held_count == 0;
+  slider11 == LATCH_THROUGH && key_count > 0 && !is_collecting ? (
+    note_begin(midi_at, channel, key, velocity);
+    PASSED[channel * 128 + key] += 1;
+  ) : (
+    KEYS_DOWN[channel * 128 + key] == 0 ? held_count += 1;
+    KEYS_DOWN[channel * 128 + key] = velocity;
+    is_first ? is_collecting = 1;
+    slider11 == LATCH_TRANSPOSE && is_first && key_count > 0 ? (
+      key_shift = key - KEYS[SORTED[0]];
+      is_moving = 1;
+    ) : slider11 == LATCH_TRANSPOSE && is_moving ? (
+      // a second key: no transposition, but a new chord
+      clear_keys();
+      add_held_keys();
+      is_moving = 0;
+      begin_at(place);
+    ) : (
+      is_moving = 0;
+      is_first && slider11 == LATCH_RESET ? clear_keys();
+      add_key(channel, key, velocity);
+      (is_first && slider11 != LATCH_ADD) || key_count == 1 ? begin_at(place);
+    );
+  );
+);
+
+function key_up(place, channel, key)
+  local(place_in_table)
+(
+  place_in_table = channel * 128 + key;
+  PASSED[place_in_table] > 0 ? (
+    PASSED[place_in_table] -= 1;
+    note_end(midi_at, channel, key, midi_velocity);
+  ) : KEYS_DOWN[place_in_table] > 0 ? (
+    KEYS_DOWN[place_in_table] = 0;
+    held_count -= 1;
+    slider11 == LATCH_OFF ? remove_key(channel, key);
+    held_count == 0 ? (
+      is_moving = 0;
+      is_collecting = 0;
+      slider11 == LATCH_OFF ? release(place);
+    );
+  );
+);
+
+// ---------------- The order ----------------
+
+// how many notes the order has before it repeats
+function order_length()
+(
+  key_count > 1 && slider3 == ORDER_UP_DOWN ? 2 * key_count
+  : key_count > 1 && slider3 == ORDER_UP_DOWN_ONCE ? 2 * key_count - 2
+  : key_count;
+);
+
+function outside_in(i)
+(
+  (i & 1) ? (i - 1) / 2 : key_count - 1 - i / 2;
+);
+
+// from the middle, the higher one first when there are two: 4 3 5 2 6 1
+function inside_out(i)
+(
+  i = key_count - 1 - i;
+  (i & 1) ? key_count - 1 - (i - 1) / 2 : i / 2;
+);
+
+// all keys once in an order of chance. round: another number gives another order
+function shuffled(i, round)
+  local(k, other, kept)
+(
+  k = 0;
+  loop(key_count,
+    DEAL[k] = k;
+    k += 1;
+  );
+  k = key_count - 1;
+  while (k > 0) (
+    other = floor(chance(round, 100 + k, slider14) * (k + 1));
+    kept = DEAL[k];
+    DEAL[k] = DEAL[other];
+    DEAL[other] = kept;
+    k -= 1;
+  );
+  DEAL[i];
+);
+
+// Note number n of the arpeggio -> chosen_key, its place among the keys from the lowest to the highest, and chosen_round, how often all were played before.
+// place_number: of this place in the project, for chance
+function choose(n, place_number)
+  local(length, i)
+(
+  length = order_length();
+  i = n % length;
+  chosen_round = floor(n / length);
+  chosen_key =
+    slider3 == ORDER_DOWN ? key_count - 1 - i
+    : slider3 == ORDER_UP_DOWN || slider3 == ORDER_UP_DOWN_ONCE ? (i < key_count ? i : length - i - (slider3 == ORDER_UP_DOWN ? 1 : 0))
+    : slider3 == ORDER_OUTSIDE_IN ? outside_in(i)
+    : slider3 == ORDER_INSIDE_OUT ? inside_out(i)
+    : slider3 == ORDER_RANDOM ? floor(chance(place_number, 1, slider14) * key_count)
+    // the round begins at another place in the project each time
+    : slider3 == ORDER_RANDOM_ONCE ? shuffled(i, chosen_round + number_of(origin))
+    : i;
+  chosen_round %= slider4;
+);
+
+// plays key number i, from the lowest, or as played
+function play_key(at, i, round, step_velocity, place_number, until, behind)
+  local(entry, key, velocity)
+(
+  slider5 == 1 && slider3 != ORDER_AS_PLAYED ? (
+    // inversions: the lowest note goes up by an octave, once more in each round
+    i += round;
+    entry = SORTED[i % key_count];
+    key = KEYS[entry] + 12 * floor(i / key_count);
+  ) : (
+    entry = slider3 == ORDER_AS_PLAYED ? i : SORTED[i];
+    key = KEYS[entry] + 12 * (slider5 == 0 ? round : i < round ? 1 : 0);
+  );
+  key += key_shift;
+  while (key > 127) ( key -= 12 );
+  while (key < 0) ( key += 12 );
+  velocity = slider9 + (KEY_VELOCITIES[entry] - slider9) * slider8 / 100;
+  velocity = velocity * step_velocity / 100 + (2 * chance(place_number, 2, slider14) - 1) * slider10 / 100 * RANDOM_VELOCITY;
+  play_note(at, KEY_CHANNELS[entry], key, max(1, min(127, floor(velocity + 0.5))), until, behind);
+);
+
+// ---------------- A step ----------------
+
+function step_kind(k)
+(
+  slider(FIRST_STEP + k);
+);
+
+// how many of the first steps of the pattern play a single note
+function notes_before(count)
+  local(i, notes)
+(
+  i = notes = 0;
+  loop(count,
+    step_kind(i) == STEP_NOTE ? notes += 1;
+    i += 1;
+  );
+  notes;
+);
+
+function play_step(k, at)
+  local(repeat, step, kind, ties, last, length, until, behind, late, place_number, i, round)
+(
+  repeat = floor(k / pattern_length);
+  step = k - repeat * pattern_length;
+  kind = slider(FIRST_STEP + step);
+  last_step = plain_place(k);
+  step_shown = step;
+  kind == STEP_NOTE || kind == STEP_CHORD ? (
+    ties = 0;
+    while (ties < pattern_length - 1 && step_kind((step + ties + 1) % pattern_length) == STEP_TIE) ( ties += 1 );
+    last = step_place(k + ties);
+    length = step_place(k + ties + 1) - last;
+    until = last + length * slider6 / 100;
+    behind = max(0, until - last - length);
+    // the first key came late: what is left of the note may be very short
+    late = place_of(at) - step_place(k);
+    late > per_sample ? until = max(until, place_of(at) + (until - step_place(k)) * 0.5);
+    place_number = number_of(last_step);
+    // in the project mode the count can be below 0, in front of the first bar
+    i = repeat * notes_before(pattern_length) + notes_before(step);
+    kind == STEP_CHORD ? (
+      round = floor(i / order_length());
+      round -= floor(round / slider4) * slider4;
+      i = 0;
+      loop(key_count,
+        play_key(at, i, round, slider(FIRST_VELOCITY + step), place_number, until, behind);
+        i += 1;
+      );
+    ) : (
+      i < 0 ? i += ceil(-i / (order_length() * slider4)) * order_length() * slider4;
+      choose(i, place_number);
+      play_key(at, chosen_key, chosen_round, slider(FIRST_VELOCITY + step), place_number, until, behind);
+    );
+  );
+);
+
+@slider
+slider16 > 0 ? (
+  must_clear = 1;
+  slider16 = 0;
+);
+
+@block
+per_sample = max(tempo, 1) / 60 / srate;
+step_length = RATE_LENGTH[slider2];
+swing = slider7 / 100;
+start_with_project = slider12;
+pattern_length = max(1, min(MOST_STEPS, slider13));
+
+// ---------------- Where are we ----------------
+
+is_running = play_state & 1;
+is_running != was_running ? (
+  silence(0);
+  last_step = NEVER;
+  last_speed = 0;
+  // Stop and Pause take everything away: REAPER ends the notes of a region only for Stop
+  !is_running ? (
+    forget_held();
+    clear_keys();
+    clock = 0;
+  );
+  grid_runs = 0;
+  must_begin = key_count > 0;
+) : is_running && has_jumped() ? (
+  silence(0);
+  last_step = NEVER;
+  must_begin = key_count > 0;
+);
+is_running ? (
+  new_clock = beat_position * 4 / max(ts_denom, 1);
+  // a time signature with another lower number counts in another way from here on: the grid and the notes go along
+  was_running && ts_denom != last_denominator && !must_begin ? (
+    moved_by = new_clock - clock;
+    !start_with_project ? origin += moved_by;
+    last_step += moved_by;
+    i = 0;
+    loop(ends_count,
+      ENDS[4 * i + 2] += moved_by;
+      i += 1;
+    );
+    clock = new_clock;
+    start_with_project ? find_next_step(clock);
+  );
+  clock = new_clock;
+);
+
+// ---------------- What was changed ----------------
+
+is_on = slider1 > 0 && (is_running || slider15 == 0) && !life_is_over();
+is_on != was_on ? (
+  silence(0);
+  forget_held();
+  clear_keys();
+  grid_runs = must_begin = 0;
+  was_on = is_on;
+);
+must_clear ? (
+  release(clock);
+  must_clear = 0;
+);
+last_latch != LATCH_OFF && slider11 == LATCH_OFF ? (
+  // only what is still held goes on
+  clear_keys();
+  add_held_keys();
+  key_count == 0 ? release(clock);
+);
+last_latch = slider11;
+start_with_project != last_start ? (
+  last_start = start_with_project;
+  must_begin = key_count > 0;
+);
+slider2 != last_rate ? (
+  // on the grid of the new rate, and counted from there
+  last_rate = slider2;
+  must_begin = key_count > 0;
+);
+swing != last_swing ? (
+  last_swing = swing;
+  find_next_step(clock);
+);
+
+// ---------------- The events of this block ----------------
+
+has_event = midi_next();
+is_over = 0;
+while (!is_over) (
+  event_at = has_event ? midi_at : samplesblock;
+  end_number = first_end();
+  end_at = end_number >= 0 ? max(sample_of(ENDS[4 * end_number + 2]), now_at) : samplesblock;
+  step_at = must_begin ? 0 : grid_runs && key_count > 0 ? sample_of(step_place(next_step)) : samplesblock;
+  // at the same sample: ends first, then what comes in, then the step, so that it knows a chord that begins with it
+  step_at = max(step_at, now_at);
+
+  end_at < samplesblock && end_at <= event_at && end_at <= step_at ? (
+    end_number *= 4;
+    note_end(end_at, ENDS[end_number], ENDS[end_number + 1], 0);
+    forget_end(end_number / 4);
+  ) : has_event && event_at <= step_at ? (
+    now_at = event_at;
+    !midi_is_note() ? (
+      midi_is_panic() ? (
+        silence(midi_at);
+        forget_held();
+        clear_keys();
+        grid_runs = must_begin = 0;
+      );
+      midi_pass();
+    ) : is_on ? (
+      midi_kind == NOTE_ON ? key_down(place_of(event_at), midi_channel, midi_key, midi_velocity) : key_up(place_of(event_at), midi_channel, midi_key);
+    ) : midi_kind == NOTE_ON ? (
+      PASSED[midi_channel * 128 + midi_key] += 1;
+      note_begin(midi_at, midi_channel, midi_key, midi_velocity);
+    ) : (
+      PASSED[midi_channel * 128 + midi_key] > 0 ? key_up(place_of(event_at), midi_channel, midi_key) : midi_pass();
+    );
+    has_event = midi_next();
+  ) : step_at < samplesblock ? (
+    must_begin ? begin_at(place_of(step_at)) : (
+      play_step(next_step, step_at);
+      next_step += 1;
+    );
+  ) : is_over = 1;
+);
+now_at = 0;
+
+clock += samplesblock * per_sample;
+was_running = is_running;
+last_denominator = ts_denom;
+last_position = play_position;
+last_block = samplesblock;
+notes_shown = key_count;
+life_tell();
+
+@gfx 660 372
+window_begin(660, 372);
+
+// ---------------- Its parts ----------------
+
+// a button for an order: the places of the dots show in which order the notes come. dots: one digit for each note, 1 low to 4 high
+function order_button(number, dots, x)
+  local(is_on, place, i, height)
+(
+  is_on = slider3 == number;
+  round_box(x, 60, 37, 26, 5, is_on ? look_on : look_button);
+  i = 0;
+  loop(strlen(dots),
+    height = str_getchar(dots, i) - '0';
+    dot(x + 18.5 + (i - (strlen(dots) - 1) / 2) * 4.8, 82 - height * 3.6, 1.7, is_on ? look_on_text : look_button_text);
+    i += 1;
+  );
+  mouse_in(x, 60, 37, 26) && pressed ? slider_set(3, number);
+);
+
+function step_picture(kind, x, y, w, h, is_playing)
+  local(middle_x, middle_y, colour)
+(
+  middle_x = x + w / 2;
+  middle_y = y + h / 2;
+  round_box(x, y, w, h, 4, kind == STEP_REST ? look_field : kind == STEP_TIE ? look_button : look_on);
+  colour = kind == STEP_REST ? look_faint : kind == STEP_TIE ? look_button_text : look_on_text;
+  kind == STEP_NOTE ? dot(middle_x, middle_y, 3, colour)
+  : kind == STEP_TIE ? box(x + 6, middle_y - 1.5, w - 12, 3, colour)
+  : kind == STEP_CHORD ? (
+    dot(middle_x, middle_y - 6, 2.2, colour);
+    dot(middle_x, middle_y, 2.2, colour);
+    dot(middle_x, middle_y + 6, 2.2, colour);
+  );
+  is_playing ? box(x + 3, y + h + 2, w - 6, 2, look_accent);
+);
+
+function choose_slider(FIRST_STEP + step)
+  local(chosen, now)
+(
+  now = slider(FIRST_STEP + step);
+  sprintf(#kinds, "%sNote|%sTie|%sRest|%sChord", now == 0 ? "!" : "", now == 1 ? "!" : "", now == 2 ? "!" : "", now == 3 ? "!" : "");
+  gfx_x = mouse_x;
+  gfx_y = mouse_y;
+  chosen = gfx_showmenu(#kinds);
+  mouse_now = 0;
+  chosen > 0 ? slider_set(FIRST_STEP + step, chosen - 1);
+);
+
+function draw_pattern()
+  local(step, x, top, height, is_in, kind, part, value)
+(
+  round_box(12, 206, 636, 134, 6, look_card);
+  text("Pattern", 24, 210, 100, 18, TEXT_NORMAL, look_text, LEFT);
+  text("Bars: velocity. Below: note, tie, rest, chord. Numbers: how many steps", 270, 210, 366, 18, TEXT_SMALL, look_faint, RIGHT);
+  // a press in the bars or in the numbers holds them until the button is up. 100: bars, 101: numbers
+  pressed && !grabbed && mouse_in(24, 230, 612, 50) ? grabbed = 100;
+  pressed && !grabbed && mouse_in(24, 318, 612, 18) ? grabbed = 101;
+  step = 0;
+  loop(MOST_STEPS,
+    x = 24 + step * 38.4;
+    is_in = step < slider13;
+    kind = slider(FIRST_STEP + step);
+    // the velocity
+    round_box(x, 230, 36, 50, 4, look_field);
+    is_in && kind != STEP_TIE && kind != STEP_REST ? (
+      height = max(3, 48 * slider(FIRST_VELOCITY + step) / 127);
+      round_box(x + 2, 279 - height, 32, height, 3, look_accent);
+      sprintf(#value, "%d", slider(FIRST_VELOCITY + step));
+      // in the bar, or above a low one
+      text(#value, x, height > 16 ? 279 - height : 264 - height, 36, 15, TEXT_SMALL, height > 16 ? 0xFFFFFF : look_dim, CENTRE);
+    );
+    grabbed == 100 && held && mouse_at_x >= x && mouse_at_x < x + 38.4 ? (
+      value = (mouse_now & MOUSE_ALT) || double_click ? 100 : 127 * (279 - mouse_at_y) / 48;
+      slider_set(FIRST_VELOCITY + step, max(1, min(127, floor(value + 0.5))));
+    );
+    // what it is
+    is_in ? step_picture(kind, x, 284, 36, 26, step == step_shown && is_on) : round_box(x, 284, 36, 26, 4, look_field);
+    mouse_in(x, 284, 36, 26) && !grabbed ? (
+      pressed ? slider_set(FIRST_STEP + step, (kind + 1) % 4);
+      pressed_right ? choose_slider(FIRST_STEP + step);
+    );
+    // the ruler: a click makes this the last step
+    sprintf(#value, "%d", step + 1);
+    step + 1 == slider13 ? round_box(x, 319, 36, 16, 4, look_button);
+    text(#value, x, 319, 36, 16, TEXT_SMALL, is_in ? look_text : look_faint, CENTRE);
+    grabbed == 101 && held && mouse_at_x >= x && mouse_at_x < x + 38.4 ? slider_set(13, step + 1);
+    step += 1;
+  );
+);
+
+// the held keys, or what is latched
+function draw_keys()
+  local(i)
+(
+  strcpy(#keys, "");
+  i = 0;
+  loop(min(notes_shown, 8),
+    note_name(#key, KEYS[SORTED[i]]);
+    i > 0 ? strcat(#keys, "  ");
+    strcat(#keys, #key);
+    i += 1;
+  );
+  notes_shown > 8 ? strcat(#keys, " ...");
+  notes_shown == 0 ? strcpy(#keys, slider1 > 0 ? "Hold some keys" : "Off: the notes go through");
+  text(#keys, 200, 8, 436, 24, TEXT_NORMAL, notes_shown ? look_accent : look_faint, RIGHT);
+);
+
+// ---------------- The whole ----------------
+
+title("Arpeggiator");
+draw_keys();
+
+round_box(12, 38, 636, 54, 6, look_card);
+label("Order", 24, 41, 60);
+text(slider3 == 0 ? "Up" : slider3 == 1 ? "Down" : slider3 == 2 ? "Up/Down" : slider3 == 3 ? "Up/Down Once" : slider3 == 4 ? "Outside In" : slider3 == 5 ? "Inside Out"
+  : slider3 == 6 ? "Random" : slider3 == 7 ? "Random Once" : "As Played", 64, 41, 100, 16, TEXT_SMALL, look_text, LEFT);
+order_button(ORDER_UP, "1234", 24);
+order_button(ORDER_DOWN, "4321", 64);
+order_button(ORDER_UP_DOWN, "123321", 104);
+order_button(ORDER_UP_DOWN_ONCE, "12321", 144);
+order_button(ORDER_OUTSIDE_IN, "4132", 184);
+order_button(ORDER_INSIDE_OUT, "3241", 224);
+order_button(ORDER_RANDOM, "24413", 264);
+order_button(ORDER_RANDOM_ONCE, "2413", 304);
+order_button(ORDER_AS_PLAYED, "1423", 344);
+label("Rate", 396, 41, 60);
+menu(2, "1/2|1/4 Dotted|1/4|1/4 Triplet|1/8 Dotted|1/8|1/8 Triplet|1/16 Dotted|1/16|1/16 Triplet|1/32|1/32 Triplet", 396, 60, 96, 26);
+label("Range", 504, 41, 40);
+menu(5, "Octaves|Inversions", 504, 60, 82, 26);
+number_field(4, 1, 4, 1, 592, 60, 44, 26);
+
+round_box(12, 98, 370, 102, 6, look_card);
+knob(6, "Length", " %", 1, 150, 80, 0, 56, 106, 0);
+knob(7, "Swing", " %", 0, 100, 0, 0, 126, 106, 0);
+knob(8, "Key Velocity", " %", 0, 100, 100, 0, 200, 106, 0);
+knob(9, "Fixed Velocity", "", 1, 127, 100, 0, 274, 106, slider8 == 100);
+knob(10, "Random", " %", 0, 100, 0, 0, 342, 106, 0);
+
+round_box(388, 98, 260, 102, 6, look_card);
+label("Latch", 400, 104, 80);
+menu(11, "Off|Reset|Transpose|Add|Through", 400, 121, 100, 24);
+button("Clear", 506, 121, 54, 24, 0) ? must_clear = 1;
+label("Dice", 572, 104, 60);
+number_field(14, 1, 99, 1, 572, 121, 64, 24);
+label("Start With", 400, 150, 100);
+menu(12, "First Key|Project", 400, 167, 100, 24);
+label("While Stopped", 506, 150, 120);
+menu(15, "Play|Pass Through", 506, 167, 130, 24);
+
+draw_pattern();
+sliders_button(56, 552, 346);
+text("Turn a control with the mouse or the wheel, with Shift in small steps. Double-click: back to normal", 16, 346, 520, 18, TEXT_SMALL, look_faint, LEFT);
+window_end();
