@@ -943,6 +943,19 @@ def test_act(t):
     )
     press("cmd+z")
     t.until("... Undo", "B*=b1+b2 A=a1+a2")
+    t.step("A.show(T(1), true)")
+    press("cmd+a")
+    press("cmd+j")
+    wait(lambda: len(t.world().lanes[0].regions) == 1, 4)
+    world = t.world()
+    check(
+        "Join while they are shown: the active one only",
+        len(world.lanes[0].regions) == 1 and world.lanes[1].names() == ["a1", "a2"],
+        world,
+    )
+    press("cmd+z")
+    press("cmd+z")
+    t.until("... Undo", "B*=b1+b2 A=a1+a2")
     t.lua("r.SelectAllMediaItems(0, false) r.SetEditCurPos(1, false, false)")
     press("cmd+t")
     time.sleep(0.4)

@@ -434,6 +434,28 @@ function M.put_into_active(item)
   end
 end
 
+-- REAPER joins regions of several lanes into one. So while the inactive ones are shown, one
+-- alternative of each track is joined: the uppermost with a region in this list. Returns the others
+function M.other_lanes(items)
+  local all_of, uppermost, others = {}, {}, {}
+  for _, item in ipairs(items) do
+    local track = r.GetMediaItemTrack(item)
+    if all_of[track] == nil then
+      all_of[track] = M.read(track) or false
+    end
+    if all_of[track] then
+      uppermost[track] = math.min(uppermost[track] or item_lane(item), item_lane(item))
+    end
+  end
+  for _, item in ipairs(items) do
+    local track = r.GetMediaItemTrack(item)
+    if all_of[track] and item_lane(item) > uppermost[track] then
+      others[#others + 1] = item
+    end
+  end
+  return others
+end
+
 -- a copy of a track without its regions is a normal track
 function M.forget(track)
   local _, settings = read_mark(track)

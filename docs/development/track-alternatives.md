@@ -49,11 +49,13 @@ settings of the lanes were before. With one alternative left the track is a norm
 7. **We say no** and change nothing: on a frozen track, while recording, on a track with free positioning, with lanes that are not ours, and with comp
    areas in the lanes, because these name the lanes by number. Alternatives with locked regions are not deleted.
 
+8. **Join takes one alternative of a track.** REAPER would join the regions of all lanes that are selected into one.
+
 ## What REAPER still does with hidden regions
 
 - A region that is grouped with a hidden one moves it along.
 - Its own Split, when no region is selected, cuts all tracks and lanes at the playhead. Ours does nothing then.
-- "Select all" and then Join on a track whose alternatives are hidden joins all of them. Ours leaves the hidden ones alone.
+- Its own "Select all" and then Join puts the regions of all alternatives into one, also hidden ones. Ours joins the active one only.
 
 ## Files
 
