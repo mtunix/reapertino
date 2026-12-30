@@ -1220,7 +1220,87 @@ def test_missing(T):
                 T.check("... nothing plays", w.cells()[0] == "Beat One=-", w.cells())
 
 
+def test_doubts(T):
+    """what a user does without thinking about cells: a muted track, a plug-in in front, the same loop twice, another REAPER"""
+    C = T.check
+    r = live_lab()
+    with r:
+        s = Stage(r, 2)
+        L = s.L
+        L(
+            "for i=1,2 do PUT(i,1,i) PUT(i,2,i+2) r.SetMediaTrackInfo_Value(TRACK[i],'B_MAINSEND',1) r.SetMediaTrackInfo_Value(RECORDER[i],'I_RECARM',0) end"
+        )
+        mute = lambda on: L(f"r.SetMediaTrackInfo_Value(TRACK[2],'B_MUTE',{on})")
+        orders_wait = lambda: L("return #E.waiting_groups()") != "0"
+
+        def loudness(track=1):
+            """the highest peak of some moments: 0 without a cell, there are no regions"""
+            top = 0
+            for _ in range(6):
+                top = max(
+                    top, float(L(f"return tostring(r.Track_GetPeakInfo(TRACK[{track}],0))"))
+                )
+                time.sleep(0.05)
+            return top
+
+        def play(code, track=1, scene=1, at=0):
+            L("r.OnStopButton()")
+            time.sleep(0.4)
+            L(f"r.SetEditCurPos({at},false,false) {code}")
+            return wait(lambda: s.states(track)[scene - 1] == "playing", 12)
+
+        # REAPER asks the effects of a muted track for nothing
+        mute(1)
+        C("a scene with a muted track: the others play", play("E.start_scene(1)"), s.states())
+        T.until("... and wait for nothing more", lambda: not orders_wait(), timeout=4)
+        C("... the muted one waits", s.states(2)[0] == "waiting", s.states(2))
+        L("r.SetCurrentBPM(0,130,true)")
+        T.until(
+            "... the others follow the tempo",
+            lambda: (
+                L("local v=E.voice(TRACK[1]) return ('%g'):format(v.sound_of[v.line.state().now].tempo)")
+                == "130"
+            ),
+            timeout=8,
+        )
+        L("r.SetCurrentBPM(0,120,true)")
+        mute(0)
+        T.until("not muted any more: it plays too", lambda: s.states(2)[0] == "playing", timeout=8)
+        mute(1)
+        time.sleep(1)
+        L("E.start_scene(2)")
+        T.until("... muted, the next scene", lambda: s.states()[1] == "playing", timeout=8)
+        L("E.stop_all()")
+        T.until("Stop All", lambda: s.states()[1] == "-", timeout=8)
+        mute(0)
+        T.until("... stops the muted one too", lambda: s.states(2) == ["-"] * 8, timeout=4)
+        time.sleep(2.5)
+        C("... also later", s.states(2) == ["-"] * 8 and loudness(2) < 0.001, s.states(2))
+        mute(1)
+        time.sleep(1)
+        L("E.start(TRACK[2],1)")
+        time.sleep(1)
+        L("E.click(TRACK[2],1)")
+        mute(0)
+        time.sleep(3)
+        C("a click that was taken back while it was muted", s.states(2) == ["-"] * 8, s.states(2))
+        play("E.start_scene(1)", 2, at=20)
+        time.sleep(2)
+        mute(1)
+        time.sleep(1)
+        L("r.SetEditCurPos(0,true,true)")
+        time.sleep(0.7)
+        L("E.start(TRACK[1],2)")
+        T.until(
+            "a muted track that played further behind: the next cell begins on the next bar",
+            lambda: s.states()[1] == "playing",
+            timeout=5,
+        )
+        mute(0)
+
+
 PARTS = {
+    "doubts": test_doubts,
     "missing": test_missing,
     "numbers": test_numbers,
     "render": test_render,

@@ -108,6 +108,7 @@ PARTS = [
             "render",
             "numbers",
             "missing",
+            "doubts",
             "window",
         )
     ),

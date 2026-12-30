@@ -54,6 +54,9 @@ local TEMPO_RESTS = 0.4
 local ANSWER_TIME = 3
 -- REAPER can be set to run no effects while it stands still, then nobody answers
 local ANSWER_TIME_STOPPED = 0.5
+-- seconds without a sign of life until an effect counts as standing still. REAPER asks the effects of
+-- a muted track for nothing, and what they told last is old then
+local STILL_TIME = 0.5
 -- made sounds that are kept, in values of 4 bytes: about 250 MB
 local MOST_KEPT = 64000000
 local NEARLY = 0.0001 -- beats
@@ -63,6 +66,7 @@ local project -- the one that the lines belong to
 --   wish      what was asked for and is not heard yet: {scene, cell, group, sound, stage}, scene nil: stop
 --   scene_of  id of a sound -> its scene
 --   sound_of  id of a sound -> the sound
+--   alive, alive_since  the last sign of life of its effect, and when it came
 local voices = {}
 -- What was asked for together: {wishes, target = the beat, once it is known}
 local groups = {}
@@ -90,6 +94,20 @@ local function tempo_at(beat)
   return quarters * 6000 * r.Master_GetPlayRate(0)
 end
 
+-- Does REAPER ask the effect for sound?
+local function runs(voice)
+  return r.time_precise() - voice.alive_since < STILL_TIME
+end
+
+local function watch_life()
+  for _, voice in pairs(voices) do
+    local alive = voice.line.state().alive
+    if alive ~= voice.alive then
+      voice.alive, voice.alive_since = alive, r.time_precise()
+    end
+  end
+end
+
 local function sample_rate()
   for _, voice in pairs(voices) do
     local rate = voice.line.state().rate
@@ -105,7 +123,7 @@ end
 local function calculated_beat()
   local beat
   for _, voice in pairs(voices) do
-    local seen = voice.line.state().beat
+    local seen = runs(voice) and voice.line.state().beat
     beat = seen and max(beat or 0, seen) or beat
   end
   return beat
@@ -252,7 +270,7 @@ local function voice_of(track)
   if not line then
     return nil, Engine.NO_EFFECT
   end
-  voice = { track = track, line = line, scene_of = {}, sound_of = {} }
+  voice = { track = track, line = line, scene_of = {}, sound_of = {}, alive_since = 0 }
   voices[guid] = voice
   return voice
 end
@@ -395,7 +413,8 @@ end
 local function finish_group(group)
   local has_all, starts = true, false
   for _, wish in ipairs(group.wishes) do
-    has_all = has_all and wish.voice.line.has_order()
+    -- a muted track gets its order when it is heard again, nobody waits for it
+    has_all = has_all and (wish.voice.line.has_order() or not runs(wish.voice))
     starts = starts or wish.scene ~= nil
   end
   if not is_playing() then
@@ -436,10 +455,17 @@ local function step_groups()
     if #group.wishes == 0 then
       table.remove(groups, i)
     elseif group.target and finish_group(group) then
-      for _, wish in ipairs(group.wishes) do
-        wish.voice.wish = nil
-      end
       table.remove(groups, i)
+    end
+  end
+end
+
+-- An order has reached the effect: from now on that tells what waits
+local function forget_reached_wishes()
+  for _, voice in pairs(voices) do
+    local wish = voice.wish
+    if wish and wish.stage == "ordered" and voice.line.has_order() then
+      voice.wish = nil
     end
   end
 end
@@ -514,7 +540,7 @@ function Engine.take_back(track)
   end
   drop_wish(voice)
   local _, _, state = doing(voice)
-  if state.next then
+  if state.next or not voice.line.has_order() then
     voice.line.take_back()
   end
 end
@@ -589,6 +615,10 @@ end
 local function forget_wishes()
   for _, voice in pairs(voices) do
     voice.wish = nil
+    -- a muted track would find it later, and begin to play by itself
+    if not voice.line.has_order() then
+      voice.line.stop()
+    end
   end
   groups = {}
 end
@@ -663,7 +693,7 @@ local function watch_tempo()
   for _, voice in pairs(voices) do
     local playing, waiting, state = doing(voice)
     local sound = playing and voice.sound_of[state.now]
-    if sound and waiting == nil and not voice.wish and abs(sound.tempo - tempo) > 0.0005 then
+    if sound and runs(voice) and waiting == nil and not voice.wish and abs(sound.tempo - tempo) > 0.0005 then
       local swap = voice.swap
       if not swap or swap.from ~= sound then
         local new_sound, why = sound_for(sound.cell, tempo)
@@ -706,6 +736,7 @@ function Engine.step()
     project, was_stopped, last_tempo = current, is_stopped(), nil
   end
   Link.read_meters()
+  watch_life()
   watch_transport()
   watch_voices()
   local cycle_start, cycle_end = cycle()
@@ -714,6 +745,7 @@ function Engine.step()
     Link.beat_heart(render_start())
   end
   step_groups()
+  forget_reached_wishes()
   watch_waiting()
   watch_tempo()
 end
