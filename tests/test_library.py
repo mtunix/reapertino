@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The library: test_library.py files (finding, sorting, searching, with small made-up files), lab (the panel with mouse and keyboard, only REAPER's own instruments),
-look [classic] (places, colours and centred text after Logic's
+save (a channel strip setting: its file, and that none is replaced without a yes), look [classic] (places, colours and centred text after Logic's
 browser, its buttons, columns, filters), plugins (loads sounds into the real Surge XT, Dexed, DecentSampler, sfizz, Vital; each is skipped when it is not in ~/.vst3)
 
 The plug-ins get a private HOME with made-up or copied sounds, nothing of yours is opened for writing. The panel is docked at the right of a window of 1920x1080."""
@@ -627,6 +627,157 @@ def test_lab(T):
         L('r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"),0)')
         time.sleep(0.8)
         T.until("the panel closes", lambda: not on())
+    finally:
+        r.stop()
+
+
+def test_save(T):
+    """Save beside the name of the track: a channel strip setting is a file of the user. It is written whole, and never replaced without a yes"""
+    import subprocess
+
+    TITLE = "Save Channel Strip Setting"
+    SAVE = (1904, 1016)
+    ASKS_NAME, ASKS_REPLACE = "asks for a name", "asks whether to replace"
+    r = installed(ini={"diskcheck": 0})
+    r.start()
+    r.close_about()
+    r.scene()
+    k = Keys(r.d, r)
+    L = lambda c: r.lua("local r=reaper " + c)
+    folder = r.dir + "/FXChains/"
+    undo = lambda: L("return tostring(r.Undo_CanUndo2(0))")
+    STEP = "ReaPertino: Save channel strip setting"
+
+    def step(name):
+        """a step in the history. REAPER only takes it when something has changed, so it makes a marker"""
+        L(
+            f'r.Undo_BeginBlock2(0) r.AddProjectMarker2(0,false,99,0,"{name}",-1,0) r.Undo_EndBlock2(0,"{name}",-1)'
+        )
+        wait(lambda: undo() == name, 3)
+
+    def files():
+        """{name: content} of all settings"""
+        names = os.listdir(folder) if os.path.isdir(folder) else ()
+        return {n: open(folder + n, "rb").read() for n in names}
+
+    def window():
+        """which of the two windows is open. Both have the same title, the one with the field is wide"""
+        out = subprocess.run(
+            ["xwininfo", "-root", "-tree"], env=r.env, capture_output=True, text=True
+        ).stdout
+        m = re.search(TITLE + r'".*?\)\s+(\d+)x\d+', out)
+        return m and (ASKS_NAME if int(m[1]) > 350 else ASKS_REPLACE)
+
+    def expect(what, state):
+        ok = wait(lambda: window() == state, 5)
+        T.check(f"{what}: {state or 'the window is closed'}", ok, (window(), r.windows()))
+        time.sleep(0.3)
+
+    def answer(*keys):
+        r.xkey("focus:" + TITLE, *keys)
+
+    def name(text):
+        """types another name and presses Return"""
+        answer("ctrl+a", *text, "Return")
+
+    # what a setting has inside: loaded into a new track by the code that the library uses
+    def inside(file):
+        return L(
+            f'local n=r.CountTracks(0) r.InsertTrackAtIndex(n,false) local t=r.GetTrack(0,n) local ok=dofile("{ROOT}/scripts/reapertino_plugins.lua").load(t,"{file}") '
+            'local o={tostring(ok)} for i=0,r.TrackFX_GetCount(t)-1 do o[#o+1]=select(2,r.TrackFX_GetFXName(t,i,"")):match(": ([%w]+)")..("=%.2f"):format(r.TrackFX_GetParamNormalized(t,i,0)) end r.DeleteTrack(t) return table.concat(o," ")'
+        )
+
+    try:
+        write(folder + "Other.RfxChain", "not to be touched")
+        L(
+            'r.InsertTrackAtIndex(0,true) local t=r.GetTrack(0,0) r.SetOnlyTrackSelected(t) r.TrackFX_AddByName(t,"ReaSynth",false,-1) r.TrackFX_SetParamNormalized(t,0,0,.25)'
+        )
+        if (
+            L('return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"))')
+            != "1"
+        ):
+            L('r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"),0)')
+        time.sleep(2)
+        other = files()
+        step("base")
+
+        k.click(*SAVE)
+        expect("Save", ASKS_NAME)
+        answer("Escape")
+        expect("Cancel", None)
+        T.check("Cancel: no file, no undo step", files() == other and undo() == "base", undo())
+
+        k.click(*SAVE)
+        expect("Save again", ASKS_NAME)
+        answer("Return")
+        expect("Return", None)
+        ok = wait(lambda: undo() == STEP, 3)
+        T.check(
+            "the name of the instrument is suggested",
+            "ReaSynth.RfxChain" in files(),
+            sorted(files()),
+        )
+        T.check("an undo step", ok, undo())
+        first = files()
+        x = inside("ReaSynth.RfxChain")
+        T.check("the setting has the plug-in as it was", x == "true ReaSynth=0.25", x)
+
+        # the strip is another one now, but the name stays
+        L(
+            'local t=r.GetTrack(0,0) r.TrackFX_SetParamNormalized(t,0,0,.75) r.TrackFX_AddByName(t,"ReaDelay",false,-1) r.SetOnlyTrackSelected(t) r.Undo_OnStateChangeEx2(0,"changed",-1,-1)'
+        )
+        time.sleep(0.8)
+        k.click(*SAVE)
+        expect("a name that exists", ASKS_NAME)
+        answer("Return")
+        expect("a name that exists, Return", ASKS_REPLACE)
+        T.check("nothing is written before the answer", files() == first)
+        answer("Tab", "Return")
+        expect("No", ASKS_NAME)
+        T.check("No: the old setting is as it was", files() == first)
+        answer("Return")
+        expect("the same name once more", ASKS_REPLACE)
+        answer("Tab", "Return")
+        expect("No again", ASKS_NAME)
+        name("two")
+        expect("another name", None)
+        wait(lambda: undo() == STEP, 3)
+        second = files()
+        T.check(
+            "another name: a second file, the first is as it was",
+            sorted(second) == ["Other.RfxChain", "ReaSynth.RfxChain", "two.RfxChain"]
+            and all(second[n] == first[n] for n in first),
+            sorted(second),
+        )
+        x = inside("two.RfxChain")
+        T.check("the second has both plug-ins", x.startswith("true ReaSynth=0.75 ReaDelay="), x)
+
+        step("before the third")
+        k.click(*SAVE)
+        expect("Save after that", ASKS_NAME)
+        name(["shift+r", "e", "a", "shift+s", "y", "n", "t", "h"])
+        expect("the first name", ASKS_REPLACE)
+        answer("Return")
+        expect("Yes", None)
+        ok = wait(lambda: undo() == STEP, 3)
+        third = files()
+        T.check(
+            "Yes: only this file is replaced",
+            ok
+            and third["ReaSynth.RfxChain"] == second["two.RfxChain"]
+            and {n for n in third if third[n] != second.get(n)} == {"ReaSynth.RfxChain"}
+            and len(third) == len(second),
+            (undo(), sorted(third)),
+        )
+
+        step("before the last")
+        k.click(*SAVE)
+        expect("Save once more", ASKS_NAME)
+        name(["slash", "period", "slash"])
+        expect("a name without a letter", None)
+        time.sleep(0.5)
+        T.check("... writes nothing", files() == third and undo() == "before the last", undo())
+        T.check("no fault", "ReaScript" not in str(r.windows()), r.windows())
     finally:
         r.stop()
 
