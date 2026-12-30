@@ -159,10 +159,10 @@ EXPLORER = {
 def picture(c, name, icon, face, on=None, force_on=False):
     on = on or c.p["tb_on"]
 
-    def draw(pen, scale, state):
-        button(pen, state, icon, on=on, force_on=force_on, face=face)
+    def draw(pen, state, width):
+        button(pen, state, icon, on=on, w=width, force_on=force_on, face=face)
 
-    c.states(f"toolbar_{name}.png", CELL, CELL, draw)
+    c.toolbar_states(f"toolbar_{name}.png", CELL, CELL, draw)
 
 
 def toggle(c, name, icon, face, on=None):
@@ -173,12 +173,12 @@ def toggle(c, name, icon, face, on=None):
 def toolbar_buttons(c):
     face = faces(c.variant)
 
-    def draw_blank(pen, scale, state):
+    def draw_blank(pen, state, width):
         """REAPER draws it under every button, so it is empty, except for text buttons that are switched on"""
         if state == 2:
-            pen.rect(2, TOP + 1, CELL - 2, BOTTOM - 1, (255, 255, 255, 130), 4)
+            pen.rect(2, TOP + 1, width - 2, BOTTOM - 1, (255, 255, 255, 130), 4)
 
-    c.states("toolbar_blank.png", CELL, CELL, draw_blank)
+    c.toolbar_states("toolbar_blank.png", CELL, CELL, draw_blank)
     for name, icon in BUILTIN.items():
         picture(c, name, icon, face)
     for name, icon in TOGGLE.items():

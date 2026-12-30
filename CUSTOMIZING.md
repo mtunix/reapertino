@@ -86,7 +86,7 @@ Some pictures have a size that belongs to the layout, for example the fader and 
 
 All pictures are drawn by the Python files in [`theme/parts/`](theme/parts), one file for each part of the window. To use a picture of
 your own, unpack the theme as above and replace the PNG file in its folder. REAPER needs the same name, and three sizes: in the
-folder itself, in `150` and in `200`. Track headers, mixer and control bar need a fourth one in `125`. The [list of all pictures](https://www.reaper.fm/sdk/walter/images.php) is at REAPER's site.
+folder itself, in `150` and in `200`. Track headers, mixer, control bar and toolbars need a fourth one in `125`. The [list of all pictures](https://www.reaper.fm/sdk/walter/images.php) is at REAPER's site.
 
 ## Sharing
 

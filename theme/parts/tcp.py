@@ -352,8 +352,10 @@ def level_meter(c):
     def draw(pen, scale):
         for x in range(length):
             colour = colour_at(x / (length - 1))
+            # At 125 % a column of one unit is only one pixel wide. There each goes on to the end, the next ones cover the rest of it.
+            right = length if scale == 1.25 else x + 1
             for band in (1, 3, 5, 7):
-                pen.rect(x, band * 4, x + 1, band * 4 + 4, colour)
+                pen.rect(x, band * 4, right, band * 4 + 4, colour)
 
     c.img("meter_strip_h.png", length, 32, draw)
     c.img("meter_strip_h_rms.png", length, 32, draw)

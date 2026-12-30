@@ -72,7 +72,12 @@ FONTS = os.path.join(os.path.dirname(HERE), "fonts")
 FONT_FILES = {400: "Inter-Regular.ttf", 500: "Inter-Medium.ttf"}  # by weight
 
 SCALES = (1, 1.5, 2)  # build.py --fast leaves only the first
-LAYOUT_SCALES = (1, 1.25, 1.5, 2)  # of the pictures that stand in a layout, see theme/rtconfig/9-layouts.txt
+LAYOUT_SCALES = (
+    1,
+    1.25,
+    1.5,
+    2,
+)  # of pictures in layouts (theme/rtconfig/9-layouts.txt) and in toolbars
 SS = 6  # so much larger is a picture while it is drawn
 
 WHITE = (255, 255, 255)
@@ -423,7 +428,9 @@ class Ctx:
     def img(self, name, width, height, draw, nine=None, folder=""):
         """one picture: draw(pen, scale)"""
         for scale in self.scales:
-            image = self._render(width, height, scale, lambda im, f: draw(Pen(im, f, scale=scale), scale))
+            image = self._render(
+                width, height, scale, lambda im, f: draw(Pen(im, f, scale=scale), scale)
+            )
             if nine:
                 image = border(image, nine, scale)
             self._put(name, scale, image, folder)
@@ -436,9 +443,27 @@ class Ctx:
                 image = border(image, nine, scale)
             self._put(name, scale, image, folder)
 
+    def toolbar_states(self, name, width, height, draw):
+        """the three states of a button in a toolbar: draw(pen, state, width)
+
+        REAPER takes the size of the picture, computes the one at 100 % from it and from that the one on the screen, and cuts off the
+        fraction both times. At 125 % a button of 38 pixels becomes 37 and blurred. Only multiples of 5 pixels, or 4 units, stay."""
+        for scale in self.scales:
+            drawn = width // 4 * 4 if scale == 1.25 else width
+            image = self._render_states(
+                drawn, height, scale, lambda pen, scale, state: draw(pen, state, drawn), 3
+            )
+            if scale == 1.25:
+                spare = image.height % 5
+                top = spare // 2
+                image = image.crop((0, top, image.width, top + image.height - spare))
+            self._put(name, scale, image)
+
     def _render_states(self, width, height, scale, draw, count, vertical=False):
         images = [
-            self._render(width, height, scale, lambda im, f: draw(Pen(im, f, scale=scale), scale, state))
+            self._render(
+                width, height, scale, lambda im, f: draw(Pen(im, f, scale=scale), scale, state)
+            )
             for state in range(count)
         ]
         return join(images, vertical)

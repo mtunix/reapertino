@@ -33,7 +33,8 @@ import kit
 NAMES = {"classic": "ReaPertinoClassic", "dark13": "ReaPertinoDark13"}
 LOOKS = {"classic": "Classic", "dark13": "Dark 13"}
 PARTS = ["arrange", "tcp", "envcp", "mcp", "transport", "toolbar", "rest"]
-LAYOUT_PARTS = ("tcp", "envcp", "mcp", "transport")  # their pictures stand in a layout, so there is one more size
+# REAPER shows the pictures of these also at 125 %: layouts and toolbars. The others grow at 150 % only
+LAYOUT_PARTS = ("tcp", "envcp", "mcp", "transport", "toolbar")
 
 
 def layout_files(variant, scripts=True):

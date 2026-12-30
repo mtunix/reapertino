@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The layout for 125 %: from which scale of the screen on REAPER takes it, that it can be chosen by hand, and that every button and
-icon in it is sharp. Sharp means that the screen shows the picture for 125 % pixel by pixel: when an element is only one pixel wider or
+"""The layout for 125 %: from which scale of the screen on REAPER takes it, that new tracks have two rows in it, that it can be chosen
+by hand, and that every button and icon in it is sharp. Sharp means that the screen shows the picture for 125 % pixel by pixel: when an element is only one pixel wider or
 narrower than its picture, REAPER stretches it and the letters get blurred.
   python3 tests/test_layout_125.py [classic|dark13] [folder for pictures]"""
 
@@ -17,6 +17,11 @@ M_WIDTH = {100: 18, 125: 23, 150: 27}
 TAKEN = {1.1: 100, 1.15: 125, 1.3: 125, 1.35: 150}
 ACTION_SHOW_MASTER_TRACK = 40075
 ACTION_SHOW_VOLUME_ENVELOPE = 40406
+NEW_TRACK = {
+    100: 44,
+    125: 55,
+    150: 66,
+}  # its height, see tcp_heights in theme/rtconfig/1-settings.txt
 HIGH = 100  # height of the tracks at 100 %, so that all three rows are there
 
 # element -> how the names of its pictures begin. One of them is on the screen
@@ -201,6 +206,11 @@ def check_taken(report):
     for scale, layout in TAKEN.items():
         with installed(0, variant=LOOK, size=(1600, 900), scale=scale) as reaper:
             reaper.close_about()
+            reaper.lua("reaper.InsertTrackAtIndex(0, true) reaper.TrackList_AdjustWindows(false)")
+            height = float(
+                reaper.lua("return reaper.GetMediaTrackInfo_Value(reaper.GetTrack(0, 0), 'I_TCPH')")
+            )
+            reaper.lua("reaper.DeleteTrack(reaper.GetTrack(0, 0))")
             scene(reaper, scale)
             width = width_of_m(reaper)
             percent = round(scale * 100)
@@ -209,6 +219,19 @@ def check_taken(report):
                 width == M_WIDTH[layout],
                 width,
             )
+            fits = height == NEW_TRACK[layout]
+            report.check(f"... and new tracks as high as at {layout} %", fits, height)
+
+
+def check_toolbars(report):
+    """REAPER shows only those pictures of toolbars as they are whose size is a multiple of 5 pixels, see toolbar_states in theme/kit.py"""
+    folder = f"{ROOT}/dist/toolbar_icons{'' if LOOK == 'classic' else '-dark13'}/125"
+    icons = [
+        Image.open(f"{folder}/{name}") for name in os.listdir(folder) if "_indent_" not in name
+    ]
+    icons += Pictures().named("125", "toolbar_").values()
+    wrong = {icon.size for icon in icons if icon.width % 15 or icon.height % 5}
+    report.check("toolbars: REAPER does not stretch the pictures", icons and not wrong, wrong)
 
 
 def check_by_hand(report):
@@ -293,6 +316,7 @@ def check_sharp(report):
 def main():
     report = Report("layout 125 " + LOOK)
     check_taken(report)
+    check_toolbars(report)
     check_by_hand(report)
     check_sharp(report)
     return report.end()

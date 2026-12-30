@@ -128,8 +128,8 @@ class Scale:
                 break
             x, y = self.left + now + 4, self.top + 300
             self.keys.drag(x, y, x + goal - now, y)
-        # at 150 % REAPER moves the edge in steps of 1.5 pixels
-        fits = now == goal or self.scale == 1.5 and goal - 2 < now < goal
+        # at 125 and 150 % REAPER moves the edge in steps of 1.25 and 1.5 pixels
+        fits = now == goal or self.scale % 1 and goal - 2 < now < goal
         self.check("the track list has this width", fits, now)
         time.sleep(0.4)
         self.right = self.left + now

@@ -648,4 +648,3 @@ def lanes_and_pins(c):
     c.raw("linkedlane_unsynced_mode", draw_mode(0.6))
     c.color("pinned_track_gap_unreachable", c.p["rec"])
     c.raw("pinned_track_gap_mode", draw_mode(1))
-

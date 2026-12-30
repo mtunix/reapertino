@@ -2,7 +2,7 @@
 """Makes the toolbars and menus:  python3 menus/build.py
 
   toolbars.py, context_menus.py -> dist/reaper-menu.ini, dist/reaper-menu-nokeys.ini
-                                   dist/toolbar_icons{,-dark13}/{,150/,200/}*.png
+                                   dist/toolbar_icons{,-dark13}/{,125/,150/,200/}*.png
                                    scripts/reapertino_menus.lua
 
 To change a button or an entry, edit toolbars.py or context_menus.py and run this file.
@@ -43,7 +43,7 @@ sys.path.append(HERE)
 
 import context_menus  # noqa: E402
 import toolbars  # noqa: E402
-from kit import SCALES, Ctx, png  # noqa: E402
+from kit import LAYOUT_SCALES, Ctx, image_path, png  # noqa: E402
 from parts import icons  # noqa: E402
 from parts.toolbar import (  # noqa: E402
     AMBER,
@@ -259,12 +259,12 @@ def icon_file(b, pos):
     return f"reapertino_{b.icon}_{pos}{COLOURS[b.colour_on][1]}.png"
 
 
-def draw_menu_button(pen, state, b, pos, face):
+def draw_menu_button(pen, state, width, b, pos, face):
     """a text and a small arrow. state: 0 normal, 1 mouse over, 2 on or pressed"""
     colour_on, _ = COLOURS[b.colour_on]
-    plate(pen, state, b.width, pos, colour_on, face=face)
+    plate(pen, state, width, pos, colour_on, face=face)
     pen.text(10, BUTTON_SIZE / 2 + 0.2, b.label, 12, INK, 500, "lm")
-    x = b.width - (15 if pos == "r" else 14)
+    x = width - (15 if pos == "r" else 14)
     arrow = [(x - 3.4, 13.4), (x, 16.8), (x + 3.4, 13.4)]
     icons.ln(pen, arrow, ARROW_CLASSIC if face is PLATE else INK, 1.3)
 
@@ -275,25 +275,27 @@ def draw_button(context, b, pos, face):
     if b.colour_on == toolbars.BLUE:
         colour_on = context.p["tb_on"]
 
-    def draw(pen, scale, state):
+    def draw(pen, state, width):
         if b.label:
-            draw_menu_button(pen, state, b, pos, face)
+            draw_menu_button(pen, state, width, b, pos, face)
         else:
-            button(pen, state, b.icon, pos, colour_on, face=face)
+            button(pen, state, b.icon, pos, colour_on, width, face=face)
 
-    context.states(icon_file(b, pos), b.width or BUTTON_SIZE, BUTTON_SIZE, draw)
+    context.toolbar_states(icon_file(b, pos), b.width or BUTTON_SIZE, BUTTON_SIZE, draw)
 
 
 def images(variant):
     """{file: picture}"""
     context = Ctx(variant)
+    context.scales = LAYOUT_SCALES
     face = faces(variant)
-    context.states(BLANK, BLANK_WIDTH, BUTTON_SIZE, lambda pen, scale, state: None)
+    context.toolbar_states(BLANK, BLANK_WIDTH, BUTTON_SIZE, lambda pen, state, width: None)
     for file, free in INDENT.values():
-        for scale in SCALES:
-            # three states side by side
+        for scale in context.scales:
+            # three states side by side, as high as the buttons
             width = 3 * math.ceil(INDENT_WIDTH * scale - free)
-            empty = Image.new("RGBA", (width, round(BUTTON_SIZE * scale)), (0, 0, 0, 0))
+            height = context.files[image_path(BLANK, scale)].height
+            empty = Image.new("RGBA", (width, height), (0, 0, 0, 0))
             context._put(file, scale, empty)
     for _, _, _, content in SECTIONS:
         if isinstance(content, str):
