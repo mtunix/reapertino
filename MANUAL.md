@@ -63,6 +63,7 @@ After updating REAPER, start and close it once, then install ReaPertino again. T
 ## What it changes
 
 - Theme, toolbars, menus, menu colours, keys, mouse actions, and a few settings such as region titles, track height and middle C as C3.
+- REAPER can show any of its toolbars above the tracks. If yours was switched to another one, the main toolbar comes back there. Floating toolbars 2 to 6 and MIDI toolbars 1 to 5 become the menus of ReaPertino. If one of them was open, it is closed. Uninstall brings all of that back.
 - One marked block at the top of `Scripts/__startup.lua`. It starts the small scripts that light up the control bar buttons and show the track icons. Your own lines stay.
 - The icon pictures go to `Data/track_icons/ReaPertino`.
 - Existing projects keep their own track height, ruler height and ruler units. Colours and the look of the regions change in all projects at once.
@@ -79,6 +80,7 @@ After updating REAPER, start and close it once, then install ReaPertino again. T
 
 - **The row above the tracks** (menus, tools, Snap, Drag, zoom) belongs to the control bar. It shows the values that are really set, and hides its last parts on narrow windows.
 - **Toolbar:** hidden at first, the button at the left (`Ctrl+Super+Alt+T`) shows it. It holds undo, split, join, group, lock and more. Right-click it to change it.
+- **Text buttons above the tracks** in place of plus, duplicate, S and M: REAPER shows another toolbar there. Right-click between them > Switch toolbar > "ReaPertino: tracks", or install again. The same goes for the piano roll, with "ReaPertino: Piano Roll".
 - **Display:** bar and beat. The arrow at its right end has Show Divisions, time, samples and SMPTE, the big clock, pre-roll, autopunch and the project settings.
 - **Tempo and time signature:** click to type. Double-click the position to jump to a bar. The word below the tempo says what regions do when the tempo changes: BEATS, they follow, or TIME, they stay. Click it for tap tempo.
 - **Key:** a note for you, saved in the project. It changes no sound.

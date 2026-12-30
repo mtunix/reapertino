@@ -24,7 +24,13 @@ PREFS = [
     ("projtimemode", 6, "set", "the ruler counts bars (new projects)"),
     ("projtimemode2", 2, "set", "the control bar shows bars and beats (new projects)"),
     ("custommenu", 0, "bits5-8", "the toolbar below it is hidden, the button Toolbar shows it"),
-    ("toolbar:header", 0, "set", "the main toolbar has no header"),
+    # In each of these places REAPER can show any toolbar ("Switch toolbar" in the right-click menu)
+    # and remembers its number. Ours only fit where they belong: after a switch to toolbar 2 the
+    # entries of our Edit menu would stand above the tracks, as text
+    ("toolbar:header", 0, "set", "the toolbar below the control bar is toolbar 1"),
+    ("toolbar:main", 12, "set", "above the tracks is the main toolbar"),
+    ("toolbar:midi_pianoroll", 13, "set", "the piano roll has its own toolbar ..."),
+    ("toolbar:midi_evtlist", 14, "set", "... and the event list too"),
     #
     # ---- regions (REAPER calls them items)
     ("labelitems2", 1031, "set", "the name stands on top of the region"),
@@ -109,7 +115,13 @@ PREFS = [
 # others belong to the look: without them the theme is not drawn as it is meant
 GROUPS = {
     "panels": ["projtimemode2", "dockermode1", "dockermode2", "dockheight_l", "dockheight_r"],
-    "menus": ["custommenu", "toolbar:header"],
+    "menus": [
+        "custommenu",
+        "toolbar:header",
+        "toolbar:main",
+        "toolbar:midi_pianoroll",
+        "toolbar:midi_evtlist",
+    ],
     "prefs": [
         "projtimemode",
         "zoomshowarm",
