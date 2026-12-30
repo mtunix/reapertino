@@ -3132,6 +3132,35 @@ def test_again():
             and get(d, "dockheight_l") == "333",
             o,
         )
+    # the arrow on track stacks in the mixer (bit 2 of mixerflag) also comes with an update, and only this bit is ours
+    all_prefs = I.PREFS
+    for before, installed, changed, removed in (
+        (None, "2", "6", "4"),
+        (None, "2", "2", None),
+        ("1", "3", "3", "1"),
+        ("3", "3", "7", "7"),
+    ):
+        ini = "[reaper]\nfoo=1\n" + (f"mixerflag={before}\n" if before else "")
+        with world({**BASE, "reaper.ini": ini.encode()}) as d:
+            I.PREFS = [p for p in all_prefs if p[0] != "mixerflag"]
+            try:
+                run(d, "install", "--no-prefs")
+            finally:
+                I.PREFS = all_prefs
+            old = get(d, "mixerflag")
+            run(d, "install", "--no-prefs")
+            new = get(d, "mixerflag")
+            edit(
+                d,
+                "reaper.ini",
+                lambda b: b.replace(f"mixerflag={new}\n".encode(), f"mixerflag={changed}\n".encode()),
+            )
+            run(d, "uninstall")
+            T(
+                f"arrow on stacks, mixerflag={before}: update and removal",
+                (old, new, get(d, "mixerflag")) == (before, installed, removed),
+                (old, new, get(d, "mixerflag")),
+            )
     # 9 a value that is no number
     for x in ("abc", "", " 5 "):
         with world({**BASE, "reaper.ini": f"[reaper]\nmidieditor={x}\nmidivu={x}\n".encode()}) as d:

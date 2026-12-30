@@ -114,6 +114,7 @@ Opens at the left with REAPER. `I` or the button in the control bar closes and o
 - A thin purple line at the right edge of a strip is the gain reduction of a compressor that reports it to REAPER.
 - **Type a volume:** right-click the fader, the window that opens has the volume selected. A double click on the number does not open it for typing as in Logic, it sets 0 dB, and digits typed after that are key commands.
 - A low mixer has no Audio FX button: click a free slot to add a plug-in.
+- **Track stacks:** a click on the arrow of a stack hides its tracks in the mixer, another one shows them again. The installer turns on REAPER's option for it. With the package *ReaPertino Look* alone, run the action `Mixer: Clickable icon for folder tracks to show/hide children` once.
 - Narrow and Wide strips: run REAPER's action `View: Show screensets/layouts window`, tab Layouts, and choose Narrow or Wide for the mixer.
 
 ## Library

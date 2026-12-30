@@ -72,6 +72,8 @@ PREFS = [
     # ---- the mixer
     # New projects: always one row (1), Stereo Out stands at the right end (4)
     ("mixrowflags", 5, "bits48", "one row, Stereo Out at the right"),
+    # Without it REAPER does not answer a click on the arrow that the theme draws there
+    ("mixerflag", 2, "bits", "the arrow on a track stack opens and closes it"),
     # In the mixer the part above 0 dB holds the peak field and the space below it
     ("vumaxvol", 18, "set", "the meters go up to +18 dB"),
     ("dockermode1", 1, "set", "docker 1 stands at the left: the inspector"),
