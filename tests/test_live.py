@@ -1308,6 +1308,59 @@ def test_doubts(T):
         T.until("... it ends when the panel closes", lambda: loudness() < 0.001, loudness, 4)
         L("r.OnStopButton() r.TrackFX_Delete(TRACK[1],0)")
 
+        # the same loop in two scenes
+        L("E.grid.set(TRACK[1],5,E.grid.cells(TRACK[1])[1])")
+        play("E.start(TRACK[1],5)", scene=5)
+        play("E.start(TRACK[1],1)")
+        L("E.start(TRACK[1],5)")
+        time.sleep(0.7)
+        q = s.states()
+        C(
+            "the same loop once more: one stops, one waits",
+            (q[0], q[4]) == ("stopping", "waiting"),
+            q,
+        )
+        L("E.take_back(TRACK[1])")
+        time.sleep(0.2)
+        C(
+            "... taken back: the first one plays",
+            (s.states()[0], s.states()[4]) == ("playing", "-"),
+            s.states(),
+        )
+        L("E.start(TRACK[1],5)")
+        T.until("... then the other one", lambda: s.states()[4] == "playing", s.states, 6)
+
+        # another cell is put in the place of the one that plays
+        play("E.start(TRACK[1],1)")
+        L("PUT(1,1,5)")
+        T.until(
+            "another loop in the place of the one that plays: it is heard from the next bar on",
+            lambda: (
+                L("local v=E.voice(TRACK[1]) return v.sound_of[v.line.state().now].cell.name")
+                == "cell 5"
+            ),
+            timeout=6,
+        )
+        L(
+            "local c={} for k,v in pairs(E.grid.cells(TRACK[1])[1]) do c[k]=v end c.path=c.path..'x' E.grid.set(TRACK[1],1,c)"
+        )
+        time.sleep(1)
+        L("E.problem=nil")
+        time.sleep(1)
+        C("... a file that is gone is named once", L("return tostring(E.problem)") == "nil")
+        L("PUT(1,1,1)")
+
+        # another REAPER with this panel empties the folder with the sounds
+        L("r.OnStopButton()")
+        folder = r.dir + "/Data/ReaPertino/live/"
+        for name in os.listdir(folder):
+            os.remove(folder + name)
+        C(
+            "the made sounds are gone: they are made again",
+            play("E.start(TRACK[1],2)", scene=2),
+            L("return tostring(E.problem)"),
+        )
+
 
 PARTS = {
     "doubts": test_doubts,

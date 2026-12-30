@@ -66,11 +66,14 @@ local project -- the one that the lines belong to
 --   wish      what was asked for and is not heard yet: {scene, cell, group, sound, stage}, scene nil: stop
 --   scene_of  id of a sound -> its scene
 --   sound_of  id of a sound -> the sound
+--   failed    the cell that was put in the place of the one that plays, asked for once
 --   alive, alive_since  the last sign of life of its effect, and when it came
 local voices = {}
 -- What was asked for together: {wishes, target = the beat, once it is known}
 local groups = {}
--- Made sounds: key -> {id, path, beats, frames, used}
+-- Made sounds: key -> {path, beats, frames, used, of_scene}
+--   of_scene  scene -> the same with an id. The same loop in two scenes is one file, but the effect has
+--             to tell which of them plays
 local sounds, use_count = {}, 0
 local is_starting -- the time when REAPER was told to play, until it does
 local last_tempo, tempo_since
@@ -215,10 +218,9 @@ local function forget_old_sounds()
   end
 end
 
--- The sound of a cell at this tempo. nil and why when it cannot be made
-local function sound_for(cell, tempo)
-  local rate = sample_rate()
-  local key = table.concat({
+-- Two cells with the same text sound the same
+local function describe(cell)
+  return table.concat({
     cell.path,
     cell.start,
     cell.sound,
@@ -227,17 +229,25 @@ local function sound_for(cell, tempo)
     cell.beats,
     cell.semitones,
     cell.gain,
-    ("%.6f"):format(tempo),
-    rate,
   }, "\n")
+end
+
+-- The sound of a cell at this tempo. nil and why when it cannot be made
+local function sound_for(cell, scene, tempo)
+  local rate = sample_rate()
+  local key = ("%s\n%.6f\n%d"):format(describe(cell), tempo, rate)
   use_count = use_count + 1
+  -- another REAPER with this panel empties the folder too
+  if sounds[key] and not r.file_exists(sounds[key].path) then
+    sounds[key] = nil
+  end
   if not sounds[key] then
     local path, why = Sound.make(cell, tempo, rate)
     if not path then
       return nil, why
     end
     sounds[key] = {
-      id = Link.new_id(),
+      of_scene = {},
       path = path,
       beats = cell.beats,
       frames = Sound.frames(cell.beats, tempo, rate),
@@ -247,8 +257,12 @@ local function sound_for(cell, tempo)
     sounds[key].used = use_count
     forget_old_sounds()
   end
-  sounds[key].used = use_count
-  return sounds[key]
+  local sound = sounds[key]
+  sound.used = use_count
+  if not sound.of_scene[scene] then
+    sound.of_scene[scene] = setmetatable({ id = Link.new_id() }, { __index = sound })
+  end
+  return sound.of_scene[scene]
 end
 
 -- ---------------- Tracks ----------------
@@ -342,7 +356,7 @@ end
 local function prepare(wish, tempo)
   local line = wish.voice.line
   if wish.stage == "make" then
-    local sound, why = sound_for(wish.cell, tempo)
+    local sound, why = sound_for(wish.cell, wish.scene, tempo)
     if not sound then
       fail(wish, why)
       return true
@@ -641,16 +655,26 @@ local function watch_transport()
   playing_since = is_playing() and (playing_since or r.time_precise()) or nil
 end
 
--- Tracks and effects that are gone, and cells that were taken away while they play
+-- Tracks and effects that are gone, and cells that were taken away or replaced while they play
 local function watch_voices()
   for guid, voice in pairs(voices) do
     if not voice.line.is_open() then
       drop_wish(voice)
       voices[guid] = nil
     else
-      local playing, waiting = doing(voice)
-      if playing and not voice.wish and waiting == nil and not Grid.cells(voice.track)[playing] then
-        Engine.stop(voice.track)
+      local playing, waiting, state = doing(voice)
+      if playing and not voice.wish and waiting == nil then
+        local cell, sound = Grid.cells(voice.track)[playing], voice.sound_of[state.now]
+        if not cell then
+          Engine.stop(voice.track)
+        elseif
+          cell ~= sound.cell
+          and cell ~= voice.failed
+          and describe(cell) ~= describe(sound.cell)
+        then
+          voice.failed = cell -- when it cannot be played, the old one goes on
+          Engine.start(voice.track, playing)
+        end
       end
     end
   end
@@ -693,10 +717,16 @@ local function watch_tempo()
   for _, voice in pairs(voices) do
     local playing, waiting, state = doing(voice)
     local sound = playing and voice.sound_of[state.now]
-    if sound and runs(voice) and waiting == nil and not voice.wish and abs(sound.tempo - tempo) > 0.0005 then
+    if
+      sound
+      and runs(voice)
+      and waiting == nil
+      and not voice.wish
+      and abs(sound.tempo - tempo) > 0.0005
+    then
       local swap = voice.swap
       if not swap or swap.from ~= sound then
-        local new_sound, why = sound_for(sound.cell, tempo)
+        local new_sound, why = sound_for(sound.cell, playing, tempo)
         if not new_sound then
           Engine.problem = why
           sound.tempo = tempo -- not again and again
