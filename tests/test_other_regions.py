@@ -787,10 +787,16 @@ def look(T):
         s.picture("off")
         s.switch(True)
         s.lua("DO(1011)")
-        s.picture("three")
-        s.lua('for i=0,2,2 do r.DeleteTrackMediaItem(T(0),FIND("0."..i)) end r.UpdateArrange()')
+        im = s.picture("three")
+        x, y = map(int, s.place(8.2, 64))
+        s.lua('SELECT("0.0","0.2") r.Main_OnCommand(40697,0) SELECT("0.1")')
         s.shows("one region", "0.1", "")
-        s.picture("one")
+        row = s.picture("one").getpixel((x, y))
+        T.check(
+            "the notes of deleted regions are gone",
+            im.getpixel((x, y)) != row and max(row) - min(row) < 4,
+            (im.getpixel((x, y)), row),
+        )
         s.lua(
             'for i=0,19 do if i~=1 then REGION(0,"0."..i,i*2,2,54+i*7%17,8) end end DO(1011,1011,1011,1011)'
         )
