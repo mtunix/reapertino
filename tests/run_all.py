@@ -149,9 +149,12 @@ PARTS = [
         (f"analyzer {n}", f"test_analyzer.py {n}")
         for n in (
             "chain",
+            "playing",
             "sound",
             "hear",
             "panel",
+            "paint",
+            "paint classic 2",
             "lists",
             "without",
             "look",

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The Analyzer of the Smart Controls, the live spectrum behind the curve of a ReaEQ: test_analyzer.py chain (it stays behind its ReaEQ whatever REAPER does with the plug-ins, Undo, copies, other projects), sound (renders with and
+"""The Analyzer of the Smart Controls, the live spectrum behind the curve of a ReaEQ: test_analyzer.py chain (it stays behind its ReaEQ whatever REAPER does with the plug-ins, Undo, copies, other projects), playing (nobody hears when it is moved, nothing gets lost, Redo stays), sound (renders with and
 without it are the same sample for sample, no latency), hear (the levels and the frequencies are right, each effect has its own place, it sleeps when nobody looks), panel (the switch with a real mouse: Undo, Stereo Out, frozen, bypassed,
-offline, several equalizers), lists (the Inspector, settings, the menus and the Library do not count it as a plug-in), without (its projects on a computer without ReaPertino), look [variant scale]"""
+offline, several equalizers), paint [variant scale] (only the picture is painted while it moves), lists (the Inspector, settings, the menus and the Library do not count it as a plug-in), without (its projects on a computer without ReaPertino), look [variant scale]"""
 
 from common import *
 import array, math, tempfile, wave
@@ -245,18 +245,304 @@ def test_chain(T):
             T.check("while it records nothing is moved", chains() == " / a C E1", chains())
             L("r.Main_OnCommand(40668,0)")
             T.until("but afterwards", lambda: chains() == " / C E1 a", chains)
-        # what it costs in a large project
-        L(
-            'clear() r.PreventUIRefresh(1) for i=1,150 do r.InsertTrackAtIndex(i-1,false) for _=1,5 do r.TrackFX_AddByName(T(i),"JS: Volume Adjustment",false,-1) end end r.PreventUIRefresh(-1)',
-            120,
-        )
-        ms = float(
+        # what it costs in a large project. The helper asks A.keep_settled ten times a second
+        for with_ours in (False, True):
             L(
-                "local t=r.time_precise() for _=1,10 do A.settle() end return (r.time_precise()-t)*100"
+                f'clear() r.PreventUIRefresh(1) for i=1,500 do r.InsertTrackAtIndex(i-1,false) for _=1,5 do r.TrackFX_AddByName(T(i),"JS: Volume Adjustment",false,-1) end {"if i%10==0 then local n=r.TrackFX_AddByName(T(i),NAMES.E,false,-1) r.TrackFX_AddByName(T(i),'JS:ReaPertino/reapertino_analyzer.jsfx',false,-1) end" if with_ours else ""} end r.PreventUIRefresh(-1)',
+                300,
             )
+            r.rounds(12)
+            idle, change = (
+                float(x)
+                for x in L(
+                    "A.keep_settled() local t=r.time_precise() for _=1,1000 do A.keep_settled() end local idle,sum=r.time_precise()-t,0 for i=1,10 do r.SetMediaTrackInfo_Value(T(1),'D_VOL',i/10) r.Undo_OnStateChangeEx2(0,'x',-1,-1) t=r.time_precise() A.keep_settled() sum=sum+r.time_precise()-t end return idle..' '..sum*100"
+                ).split()
+            )
+            name = "500 tracks with 2500 plug-ins" + (" and 50 Analyzers" if with_ours else "")
+            print(f"  {name}: {idle:.4f} ms at rest, {change:.1f} ms after a change")
+            T.check(name + ": next to nothing at rest", idle < 0.05, idle)
+            T.check(name + ": little after a change", change < 30, change)
+    finally:
+        r.stop()
+
+
+# ---------------- While it plays ----------------
+
+# writes what comes out of REAPER into shared memory, each sample at its place in the project
+TAP = """desc:tap
+options:gmem=RPTap
+@init
+ext_noinit=1;
+@block
+at=floor(play_position*srate+.5); on=play_state&1;
+@sample
+on && at>=0 && at<400000 ? gmem[at]=spl0; at+=1;
+"""
+
+
+def test_playing(T):
+    """plug-ins are moved while the project plays: the sound that comes out is the same as without it. What waits is put right after Stop"""
+    r = installed(ini={"undomaxmem": 100})
+    with open(r.dir + "/Effects/rptap.jsfx", "w") as f:
+        f.write(TAP)
+    with open(r.dir + "/Effects/inert.jsfx", "w") as f:
+        f.write("desc:inert\nin_pin:l\nin_pin:r\nout_pin:none\n@sample\nx=spl0;\n")
+    r.start()
+    r.close_about()
+    L = lambda c, t=60: r.lua(LUA + c, timeout=t)
+    chains = lambda: L("return all()")
+    undo = lambda: L("return undo()")
+    position = lambda: float(L("return r.GetPlayPosition()"))
+    SECONDS = 6
+
+    def scene(chain):
+        L(
+            f"""clear() r.GetSetRepeatEx(0,0) r.TrackFX_AddByName(T(0),"JS:rptap.jsfx",false,-1) r.TrackFX_SetNamedConfigParm(T(0),0,"renamed_name","tap")
+            r.InsertTrackAtIndex(0,false) r.InsertTrackAtIndex(1,false) add(T(1),"{chain}") local d=at(T(1),"D") r.TrackFX_SetParamNormalized(T(1),d,0,.9)
+            local k=r.GetActiveTake(r.CreateNewMIDIItemInProj(T(1),0,30)) r.MIDI_InsertNote(k,false,false,200,30000,0,48,100) r.Undo_OnStateChangeEx2(0,"scene",-1,-1)"""
         )
-        print(f"  a look at 150 tracks with 750 plug-ins: {ms:.1f} ms")
-        T.check(f"a look at 150 tracks with 750 plug-ins costs little ({ms:.1f} ms)", ms < 25, ms)
+        r.rounds(12)
+
+    def play(code=None, while_playing=None):
+        L(
+            'r.gmem_attach("RPTap") for i=0,400000 do r.gmem_write(i,0) end r.SetEditCurPos(0,false,true) r.OnPlayButton()'
+        )
+        if code:
+            wait(lambda: position() > 2, 20, 0.02)
+            L(code)
+        wait(lambda: position() > SECONDS - 0.5, 20, 0.05)
+        if while_playing:
+            while_playing()
+        wait(lambda: position() > SECONDS, 20, 0.05)
+        L(
+            f'r.OnStopButton() r.gmem_attach("RPTap") local f=io.open("{r.dir}/heard","wb") for i=0,{int(44100 * (SECONDS - 0.5))} do f:write(string.pack("<d",r.gmem_read(i))) end f:close() r.gmem_attach("ReaPertinoAnalyzer")'
+        )
+        heard = array.array("d")
+        with open(r.dir + "/heard", "rb") as f:
+            heard.frombytes(f.read())
+        return heard
+
+    def compare(what, before, code, then, after_stop=None):
+        """before: the plug-ins. then: the order while it plays on, after_stop: and later"""
+        scene(before)
+        plain = play()
+        T.check(what + ": a note is heard", max(map(abs, plain)) > 0.05)
+        time.sleep(1)
+        heard = play(
+            code,
+            lambda: T.check(what + ": the order while it plays", chains() == then, chains()),
+        )
+        differ = [i for i, (a, b) in enumerate(zip(plain, heard)) if abs(a - b) > 1e-9]
+        T.check(
+            what + ": nobody hears it",
+            not differ,
+            differ and f"{len(differ)} samples from {differ[0] / 44100:.2f} s on",
+        )
+        after_stop = after_stop or then
+        T.until(what + ": after Stop", lambda: chains() == after_stop, chains, timeout=15)
+
+    step = lambda code: f'r.Undo_BeginBlock2(0) {code} r.Undo_EndBlock2(0,"ours",-1)'
+    try:
+        # by REAPER: it waits
+        compare(
+            "the ReaEQ is moved",
+            "S E1 a D",
+            "r.TrackFX_CopyToTrack(T(1),1,T(1),3,true)",
+            "tap / S a D E1 / ",
+            "tap / S D E1 a / ",
+        )
+        T.check("the undo step is still that of REAPER", "FX" in undo(), undo())
+        compare(
+            "the ReaEQ is deleted",
+            "S E1 a D",
+            "r.TrackFX_Delete(T(1),1)",
+            "tap / S a D / ",
+            "tap / S D / ",
+        )
+        compare(
+            "the ReaEQ goes to another track",
+            "E1 a S D",
+            "r.TrackFX_CopyToTrack(T(1),0,T(2),0,true)",
+            "tap / a S D / E1",
+            "tap / S D / E1 a",
+        )
+        # by us, in one undo step: at once
+        compare(
+            "moved in a step of ours",
+            "S E1 a D",
+            step("r.TrackFX_CopyToTrack(T(1),1,T(1),3,true) A.settle()"),
+            "tap / S D E1 a / ",
+        )
+        T.check("one undo step", undo() == "ours", undo())
+        L("r.Undo_DoUndo2(0)")
+        T.until("one Undo", lambda: chains() == "tap / S E1 a D / ", chains)
+        compare(
+            "deleted in a step of ours",
+            "S E1 a D",
+            step("r.TrackFX_Delete(T(1),1) A.settle()"),
+            "tap / S D / ",
+        )
+        compare(
+            "moved to another track in a step of ours",
+            "E1 a S D",
+            step("r.TrackFX_CopyToTrack(T(1),0,T(2),0,true) A.settle()"),
+            "tap / S D / E1 a",
+        )
+        compare(
+            "switched on",
+            "S E1 D",
+            step('A.switch_on(T(1),at(T(1),"E1"))'),
+            "tap / S E1 a D / ",
+        )
+        compare(
+            "switched off",
+            "S E1 a D",
+            step('A.switch_off(T(1),at(T(1),"E1"))'),
+            "tap / S E1 D / ",
+        )
+
+        # Again and again, because a gap comes by chance: 20 times on and off, beside any other plug-in
+        def again(on, off):
+            scene("S E1 D")
+            plain = play()
+            time.sleep(1)
+            heard = play(
+                f"""TIMES=0 local next_one,is_on=0,false local function f() local now=r.time_precise() if now>next_one then next_one=now+.05
+                r.Undo_BeginBlock2(0) if is_on then {off} else {on} end r.Undo_EndBlock2(0,"ours",-1) is_on=not is_on TIMES=TIMES+1 end if TIMES<40 then r.defer(f) end end f()"""
+            )
+            T.check("40 changes were made", L("return TIMES")[:2] == "40", L("return TIMES"))
+            return sum(abs(a - b) > 1e-9 for a, b in zip(plain, heard))
+
+        T.check(
+            "a plug-in without a sound added and removed 20 times: nobody hears it",
+            0
+            == again(
+                'r.TrackFX_AddByName(T(1),"JS:inert.jsfx",false,-1002)', "r.TrackFX_Delete(T(1),2)"
+            ),
+        )
+        differ = again("A.switch_on(T(1),1)", "A.switch_off(T(1),1)")
+        T.check("the switch 20 times on and off: nobody hears it", differ == 0, differ)
+
+        # the switch while something waits
+        scene("S E1 a D E2")
+        L("r.SetEditCurPos(0,false,true) r.OnPlayButton()")
+        time.sleep(0.5)
+        L("r.TrackFX_CopyToTrack(T(1),2,T(1),4,true)")
+        r.rounds(8)
+        T.check("it waits", chains() == "tap / S E1 D E2 a / ", chains())
+        T.check(
+            "it does not count for the other ReaEQ",
+            L('return tostring(A.of(T(1),at(T(1),"E2")))') == "nil",
+        )
+        L(step('A.switch_on(T(1),at(T(1),"E1"))'))
+        T.check("the switch brings it back at once", chains() == "tap / S E1 a D E2 / ", chains())
+        L("r.OnStopButton()")
+
+        # what is still heard after Stop is not cut either
+        scene("S E1 a D")
+        L(
+            "r.SetMediaTrackInfo_Value(T(1),'I_RECARM',1) r.SetMediaTrackInfo_Value(T(1),'I_RECMON',1) r.SetMediaTrackInfo_Value(T(1),'I_RECINPUT',4096+(62<<5))"
+        )
+        time.sleep(0.7)
+        L("r.StuffMIDIMessage(0,0x90,60,100)")
+        peak = "r.Track_GetPeakInfo(T(1),0)"
+        if T.until("a key is held", lambda: float(L("return " + peak)) > 0.01, timeout=8):
+            L("r.TrackFX_CopyToTrack(T(1),1,T(1),3,true)")
+            time.sleep(2)
+            T.check("it waits for the hand", chains() == "tap / S a D E1 / ", chains())
+            T.check("the note is still there", float(L("return " + peak)) > 0.01)
+            L("r.StuffMIDIMessage(0,0x80,60,0)")
+            T.until("it is quiet: now", lambda: chains() == "tap / S D E1 a / ", chains, timeout=30)
+            L("r.StuffMIDIMessage(0,0x90,60,100)")
+            time.sleep(0.5)
+            L("r.TrackFX_CopyToTrack(T(1),2,T(1),1,true)")
+            begun = time.time()
+            T.until(
+                "somebody plays all the time: it does not wait for ever",
+                lambda: chains() == "tap / S E1 a D / ",
+                chains,
+                timeout=15,
+            )
+            T.check("but some seconds", 4 < time.time() - begun < 9, time.time() - begun)
+            L("r.StuffMIDIMessage(0,0x80,60,0)")
+        T.check(
+            "the track is still armed and monitored",
+            L(
+                "return r.GetMediaTrackInfo_Value(T(1),'I_RECARM')+r.GetMediaTrackInfo_Value(T(1),'I_RECMON')"
+            )[:1]
+            == "2",
+        )
+
+        # nothing gets lost when the state is written
+        scene("S E1 a D")
+        L(
+            "r.TrackFX_Show(T(1),3,3) r.TrackFX_Show(T(1),1,3) r.SetTrackAutomationMode(T(1),2) r.SetMediaTrackInfo_Value(T(1),'I_RECARM',1) local e=r.GetFXEnvelope(T(1),3,1,true) r.InsertEnvelopePoint(e,1,.3,0,0,false,false) r.Undo_OnStateChangeEx2(0,'set',-1,-1)"
+        )
+        look = lambda: L(
+            """local d,e=at(T(1),"D"),at(T(1),"E1") local v=r.GetFXEnvelope(T(1),d,1,false) local function place(x) local w=r.TrackFX_GetFloatingWindow(T(1),x) if not w then return "closed" end local _,a,b,c,d=r.JS_Window_GetRect and r.JS_Window_GetRect(w) return table.concat({"open",tostring(a),tostring(b)},",") end return table.concat({place(d),place(e),r.GetTrackAutomationMode(T(1)),r.GetMediaTrackInfo_Value(T(1),"I_RECARM"),v and r.CountEnvelopePoints(v) or "none",r.TrackFX_GetFXGUID(T(1),d),r.TrackFX_GetFXGUID(T(1),e)}," ")"""
+        )
+        time.sleep(0.5)
+        before = look()
+        L("r.TrackFX_CopyToTrack(T(1),1,T(1),3,true)")
+        T.until("put right", lambda: chains() == "tap / S D E1 a / ", chains, timeout=10)
+        T.check(
+            "windows, automation, record button and GUIDs are the same",
+            look() == before and "closed" not in before,
+            (before, look()),
+        )
+
+        # Redo stays, also when something has to be put right after Undo
+        L("r.TrackFX_SetParam(T(1),at(T(1),'D'),0,.4) r.Undo_OnStateChangeEx2(0,'later',-1,-1)")
+        r.rounds(8)
+        L("r.Undo_DoUndo2(0)")
+        r.rounds(20)
+        T.check("after Undo it is right", chains() == "tap / S D E1 a / ", chains())
+        T.check("Redo is still there", L("return tostring(r.Undo_CanRedo2(0))") == "later")
+        L("r.Undo_DoUndo2(0)")
+        r.rounds(20)
+        T.check("two steps back", chains() == "tap / S E1 a D / ", chains())
+        L("r.Undo_DoRedo2(0)")
+        r.rounds(20)
+        T.check("Redo, and it is put right", chains() == "tap / S D E1 a / ", chains())
+        T.check("the next Redo too", L("return tostring(r.Undo_CanRedo2(0))") == "later")
+
+        # which tracks are written, and a project that was only opened
+        L(
+            "WRITTEN={} if not OLD_WRITE then OLD_WRITE=r.SetTrackStateChunk r.SetTrackStateChunk=function(t,...) for i=0,r.CountTracks(0) do if T(i)==t then WRITTEN[#WRITTEN+1]=i end end return OLD_WRITE(t,...) end end"
+        )
+        scene("S E1 a D")
+        L('add(T(2),"E5 C") WRITTEN={}')
+        L("r.TrackFX_CopyToTrack(T(2),0,T(2),1,true)")
+        r.rounds(20)
+        T.check("a track without one is never written", L("return #WRITTEN") == "0")
+        L(
+            "r.SetEditCurPos(0,false,true) r.OnPlayButton() r.TrackFX_CopyToTrack(T(1),1,T(1),3,true)"
+        )
+        time.sleep(0.5)
+        L(f'r.Main_SaveProjectEx(0,"{r.dir}/waits.rpp",8)')
+        is_clean = L("return r.IsProjectDirty(0)")[:1] == "0"
+        L("r.OnStopButton()")
+        r.rounds(20)
+        # REAPER 7.18 leaves the mark "changed" after such a save by a script
+        if is_clean:
+            T.check(
+                "saved while it waits: the project is not changed afterwards",
+                L("return r.IsProjectDirty(0)")[:1] == "0" and L("return #WRITTEN") == "0",
+                L("return r.IsProjectDirty(0)..' '..#WRITTEN..' '..undo()..' '..all()"),
+            )
+        L(f'r.Main_openProject("noprompt:{r.dir}/waits.rpp")')
+        r.rounds(30)
+        T.check("only opened: not changed", L("return r.IsProjectDirty(0)")[:1] == "0")
+        T.check("and as it was saved", chains() == "tap / S a D E1 / C E5", chains())
+        L("r.SetMediaTrackInfo_Value(T(2),'D_VOL',.5) r.Undo_OnStateChangeEx2(0,'work',-1,-1)")
+        T.until(
+            "with the first change it is put right",
+            lambda: chains() == "tap / S D E1 a / C E5",
+            chains,
+            timeout=10,
+        )
+        T.check("only on its track", L("return table.concat(WRITTEN,' ')") == "1")
+        T.check("without an undo step", undo() == "work", undo())
     finally:
         r.stop()
 
@@ -784,6 +1070,102 @@ def test_panel(T):
         time.sleep(0.8)
         edge = picture("none").getpixel((SWITCH[0] - 28, SWITCH[1]))
         T.check("without a ReaEQ the switch is grey", max(edge) < 60, edge)
+    finally:
+        r.stop()
+
+
+# ---------------- What is painted ----------------
+
+
+def test_paint(T, variant="dark13", scale="1"):
+    """while the sound moves only the picture is painted, not the page, and it looks the same as when the whole page is drawn"""
+    from PIL import Image, ImageChops
+
+    k = float(scale)
+    r, L = begin(
+        variant=variant,
+        scale=k,
+        size=(int(1920 * k), int(1080 * k)),
+        ini={"undomaxmem": 100, "dockheight": int(300 * k), "mixwnd_vis": 0},
+    )
+    L = lambda c, t=60: r.lua(EARS + c, timeout=t)
+    path = r.dir + "/Scripts/ReaPertino/"
+
+    def patch(file, *pairs):
+        with open(path + file) as f:
+            text = f.read()
+        for old, new in pairs:
+            assert text.count(old) == 1, (file, old)
+            text = text.replace(old, new)
+        with open(path + file, "w") as f:
+            f.write(text)
+
+    # T_PAGES and T_PARTS count, T_DO "hold": the levels stay, "page": and the whole page is drawn
+    count = 'local n="{0}" r.SetExtState("T",n,tostring((tonumber(r.GetExtState("T",n)) or 0)+1),false) '
+    patch(
+        "reapertino_panel_smart.lua",
+        ('view = "controls", -- or "eq"', 'view = "eq",'),
+        ("local function draw()\n", "local function draw()\n" + count.format("pages")),
+        (
+            "  Panel.step_analyzer()\n",
+            '  local order=r.GetExtState("T","do") if order=="" then Panel.step_analyzer() elseif order=="page" then U.dirty=true r.SetExtState("T","do","hold",false) end\n',
+        ),
+    )
+    patch(
+        "reapertino_smart_panel_analyzer.lua",
+        ("    compose(WINDOW)\n", "    compose(WINDOW) " + count.format("parts") + "\n"),
+    )
+    counted = lambda: [
+        int(x)
+        for x in L('return r.GetExtState("T","pages").." "..r.GetExtState("T","parts")').split()
+    ]
+    panel = lambda: (
+        Image.open(r.dir + "/shot.png")
+        .convert("RGB")
+        .crop((int(235 * k), int(780 * k), int(1920 * k), int(1055 * k)))
+    )
+
+    def shot():
+        r.shot(r.dir + "/shot.png")
+        return panel()
+
+    try:
+        sound_file(r.dir + "/noise.wav", noise(), 3)
+        L(
+            'clear() r.InsertTrackAtIndex(0,false) add(T(1),"E1 a") r.TrackFX_SetParam(T(1),0,1,.4) r.TrackFX_SetParam(T(1),0,4,.15) item(1,"noise.wav",600) r.SetOnlyTrackSelected(T(1)) r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_SMART"),0)'
+        )
+        time.sleep(1)
+        L("r.SetEditCurPos(0,false,true) r.OnPlayButton()")
+        time.sleep(1.5)
+        pages, parts = counted()
+        time.sleep(3)
+        pages, parts = (b - a for a, b in zip((pages, parts), counted()))
+        T.check("the page is not drawn again and again", pages <= 3, pages)
+        T.check("the picture moves, no more than 36 times a second", 30 <= parts <= 110, parts)
+        for round_ in (1, 2):
+            L('r.SetExtState("T","do","hold",false)')
+            time.sleep(0.4)
+            part = shot()
+            L('r.SetExtState("T","do","page",false)')
+            time.sleep(0.4)
+            page = shot()
+            differ = ImageChops.difference(part, page).getbbox()
+            T.check(f"part and page look the same ({round_})", differ is None, differ)
+            L('r.SetExtState("T","do","",false)')
+            time.sleep(0.7)
+            T.check("and it moves on", ImageChops.difference(page, shot()).getbbox() is not None)
+        L("r.OnStopButton()")
+        time.sleep(5)
+        before = counted()
+        time.sleep(1.5)
+        T.check(
+            "after Stop, when all has fallen, nothing is painted",
+            counted() == before,
+            (before, counted()),
+        )
+        L("r.TrackFX_SetParam(T(1),0,1,.2)")
+        time.sleep(0.8)
+        T.check("a new curve draws the page", counted()[0] > before[0])
     finally:
         r.stop()
 
