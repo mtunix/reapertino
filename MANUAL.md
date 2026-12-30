@@ -48,6 +48,7 @@ Keep the folder `~/.config/REAPER/ReaPertino-Backups` until you have uninstalled
 REAPER 7.78 or newer is recommended; ReaPertino was made and tested with 7.86. It also works with 7.61 or newer, tested with 7.61, 7.73 and 7.77. Versions from 7.18 on work too (tested with 7.18 and 7.42), with a few limits of REAPER itself. Older ones are not supported. The installer looks up which REAPER ran last with your settings and leaves out of the menus and keys what that version does not know. What is different:
 
 - before 7.83: no MIDI/OSC Learn in the submenu REAPER of a track. Before 7.81: `Alt+C` opens the older colour window
+- before 7.82: with Skip Cycle the part that is left out is not dark, only the cycle strip and the button are orange
 - before 7.80 and 7.75: no Repair Pops/Clicks, no spectral repair, and no options for empty slots in the lists of plug-ins and sends
 - before 7.66: Alt-click on a marker deletes it instead of moving the playhead there. REAPER has no setting for it yet. Undo brings the marker back
 - before 7.62: `G` shows and hides markers and regions instead of the lanes in the ruler. Before 7.36 `G`, `'`, `Ctrl+Shift+K` and `Ctrl+Shift+A` do nothing

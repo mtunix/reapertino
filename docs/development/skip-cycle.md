@@ -56,6 +56,9 @@ No crossfade is made at the jump. Sustained sound can click there, as at a cut w
   recording and on again afterwards.
 - **Rendering ignores it.** People report the same of Logic's bounce, so it stays that way.
 
+- **The dark area** is REAPER's time selection with another colour. Scripts can set how strongly it covers since 7.82, so older versions show only
+  the orange strip and button.
+
 ## Decisions that Logic's guide does not settle
 
 Playing starts at the playhead, not at the left locator, because else the jump would never be heard. Stop, pressed again, goes to the start of the project. Playing

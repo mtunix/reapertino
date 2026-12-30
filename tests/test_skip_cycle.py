@@ -528,8 +528,8 @@ def signs(T, variant="dark13"):
         y = top + 12
         light = lambda im, t: sum(im.getpixel((x(t), y + 5)))
         T.check(
-            "the area is dark on the tracks",
-            light(skip, 6) < light(normal, 6) * 0.75,
+            "the area is dark on the tracks, from 7.82 on",
+            VERSION < 7082 or light(skip, 6) < light(normal, 6) * 0.75,
             (light(skip, 6), light(normal, 6)),
         )
         T.check(
