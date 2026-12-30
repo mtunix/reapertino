@@ -127,9 +127,10 @@ endmacro
 macro slotLists lists inserts sends parameters
 	stripPlace stripLeft stripRow
 	set rowLeft			leftEdge
+	set rowWidth		elementWidth
 	stripPlace stripLeft '+ stripRow 2'
 	set leftEdge		scale{0}==1.25 rowLeft .
-	set elementWidth	scale{0}==1.25 - elementWidth 1 elementWidth		; made whole, the list would end one pixel right of the buttons
+	set elementWidth	scale{0}==1.25 + rowWidth 2 elementWidth		; REAPER leaves 2 pixels free at the right, so the slots end with the buttons
 	set lists##.position	?showLists{0} [leftEdge listsTop elementWidth listsHeight] [0]
 	set lists##.mode		[1]
 	front lists
