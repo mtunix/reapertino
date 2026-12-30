@@ -163,6 +163,10 @@ ways.items = {
 -- ---- effect
 local FIRST, SIZE = 512, 512
 local loads, orders = {}, 0
+-- each effect takes a number of its own and shows it as its only parameter
+function place(track)
+  return FIRST + math.floor(r.TrackFX_GetParam(TRACK[track], 0, 0) + 0.5) * SIZE
+end
 ways.effect = {
   prepare = function()
     r.gmem_attach("reapertino_live_loops")
@@ -170,12 +174,11 @@ ways.effect = {
       local fx = r.TrackFX_AddByName(TRACK[track], "JS:ReaPertino/%(effect)s", false, -1000)
       assert(fx == 0, "the effect is missing")
       r.TrackFX_SetOpen(TRACK[track], fx, false)
-      r.TrackFX_SetParam(TRACK[track], fx, 0, track)
       loads[track] = {}
     end
   end,
   change = function(track, cell, bar)
-    local at, path = FIRST + track * SIZE, FILES .. cell .. ".wav"
+    local at, path = place(track), FILES .. cell .. ".wav"
     r.gmem_write(at + 128, #path)
     for i = 1, #path do r.gmem_write(at + 128 + i, path:byte(i)) end
     r.gmem_write(at + 4, cell)
@@ -187,7 +190,7 @@ ways.effect = {
   -- the order is given when the sound is there
   watch = function()
     for track, load in pairs(loads) do
-      local at = FIRST + track * SIZE
+      local at = place(track)
       if load.id and r.gmem_read(at + 21) == load.id then
         assert(r.gmem_read(at + 22) == 1, "not loaded: " .. r.gmem_read(at + 22))
         orders = orders + 1
@@ -352,7 +355,7 @@ def run(way, options, display):
         ).split("\n")
         result = judge(files, plan)
         result["late orders"] = way == "effect" and r.lua(
-            "local n = 0 for i = 1, TRACKS do n = n + reaper.gmem_read(512 + i * 512 + 24) end return math.floor(n)"
+            "local n = 0 for i = 1, TRACKS do n = n + reaper.gmem_read(place(i) + 24) end return math.floor(n)"
         )
     result.update(way=way, block=int(block))
     return result

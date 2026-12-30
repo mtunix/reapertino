@@ -58,7 +58,8 @@ meter = 0;                      // the lower number of the time signature
 // Every effect takes a number of its own as long as REAPER runs. The slider only shows it to the panel: what an undo step, a copy of
 // the track or the project puts there does not count
 MOST_NUMBERS = 16000;
-my_number = gmem[LAST_NUMBER] = gmem[LAST_NUMBER] % MOST_NUMBERS + 1;
+// Many effects can start at the same time in several threads, so counting has to be one step that nobody comes between
+my_number = (atomic_add(gmem[LAST_NUMBER], 1) - 1) % MOST_NUMBERS + 1;
 my_place = FIRST_TRACK + my_number*TRACK_SIZE;
 memset_i = 0; loop(AT_LOAD_PATH, gmem[my_place + memset_i] = 0; memset_i += 1);
 gmem[my_place + AT_SEEN_BEAT] = gmem[my_place + AT_NEXT_CELL] = -1;

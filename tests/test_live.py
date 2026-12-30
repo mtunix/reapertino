@@ -1161,7 +1161,29 @@ def test_render(T):
         )
 
 
+def test_numbers(T):
+    """each effect takes a number of its own, also when many of them start at the same time: two with the same one would play each other's cells"""
+    r = live_lab()
+    with r:
+        r.close_about()
+        L = lambda c: r.lua("local r=reaper " + c, timeout=60)
+        L(
+            'r.gmem_attach("reapertino_live_loops") for i=0,79 do r.InsertTrackAtIndex(i,false) end for i=0,79 do r.TrackFX_AddByName(r.GetTrack(0,i),"JS:ReaPertino/reapertino_live_loops.jsfx",false,-1000) end'
+        )
+        numbers = lambda: L(
+            'local o={} for i=0,79 do o[#o+1]=("%d"):format(r.TrackFX_GetParam(r.GetTrack(0,i),0,0)) end return table.concat(o," ")'
+        ).split()
+        for what in ("80 new effects", "the project opened", "... and once more"):
+            time.sleep(1.5)
+            q = numbers()
+            T.check(what + ": 80 different numbers", len(set(q)) == 80 and "0" not in q, q)
+            L(
+                f'r.Main_SaveProjectEx(0,"{r.dir}/many.rpp",0) r.Main_openProject("noprompt:{r.dir}/many.rpp") r.OnPlayButton()'
+            )
+
+
 PARTS = {
+    "numbers": test_numbers,
     "render": test_render,
     "sound": test_sound,
     "engine": test_engine,

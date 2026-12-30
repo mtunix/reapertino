@@ -162,7 +162,11 @@ end
 -- Runs fn without an undo step: what belongs to playing is nothing to take back
 local function without_undo(fn)
   if reapertino_compat.view then
-    return reapertino_compat.view(fn)
+    local answer
+    reapertino_compat.view(function()
+      answer = fn()
+    end)
+    return answer
   end
   r.Undo_BeginBlock2(0)
   local ok, result = xpcall(fn, debug.traceback)
