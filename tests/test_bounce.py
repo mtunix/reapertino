@@ -693,13 +693,32 @@ def options():
         )
         ck(
             "automation does not switch an effect on again",
-            differ(sound(f"{d}/Audio/{f[0]}"), dry)[0] < SAME
-            and L(
-                'return select(2,r.GetSetEnvelopeInfo_String(r.GetTrackEnvelope(tr"Guitar",0),"ACTIVE","",false))'
-            )
-            in "01",
+            differ(sound(f"{d}/Audio/{f[0]}"), dry)[0] < SAME,
             differ(sound(f"{d}/Audio/{f[0]}"), dry),
         )
+        # the bounce switches this automation off while it renders
+        x = L(
+            'local t=tr"Guitar" local e=r.GetFXEnvelope(t,0,r.TrackFX_GetParamFromIdent(t,0,":bypass"),false) return select(2,r.GetSetEnvelopeInfo_String(e,"ACTIVE","",false)).." "..r.CountEnvelopePoints(e)'
+        )
+        ck("... the automation of the switch works again afterwards", x.startswith("1 "), x)
+        # A region with a solo of its own (-1) silences all others (1). The bounce mutes those that it
+        # does not need for a moment, which takes both away
+        MUTES = 'local o={} for _,n in ipairs{"Guitar","Voice"} do for i=1,r.CountTrackMediaItems(tr(n)) do local x=it(n,i) o[#o+1]=("%d/%d"):format(r.GetMediaItemInfo_Value(x,"C_MUTE_SOLO"),r.GetMediaItemInfo_Value(x,"B_MUTE_ACTUAL")) end end return table.concat(o," ")'
+        SOLO = "r.Main_OnCommand(41559,0) "  # Item properties: Solo
+        for what, soloed, w in (
+            ("one region", '{"Guitar",2}', "1/0 -1/0 1/0 1/0"),
+            ("two regions, one is bounced", '{"Guitar",2},{"Guitar",3}', "1/0 -1/0 -1/0 1/0"),
+        ):
+            p.fresh(f"pick({soloed}) " + SOLO)
+            L('pick({"Guitar",2})')
+            a = L(MUTES)
+            f = p.lua('return go({source="leave",tail=false})', 60)
+            b = L(MUTES)
+            ck(
+                f"solo of {what}: as before",
+                f == "true|nil" and (a, b) == (w, w),
+                (f, a, b),
+            )
         l, f = make(G, "{automation=false}")
         ck(
             "fader and automation go to the new track instead",
@@ -1331,10 +1350,23 @@ def safe():
         )
         # while it plays, another speed
         p.fresh()
+        L(G)
+        f = L("return go({tail=false})", 60)
+        silent = sound(p.r.dir + "/Audio/Riff_bip.wav")
+        ck("while nothing plays", f == "true|nil", f)
+        p.fresh()
+        # REAPER stops by itself when it renders. We have to do it before we change anything
+        L(
+            "STATE=nil r.Main_OnCommand=function(i,f) if i==42230 then STATE=r.GetPlayState() end return RM(i,f) end"
+        )
         L(G + " r.SetEditCurPos2(0,2,false,false) r.OnPlayButton()")
         time.sleep(0.5)
-        f = L('return go({tail=false}).." "..r.GetPlayState()', 60)
-        ck("while it plays: it stops first", f == "true|nil 0", f)
+        playing = L("return r.GetPlayState()")
+        f = L('return go({tail=false}).." "..STATE.." "..r.GetPlayState()', 60)
+        L("r.Main_OnCommand=RM")
+        ck("while it plays: it stops first", (playing, f) == ("1", "true|nil 0 0"), (playing, f))
+        x = sound(p.r.dir + "/Audio/Riff_bip.wav")
+        ck("... the sound is the same", differ(x, silent)[0] < SAME, differ(x, silent))
         x = []
         for v in (1, 1.5):
             p.fresh()
