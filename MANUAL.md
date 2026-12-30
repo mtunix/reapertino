@@ -330,7 +330,7 @@ Not as in Logic: there is no slicing. The lines are in the panel, not on the tra
 
 [Picture](docs/midi-transform.png)
 
-`Ctrl+9`, or MIDI Transform... in the Functions menu and in the right-click menu of a region. It changes many notes at once by a rule. It is a window of its own, drag its title into a docker if you want it there.
+`Ctrl+9`, or MIDI Transform... in the Functions menu and in the right-click menu of a region. It changes many notes at once by a rule. It is a window of its own. The docker at the bottom has room for it too, those at the sides are too narrow.
 
 - **Selected Regions** or **Piano Roll**: whose notes are meant. Opened from the piano roll it begins with the notes there.
 - **Preset**: 17 rules to begin with, for example Humanize, Crescendo, Half Speed, Reverse Position or Velocity Limiter. You can change everything in them. Save Transform Set... in the same menu keeps your own rule in the project.
