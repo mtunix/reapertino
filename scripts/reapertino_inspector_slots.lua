@@ -230,6 +230,8 @@ return function(inspector)
     if not copy and not can_change_plugins(plugin.track) then
       return
     end
+    local Analyzer = plugins.analyzer
+    local copies_analyzer = copy and Analyzer.of(plugin.track, plugin.index)
     U.change(copy and "Copy plug-in" or "Move plug-in", function()
       local place = target.index
       -- the free slot behind the last plug-in: there is one less while it moves
@@ -238,6 +240,10 @@ return function(inspector)
         place = count - 1
       end
       r.TrackFX_CopyToTrack(plugin.track, plugin.index, target.track, place, not copy)
+      -- a copy of a ReaEQ brings its Analyzer along
+      if copies_analyzer and not Analyzer.why_not(target.track, place) then
+        Analyzer.switch_on(target.track, place)
+      end
       plugins.slots.settle(target.track)
       if not same_track and not copy then
         plugins.slots.settle(plugin.track)

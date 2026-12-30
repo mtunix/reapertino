@@ -9,6 +9,9 @@ local HEADER_H, BUTTON_H, ICON_BUTTON_W = 32, 21, 28
 local SIDE = 8
 local NARROW_BELOW = 620 -- a window that is less wide gets smaller buttons
 local COMPARE_FROM = 560 -- and from this width on there is room for Compare
+local ANALYZER_FROM = 74 -- so much room at the right of the views is needed for the Analyzer
+local CHOOSER_FROM = 48 -- and for the choice between several equalizers beside it. Without that room the
+-- Analyzer is in its menu
 
 return function(Panel)
   local U, E = Panel.ui, Panel.engine
@@ -214,10 +217,18 @@ return function(Panel)
     return name
   end
 
-  -- which equalizer is shown, when there are several. true: a menu was opened
-  local function draw_equalizer_button(x, right)
+  -- the switch of the Analyzer, and which equalizer is shown when there are several. true: a menu
+  -- was opened
+  local function draw_equalizer_buttons(x, right)
+    if Panel.view ~= "eq" then
+      return false
+    end
     local _, all, index = Panel.equalizers()
-    if Panel.view ~= "eq" or #all < 2 then
+    local has_switch = right - x > px(ANALYZER_FROM + (#all > 1 and CHOOSER_FROM or 0))
+    if has_switch then
+      right = Panel.draw_analyzer_button(right, button_y(), px(BUTTON_H)) - px(8)
+    end
+    if #all < 2 then
       return false
     end
     local y, h, icon_w = button_y(), px(BUTTON_H), U.size("updown")
@@ -243,6 +254,11 @@ return function(Panel)
         on = i == index,
       }
     end
+    if not has_switch then
+      entries[#entries + 1] = { "-" }
+      entries[#entries + 1] =
+        { "Analyzer", Panel.toggle_analyzer, on = Panel.has_analyzer() or false }
+    end
     U.menu(entries, x, y + h)
     return true
   end
@@ -267,7 +283,7 @@ return function(Panel)
       return false -- no room at all
     end
     draw_view_buttons(view_x, view_w)
-    return draw_equalizer_button(view_x + 2 * view_w + px(10), right)
+    return draw_equalizer_buttons(view_x + 2 * view_w + px(10), right)
   end
 
   -- a list of all plug-ins, to open and close their windows

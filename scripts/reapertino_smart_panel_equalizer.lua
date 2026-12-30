@@ -9,6 +9,8 @@ local LOWEST_HZ, HIGHEST_HZ, MOST_DB = 20, 20000, 18
 local LINES_AT_DB = { -18, -12, -6, 0, 6, 12, 18 }
 local LINES_AT_HZ = { 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000 }
 local CURVE_STEP = 2 -- the level is counted at every second pixel
+local CURVE_AREA = 0.16 -- how strong the area between the curve and 0 dB is painted
+local SHADES = 64 -- so many steps from nothing to the full colour, for the edges of the curve
 
 -- sizes in pixels at 100%
 local POINT_RADIUS = 9
@@ -96,11 +98,10 @@ return function(Panel)
     end
   end
 
-  -- the curve as a smooth line, and the area between it and 0 dB
-  local function draw_curve(picture, block, color)
+  -- The boxes that make up the curve, a smooth line, and the area between it and 0 dB: {x, y, w, h,
+  -- alpha}. Columns that look the same are one box
+  local function boxes_of_curve(picture, levels, places)
     local x, w, middle = picture.curve_x, picture.curve_w, picture.middle
-    local places = w // CURVE_STEP
-    local levels = E.response(Panel.strip, block, places)
     local half_line = 0.8 * U.k
     local function height_at(column)
       local place = column / CURVE_STEP
@@ -110,16 +111,61 @@ return function(Panel)
       local db = levels[before] + (levels[before + 1] - levels[before]) * part
       return y_of(picture, db) + 0.5
     end
+    local boxes = {}
+    local open, open_before = {}, {} -- the boxes that end at this column and at the one before
+    local function add(column, y, h, alpha)
+      alpha = floor(alpha * SHADES + 0.5) / SHADES
+      if h < 1 or alpha == 0 then
+        return
+      end
+      local look = y .. " " .. h .. " " .. alpha
+      local box = open_before[look]
+      if box then
+        box[3] = box[3] + 1
+      else
+        box = { x + column, y, 1, h, alpha }
+        boxes[#boxes + 1] = box
+      end
+      open[look] = box
+    end
     for column = 0, w - 1 do
+      open, open_before = {}, open
       local y = height_at(column)
-      U.rect(x + column, floor(min(y, middle)), 1, max(1, floor(abs(y - middle))), color, 0.16)
+      add(column, floor(min(y, middle)), max(1, floor(abs(y - middle))), CURVE_AREA)
       local left = (height_at(max(0, column - 1)) + y) / 2
       local right = (y + height_at(min(w - 1, column + 1))) / 2
       local top, bottom = min(left, right, y) - half_line, max(left, right, y) + half_line
       for pixel_y = floor(top), ceil(bottom) - 1 do
-        local covered = min(1, pixel_y + 1 - top, bottom - pixel_y)
-        U.rect(x + column, pixel_y, 1, 1, color, covered)
+        add(column, pixel_y, 1, min(1, pixel_y + 1 - top, bottom - pixel_y))
       end
+    end
+    return boxes
+  end
+
+  -- The boxes of the last curve. With the Analyzer it is drawn three times
+  local kept = { key = nil, boxes = nil }
+
+  local function prepare_curve(picture, block)
+    local places = picture.curve_w // CURVE_STEP
+    local levels = E.response(Panel.strip, block, places)
+    local key = table.concat({
+      block.guid,
+      levels.key,
+      picture.curve_x,
+      picture.curve_w,
+      picture.middle,
+      picture.range,
+    }, " ")
+    if kept.key ~= key then
+      kept = { key = key, boxes = boxes_of_curve(picture, levels, places) }
+    end
+  end
+
+  local function draw_curve(color)
+    U.set(color)
+    for _, box in ipairs(kept.boxes) do
+      gfx.a = box[5]
+      gfx.rect(box[1], box[2], box[3], box[4], 1)
     end
   end
 
@@ -310,9 +356,10 @@ return function(Panel)
     U.text(number, x - radius, y - radius, 2 * radius, 2 * radius, 10, C.field, "c")
   end
 
-  -- The points of all bands. The mouse asks those that are on first; they are drawn last.
-  -- -> the number of the band under the mouse or nil, and true when nothing more is to be done now
-  local function draw_points(picture, block, bands, color)
+  -- The mouse on the points of all bands. It asks those that are on first; they are drawn last.
+  -- -> the number of the band under the mouse or nil; the numbers of the bands in this order, or nil
+  -- when nothing more is to be done now
+  local function use_points(picture, block, bands)
     local order = {}
     for number, band in ipairs(bands) do
       if band.on then
@@ -331,18 +378,13 @@ return function(Panel)
       band.y = floor(y_of(picture, band.level and band.db or 0))
       local answer = use_point(picture, block, band, number)
       if not answer then
-        return hot, true
+        return hot, nil
       end
       if not hot and (answer.over or answer.held) then
         hot = number
       end
     end
-    for i = #order, 1, -1 do
-      local number = order[i]
-      local is_lit = number == hot or number == Panel.eq_band
-      draw_point(bands[number], number, is_lit, block.state == "ok", color)
-    end
-    return hot
+    return hot, order
   end
 
   -- ---------------- The table ----------------
@@ -441,6 +483,7 @@ return function(Panel)
   -- ---------------- The view ----------------
 
   function Panel.draw_equalizer(x, y, w, h)
+    Panel.forget_analyzer_picture()
     local block = Panel.equalizers()
     if not block then
       Panel.draw_message(
@@ -467,9 +510,22 @@ return function(Panel)
     local picture = make_picture(x + px(14), y + px(12), w - px(28), h - px(24) - table_h)
     local color = block.state == "ok" and C.curve or C.dim
     draw_grid(picture)
-    draw_curve(picture, block, color)
-    local hot, is_done = draw_points(picture, block, bands, color)
-    if table_h > 0 and not is_done then
+    prepare_curve(picture, block)
+    local hot, order = use_points(picture, block, bands)
+    local function draw_curve_and_points()
+      draw_curve(color)
+      for i = order and #order or 0, 1, -1 do
+        local number = order[i]
+        local is_lit = number == hot or number == Panel.eq_band
+        draw_point(bands[number], number, is_lit, block.state == "ok", color)
+      end
+    end
+    if Panel.has_analyzer() then
+      Panel.draw_with_analyzer(picture, draw_curve_and_points)
+    else
+      draw_curve_and_points()
+    end
+    if table_h > 0 and order then
       draw_table(bands, picture.x, picture.y + picture.h + px(8), picture.w, hot)
     end
   end
