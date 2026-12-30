@@ -321,17 +321,33 @@ def piano_roll(drive):
     )
 
 
+def has_sound_device(drive):
+    """the Macs at GitHub do not always have one, and without it REAPER does not play"""
+    for _ in range(3):
+        if drive.number("reaper.Audio_IsRunning()") == 1:
+            return True
+        drive.reaper.lua("reaper.Audio_Init() return 1")
+        time.sleep(2)
+    return drive.number("reaper.Audio_IsRunning()") == 1
+
+
 def keys(drive):
     playing = "reaper.GetPlayState()"
-    drive.reaper.lua("reaper.SetCursorContext(1,nil) return 1")
+    sound = has_sound_device(drive)
+    cycle = drive.number("(reaper.GetSet_LoopTimeRange(false,true,0,0,false))")
+    drive.reaper.lua("reaper.SetEditCurPos(0,false,false) reaper.SetCursorContext(1,nil) return 1")
     desktop.press("space")
-    # a Mac opens its sound device only now
-    end = time.time() + 8
-    while drive.number(playing) != 1 and time.time() < end:
+    end = time.time() + 5
+    while sound and drive.number(playing) != 1 and time.time() < end:
         time.sleep(0.3)
     on = drive.number(playing)
+    playhead = drive.number("reaper.GetCursorPosition()")
     desktop.press("space")
-    check("Space plays and stops", on == 1 and drive.number(playing) == 0, on)
+    check("Space starts at the cycle", abs(playhead - cycle) < 0.01, (playhead, cycle))
+    if sound:
+        check("Space plays and stops", on == 1 and drive.number(playing) == 0, on)
+    else:
+        print("       playing: not tested, this machine gives REAPER no sound device", flush=True)
     repeat = "reaper.GetSetRepeat(-1)"
     before = drive.number(repeat)
     desktop.press("c")
