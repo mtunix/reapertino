@@ -43,6 +43,12 @@ jobs:
           Start-Sleep 5
           Get-Process | Where-Object SessionId -ne 0 | Select-Object -ExpandProperty ProcessName -Unique
           exit 0
+      - name: A folder for ReWire          # On Intel REAPER copies ReWire there at its first start, and asks for a password when it must not write there
+        if: matrix.os == 'macos-15-intel'
+        run: |
+          folder="/Library/Application Support/Propellerhead Software"
+          sudo mkdir -p "$folder/ReWire"
+          sudo chown -R "$USER" "$folder"
       - name: Logic Pro 13
         shell: bash
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1920x1080x24"' || '' }} python -u ci/report.py python -u ci/drive.py ci/files dark13 --before before/before.zip --name "${{ matrix.os }}-${{ matrix.reaper || 'now' }}"
