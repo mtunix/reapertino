@@ -493,19 +493,29 @@ def grounds(c):
 
 def track_icons(c):
     """One set for each background, see symbols.py. The mixer uses the first two, or its own second one ("_strip"). Its larger tiles
-    ("_m_") are made for these three only."""
+    ("_m_") are made for these three only.
+
+    Narrow and wide strips have their own folders. What is missing there REAPER takes from the pictures for 100 % and makes it larger. So
+    at 125 % the icons of the mixer are in these folders, too."""
     backgrounds = grounds(c)
     if "icon_strip" in c.p:
         backgrounds.append(("_strip", c.p["icon_strip"]))
+    in_mixer = ("", "_strip") if "icon_strip" in c.p else ("", "_sel")
+
+    def put(name, scale, picture, folders):
+        for folder in folders:
+            c._put(name, scale, picture, folder)
+
     for ending, background in backgrounds:
         for scale in c.scales:
+            folders = ("", "narrow", "wide") if scale == 1.25 and ending in in_mixer else ("",)
             for name in symbols.ART:
                 picture = symbols.picture(name, background, scale)
-                c._put(f"reapertino_sym{ending}_{name}.png", scale, picture)
+                put(f"reapertino_sym{ending}_{name}.png", scale, picture, folders)
             if ending in ("", "_sel", "_strip"):
                 for name in symbols.MIXER:
                     picture = symbols.picture(name, background, scale, mixer=True)
-                    c._put(f"reapertino_sym{ending}_m_{name}.png", scale, picture)
+                    put(f"reapertino_sym{ending}_m_{name}.png", scale, picture, folders)
 
 
 def end_of_name(c):
