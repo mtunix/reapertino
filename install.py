@@ -115,6 +115,7 @@ from installer.names import (
 from installer.older_reaper import NEW, advice, older_keys, older_menus, version
 from installer.preferences import (
     EXPECTED,
+    BITS_OF_GROUPS,
     GROUPS,
     PREFS,
     bit_rule,
@@ -444,8 +445,14 @@ def preferences(args, resource, theme):
     """[[section, key, value, how]] for reaper.ini"""
     scale = screen_scale(Ini(read_file(os.path.join(resource, INI_FILE))))
     left_out = {key for part, keys in GROUPS.items() if not getattr(args, part) for key in keys}
+    bits_left_out = {}
+    for part, bits in BITS_OF_GROUPS.items():
+        if not getattr(args, part):
+            bits_left_out.update(bits)
     settings = [
-        [*place(key), scaled_value(key, value, scale), how]
+        [*place(key), scaled_value(key, value, scale) & ~bits_left_out[key], how]
+        if key in bits_left_out
+        else [*place(key), scaled_value(key, value, scale), how]
         for key, value, how, _ in PREFS
         if key not in left_out
     ]

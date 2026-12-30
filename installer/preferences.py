@@ -73,7 +73,9 @@ PREFS = [
     # New projects: always one row (1), Stereo Out stands at the right end (4)
     ("mixrowflags", 5, "bits48", "one row, Stereo Out at the right"),
     # Without it REAPER does not answer a click on the arrow that the theme draws there
-    ("mixerflag", 2, "bits", "the arrow on a track stack opens and closes it"),
+    # (2). REAPER 7.75 or newer: the list of plug-ins can have empty slots (64), where our scripts show
+    # "MIDI FX" and "Instrument". An older one does not look at this bit
+    ("mixerflag", 66, "bits", "the arrow on a track stack opens and closes it, empty slots"),
     # In the mixer the part above 0 dB holds the peak field and the space below it
     ("vumaxvol", 18, "set", "the meters go up to +18 dB"),
     ("dockermode1", 1, "set", "docker 1 stands at the left: the inspector"),
@@ -137,6 +139,9 @@ GROUPS = {
         "[midiedit]lastspac",
     ],
 }
+
+# Bits of a setting that only one part needs. The setting itself belongs to another one
+BITS_OF_GROUPS = {"panels": {"mixerflag": 64}}
 
 # The mixer is drawn for these factory values, status warns when they differ
 EXPECTED = {"vuminvol": -62, "sliderminv": -72, "slidermaxv": 12, "slidershex": -1}
