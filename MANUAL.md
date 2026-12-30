@@ -336,6 +336,15 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 - A track without regions cannot be frozen, and nothing is frozen while you record.
 - A track list narrower than 300 pixels has no room for the button. Right-click the track and choose Freeze there.
 
+## Plug-ins and sends in the track headers
+
+Logic does not have them there, so they are off at first. Right-click the empty area below the track headers and choose **Show FX inserts in TCP**, **Show sends in TCP**, or both.
+
+- **Drag the right edge of the track headers** to make room. From 480 pixels on, a column with slots is at the right. With both options on it holds the plug-ins, and from 584 pixels on a second one the sends. At first the headers are 408 pixels wide. These are pixels at 100 %, on a screen at 200 % it is twice as many.
+- In narrower headers the slots stand below the buttons, on tracks of 100 pixels height and more. Tracks with only one row have no slots.
+- **Colours:** blue is on, grey is a bypassed plug-in or a muted send, dark red a plug-in that is offline.
+- A thin bar beside the slots says that there are more. Turn the wheel over them, or make the track higher.
+
 ## Track icons
 
 - As in Logic, an icon is a drawing in the colour of the track. Only audio tracks, MIDI tracks and stacks without a fitting name have a small tile.
