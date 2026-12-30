@@ -5,8 +5,8 @@
 --   u32 length, u32 1, state, u32 length of the window's state, u32 0, that state
 -- For each of these plug-ins that state is close to its own patch file. All of it was found by
 -- experiment with these versions: Surge XT 1.3.4, DecentSampler 1.49, sfizz 1.2.3, Dexed 0.9.8,
--- 1.0.1 and 1.1.1, Vital 1.6, Diva and Hive 2, Six Sines 1.2. After loading, the name is read back from the plug-in:
--- only when it agrees does the sound count as loaded.
+-- 1.0.1 and 1.1.1, Vital 1.6, Diva and Hive 2, Six Sines 1.2. After loading, the name is read back
+-- from the plug-in: only when it agrees does the sound count as loaded.
 --
 -- This file is called with the helpers and the plug-in list:
 --   loadfile("reapertino_sounds_plugins.lua")(Helpers, Plugins)
