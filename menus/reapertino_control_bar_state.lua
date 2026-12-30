@@ -937,6 +937,15 @@ local function open_panels()
   end
 end
 
+-- ---------------- Names in the mixer ----------------
+
+local mixer_names
+
+local function show_slot_names()
+  mixer_names = mixer_names or dofile(HERE .. "reapertino_mixer_names.lua")
+  mixer_names.update()
+end
+
 -- ---------------- What runs when ----------------
 
 local next_look = 0
@@ -957,6 +966,7 @@ local function look(now)
   pcall(follow_ruler, now)
   if theme_is_ours() then
     pcall(dress_new_track)
+    pcall(show_slot_names)
   end
 
   local file = r.GetLastColorThemeFile()

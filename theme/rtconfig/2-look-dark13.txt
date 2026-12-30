@@ -40,6 +40,8 @@ def STRIP_NO_COLOUR			@mixer.name
 def STRIP_MASTER			@mixer.master
 ; lines beside the fader
 def STRIP_TICK_NORMAL		240 240 240 90
+; between the instrument and the Audio FX
+def STRIP_SLOT_LINE		@mixer.text 90
 ; above the names of a stack
 def STRIP_STACK_LINE		@mixer.text 110
 def STRIP_TICK_0DB			246 246 246 255
@@ -87,6 +89,8 @@ def MIXER_LEFT				4
 def MIXER_BUTTON			18
 ; a button and the space below it
 def MIXER_ROW				22
+; a row in the lists of plug-ins and sends
+def SLOT_ROW				16
 def FADER_CAP_WIDTH			17
 def FADER_CAP_HEIGHT		33
 macro findCapLine									; the line on the cap, from its upper edge

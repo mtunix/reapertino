@@ -1,4 +1,5 @@
--- The mixer: moving the plug-in under the mouse.
+-- The mixer: moving the plug-in under the mouse, the empty slots for MIDI effects and the
+-- instrument.
 -- Part of reapertino_core.lua.
 --
 -- REAPER draws the lists of plug-ins in the mixer itself. A script can only ask what is under the
@@ -75,7 +76,8 @@ function L.move_plugin(direction)
     core.suppress_undo_step()
     return
   end
-  local why_not = core.load_script("reapertino_plugins.lua").frozen(track)
+  local plugins = core.load_script("reapertino_plugins.lua")
+  local why_not = plugins.frozen(track)
   if why_not then
     core.show_hint(why_not)
     return
@@ -92,6 +94,73 @@ function L.move_plugin(direction)
   core.undo_step(direction < 0 and "Move plug-in up" or "Move plug-in down", function()
     local MOVE = true
     r.TrackFX_CopyToTrack(track, plugin, track, target, MOVE)
+    plugins.slots.sort(track)
   end)
   note_move(guid, place)
+end
+
+-- ---------------- Empty slots ----------------
+
+-- A click on "MIDI FX" or "Instrument" in the mixer: the same menu as in the Inspector. The new
+-- plug-in goes to its slot. instrument: true or false
+function L.fill_slot(instrument)
+  core.suppress_undo_step()
+  local x, y = r.GetMousePosition()
+  local track, thing = r.GetThingFromPoint(x, y)
+  if not track or not thing:find("^mcp") then
+    return
+  end
+  local plugins = core.load_script("reapertino_plugins.lua")
+  local why_not = plugins.frozen(track)
+  if why_not then
+    core.show_hint(why_not)
+    return
+  end
+
+  local chosen
+  local function choose(plugin)
+    chosen = plugin
+  end
+  local menu = instrument and plugins.menu(true, choose) or plugins.midi_effect_menu(choose)
+  local text, actions = core.load_script("reapertino_menu_text.lua")(menu)
+  gfx.x, gfx.y = x, y
+  local action = actions[math.floor(gfx.showmenu(text))]
+  if not action then
+    return
+  end
+  action()
+  core.undo_step("Insert " .. chosen.short, function()
+    -- behind the MIDI effects that are there, so in front of the instrument
+    local place = plugins.slots.places(track).midi_effects
+    local index = plugins.slots.add(track, chosen.name, place)
+    if not index then
+      core.show_hint(chosen.short .. " could not be loaded")
+      return false
+    end
+    local SHOW_WINDOW = 3
+    r.TrackFX_Show(track, index, SHOW_WINDOW)
+  end)
+end
+
+-- Puts the plug-ins of the selected tracks into their slots, of all tracks when none is selected
+function L.sort_plugins()
+  local slots = core.load_script("reapertino_plugins.lua").slots
+  if not reapertino_compat.lists_tell_rows then
+    core.show_hint("Slots for plug-ins need REAPER 7.75 or newer")
+    return
+  elseif not slots.on() then
+    core.show_hint("The option for empty slots in FX lists is switched off, see the manual")
+    return
+  end
+  local tracks = core.selected_tracks()
+  if #tracks == 0 then
+    tracks = core.all_tracks()
+  end
+  local changed = false
+  core.undo_step("Sort plug-ins", function()
+    for _, track in ipairs(tracks) do
+      changed = slots.sort(track) or changed
+    end
+    return changed
+  end)
 end

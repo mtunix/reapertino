@@ -134,12 +134,13 @@ def check_parameters(look, text):
     """scripts find a parameter by its name, and an unknown one does nothing"""
     here = set(re.findall(r"(?m)^define_parameter (lg\w+)", without_comments(text)))
     here |= {f"lgIcon{i}" for i in range(88)}
+    here |= {f"lgSlots{i}" for i in range(270)}
     files = glob.glob(ROOT + "/scripts/**/*.lua", recursive=True) + glob.glob(ROOT + "/menus/*.lua")
     wanted = set()
     for path in files:
         with open(path) as f:
             wanted |= set(re.findall(r"\blg[A-Z]\w*", f.read()))
-    wanted = {name for name in wanted if name not in ("lgIcon",)}
+    wanted = {name for name in wanted if name not in ("lgIcon", "lgSlots")}
     ck(f"{look}: scripts use only parameters that exist", wanted <= here, sorted(wanted - here))
 
 

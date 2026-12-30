@@ -57,6 +57,7 @@ preset_next	preset(1)	Next plug-in setting
 preset_prev	preset(-1)	Previous plug-in setting
 plugin_up	move_plugin(-1)	Move plug-in up (the one under the mouse)
 plugin_down	move_plugin(1)	Move plug-in down (the one under the mouse)
+plugins_sort	sort_plugins()	Sort plug-ins into MIDI FX, instrument and Audio FX
 select_next	select_item(1, false)	Select next region
 select_prev	select_item(-1, false)	Select previous region
 select_next_add	select_item(1, true)	Add next region to selection
@@ -189,6 +190,8 @@ tuner	tuner()	Tuner
 freeze_on	freeze(false)	Freeze selected tracks
 freeze_off	freeze(true)	Unfreeze selected tracks
 freeze_click	freeze()	Freeze button in the track header
+slot_midi	fill_slot(false)	Empty slot MIDI FX in the mixer
+slot_instrument	fill_slot(true)	Empty slot Instrument in the mixer
 midi_menu_edit	toolbar_menu("midi_menu_edit", S)	Piano roll menu Edit
 midi_menu_functions	toolbar_menu("midi_menu_functions", S)	Piano roll menu Functions
 midi_menu_view	toolbar_menu("midi_menu_view", S)	Piano roll menu View

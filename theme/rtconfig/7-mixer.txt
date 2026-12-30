@@ -120,7 +120,7 @@ macro slotLists lists inserts sends parameters
 	set lists##.mode		[1]
 	front lists
 	set inserts##.font			+ [2] [fontSet]
-	set inserts##.font			+ inserts##.font * scale [0 16 stripRow stripRow]
+	set inserts##.font			+ inserts##.font * scale [0 SLOT_ROW stripRow stripRow]
 	set sends##.font		inserts##.font
 	set parameters##.font			inserts##.font
 	set inserts##.margin		+ * scale [3 0 3] [0 0 0 0 0.5]
@@ -301,6 +301,7 @@ macro mixerPanel
 	stripBackground mcp.custom.background mcp.custom.meterBackground mcp.custom.line
 	stripElement mcp.fx showFx stripLeft fxTop stripRow MIXER_BUTTON
 	slotLists mcp.extmixer mcp.fxlist mcp.sendlist mcp.fxparm
+	mixerSlots																		; part 7b
 	inputRow
 	set isInStack		folderdepth>0 showOutput 0
 	set isNotInStack	folderdepth>0 0 showOutput
