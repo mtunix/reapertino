@@ -144,7 +144,7 @@ class Pictures:
 
     def named(self, folder, start):
         """{name: picture} of all whose name begins so, without the empty ones that lie over a button"""
-        path = f"{THEME}/{folder}/{start}"
+        path = f"{THEME}/{folder}/{start}" if folder else f"{THEME}/{start}"
         return {
             os.path.basename(name): Image.open(io.BytesIO(self.zip.read(name))).convert("RGBA")
             for name in self.names

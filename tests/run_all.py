@@ -12,6 +12,7 @@ PARTS = [
     ("mapping", "check_mapping.py"),
     ("layout", "check_layout.py"),
     *((f"layout 125 {v}", f"test_layout_125.py {v}") for v in ("classic", "dark13")),
+    *((f"strip icons {v}", f"test_strip_icons.py {v}") for v in ("classic", "dark13")),
     ("theme files", "test_theme.py"),
     *((f"layout warnings {v}", f"test_layout_warnings.py {v}") for v in ("classic", "dark13")),
     ("tools", "test_tools.py"),
