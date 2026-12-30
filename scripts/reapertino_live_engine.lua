@@ -25,6 +25,7 @@ local max, min, abs = math.max, math.min, math.abs
 
 local Engine = {
   grid = Grid,
+  link = Link,
   -- where cells begin, see QUANTIZE
   quantize = "1 Bar",
   -- what went wrong last, for the window. It takes it away
@@ -67,6 +68,7 @@ local sounds, use_count = {}, 0
 local is_starting -- the time when REAPER was told to play, until it does
 local last_tempo, tempo_since
 local was_stopped = true
+local playing_since -- a time, nil while REAPER does not play
 
 -- ---------------- The project ----------------
 
@@ -113,7 +115,8 @@ local function current_beat()
   end
   local beat, calculated = r.TimeMap2_timeToQN(0, r.GetPlayPosition()), calculated_beat()
   -- For a moment after the start REAPER still tells the place of a clock that ran before
-  if calculated and beat > calculated + 1 then
+  local has_just_begun = not playing_since or r.time_precise() - playing_since < 0.5
+  if has_just_begun and calculated and beat > calculated + 1 then
     return calculated
   end
   return beat
@@ -322,6 +325,7 @@ local function prepare(wish, tempo)
     wish.sound, wish.stage = sound, "load"
     return true
   elseif wish.stage == "load" then
+    wish.asked = wish.asked or r.time_precise()
     -- the sound before has to be read first
     if line.loaded() ~= nil then
       if not line.load(wish.sound.id, wish.sound.path, wish.sound.beats) then
@@ -478,8 +482,13 @@ function Engine.progress(track)
   if not playing then
     return nil
   end
-  local sound = voice.sound_of[state.now]
-  return (current_beat() - state.origin) / sound.beats % 1
+  local sound, beat, origin = voice.sound_of[state.now], current_beat(), state.origin
+  -- the effect has gone back to the beginning of the cycle area already, what is heard not yet
+  local cycle_start, cycle_end = cycle()
+  if cycle_start and state.beat and state.beat < beat - NEARLY then
+    origin = origin + cycle_end - cycle_start
+  end
+  return (beat - origin) / sound.beats % 1
 end
 
 function Engine.start(track, scene)
@@ -550,6 +559,17 @@ end
 
 -- ---------------- In each round ----------------
 
+-- Puts a cell into the grid (nil empties the place), and the effect that plays it onto the track. The
+-- caller makes the undo step
+function Engine.put(track, scene, cell)
+  Grid.set(track, scene, cell)
+  if cell then
+    Link.add(track)
+  elseif Grid.is_empty(track) then
+    Link.remove(track)
+  end
+end
+
 -- Everything silent at once, and nothing waits: the window closes, or another project is shown
 function Engine.close()
   for _, voice in pairs(voices) do
@@ -581,6 +601,7 @@ local function watch_transport()
     forget_wishes()
   end
   was_stopped = stopped
+  playing_since = is_playing() and (playing_since or r.time_precise()) or nil
 end
 
 -- Tracks and effects that are gone, and cells that were taken away while they play
@@ -663,6 +684,7 @@ function Engine.step()
     Engine.close()
     project, was_stopped, last_tempo = current, is_stopped(), nil
   end
+  Link.read_meters()
   watch_transport()
   watch_voices()
   local cycle_start, cycle_end = cycle()
@@ -670,6 +692,12 @@ function Engine.step()
   step_groups()
   watch_waiting()
   watch_tempo()
+end
+
+-- For the tests
+Engine.voice = known_voice
+function Engine.waiting_groups()
+  return groups
 end
 
 -- true while something waits: the window blinks

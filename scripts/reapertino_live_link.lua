@@ -12,35 +12,78 @@ local IN_FRONT = -1000 -- the place of a new effect: before all others
 
 -- for all tracks
 local CYCLE_ON, CYCLE_START, CYCLE_END = 0, 1, 2
-local LAST_NUMBER, LAST_ID = 8, 9 -- only this file uses them
+local LAST_ID = 9
 -- for each track. We write ...
-local FIRST_TRACK, TRACK_SIZE, MOST_NUMBERS = 512, 512, 4000
+local FIRST_TRACK, TRACK_SIZE = 512, 512
 local ORDER, ORDER_CELL, ORDER_BEAT = 0, 1, 2
 local LOAD, LOAD_CELL, LOAD_BEATS, LOAD_PATH = 3, 4, 5, 128
 local LONGEST_PATH = TRACK_SIZE - LOAD_PATH - 1
 -- ... and the effect writes
 local SEEN_BEAT, SEEN_ORDER, NOW_CELL, NEXT_CELL, NOW_ORIGIN = 16, 17, 18, 19, 20
-local LOADED, LOAD_RESULT, ALIVE, LATE, RATE, BEAT_LENGTH = 21, 22, 23, 24, 25, 26
+local LOADED, LOAD_RESULT, ALIVE, LATE, RATE, QUARTER_LENGTH = 21, 22, 23, 24, 25, 26
 local TARGET = 27
 
 local TRACK_AGAIN, TAKE_BACK = 0, -1 -- as cells of an order
 local AT_ONCE = -1 -- as its beat
 
+local SHOWS_NUMBER_AFTER = 0.2 -- seconds
+
 r.gmem_attach(MEMORY)
 
--- A number that nobody else has while REAPER runs, also not another panel or project
-local function next_number(place, highest)
-  local number = r.gmem_read(place) + 1
-  if highest and number > highest then
-    number = 1
-  end
-  r.gmem_write(place, number)
-  return math.floor(number)
+-- A new number for a sound: the effect keeps sounds under it. Nobody else has it while REAPER runs,
+-- also not another panel
+function Link.new_id()
+  local id = r.gmem_read(LAST_ID) + 1
+  r.gmem_write(LAST_ID, id)
+  return math.floor(id)
 end
 
--- A new number for a sound: the effect keeps sounds under it
-function Link.new_id()
-  return next_number(LAST_ID)
+-- ---------------- Beats ----------------
+-- Here and in all other scripts a beat is a quarter note. Effects count the beats of the time
+-- signature from the beginning of the project: eighths in 6/8.
+
+-- where another lower number of the time signature begins: {beat, effect_beat, meter}
+local meters
+
+-- Reads the time signatures of the project. Call it once in each round
+function Link.read_meters()
+  local _, meter = r.TimeMap_GetTimeSigAtTime(0, 0)
+  local last = { beat = 0, effect_beat = 0, meter = meter }
+  meters = { last }
+  for i = 0, r.CountTempoTimeSigMarkers(0) - 1 do
+    local _, time, _, _, _, _, new_meter = r.GetTempoTimeSigMarker(0, i)
+    if new_meter > 0 and new_meter ~= last.meter then
+      local beat = r.TimeMap2_timeToQN(0, time)
+      local effect_beat = last.effect_beat + (beat - last.beat) * last.meter / 4
+      last = { beat = beat, effect_beat = effect_beat, meter = new_meter }
+      meters[#meters + 1] = last
+    end
+  end
+end
+
+local function convert(value, from, to, factor)
+  if not meters then
+    Link.read_meters()
+  end
+  local part = meters[1]
+  for _, other in ipairs(meters) do
+    if other[from] <= value + 1e-9 then
+      part = other
+    end
+  end
+  return part[to] + (value - part[from]) * factor(part)
+end
+
+local function to_effect(beat)
+  return convert(beat, "beat", "effect_beat", function(part)
+    return part.meter / 4
+  end)
+end
+
+local function from_effect(beat)
+  return convert(beat, "effect_beat", "beat", function(part)
+    return 4 / part.meter
+  end)
 end
 
 -- ---------------- The effect on a track ----------------
@@ -74,7 +117,8 @@ function Link.remove(track)
   end
 end
 
--- The line to the effect of a track, or nil when there is none. It is only good as long as the
+-- The line to the effect of a track, or nil when there is none. Each effect has a number, which its
+-- only parameter shows. It is only good as long as the
 -- effect stays the same: ask is_open()
 function Link.open(track)
   local fx = Link.find(track)
@@ -88,26 +132,34 @@ function Link.open(track)
   r.TrackFX_SetEnabled(track, 0, true)
   r.TrackFX_SetOffline(track, 0, false)
 
-  local number = next_number(LAST_NUMBER, MOST_NUMBERS)
-  local base = FIRST_TRACK + number * TRACK_SIZE
-  for place = base, base + LOAD_PATH do
-    r.gmem_write(place, 0)
-  end
-  r.gmem_write(base + SEEN_BEAT, -1)
-  r.gmem_write(base + NEXT_CELL, -1)
-  r.TrackFX_SetParam(track, 0, 0, number)
-
-  local line = { track = track, fx = r.TrackFX_GetFXGUID(track, 0), number = number }
-  local orders, loads = 0, 0
+  local line = { track = track, fx = r.TrackFX_GetFXGUID(track, 0) }
+  local since = r.time_precise()
+  -- known when the effect has shown its number; the counters go on where an earlier panel ended
+  local number, base, orders, loads
 
   local function read(place)
-    return r.gmem_read(base + place)
+    return base and r.gmem_read(base + place) or 0
   end
 
+  local function shown_number()
+    return math.floor(r.TrackFX_GetParam(track, 0, 0) + 0.5)
+  end
+
+  -- Is it the same effect still? Call this in each round: a new effect needs a moment until it shows
+  -- its number, and a copied one shows that of the other one until then
   function line.is_open()
-    return r.ValidatePtr2(0, track, "MediaTrack*")
-      and r.TrackFX_GetFXGUID(track, 0) == line.fx
-      and math.floor(r.TrackFX_GetParam(track, 0, 0) + 0.5) == number
+    if not r.ValidatePtr2(0, track, "MediaTrack*") or r.TrackFX_GetFXGUID(track, 0) ~= line.fx then
+      return false
+    end
+    if not number then
+      if shown_number() > 0 and r.time_precise() - since > SHOWS_NUMBER_AFTER then
+        number = shown_number()
+        base = FIRST_TRACK + number * TRACK_SIZE
+        orders, loads = read(ORDER), read(LOAD)
+      end
+      return true
+    end
+    return shown_number() == number
   end
 
   -- Lets the effect read a sound. Only one at a time: wait for loaded()
@@ -115,6 +167,7 @@ function Link.open(track)
     if #path > LONGEST_PATH then
       return false
     end
+    -- only called when loaded() has answered
     r.gmem_write(base + LOAD_CELL, id)
     r.gmem_write(base + LOAD_BEATS, beats)
     r.gmem_write(base + LOAD_PATH, #path)
@@ -128,13 +181,16 @@ function Link.open(track)
 
   -- nil: not yet. Then true, or false when the effect cannot read it
   function line.loaded()
-    if read(LOADED) ~= loads then
+    if not number or read(LOADED) ~= loads then
       return nil
     end
     return read(LOAD_RESULT) == 1
   end
 
   local function order(cell, beat)
+    if not number then
+      return
+    end
     r.gmem_write(base + ORDER_CELL, cell)
     r.gmem_write(base + ORDER_BEAT, beat)
     orders = orders + 1
@@ -143,7 +199,7 @@ function Link.open(track)
 
   -- The sound begins at this beat of the project
   function line.start(id, beat)
-    order(id, beat)
+    order(id, to_effect(beat))
   end
 
   -- Goes on in the same place of the round with another sound: the tempo has changed
@@ -153,7 +209,7 @@ function Link.open(track)
 
   -- The track itself is heard again from this beat on. nil: at once
   function line.stop(beat)
-    order(TRACK_AGAIN, beat or AT_ONCE)
+    order(TRACK_AGAIN, beat and to_effect(beat) or AT_ONCE)
   end
 
   -- What waits for its beat does not happen
@@ -163,7 +219,7 @@ function Link.open(track)
 
   -- Has the effect got the last order?
   function line.has_order()
-    return read(SEEN_ORDER) == orders
+    return not number or read(SEEN_ORDER) == orders
   end
 
   -- now: the id that is heard, 0 is the track itself. next: the id that waits, 0 as well, nil: none.
@@ -171,15 +227,18 @@ function Link.open(track)
   -- already, nil while nothing plays. rate: samples in a second. tempo: beats in a minute, with the
   -- play rate. alive: goes up all the time. late: orders that came after their beat
   function line.state()
+    if not number then
+      return { now = 0, target = 0, origin = 0, rate = 0, alive = 0, late = 0 }
+    end
     local beat, next_id, rate = read(SEEN_BEAT), read(NEXT_CELL), read(RATE)
     return {
       now = read(NOW_CELL),
       next = next_id >= 0 and next_id or nil,
-      target = read(TARGET),
-      origin = read(NOW_ORIGIN),
-      beat = beat >= 0 and beat or nil,
+      target = from_effect(read(TARGET)),
+      origin = from_effect(read(NOW_ORIGIN)),
+      beat = beat >= 0 and from_effect(beat) or nil,
       rate = rate,
-      tempo = rate > 0 and read(BEAT_LENGTH) > 0 and rate * 60 / read(BEAT_LENGTH) or nil,
+      tempo = rate > 0 and read(QUARTER_LENGTH) > 0 and rate * 60 / read(QUARTER_LENGTH) or nil,
       alive = read(ALIVE),
       late = read(LATE),
     }
@@ -191,8 +250,8 @@ end
 
 -- The effect has to know the cycle area: at its end everything goes back with the project
 function Link.set_cycle(is_on, first_beat, last_beat)
-  r.gmem_write(CYCLE_START, first_beat)
-  r.gmem_write(CYCLE_END, last_beat)
+  r.gmem_write(CYCLE_START, to_effect(first_beat))
+  r.gmem_write(CYCLE_END, to_effect(last_beat))
   r.gmem_write(CYCLE_ON, is_on and 1 or 0)
 end
 

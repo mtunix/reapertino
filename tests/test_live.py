@@ -78,7 +78,8 @@ def test_sound(T):
         for tempo in (110, 132, 87.3, 61.7, 200):
             left, right = make("clicks.wav", tempo, 8, 8 * 60 / 110)
             long = 8 * 60 / tempo * RATE
-            off = [(x - i * long / 8) / RATE * 1000 for i, x in enumerate(onsets(left))]
+            # stretching puts the next round's first click a few samples before the end of this one
+            off = [(x - i * long / 8) / RATE * 1000 for i, x in enumerate(onsets(left[:-48]))]
             C(f"at {tempo}: a round is as long as its beats, {len(left)} samples", 0 <= len(left) - long < 1, (len(left), long))
             C(f"at {tempo}: a click on each beat, at most {max(map(abs, off)):.2f} ms beside it", len(off) == 8 and max(map(abs, off)) < 0.5, off)
         left, _ = make("tone.wav", 133, 8, 4.0)
@@ -272,7 +273,273 @@ def test_engine(T):
         T.check("no script failed", not [x for x in [r.dir] if os.path.exists(x + "/faults.txt")])
 
 
-PARTS = {"sound": test_sound, "engine": test_engine}
+def beats_of(heard, bpm=120):
+    """[(beat where it begins, cell, beat of the cell, beats long)] of what was heard, for a project at this tempo"""
+    one = RATE * 60 / bpm
+    return [(round(a / one, 3), c, round(p * bpm / 120 / one / (bpm / 120), 3), round(n / one, 2)) for a, c, p, n in heard.rounds() if c]
+
+
+def test_moves(T):
+    """cycle, a moved playhead, a pause, other quantizing, a script that stands still"""
+    C = T.check
+    r = live_lab()
+    with r:
+        s = Stage(r)
+        L = s.L
+        L("PUT(1,1,1) PUT(1,2,6,2) PUT(2,1,3) PUT(2,2,7,2)")
+        cycle = lambda a, b, on=1: L(f"r.GetSet_LoopTimeRange2(0,true,true,{a},{b},false) if r.GetToggleCommandState(1068)~={on} then r.Main_OnCommand(1068,0) end")
+        # Not by recording: with the cycle on REAPER makes takes. The effect says itself where it is
+        where = lambda i=1: tuple(map(float, L(f"local o=E.progress(TRACK[{i}]) return (o or -1)..' '..r.GetPlayPosition()").split()))
+
+        def in_step(what, beats, track=1):
+            """the cell is where the bars of the project are"""
+            bad = []
+            for _ in range(12):
+                p, t = where(track)
+                if p < 0 or abs((p * beats - t * 2 + beats / 2) % 1 - 0.5 if beats < 4 else ((p * beats - t * 2) + 2) % 4 - 2) > 0.02:
+                    bad.append((p, t))
+                time.sleep(0.11)
+            C(what, not bad, bad)
+
+        # a cycle of one bar and a cell of two: it goes on over the end, and is heard as a whole
+        cycle(2, 4)
+        L("r.SetEditCurPos(2,false,false) E.start(TRACK[1],2)")
+        wait(lambda: s.states()[1] == "playing", 8)
+        in_step("a cycle of one bar, a cell of two: in step", 8)
+        seen = set()
+        for _ in range(60):
+            seen.add(int(where()[0] * 8))
+            time.sleep(0.09)
+        C("... and all eight beats are heard", seen >= set(range(8)), seen)
+        L("E.start(TRACK[2],1)")
+        T.until("a cell that waits for the end of the cycle begins", lambda: s.states(2)[0] == "playing", lambda: s.states(2), 6)
+        in_step("... in step", 4, 2)
+        L("E.quantize='4 Bars' E.start(TRACK[2],2)")
+        T.until("the next four bars are never reached: it begins with the cycle", lambda: s.states(2)[1] == "playing", lambda: s.states(2), 6)
+        L("E.quantize='1 Bar' r.OnStopButton()")
+        cycle(0, 0, 0)
+
+        # the seam of the cycle, to the sample: through a file that records behind the last effect
+        s.record()
+        s.wait_until(0.3)
+        L("E.start(TRACK[1],1) E.start(TRACK[2],2)")
+        s.wait_until(4.7)
+        L("r.SetEditCurPos(20.5,true,true)")
+        s.wait_until(22.5)
+        in_step("the playhead was moved: in step", 4)
+        in_step("... the long one as well", 8, 2)
+        L("r.SetEditCurPos(1.25,true,true)")
+        time.sleep(1)
+        in_step("moved back, in front of its first round", 4)
+        L("r.Main_OnCommand(40667,0)")
+        wait(lambda: L("return r.GetPlayState()") == "0")
+
+        # waiting while the playhead moves
+        L("r.SetEditCurPos(20,false,false) r.OnPlayButton()")
+        wait(lambda: 20 < where()[1] < 30)
+        L("E.quantize='4 Bars' E.start(TRACK[1],1)")
+        wait(lambda: L("return tostring(#E.waiting_groups())") == "0", 4)
+        L("r.SetEditCurPos(3,true,true)")
+        T.until("moved back while it waits: it begins at the next line", lambda: s.states()[0] == "playing", s.states, 9)
+        C("... which is bar 5", 7.7 <= where()[1] < 10, where())
+        L("E.quantize='1 Beat' E.click(TRACK[1],1)")
+        time.sleep(0.9)
+        C("quantized to beats: gone within one", s.states()[0] == "-", s.states())
+
+        # a pause
+        L("E.quantize='1 Bar' E.start(TRACK[1],1)")
+        wait(lambda: s.states()[0] == "playing", 5)
+        L("r.OnPauseButton()")
+        time.sleep(0.6)
+        C("a pause: the cell stays", s.states()[0] == "playing", s.states())
+        L("r.OnPauseButton()")
+        time.sleep(0.4)
+        in_step("... and goes on in step", 4)
+        L("r.OnStopButton()")
+        time.sleep(0.3)
+
+        # a script that stands still at the change: the order is with the effect already
+        s.record()
+        s.wait_until(0.3)
+        L("E.start(TRACK[1],1)")
+        s.wait_until(2.3)
+        L("E.start(TRACK[1],2)")
+        time.sleep(0.5)
+        L("local t=r.time_precise() while r.time_precise()<t+2.5 do end")
+        s.wait_until(8.5)
+        one, _ = s.stop()
+        q = [(a, c, p) for a, c, p, n in one.rounds() if c]
+        C("the script stands still for 2.5 seconds: the change is on its bar", q == [(BAR, 1, 0), (2 * BAR, 6, 0)], one.rounds())
+        C("nothing went wrong", s.problem == "nil", s.problem)
+
+        # making a sound must not disturb what plays
+        L("for i=1,4 do PUT(2,i+2,i) end")
+        put(r.dir + "/long.wav", wav(clicks(32, 100)))
+        s.record()
+        s.wait_until(0.3)
+        L("E.start(TRACK[1],2)")
+        s.wait_until(2.5)
+        for i in range(4):
+            L(f'E.grid.set(TRACK[2],{i + 3},{{name="x",path="{r.dir}/long.wav",start=0,sound=19.2,length=19.2,speed=1,beats=32,semitones={i},gain=1}}) E.start(TRACK[2],{i + 3})', 60)
+            time.sleep(0.8)
+        s.wait_until(9)
+        one, _ = s.stop()
+        q = [(a, c, p) for a, c, p, n in one.rounds() if c]
+        C("while other sounds are made, the cell plays on without a fault", q == [(BAR, 6, 0)], one.rounds())
+
+
+def test_tempo(T):
+    """cells follow the tempo of the project"""
+    C = T.check
+    r = live_lab()
+    with r:
+        s = Stage(r)
+        L = s.L
+        put(r.dir + "/clicks.wav", wav(clicks(4, 100)))
+        CELL = f'{{name="clicks",path="{r.dir}/clicks.wav",start=0,sound=2.4,length=2.4,speed=1,beats=4,semitones=0,gain=1}}'
+        L(f"E.grid.set(TRACK[1],1,{CELL}) E.grid.set(TRACK[2],1,{CELL})")
+
+        def play(bpm, bars, setup="", bar=4, middle=None):
+            L(f"for i=r.CountTempoTimeSigMarkers(0)-1,0,-1 do r.DeleteTempoTimeSigMarker(0,i) end r.SetCurrentBPM(0,{bpm},false) {setup}")
+            s.record()
+            s.wait_until(0.3)
+            L("E.start(TRACK[1],1)")
+            if middle:
+                middle()
+            s.wait_until(bars * bar * 60 / bpm + 0.5, 60)
+            return s.stop()[0]
+
+        for bpm in (97.3, 143.21, 60):
+            h = play(bpm, 5)
+            beat = 60 / bpm * RATE
+            on = [x + h.first for x in onsets(h.left)]
+            off = [(x - round(x / beat) * beat) / RATE * 1000 for x in on]
+            C(
+                f"at {bpm}: {len(on)} clicks, each on its beat, at most {max(map(abs, off)):.2f} ms beside it",
+                len(on) >= 15 and max(map(abs, off)) < 0.5 and [round(x / beat) for x in on] == list(range(4, 4 + len(on))),
+                off,
+            )
+        h = play(120, 6, "r.SetTempoTimeSigMarker(0,-1,0,-1,-1,120,6,8,false)", 3)
+        on = [(x + h.first) / RATE * 2 for x in onsets(h.left)]
+        C("in 6/8 it begins with a bar", abs(on[0] - 3) < 0.002 and all(abs(b - round(b)) < 0.002 for b in on), on[:9])
+
+        # the tempo changes while it plays: soon it is on the beat again. Its middle part follows by itself
+        h = play(120, 9, middle=lambda: (s.wait_until(4.2), L("r.SetCurrentBPM(0,90,false)")))
+        state = L("return r.Master_GetTempo()")
+        C("the tempo has changed", float(state) == 90, state)
+
+        L("r.SetEditCurPos(0,false,false) E.start(TRACK[1],1)")
+        wait(lambda: s.states()[0] == "playing", 8)
+        L("r.SetCurrentBPM(0,133,false)")
+        time.sleep(2)
+        q = L("local v=E.voice(TRACK[1]) local st=v.line.state() local so=v.sound_of[st.now] return so.tempo..' '..st.tempo..' '..E.progress(TRACK[1])..' '..r.TimeMap2_timeToQN(0,r.GetPlayPosition())")
+        made, heard, place, beat = map(float, q.split())
+        C("another tempo while it plays: made anew for it", made == 133 and abs(heard - 133) < 1e-6, q)
+        C("... and on in the same place", abs((place * 4 - beat + 2) % 4 - 2) < 0.03, q)
+        L("r.CSurf_OnPlayRateChange(1.5)")
+        time.sleep(2)
+        q = L("local v=E.voice(TRACK[1]) local st=v.line.state() local so=v.sound_of[st.now] return so.tempo..' '..st.tempo")
+        made, heard = map(float, q.split())
+        C("the play rate counts too", abs(made - 199.5) < 1e-3 and abs(heard - 199.5) < 1e-3, q)
+        L("r.CSurf_OnPlayRateChange(1) r.OnStopButton()")
+
+
+def test_grid(T):
+    """cells in the project: undo, saving, tracks, what becomes a cell"""
+    C = T.check
+    r = live_lab()
+    d = r.dir + "/song/"
+    put(d + "sounds/Beat 110bpm.wav", wav(clicks(8, 110, tail=0.3), 44100, 1, acid(8, 110)))
+    put(d + "sounds/Hit.wav", wav(clicks(1, 200)))
+    put(d + "sounds/Notes.mid", b"MThd\0\0\0\6\0\0\0\1\1\xe0MTrk\0\0\0\x0c\0\x90\x3c\x40\x83\x60\x80\x3c\0\0\xff\x2f\0")
+    with r:
+        s = Stage(r, 2)
+        L = s.L
+        show = 'local function show(c,w) if not c then return "!"..tostring(w) end return ("%s|%s|%.4f|%.4f|%.4f|%.4f|%g|%g|%.3f"):format(c.name,c.path:match("[^/]*$"),c.start,c.sound,c.length,c.speed,c.beats,c.semitones,c.gain) end '
+        F = lambda name: L(show + f'return show(E.grid.from_file("{d}sounds/{name}"))')
+        q = F("Beat 110bpm.wav")
+        C("a loop follows the tempo, without its tail", q == "Beat 110bpm|Beat 110bpm.wav|0.0000|4.3636|4.3636|1.0000|8|0|1.000", q)
+        q = F("Hit.wav")
+        C("a one-shot: one bar, at its own speed", q == "Hit|Hit.wav|0.0000|0.3000|0.0000|1.0000|4|0|1.000", q)
+        q = F("Notes.mid")
+        C("MIDI: a word", q == "!This is a MIDI loop. Cells play audio.", q)
+        q = F("nothing.wav")
+        C("no file: a word", q == "!This is no sound file: nothing.wav", q)
+
+        put_region = lambda more="": L(
+            f"""local it=r.AddMediaItemToTrack(TRACK[1]) local tk=r.AddTakeToMediaItem(it) r.SetMediaItemTake_Source(tk,r.PCM_Source_CreateFromFile("{d}sounds/Beat 110bpm.wav")) r.GetSetMediaItemTakeInfo_String(tk,"P_NAME","Region.wav",true)
+              local I,K=function(k,v) r.SetMediaItemInfo_Value(it,k,v) end,function(k,v) r.SetMediaItemTakeInfo_Value(tk,k,v) end I("B_LOOPSRC",0) I("D_POSITION",2) I("D_LENGTH",2) {more} ITEM=it"""
+        )
+        R = lambda more="": (put_region(more), L(show + "local a=show(E.grid.from_region(ITEM)) r.DeleteTrackMediaItem(TRACK[1],ITEM) return a"))[1]
+        q = R('K("D_STARTOFFS",.5) K("D_PLAYRATE",1.2) K("D_PITCH",3) I("D_VOL",.5)')
+        C("a region: its part of the file, speed, pitch and volume", q == "Region|Beat 110bpm.wav|0.5000|2.4000|2.4000|1.0000|4|3|0.500", q)
+        q = R('I("D_LENGTH",1.7)')
+        C("3.4 beats: a round of four, the rest is silent", q == "Region|Beat 110bpm.wav|0.0000|1.7000|2.0000|1.0000|4|0|1.000", q)
+        q = R('I("D_LENGTH",20) I("B_LOOPSRC",1) K("D_PLAYRATE",2)')
+        C("a region that repeats its file: one round of it", q.startswith("Region|Beat 110bpm.wav|0.0000|4.6636|"), q)
+        for what, more in (("Flex Time", "r.SetTakeStretchMarker(tk,-1,.5)"), ("a plug-in", 'r.TakeFX_AddByName(tk,"ReaEQ",-1)')):
+            q = R(more)
+            C(f"{what}: a word", q == "!This region has Flex, plug-ins, envelopes or is reversed. Bounce it in place first.", q)
+
+        # the text in the project
+        L(f'r.Undo_BeginBlock() local c=E.grid.from_file("{d}sounds/Beat 110bpm.wav") c.name="A \'b\' %41 \\"c\\"" E.put(TRACK[1],3,c) r.Undo_EndBlock("ReaPertino: Add cell",-1)')
+        name = lambda: L('local c=E.grid.cells(TRACK[1])[3] return c and c.name.."|"..c.path or "-"')
+        want = "A 'b' %41 \"c\"|" + d + "sounds/Beat 110bpm.wav"
+        C("a cell with odd signs in its name", name() == want, name())
+        L("r.Undo_DoUndo2(0)")
+        C("Undo takes it away", name() == "-", name())
+        L("r.Undo_DoRedo2(0)")
+        C("Redo brings it back", name() == want, name())
+        L(f'r.Main_SaveProjectEx(0,"{d}song.rpp",0) r.Main_openProject("noprompt:{d}song.rpp") TRACK[1]=r.GetTrack(0,0) TRACK[2]=r.GetTrack(0,1)', 60)
+        C("saved and opened: it is there", name() == want, name())
+        text = open(d + "song.rpp").read()
+        C("... in a line of the track", "reapertino_live" in text)
+        L("local c=E.grid.cells(TRACK[1])[3] E.grid.set(TRACK[1],4,c) r.Main_SaveProjectEx(0,'%ssong.rpp',0)" % d)
+        os.rename(d, r.dir + "/moved")
+        L(f'r.Main_openProject("noprompt:{r.dir}/moved/song.rpp") TRACK[1]=r.GetTrack(0,0) TRACK[2]=r.GetTrack(0,1)', 60)
+        q = L("local c=E.grid.cells(TRACK[1])[4] return c.path")
+        C("the project was moved with its sounds: the cell finds its file", q == r.dir + "/moved/sounds/Beat 110bpm.wav", q)
+
+        # playing changes nothing that can be undone
+        L("r.Undo_BeginBlock() r.SetMediaTrackInfo_Value(TRACK[1],'D_VOL',.9) r.Undo_EndBlock('mark',-1) r.SetEditCurPos(0,false,false) E.start(TRACK[1],4)")
+        T.until("it plays", lambda: s.states()[3] == "playing", s.states, 9)
+        q = L("return tostring(r.Undo_CanUndo2(0))")
+        C("playing is no undo step", q == "mark", q)
+        q = L("return r.TrackFX_GetCount(TRACK[1])..' '..E.link.find(TRACK[1])")
+        C("the effect stands on the track, once", q == "1 0", q)
+        L("r.Undo_BeginBlock() r.SetMediaTrackInfo_Value(TRACK[1],'D_VOL',.5) r.Undo_EndBlock('volume',-1)")
+        time.sleep(0.2)
+        L("r.Undo_DoUndo2(0)")
+        time.sleep(0.3)
+        C("Undo of something else on the track: the cell plays on", L("return r.GetMediaTrackInfo_Value(TRACK[1],'D_VOL')") == "0.9" and s.states()[3] == "playing", s.states())
+        L("r.Main_OnCommand(40297,0) r.SetTrackSelected(TRACK[1],true) r.Main_OnCommand(40062,0)")
+        time.sleep(0.3)
+        L("COPY=r.GetTrack(0,1) E.start(COPY,3)")
+        T.until("a copy of the track plays its own cell", lambda: L("return tostring(E.cell_state(COPY,3))..tostring(E.cell_state(TRACK[1],4))") == "playingplaying", lambda: s.states(), 9)
+        L("r.TrackFX_Delete(COPY,0)")
+        time.sleep(0.4)
+        C("its effect is taken away: it does not play", L("return tostring(E.cell_state(COPY,3))") == "nil")
+        L("E.start(COPY,3)")
+        T.until("a click brings it back", lambda: L("return tostring(E.cell_state(COPY,3))") == "playing", timeout=9)
+        L("r.DeleteTrack(COPY)")
+        time.sleep(0.3)
+        C("a deleted track does no harm", s.states()[3] == "playing", s.states())
+        L("r.Undo_BeginBlock() E.put(TRACK[1],4,nil) r.Undo_EndBlock('x',-1)")
+        T.until("a cell that is taken away stops", lambda: L("local v=E.voice(TRACK[1]) return tostring(v.line.state().now)") == "0.0", timeout=6)
+        L("r.TrackFX_AddByName(TRACK[2],'ReaSynth',false,-1)")
+        q = L("return tostring(E.grid.why_not(TRACK[2]))")
+        C("an instrument track: a word", q.startswith("This track has an instrument."), q)
+        # another project
+        L("E.start(TRACK[1],3)")
+        T.until("plays again", lambda: s.states()[2] == "playing", s.states, 9)
+        L("LINE=E.voice(TRACK[1]).line r.Main_OnCommand(40859,0)")
+        time.sleep(0.6)
+        C("a new project tab: the cell stops", L("return tostring(LINE.state().now)") == "0.0", L("return tostring(LINE.state().now)"))
+        left = L("E.close() return r.GetResourcePath()")
+        C("no script failed", not os.path.exists(r.dir + "/faults.txt"), left)
+
+
+PARTS = {"sound": test_sound, "engine": test_engine, "moves": test_moves, "tempo": test_tempo, "grid": test_grid}
 
 if __name__ == "__main__":
     T = Report("live " + " ".join(sys.argv[1:]))
