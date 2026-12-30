@@ -41,6 +41,20 @@ return function(inspector)
     return is_midi
   end
 
+  -- the numbers of the plug-ins in front of the instrument and behind it. An Analyzer has no slot, it
+  -- is a switch of its ReaEQ
+  local function plugins_around(track, instrument)
+    local before, behind = {}, {}
+    for _, index in ipairs(plugins.analyzer.plugins_of_user(track)) do
+      if index < instrument then
+        before[#before + 1] = index
+      elseif index > instrument then
+        behind[#behind + 1] = index
+      end
+    end
+    return before, behind
+  end
+
   -- What stands above the output depends on how many sends and plug-ins there are. The longest list
   -- of all tracks counts, so that the parts of both strips stand side by side.
   function strips.measure(tracks)
@@ -48,8 +62,9 @@ return function(inspector)
     for _, track in ipairs(tracks) do
       local instrument = r.TrackFX_GetInstrument(track) -- -1: none
       -- what stands in front of the instrument are MIDI effects
-      midi_effects = max(midi_effects, instrument)
-      effects = max(effects, r.TrackFX_GetCount(track) - instrument - 1)
+      local before, behind = plugins_around(track, instrument)
+      midi_effects = max(midi_effects, #before)
+      effects = max(effects, #behind)
       if track ~= r.GetMasterTrack(0) then
         sends = max(sends, r.GetTrackNumSends(track, 0))
       end
@@ -590,12 +605,11 @@ return function(inspector)
     local x, width = strip.x, strip.width
     U.box(x, ground_y, width, px(places.effects_height), px(ROUND), COLOR.empty)
 
-    local instrument, all = strip.instrument, r.TrackFX_GetCount(track)
-    local count = all - instrument - 1
-    for i = 1, count do
+    local _, effects = plugins_around(track, strip.instrument)
+    local count = #effects
+    for i, index in ipairs(effects) do
       local y = visible(strip, places.effects - (i - 1) * SLOT_STEP)
       if y then
-        local index = instrument + i
         slots.plugin(strip.id .. "_fx" .. index, track, index, x, y, width, COLOR.fx)
       end
     end
@@ -612,7 +626,7 @@ return function(inspector)
           slots.open_effect_menu(track, menu_x, menu_y)
         end,
       })
-      slots.add_target(track, all, x, y, width, px(height))
+      slots.add_target(track, r.TrackFX_GetCount(track), x, y, width, px(height))
     end
   end
 
@@ -707,9 +721,10 @@ return function(inspector)
     if not has_room or strip.is_master or not (strip.instrument >= 0 or has_midi(track)) then
       return
     end
-    local count = max(0, strip.instrument)
-    for index = 0, count - 1 do
-      local y = visible(strip, places.midi_effects - index * SLOT_STEP)
+    local midi_effects = plugins_around(track, strip.instrument)
+    local count = #midi_effects
+    for i, index in ipairs(midi_effects) do
+      local y = visible(strip, places.midi_effects - (i - 1) * SLOT_STEP)
       if y then
         local id = strip.id .. "_midi" .. index
         slots.plugin(id, track, index, strip.x, y, strip.width, COLOR.midifx)
@@ -723,7 +738,7 @@ return function(inspector)
         tip = "Insert a MIDI effect",
         low = height < SLOT,
         open_menu = function(menu_x, menu_y)
-          slots.open_midi_effect_menu(track, count, menu_x, menu_y)
+          slots.open_midi_effect_menu(track, max(0, strip.instrument), menu_x, menu_y)
         end,
       })
     end

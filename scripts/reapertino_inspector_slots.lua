@@ -20,6 +20,16 @@ return function(inspector)
   local MB_OK, MB_YES_NO, ANSWER_YES = 0, 4, 6
 
   -- ---------------- Adding and opening plug-ins ----------------
+  -- One undo step that moves or removes plug-ins: an Analyzer goes with its ReaEQ in the same step.
+  -- fn: as for U.change
+  local function change_order(undo, fn)
+    U.change(undo, function()
+      local result = fn()
+      plugins.analyzer.settle()
+      return result
+    end)
+  end
+
   local function toggle_window(track, index)
     local is_open = r.TrackFX_GetFloatingWindow(track, index)
     r.TrackFX_Show(track, index, is_open and HIDE_WINDOW or SHOW_WINDOW)
@@ -61,7 +71,7 @@ return function(inspector)
       if not can_change_plugins(track) then
         return
       end
-      U.change("Change plug-in to " .. plugin.short, function()
+      change_order("Change plug-in to " .. plugin.short, function()
         if not add_plugin(track, plugin.name, index) then
           return false
         end
@@ -152,7 +162,7 @@ return function(inspector)
 
   local function remove_plugin(track, index)
     if can_change_plugins(track) then
-      U.change("Remove plug-in", function()
+      change_order("Remove plug-in", function()
         r.TrackFX_Delete(track, index)
       end)
     end
@@ -265,7 +275,9 @@ return function(inspector)
     if not copy and not can_change_plugins(plugin.track) then
       return
     end
-    U.change(copy and "Copy plug-in" or "Move plug-in", function()
+    local Analyzer = plugins.analyzer
+    local copies_analyzer = copy and Analyzer.of(plugin.track, plugin.index)
+    change_order(copy and "Copy plug-in" or "Move plug-in", function()
       local place = target.index
       -- the free slot behind the last plug-in: there is one less while it moves
       local count = r.TrackFX_GetCount(target.track)
@@ -273,6 +285,9 @@ return function(inspector)
         place = count - 1
       end
       r.TrackFX_CopyToTrack(plugin.track, plugin.index, target.track, place, not copy)
+      if copies_analyzer and not Analyzer.why_not(target.track, place) then
+        Analyzer.switch_on(target.track, place)
+      end
     end)
   end
 

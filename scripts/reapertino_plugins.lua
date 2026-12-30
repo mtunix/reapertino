@@ -7,7 +7,9 @@ local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 dofile(HERE .. "reapertino_compat.lua")
 local files = dofile(HERE .. "reapertino_files.lua")
 
-local P = {}
+local P = {
+  analyzer = dofile(HERE .. "reapertino_analyzer.lua"),
+}
 
 -- ---------------- Settings ----------------
 
@@ -218,7 +220,12 @@ function P.all(anew)
     end
     index = index + 1
     local short, vendor, kind, is_instrument = P.parse(name)
-    if short ~= "" and (kind ~= "" or BUILT_IN[name]) then
+    local is_listed = kind ~= "" or BUILT_IN[name]
+    -- it does nothing by itself, the Smart Controls add it
+    if ident and P.analyzer.is_analyzer(ident) then
+      is_listed = false
+    end
+    if short ~= "" and is_listed then
       local plugin = {
         name = name,
         short = short,
@@ -550,7 +557,7 @@ local function fx_chain_lines(state)
 end
 
 -- The inside of the track's FX chain as an .RfxChain file has it, without the automation of this
--- song (the blocks <PARMENV). nil without plug-ins
+-- song (the blocks <PARMENV) and without Analyzers, which show and do not sound. nil without plug-ins
 local function chain_as_text(track)
   local ok, state = r.GetTrackStateChunk(track, "", false)
   if not ok then
@@ -559,7 +566,7 @@ local function chain_as_text(track)
   local kept = {}
   local depth = 0
   local automation_depth -- set while we are inside of an automation block
-  for _, line in ipairs(fx_chain_lines(state)) do
+  for _, line in ipairs(P.analyzer.leave_out(fx_chain_lines(state))) do
     local first = line:match("^%s*(%S)")
     if first == "<" then
       depth = depth + 1
