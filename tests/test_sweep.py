@@ -35,6 +35,7 @@ PART_OF_FILE = {
     "tracks": "tracks",
     "automation": "tracks",
     "freeze": "tracks",
+    "mixer": "tracks",
     "marquee": "regions",
     "region_select": "regions",
     "region_edit": "regions",

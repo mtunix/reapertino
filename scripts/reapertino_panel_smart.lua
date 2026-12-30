@@ -81,7 +81,7 @@ local function insert_menu(x, y)
   local strip = Panel.strip
   local function insert(plugin)
     Panel.change("Insert " .. plugin.short, function()
-      if r.TrackFX_AddByName(strip, plugin.name, false, -1) < 0 then
+      if not E.plugins.slots.add(strip, plugin.name) then
         return false, plugin.short .. " could not be loaded."
       end
     end)

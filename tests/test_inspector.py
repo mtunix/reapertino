@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The inspector in a real installation: test_inspector.py start | mouse | slots | odd, and the quantize memory of regions: test_inspector.py quantize
+"""The inspector in a real installation: test_inspector.py start | mouse | slots | places | odd, and the quantize memory of regions: test_inspector.py quantize
 (also values | pieces | settings | menu: the menu of plug-ins | parts: groups, new settings, group slot, scrolling | look [classic]: places, colours and centred text, measured in a picture)
 
 The panel is docked at the left of a window of 1920x1080, its upper left corner is at 0,101. The strips stand at x 22-92 (track) and 137-207 (output), the
@@ -303,6 +303,64 @@ def test_slots(T):
             "a copy from it is allowed",
             lambda: fx() == "ReaEQ" and sorted(fx("m").split()) == ["ReaComp", "ReaEQ"],
             lambda: both(),
+        )
+    finally:
+        r.stop()
+
+
+def test_places(T):
+    """what the inspector does with plug-ins leaves no gap in the mixer, see reapertino_mixer_slots.lua"""
+    r, k, q, undo = begin()
+    # the first Audio FX of the track and of the output
+    FIRST = (57, 594)
+    OUTPUT = (172, 594)
+    try:
+
+        def places(n="t"):
+            return q(
+                '(function() local o={} for i=0,r.TrackFX_GetCount(%s)-1 do local _,x=r.TrackFX_GetFXName(%s,i,"") local _,s=r.TrackFX_GetNamedConfigParm(%s,i,"chain_index_to_slot") o[#o+1]=x:match(": (%%w+)").."@"..s end return table.concat(o," ") end)()'
+                % (n, n, n)
+            )
+
+        def is_now(what, step, track, output=""):
+            T.until(
+                what,
+                lambda: (places(), places("m"), undo()) == (track, output, "ReaPertino: " + step),
+                lambda: (places(), places("m"), undo()),
+            )
+
+        r.lua(
+            LUA
+            + 'r.SetOnlyTrackSelected(t) for i=r.TrackFX_GetCount(t)-1,0,-1 do r.TrackFX_Delete(t,i) end for _,n in ipairs{"JS: MIDI Arpeggiator","ReaSynth","ReaEQ","ReaDelay"} do r.TrackFX_AddByName(t,n,false,-1) end r.TrackFX_SetNamedConfigParm(t,2,"slot_hint","4") r.Undo_OnStateChangeEx2(0,"gap",-1,-1)'
+        )
+        time.sleep(0.8)
+        with_gap = "MIDI@0 ReaSynth@1 ReaEQ@4 ReaDelay@5"
+        T.check("there is a gap at first", places() == with_gap, places())
+        k.drag(*FIRST, 57, 620)
+        is_now("moved down", "Move plug-in", "MIDI@0 ReaSynth@1 ReaDelay@2 ReaEQ@3")
+        r.lua("reaper.Undo_DoUndo2(0)")
+        T.until("one Undo", lambda: (places(), undo()) == (with_gap, "gap"), lambda: places())
+        time.sleep(0.4)
+        k.drag(*FIRST, *OUTPUT)
+        is_now("to the output", "Move plug-in", "MIDI@0 ReaSynth@1 ReaDelay@2", "ReaEQ@0")
+        time.sleep(0.4)
+        # one Audio FX less: everything above the list stands one row lower
+        k.drag(57, 527 + 21, 57, 594 + 21)
+        is_now(
+            "the MIDI effect behind the instrument: its slot stays free",
+            "Move plug-in",
+            "ReaSynth@1 ReaDelay@2 MIDI@3",
+            "ReaEQ@0",
+        )
+        time.sleep(0.4)
+        k.click(57, 538)  # the slot is empty, so it stands close to the instrument
+        time.sleep(0.5)
+        k.press("down")
+        k.press("enter")
+        T.until(
+            "a new MIDI effect takes it",
+            lambda: places().endswith("@0 ReaSynth@1 ReaDelay@2 MIDI@3") and "Insert" in undo(),
+            lambda: (places(), undo()),
         )
     finally:
         r.stop()

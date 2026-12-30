@@ -21,8 +21,9 @@ local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local major, minor = r.GetAppVersion():match("^(%d+)%.(%d+)")
 local version = (tonumber(major) or 7) * 1000 + (tonumber(minor) or 999) -- 7.02 is 7002
 
--- version: see above
-local compat = { version = version }
+-- version: see above. lists_tell_rows: GetThingFromPoint says which row of a list in the mixer is
+-- under the mouse. That cannot be repaired before 7.75, nobody knows how far the list is scrolled
+local compat = { version = version, lists_tell_rows = version >= 7075 }
 reapertino_compat = compat
 
 local ACTION_INSERT_TRACK = 40001

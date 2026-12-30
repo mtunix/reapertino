@@ -25,20 +25,6 @@ return function(inspector)
     r.TrackFX_Show(track, index, is_open and HIDE_WINDOW or SHOW_WINDOW)
   end
 
-  -- Adds a plug-in at this place, or at the end when place is nil. Returns its index, nil when REAPER
-  -- cannot load it.
-  local function add_plugin(track, name, place)
-    local index = r.TrackFX_AddByName(track, name, false, -1)
-    if index < 0 then
-      return nil
-    end
-    if place and place < index then
-      r.TrackFX_CopyToTrack(track, index, track, place, true)
-      return place
-    end
-    return index
-  end
-
   -- What a menu of plug-ins calls with the chosen one: inserts it at this place and opens it.
   local function inserter(track, place)
     return function(plugin)
@@ -46,7 +32,7 @@ return function(inspector)
         return
       end
       U.change("Insert " .. plugin.short, function()
-        local index = add_plugin(track, plugin.name, place)
+        local index = plugins.slots.add(track, plugin.name, place)
         if not index then
           return false
         end
@@ -62,10 +48,11 @@ return function(inspector)
         return
       end
       U.change("Change plug-in to " .. plugin.short, function()
-        if not add_plugin(track, plugin.name, index) then
+        if not plugins.slots.add(track, plugin.name, index) then
           return false
         end
         r.TrackFX_Delete(track, index + 1)
+        plugins.slots.settle(track)
         r.TrackFX_Show(track, index, SHOW_WINDOW)
       end)
     end
@@ -73,36 +60,8 @@ return function(inspector)
 
   -- the entries of a menu with all instruments
   function slots.instrument_menu(track)
-    return plugins.menu(true, inserter(track, 0))
-  end
-
-  local function midi_effect_menu(pick)
-    local own, effects, jsfx = {}, {}, {}
-    for _, plugin in ipairs(plugins.all()) do
-      if plugins.is_in(plugin, "MIDI") and not plugin.instrument then
-        local own_name = plugin.short:match("^ReaPertino (.+)")
-        table.insert(own_name and own or plugin.kind == "JS" and jsfx or effects, {
-          own_name or plugin.short,
-          function()
-            pick(plugin)
-          end,
-        })
-      end
-    end
-    if #effects == 0 then
-      effects = jsfx
-    elseif #jsfx > 0 then
-      effects[#effects + 1] = { "-" }
-      effects[#effects + 1] = { "REAPER JSFX", sub = jsfx }
-    end
-    if #own == 0 and #effects == 0 then
-      return { { "No MIDI effects found", off = true } }
-    end
-    -- ours first
-    if #own > 0 and #effects > 0 then
-      own[#own + 1] = { "-" }
-    end
-    return table.move(effects, 1, #effects, #own + 1, own)
+    -- MIDI effects that are there already play into it
+    return plugins.menu(true, inserter(track, plugins.behind_midi_effects(track, 0)))
   end
 
   function slots.open_effect_menu(track, x, y)
@@ -111,7 +70,7 @@ return function(inspector)
 
   -- place: behind the MIDI effects that are there, so in front of the instrument
   function slots.open_midi_effect_menu(track, place, x, y)
-    U.menu(midi_effect_menu(inserter(track, place)), x, y)
+    U.menu(plugins.midi_effect_menu(inserter(track, place)), x, y)
   end
 
   -- ---------------- The menu of a slot ----------------
@@ -159,6 +118,7 @@ return function(inspector)
     if can_change_plugins(track) then
       U.change("Remove plug-in", function()
         r.TrackFX_Delete(track, index)
+        plugins.slots.settle(track)
       end)
     end
   end
@@ -278,6 +238,10 @@ return function(inspector)
         place = count - 1
       end
       r.TrackFX_CopyToTrack(plugin.track, plugin.index, target.track, place, not copy)
+      plugins.slots.settle(target.track)
+      if not same_track and not copy then
+        plugins.slots.settle(plugin.track)
+      end
     end)
   end
 
@@ -374,7 +338,7 @@ return function(inspector)
     end
     U.change("Insert EQ", function()
       local behind_instrument = r.TrackFX_GetInstrument(track) + 1
-      local index = add_plugin(track, "ReaEQ (Cockos)", behind_instrument)
+      local index = plugins.slots.add(track, "ReaEQ (Cockos)", behind_instrument)
       if not index then
         return false
       end
@@ -525,6 +489,7 @@ return function(inspector)
       for i = r.TrackFX_GetCount(track) - 1, 0, -1 do
         r.TrackFX_Delete(track, i)
       end
+      plugins.slots.settle(track)
       if track ~= r.GetMasterTrack(0) then
         for i = r.GetTrackNumSends(track, 0) - 1, 0, -1 do
           r.RemoveTrackSend(track, 0, i)

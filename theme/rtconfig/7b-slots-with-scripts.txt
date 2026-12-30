@@ -1,0 +1,170 @@
+;================================================================ 7B  SLOTS OF THE MIXER, WITH OUR SCRIPTS =======================================
+
+; REAPER has one list for all plug-ins of a strip. With its option "Allow empty slots in TCP/MCP FX lists" (from REAPER 7.75 on) a list may have
+; gaps. So MIDI effects, the instrument and the Audio FX get places of their own, as in Logic:
+;
+;	+-------------+
+;	|   MIDI FX   |	The names of empty places are pictures of our own in front of the list. They have no action, so clicks and plug-ins
+;	| Instrument  |	that are dropped on them go to the list.
+;	+-------------+	a thin line in the gap between two rows
+;	|             |	Audio FX
+;
+; Which strips have them is decided by scripts/reapertino_mixer_names.lua. It writes a number for each track into the parameter with the number of
+; the track: lgSlots1 to lgSlots269.
+;	bits 1-16		how many rows stand above the line. 0 = neither line nor names
+;	bit 32			the first row is empty: MIDI FX
+;	bit 64			the last row above the line is empty: Instrument
+;	bits 128-65536	the height that both lists together need at 100 % so that all used rows can be seen. In a lower strip the list scrolls,
+;					and a name would stand on top of a plug-in. So line and names go
+;	bit 131072		a click on the names opens our menus: buttons lie on top of them. Only on the strip under the mouse, and not while a plug-in
+;					may be dragged, because one that is dropped on a button is lost
+
+macro slotParameter number
+	define_parameter lgSlots##number 'Slots of the mixer, set by a script' 0 0 262143
+endmacro
+macro slotParameters tens
+	slotParameter tens##0
+	slotParameter tens##1
+	slotParameter tens##2
+	slotParameter tens##3
+	slotParameter tens##4
+	slotParameter tens##5
+	slotParameter tens##6
+	slotParameter tens##7
+	slotParameter tens##8
+	slotParameter tens##9
+endmacro
+slotParameters ''
+slotParameters 1
+slotParameters 2
+slotParameters 3
+slotParameters 4
+slotParameters 5
+slotParameters 6
+slotParameters 7
+slotParameters 8
+slotParameters 9
+slotParameters 10
+slotParameters 11
+slotParameters 12
+slotParameters 13
+slotParameters 14
+slotParameters 15
+slotParameters 16
+slotParameters 17
+slotParameters 18
+slotParameters 19
+slotParameters 20
+slotParameters 21
+slotParameters 22
+slotParameters 23
+slotParameters 24
+slotParameters 25
+slotParameters 26
+
+; Five parameters hold five tracks (a list has eight values at most). When this track is one of them: remember the five values, and its place among
+; them.
+macro findSlotFive a b c d e
+	set slotBlock	trackidx>=a trackidx<=e [lgSlots##a lgSlots##b lgSlots##c lgSlots##d lgSlots##e] . .
+	set slotIndex	trackidx>=a trackidx<=e - trackidx a . .
+endmacro
+macro findSlotBlock tens
+	findSlotFive tens##0 tens##1 tens##2 tens##3 tens##4
+	findSlotFive tens##5 tens##6 tens##7 tens##8 tens##9
+endmacro
+macro findSlotValue place
+	set slotValue	slotIndex{0}==place slotBlock{place} .
+endmacro
+macro readSlotBit bit
+	set slotBit##bit	slotValue{0}&bit 1 0
+endmacro
+
+; Sets rowsAboveLine, noMidiEffect, noInstrument and heightForSlots for this track.
+macro readSlots
+	set slotBlock	[0]
+	set slotIndex	0
+	findSlotBlock ''
+	findSlotBlock 1
+	findSlotBlock 2
+	findSlotBlock 3
+	findSlotBlock 4
+	findSlotBlock 5
+	findSlotBlock 6
+	findSlotBlock 7
+	findSlotBlock 8
+	findSlotBlock 9
+	findSlotBlock 10
+	findSlotBlock 11
+	findSlotBlock 12
+	findSlotBlock 13
+	findSlotBlock 14
+	findSlotBlock 15
+	findSlotBlock 16
+	findSlotBlock 17
+	findSlotBlock 18
+	findSlotBlock 19
+	findSlotBlock 20
+	findSlotBlock 21
+	findSlotBlock 22
+	findSlotBlock 23
+	findSlotBlock 24
+	findSlotBlock 25
+	findSlotBlock 26
+
+	set slotValue	0
+	findSlotValue 0
+	findSlotValue 1
+	findSlotValue 2
+	findSlotValue 3
+	findSlotValue 4
+
+	readSlotBit 1
+	readSlotBit 2
+	readSlotBit 4
+	readSlotBit 8
+	readSlotBit 16
+	readSlotBit 32
+	readSlotBit 64
+	readSlotBit 128
+	readSlotBit 256
+	readSlotBit 512
+	readSlotBit 1024
+	readSlotBit 2048
+	readSlotBit 4096
+	readSlotBit 8192
+	readSlotBit 16384
+	readSlotBit 32768
+	readSlotBit 65536
+	readSlotBit 131072
+
+	set rowsAboveLine	+ + + + slotBit1 * 2 slotBit2 * 4 slotBit4 * 8 slotBit8 * 16 slotBit16
+	set noMidiEffect	slotBit32
+	set noInstrument	slotBit64
+	set heightForSlots	+ + + + slotBit128 * 2 slotBit256 * 4 slotBit512 * 8 slotBit1024 * 16 slotBit2048
+	set heightForSlots	+ + + + + heightForSlots * 32 slotBit4096 * 64 slotBit8192 * 128 slotBit16384 * 256 slotBit32768 * 512 slotBit65536
+endmacro
+
+; An empty place: its name, one pixel lower in height than the row, and the button. row: counted from 0.
+macro emptySlot element image command text shown row
+	custom element '' 0 '' 'image'
+	custom element##_button '' command 'text' 'lg_mcp_slot'
+	set slotTop			+ listsTop * * scale SLOT_ROW row
+	set slotButton		* shown slotBit131072
+	stripElement element shown stripLeft slotTop stripRow 15
+	stripElement element##_button slotButton stripLeft slotTop stripRow 15
+endmacro
+
+macro mixerSlots
+	readSlots
+	set listsHeight100	/ listsHeight scale
+	set showSlots		!showLists{0} 0 rowsAboveLine{0}>0 listsHeight100{0}>=heightForSlots{0} 1 0 0
+	set showMidiSlot	* showSlots noMidiEffect
+	set showInstrument	* showSlots noInstrument
+	set instrumentRow	- rowsAboveLine 1
+	emptySlot mcp.custom.midiSlot lg_mcp_slot_midi _RSREAPERTINO_SLOT_MIDI 'Insert a MIDI effect' showMidiSlot 0
+	emptySlot mcp.custom.instrumentSlot lg_mcp_slot_inst _RSREAPERTINO_SLOT_INSTRUMENT 'Insert an instrument' showInstrument instrumentRow
+
+	stripPlace stripLeft stripRow
+	set slotLineTop		- + listsTop * * scale SLOT_ROW rowsAboveLine 1			; one pixel on every screen: the gap is no wider at 150 %
+	box mcp.custom.slotLine '?showSlots{0} [leftEdge slotLineTop elementWidth 1] [0]' 'STRIP_SLOT_LINE'
+endmacro

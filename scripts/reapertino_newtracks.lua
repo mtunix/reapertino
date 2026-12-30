@@ -649,6 +649,7 @@ local function load_instrument(job, track)
     if position < 0 or r.TrackFX_GetCount(track) == 0 then
       return false, could_not_load(choices)
     end
+    dofile(HERE .. "reapertino_plugins.lua").slots.settle(track)
     return true
   end
   local sound = job.sounds and job.sounds.find(sound_id)

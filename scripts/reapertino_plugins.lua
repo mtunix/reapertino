@@ -437,6 +437,36 @@ function P.menu(instrument, pick)
   return menu
 end
 
+-- the menu of a place in front of the instrument
+function P.midi_effect_menu(pick)
+  local own, effects, jsfx = {}, {}, {}
+  for _, plugin in ipairs(P.all()) do
+    if P.is_in(plugin, "MIDI") and not plugin.instrument then
+      local own_name = plugin.short:match("^ReaPertino (.+)")
+      table.insert(own_name and own or plugin.kind == "JS" and jsfx or effects, {
+        own_name or plugin.short,
+        function()
+          pick(plugin)
+        end,
+      })
+    end
+  end
+  if #effects == 0 then
+    effects = jsfx
+  elseif #jsfx > 0 then
+    effects[#effects + 1] = { "-" }
+    effects[#effects + 1] = { "REAPER JSFX", sub = jsfx }
+  end
+  if #own == 0 and #effects == 0 then
+    return { { "No MIDI effects found", off = true } }
+  end
+  -- ours first
+  if #own > 0 and #effects > 0 then
+    own[#own + 1] = { "-" }
+  end
+  return table.move(effects, 1, #effects, #own + 1, own)
+end
+
 -- ---------------- Channel strip settings ----------------
 
 local SETTINGS_FOLDER = r.GetResourcePath() .. "/FXChains"
@@ -528,6 +558,8 @@ local function find_instrument(track, first, last)
   end
 end
 
+P.find_instrument = find_instrument
+
 local function delete_plugins(track, first, last)
   for i = last, first, -1 do
     r.TrackFX_Delete(track, i)
@@ -608,6 +640,7 @@ function P.load(track, file, how)
   end
   local name = file:gsub("^.*/", ""):gsub("%.[^.]*$", "")
   r.GetSetMediaTrackInfo_String(track, SETTING_KEY, name, true)
+  P.slots.settle(track)
   return true, keeps_instrument
 end
 
@@ -709,5 +742,8 @@ function P.save(track, name)
   r.SetExtState("ReaPertinoLive", "SettingSaved", tostring(r.time_precise()), false)
   return true
 end
+
+-- the places of the plug-ins in the mixer
+P.slots = dofile(HERE .. "reapertino_mixer_slots.lua")(P)
 
 return P

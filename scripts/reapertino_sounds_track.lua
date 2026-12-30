@@ -240,6 +240,7 @@ local function put_into_new(track, old_place, sound, data, plugin)
   if has_old then
     r.TrackFX_Delete(track, new_place + 1)
   end
+  Plugins.slots.settle(track)
   if was_open then
     r.TrackFX_Show(track, new_place, OPEN_WINDOW)
   end

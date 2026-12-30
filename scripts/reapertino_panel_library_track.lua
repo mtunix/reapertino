@@ -268,6 +268,7 @@ function Library.insert_effect(entry)
       r.TrackFX_CopyToTrack(track, slot, track, instrument, true)
       slot = instrument
     end
+    Plugins.slots.settle(track)
     r.TrackFX_Show(track, slot, OPEN_WINDOW)
     ok = true
   end)
@@ -306,6 +307,7 @@ function Library.remove_instrument()
       return false
     end
     r.TrackFX_Delete(state.track, slot)
+    Plugins.slots.settle(state.track)
     Sounds.mark(state.track, nil)
   end)
 end

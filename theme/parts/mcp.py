@@ -93,6 +93,7 @@ def build(c):
         stack_arrow(strip)  # mcp_folder_*, mcp_fcomp_*
         # slots
         fx_slots(strip)  # mcp_fxlist_*, mcp_master_fxlist_*
+        empty_slots(strip)  # lg_mcp_slot_*
         send_slots(strip)  # mcp_sendlist_*
         parameter_slots(strip)  # mcp_fxparm_*
         # knobs, fader, meter
@@ -436,6 +437,29 @@ def fx_slots(strip):
         pen.rect(0, 0, width, 24, shadow, look["radius"] + 1)
 
     strip.img("mcp_fxlist_bg.png", width, 24, draw_list, nine=(6, 6, 6, 6))
+
+
+def empty_slots(strip):
+    """the names in the empty places for a MIDI effect and the instrument, and the button on top of them. They lie in front of
+    REAPER's list, see theme/rtconfig/7b-slots-with-scripts.txt"""
+    look = strip.look
+    width, height = strip.inner, SLOT_HEIGHT - 1
+
+    def light(pen, strength):
+        pen.rect(0, 0, width, height, (*look["text"], strength), strip.slot_radius)
+
+    def name(image, text):
+        def draw(pen, scale):
+            light(pen, 14)
+            pen.text(width / 2, height / 2, text, strip.text_size, look["dim"])
+
+        strip.img(image, width, height, draw)
+
+    name("lg_mcp_slot_midi.png", "MIDI FX")
+    name("lg_mcp_slot_inst.png", "Instrument" if strip.wide else "Instr")
+    strip.states(
+        "lg_mcp_slot.png", width, height, lambda pen, scale, state: light(pen, (0, 22, 36)[state])
+    )
 
 
 def send_slots(strip):

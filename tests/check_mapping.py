@@ -142,6 +142,8 @@ def main():
     used = (
         {r["action"][1:] for r in rows if r["action"][0] == "@"}
         | {"setup", "setup_undo", "mouse", "mouse_undo", "nothing", "clear_marquee"}
+        # Logic has no key for them, they are only in the action list
+        | {"plugin_up", "plugin_down", "plugins_sort"}
         | set(
             re.findall(
                 r"@(\w+)/",
@@ -155,6 +157,7 @@ def main():
                 r"\b_RSREAPERTINO_(\w+)", open(ROOT + "/theme/rtconfig/8b-with-scripts.txt").read()
             )
         }
+        | {"slot_midi", "slot_instrument"}  # theme/rtconfig/7b-slots-with-scripts.txt
         | {x.lower() for x in re.findall(r'"_RSREAPERTINO_(\w+)",\s*"', core)}
         | {
             x.lower()

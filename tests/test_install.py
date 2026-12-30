@@ -1537,6 +1537,12 @@ def test_parts(share="1/1"):
                 and (I.BEGIN in rd(d, "Scripts/__startup.lua").decode()) == sc,
                 (sc, on("panels")),
             )
+            mixerflag = I.Ini(rd(d, "reaper.ini")).get("reaper", "mixerflag")
+            T(
+                f"{s}: empty slots in the mixer only with the scripts that show names there",
+                mixerflag == ("66" if sc else "2"),
+                mixerflag,
+            )
             T(
                 f"{s}: keys",
                 ("_MYSCRIPT" in kb) != on("keys") and (on("keys") or "KEY 1 188 40044 0" in kb),
@@ -3242,11 +3248,15 @@ def test_again():
         )
     # the arrow on track stacks in the mixer (bit 2 of mixerflag) also comes with an update, and only this bit is ours
     all_prefs = I.PREFS
+    # and the empty slots in the lists of plug-ins (bit 64), which come with the panels
     for before, installed, changed, removed in (
-        (None, "2", "6", "4"),
-        (None, "2", "2", None),
-        ("1", "3", "3", "1"),
-        ("3", "3", "7", "7"),
+        (None, "66", "70", "4"),
+        (None, "66", "66", None),
+        ("1", "67", "67", "1"),
+        ("3", "67", "71", "7"),
+        ("64", "66", "66", "64"),
+        ("64", "66", "2", "0"),
+        ("67", "67", "71", "71"),
     ):
         ini = "[reaper]\nfoo=1\n" + (f"mixerflag={before}\n" if before else "")
         with world({**BASE, "reaper.ini": ini.encode()}) as d:
@@ -3267,8 +3277,29 @@ def test_again():
             )
             run(d, "uninstall")
             T(
-                f"arrow on stacks, mixerflag={before}: update and removal",
+                f"arrow on stacks and empty slots, mixerflag={before}: update and removal",
                 (old, new, get(d, "mixerflag")) == (before, installed, removed),
+                (old, new, get(d, "mixerflag")),
+            )
+    # an update from a version that turned on the arrow only
+    for before, removed in ((None, None), ("1", "1"), ("64", "64")):
+        ini = "[reaper]\nfoo=1\n" + (f"mixerflag={before}\n" if before else "")
+        with world({**BASE, "reaper.ini": ini.encode()}) as d:
+            I.PREFS = [
+                (k, 2, *rest) if k == "mixerflag" else (k, v, *rest) for k, v, *rest in all_prefs
+            ]
+            try:
+                run(d, "install")
+            finally:
+                I.PREFS = all_prefs
+            old = int(get(d, "mixerflag"))
+            run(d, "install")
+            new = int(get(d, "mixerflag"))
+            run(d, "uninstall")
+            T(
+                f"empty slots come with an update, mixerflag={before}",
+                (old, new, get(d, "mixerflag"))
+                == (int(before or 0) | 2, int(before or 0) | 66, removed),
                 (old, new, get(d, "mixerflag")),
             )
     # 9 a value that is no number
