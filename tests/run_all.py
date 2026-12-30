@@ -49,6 +49,19 @@ PARTS = [
             "look classic",
         )
     ),
+    *(
+        (f"alternatives {n}", f"test_alternatives.py {n}")
+        for n in (
+            "engine",
+            "random 1",
+            "random 2",
+            "random 3",
+            "safe",
+            "act",
+            "look dark13",
+            "look classic",
+        )
+    ),
     *((f"freeze {n}", f"test_freeze.py {n}") for n in ("act", "look", "look classic")),
     *(
         (f"new tracks {n}", f"test_newtracks.py {n}")

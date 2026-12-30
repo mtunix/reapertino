@@ -161,6 +161,10 @@ _Avoid_: transient, onset
 Making an audio file out of regions, with their plug-ins, which stands where they stood.
 _Avoid_: render, glue, freeze
 
+**Track alternative**:
+One of several sets of regions on one track. One is **active** and heard, the others are **inactive**. Short: alternative.
+_Avoid_: lane (that is how REAPER keeps them), playlist, version, take
+
 **Freeze**:
 Playing a track or stack from an audio file for the time being, with its plug-ins switched off. Unfreezing brings everything back.
 _Avoid_: bounce

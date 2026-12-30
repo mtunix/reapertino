@@ -25,7 +25,7 @@ NEW_MIDI_REGION = 40214
 NUDGE_RIGHT = 40119
 DUPLICATE_TRACKS = 40062
 FREEZE, UNFREEZE = 41223, 41644
-LOCK_TRACK = 41312
+LOCK_TRACK, UNLOCK_TRACK = 41312, 41313
 
 LUA = f"""
 local r = reaper
@@ -547,6 +547,548 @@ def test_random(t, seed):
     t.check("every kind of step was made", len(counts) >= 17, counts)
 
 
+# ---------------- What a project goes through ----------------
+
+
+def rich_track(t):
+    """regions with all that belongs to a region: takes, take automation, fades, a stretch marker, a group, a colour, a lock"""
+    wav = t.reaper.dir + "/tone.wav"
+    write_wav(wav)
+    t.lua(f"""new_tracks(3)
+        add(1, "midi", 0, 2)
+        r.SetOnlyTrackSelected(T(1)) r.SetEditCurPos(3, false, false)
+        local item = r.AddMediaItemToTrack(T(1))
+        r.SetMediaItemInfo_Value(item, "D_POSITION", 3) r.SetMediaItemInfo_Value(item, "D_LENGTH", 1)
+        for _, name in ipairs {{ "take 1", "take 2" }} do
+          local take = r.AddTakeToMediaItem(item)
+          r.SetMediaItemTake_Source(take, r.PCM_Source_CreateFromFile([[{wav}]]))
+          r.GetSetMediaItemTakeInfo_String(take, "P_NAME", name, true)
+          r.SetActiveTake(take)
+        end
+        r.SelectAllMediaItems(0, false) r.SetMediaItemSelected(item, true)
+        run(40693) -- its volume envelope
+        local take = r.GetActiveTake(item)
+        local envelope = r.GetTakeEnvelope(take, 0)
+        r.InsertEnvelopePoint(envelope, 0.25, 0.5, 0, 0, false, false)
+        r.InsertEnvelopePoint(envelope, 0.75, 0.9, 0, 0, false, false)
+        r.SetTakeStretchMarker(take, -1, 0.5)
+        r.TakeFX_AddByName(take, "ReaEQ", -1)
+        r.SetMediaItemInfo_Value(item, "D_FADEINLEN", 0.1)
+        r.SetMediaItemInfo_Value(item, "I_CUSTOMCOLOR", 0x1332211)
+        r.SetMediaItemInfo_Value(item, "I_GROUPID", 7)
+        r.SetMediaItemInfo_Value(add(2, "partner", 3, 4), "I_GROUPID", 7)
+        r.SetMediaItemInfo_Value(add(1, "locked", 6, 7), "C_LOCK", 1)
+        r.SelectAllMediaItems(0, false)
+        r.Undo_OnStateChangeEx("scene", -1, -1)""")
+
+
+def write_wav(path):
+    import math
+    import struct
+    import wave
+
+    with wave.open(path, "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(48000)
+        file.writeframes(
+            b"".join(struct.pack("<h", int(9000 * math.sin(i / 20))) for i in range(48000))
+        )
+
+
+def test_safe(t):
+    check = t.check
+    path = t.reaper.dir + "/safe.rpp"
+    reopen = f"r.Main_SaveProjectEx(0, [[{path}]], 0) r.Main_openProject([[noprompt:{path}]])"
+
+    # all that belongs to a region
+    rich_track(t)
+    t.lua(reopen)  # a plug-in writes its settings differently the first time
+    plain = t.world()
+    names = plain.lanes[0].names()
+    check("the scene has three regions", len(names) == 3, names)
+    check("with automation", "VOLENV" in "".join(plain.lanes[0].regions))
+    t.step("A.new(T(1))")
+    t.step("A.new(T(1))")
+    world = t.world()
+    check(
+        "hidden with all that belongs to them",
+        world.lanes[1].regions == plain.lanes[0].regions,
+    )
+    t.lua(reopen)
+    check(
+        "the same after saving and opening",
+        t.world().lanes[1].regions == plain.lanes[0].regions,
+        t.world(),
+    )
+    check("the names too", t.lua('return table.concat(A.read(T(1)).names, " ")') == "A B C")
+    check("and which one is active", t.lua("return A.active_name(T(1))") == "C")
+    with open(path) as file:
+        saved = file.read()
+    check(
+        "the audio file stands in the project file",
+        saved.count("tone.wav") == 2,
+        saved.count("tone.wav"),
+    )
+    t.step("A.activate(T(1), 1)")
+    t.step("A.duplicate(T(1), A.new_groups())")
+    world = t.world()
+    clean = lambda lane: [re.sub(r"\nGROUP \d+", "", without_ids(x)) for x in sorted(lane.regions)]
+    check(
+        "a duplicate has takes, automation, plug-ins, fades, markers",
+        sorted(clean(world.lanes[0])) == sorted(clean(world.lanes[1])),
+        world,
+    )
+    locked = t.lua("return tostring(A.has_locked_region(T(1), {true}))")
+    check("the engine tells that there are locked regions", locked == "true", locked)
+    t.step("A.delete(T(1), {false, true, true, true})")
+    check(
+        "back to the normal track from before",
+        t.world().lanes[0].regions == plain.lanes[0].regions,
+        t.world(),
+    )
+    check("... and it is one", t.world().mode == 0)
+
+    # the hidden ones move with the project
+    t.two_regions()
+    t.step("A.new(T(1))")
+    starts = 'local o = {} for i = 0, r.CountTrackMediaItems(T(1)) - 1 do o[#o + 1] = ("%.3f"):format(r.GetMediaItemInfo_Value(r.GetTrackMediaItem(T(1), i), "D_POSITION")) end return table.concat(o, " ")'
+    check("positions of the hidden ones", t.lua(starts) == "0.000 4.000", t.lua(starts))
+    t.lua("r.GetSet_LoopTimeRange(true, false, 2, 3, false) run(40200)")
+    check("empty space inserted: they move along", t.lua(starts) == "0.000 5.000", t.lua(starts))
+    t.lua("run(40201)")
+    check("the time cut out again", t.lua(starts) == "0.000 4.000", t.lua(starts))
+    t.lua("r.SetCurrentBPM(0, 60, true)")
+    check("another tempo", t.lua(starts) == "0.000 8.000", t.lua(starts))
+    t.lua("r.SetCurrentBPM(0, 120, true)")
+
+    # copies of the track
+    t.two_regions()
+    t.step("A.new(T(1))")
+    t.lua('A.put_into_active(add(1, "b1", 1, 3))')
+    first = t.world()
+    t.lua(f"r.SetOnlyTrackSelected(T(1)) run({DUPLICATE_TRACKS})")
+    t.expect("a duplicated track has them too", "B*=b1 A=a1+a2", 2)
+    t.lua("step(function() A.step(T(2), 1) end)")
+    t.expect("they are switched on their own", "A*=a1+a2 B=b1", 2)
+    check("the first track did not change", t.world() == first, t.world())
+    t.lua("step(function() r.DeleteTrack(T(1)) end)")
+    t.expect("the first one deleted: its copy keeps all", "A*=a1+a2 B=b1", 1)
+    t.undo()
+    check("undo: the deleted track is back with all", t.world() == first, t.world())
+
+    # another project
+    t.lua(f"r.SetOnlyTrackSelected(T(1)) run(40210) run(40859) run({PASTE})")
+    check("a new project with one track", t.lua("return r.CountTracks(0)") == "1")
+    t.expect("the track in another project", "B*=b1 A=a1+a2")
+    t.step("A.step(T(1), 1)")
+    t.lua('A.put_into_active(add(1, "a3", 9, 10))')
+    t.expect("it is used there", "A*=a1+a2+a3 B=b1")
+    t.lua("run(40862)")
+    check("the first project is as it was", t.world() == first, t.world())
+    t.undo()
+    t.redo()
+    check("also after undo and redo there", t.world() == first, t.world())
+    t.lua("run(40861)")
+    t.expect("and the other one too", "A*=a1+a2+a3 B=b1")
+    t.lua("run(40862)")
+
+    # frozen: REAPER puts all lanes away and brings them back
+    t.two_regions()
+    t.step("A.new(T(1))")
+    t.lua('A.put_into_active(add(1, "b1", 1, 3))')
+    before = t.world()
+    t.lua(
+        f"r.TrackFX_AddByName(T(1), 'ReaSynth', false, -1) r.SetOnlyTrackSelected(T(1)) run({FREEZE})"
+    )
+    answer = t.lua("return tostring(A.refusal(T(1)))")
+    check("frozen: refused", "rozen" in answer or "nfreeze" in answer, answer)
+    frozen = t.world()
+    check("frozen: REAPER plays one new region", len(frozen.lanes[0].regions) == 1, frozen)
+    t.lua(reopen + f" r.SetOnlyTrackSelected(T(1)) run({UNFREEZE})")
+    world = t.world()
+    check(
+        "saved, opened, no longer frozen: all are back",
+        [sorted(l.names()) for l in world.lanes] == [sorted(l.names()) for l in before.lanes],
+        world,
+    )
+    t.step("A.step(T(1), 1)")
+    t.expect("and can be switched", "A*=a1+a2 B=b1")
+
+    # a locked track (REAPER locks what is in its header)
+    t.two_regions()
+    t.step("A.new(T(1))")
+    t.lua(f"r.SetOnlyTrackSelected(T(1)) run({LOCK_TRACK})")
+    t.step("A.step(T(1), 1)")
+    t.expect("a locked track", "A*=a1+a2 B=")
+    t.step("A.duplicate(T(1), A.new_groups())")
+    t.expect("... duplicate", "C*=a1+a2 A=a1+a2 B=")
+    t.lua(f"run({UNLOCK_TRACK})")
+
+    # a track stack
+    t.lua("""new_tracks(4) add(2, "x", 0, 1) add(3, "y", 0, 1) add(4, "z", 0, 1)
+        r.SetMediaTrackInfo_Value(T(1), "I_FOLDERDEPTH", 1) r.SetMediaTrackInfo_Value(T(3), "I_FOLDERDEPTH", -1)
+        r.Undo_OnStateChangeEx("scene", -1, -1)
+        step(function() for i = 1, 3 do A.new(T(i)) end end)""")
+    t.expect("a main track", "B*= A=", 1)
+    t.expect("a subtrack", "B*= A=x", 2)
+    t.expect("the last subtrack", "B*= A=y", 3)
+    t.expect("the track behind it has none", "*=z", 4)
+    depths = 'local o = "" for i = 1, r.CountTracks(0) do o = o .. value(T(i), "I_FOLDERDEPTH") .. " " end return o:sub(1, -2)'
+    check("the stack is still one", t.lua(depths) == "1 0 -1 0", t.lua(depths))
+    t.lua(f"r.SetOnlyTrackSelected(T(1)) run({DUPLICATE_TRACKS})")
+    t.expect("the stack duplicated", "B*= A=x", 5)
+    t.undo()
+    t.lua("step(function() for i = 1, 3 do A.activate(T(i), 1) end end)")
+    t.expect("switched together", "A*=x B=", 2)
+
+    # many regions
+    t.lua("""new_tracks(1) r.PreventUIRefresh(1)
+        for i = 0, 1999 do local item = r.AddMediaItemToTrack(T(1)) r.SetMediaItemInfo_Value(item, "D_POSITION", i / 2) r.SetMediaItemInfo_Value(item, "D_LENGTH", 0.4) end
+        r.PreventUIRefresh(-1) A.new(T(1))""")
+    spent = float(
+        t.lua(
+            "local t = r.time_precise() step(function() A.step(T(1), 1) end) return r.time_precise() - t"
+        )
+    )
+    check("2000 regions: switched in less than half a second", spent < 0.5, spent)
+    print(f"  2000 regions: {spent * 1000:.0f} ms")
+    count = t.lua("return r.CountTrackMediaItems(T(1))")
+    check("2000 regions are there", count == "2000", count)
+
+
+def test_without_undo(t):
+    """with an undo history that is off nothing helps against a mistake"""
+    t.two_regions()
+    check = t.check
+    plain = t.world()
+    check("the undo history is off", t.lua("return tostring(r.Undo_CanUndo2(0))") == "nil")
+    for code in (
+        "A.new(T(1))",
+        "A.duplicate(T(1), A.new_groups())",
+        "A.activate(T(1), 1)",
+        "A.duplicate(T(1), A.new_groups())",
+        "A.show(T(1), true)",
+        "A.step(T(1), -1)",
+        "A.show(T(1), false)",
+        "A.activate(T(1), 1)",
+    ):
+        t.step(code)
+    world = t.expect("without undo", "A*=a1+a2 B= C= D=a1+a2")
+    check("the originals are unchanged", world.lanes[0].regions == plain.lanes[0].regions)
+    t.step("A.delete(T(1), {false, true, true, true})")
+    check("a normal track again", t.world() == plain, t.world())
+
+
+# ---------------- With the keys and the mouse ----------------
+
+# Logic: Ctrl-Opt-Cmd-N and so on
+NEW, DUPLICATE, RENAME = "ctrl+alt+cmd+n", "ctrl+alt+cmd+d", "ctrl+alt+cmd+enter"
+DELETE_INACTIVE, SHOW = "ctrl+alt+cmd+delete", "ctrl+alt+a"
+NEXT, PREVIOUS = "ctrl+alt+up", "ctrl+alt+down"
+
+
+class User(Tester):
+    def __init__(self, reaper, report):
+        super().__init__(reaper, report)
+        self.keys = Keys(reaper.d, reaper)
+
+    def lanes(self, track=1):
+        return " ".join(repr(lane) for lane in self.world(track).lanes)
+
+    def until(self, what, expected, undo=None, track=1):
+        """waits for these lanes, and for the name of the undo step"""
+        good = wait(lambda: self.lanes(track) == expected, 5)
+        self.check(what, good, f"{self.lanes(track)}, expected {expected}")
+        if undo:
+            step = self.lua("return tostring(r.Undo_CanUndo2(0))")
+            self.check(f"... undo step {undo}", step == "ReaPertino: " + undo, step)
+
+    def letter(self, track=1):
+        """what the header of the track shows: 0 nothing, 1 to 6 a letter, 7 dots"""
+        return self.lua(f"""local track, index = T({track}), nil
+            for i = 0, 499 do
+              local name = r.ThemeLayout_GetParameter(i)
+              if not name then break end
+              if name == "lgLetter{(track - 1) // 3}" then index = i end
+            end
+            return index and select(3, r.ThemeLayout_GetParameter(index)) >> {(track - 1) % 3 * 8} & 255 or "?\"""")
+
+    def command(self, name):
+        self.lua(f'run(r.NamedCommandLookup("_RSREAPERTINO_{name}"))')
+
+    def button(self, track=1):
+        """the middle of the button with the letter: above the pan knob, beside the name"""
+        place = self.lua(f"""local left, right, top, bottom
+            for x = 100, 700 do for y = 60, 700, 3 do
+              local track, what = r.GetThingFromPoint(x, y)
+              if track == T({track}) and what == "tcp.pan" then left, right = left or x, x end
+              if track == T({track}) and what == "tcp.label" then top, bottom = math.min(top or y, y), math.max(bottom or y, y) end
+            end end
+            return (left + right) // 2 .. " " .. (top + bottom) // 2""")
+        return tuple(int(x) for x in place.split())
+
+    def menu(self, *keys, track=1):
+        """clicks the button, then chooses with the keys"""
+        x, y = self.button(track)
+        self.keys.click(x + 400, 700)  # or two clicks could be a double click
+        self.keys.move(x, y)
+        time.sleep(0.2)
+        self.keys.button(1, 1)
+        time.sleep(0.05)
+        self.keys.button(1, 0)
+        time.sleep(0.5)
+        for key in keys:
+            self.keys.press(key, seen=False)
+            time.sleep(0.05)
+        time.sleep(0.3)
+
+
+def test_act(t):
+    check, press = t.check, t.keys.press
+    t.lua("if r.GetToggleCommandState(40078) == 1 then run(40078) end")
+    t.two_regions()
+    t.lua("r.SetOnlyTrackSelected(T(1)) r.SetCursorContext(0)")
+    time.sleep(0.5)
+    check("a track without alternatives shows no letter", t.letter() == "0", t.letter())
+
+    press(NEXT)
+    t.until("Next without alternatives: nothing", "*=a1+a2")
+    press(NEW)
+    t.until("New", "B*= A=a1+a2", "New track alternative")
+    check("the letter B", wait(lambda: t.letter() == "2", 3), t.letter())
+    press(NEXT)
+    t.until("Next", "A*=a1+a2 B=", "Switch track alternative")
+    check("the letter A", wait(lambda: t.letter() == "1", 3), t.letter())
+    press(DUPLICATE)
+    t.until("Duplicate", "C*=a1+a2 A=a1+a2 B=", "Duplicate track alternative")
+    press(PREVIOUS)
+    t.until("Previous", "B*= C=a1+a2 A=a1+a2", "Switch track alternative")
+    press(SHOW)
+    check("Show Inactive", wait(lambda: t.world().collapsed == 0, 3), t.world())
+    press(SHOW)
+    check("Hide Inactive", wait(lambda: t.world().collapsed == 2, 3), t.world())
+    press(RENAME, seen=False)
+    check(
+        "a window asks for the name",
+        wait(lambda: "Rename track" in str(t.reaper.windows()), 4),
+        t.reaper.windows(),
+    )
+    for key in ("x", "y", "enter"):
+        press(key, seen=False)
+    t.until("Rename", "xy*= C=a1+a2 A=a1+a2", "Rename track alternative")
+    check("dots for another name", wait(lambda: t.letter() == "7", 3), t.letter())
+    press("cmd+z")
+    t.until("Undo with the key", "B*= C=a1+a2 A=a1+a2")
+    check("the letter follows undo", wait(lambda: t.letter() == "2", 3), t.letter())
+    press(NEXT)
+    t.command("ALTERNATIVE_RENAME_BY_REGION")
+    t.until("Rename by Region", "a1*=a1+a2 A=a1+a2 B=", "Rename track alternative")
+    press(DELETE_INACTIVE)
+    t.until("Delete Inactive", "*=a1+a2", "Delete inactive track alternatives")
+    check("no letter any more", wait(lambda: t.letter() == "0", 3), t.letter())
+    press("cmd+z")
+    t.until("... and Undo", "a1*=a1+a2 A=a1+a2 B=")
+
+    # locked regions and recording
+    t.lua(
+        'r.SetMediaItemInfo_Value(r.GetTrackMediaItem(T(1), 0), "C_LOCK", 1) r.SetMediaItemInfo_Value(r.GetTrackMediaItem(T(1), 1), "C_LOCK", 1)'
+    )
+    press(DELETE_INACTIVE)
+    t.until("Delete Inactive with a locked region: nothing", "a1*=a1+a2 A=a1+a2 B=")
+
+    # several tracks
+    t.two_regions()
+    t.lua("r.SetOnlyTrackSelected(T(1)) r.SetTrackSelected(T(2), true)")
+    press(NEW)
+    t.until("two selected tracks: the first", "B*= A=a1+a2")
+    t.until("... the second", "B*= A=z", track=2)
+    press("cmd+z")
+    t.until("one Undo for both", "*=a1+a2")
+    t.until("one Undo for both", "*=z", track=2)
+
+    # the button
+    t.lua("r.SetOnlyTrackSelected(T(1)) step(function() A.new(T(1)) end)")
+    time.sleep(1)
+    t.menu("down", "enter")
+    t.until("the button: New", "C*= A=a1+a2 B=", "New track alternative")
+    t.menu("esc")
+    t.until("the menu closed without a choice", "C*= A=a1+a2 B=")
+    t.menu(*["down"] * 5, "enter")
+    t.until("the button: the first one", "A*=a1+a2 B= C=", "Switch track alternative")
+
+    # the other commands and the hidden regions
+    t.two_regions()
+    t.step("A.new(T(1))")
+    t.lua(
+        'A.put_into_active(add(1, "b1", 0, 2)) A.put_into_active(add(1, "b2", 2, 4)) r.SetOnlyTrackSelected(T(1)) r.SetCursorContext(1)'
+    )
+    selected = """local o = {} for i = 0, r.CountMediaItems(0) - 1 do local item = r.GetMediaItem(0, i)
+        if r.IsMediaItemSelected(item) then o[#o + 1] = r.GetTakeName(r.GetActiveTake(item)) end end table.sort(o) return table.concat(o, " ")"""
+    press("cmd+a")
+    check(
+        "Select All: only what is seen",
+        wait(lambda: t.lua(selected) == "b1 b2 z", 3),
+        t.lua(selected),
+    )
+    t.lua("r.SetMediaItemSelected(item_named('z'), false)")
+    press("cmd+j")
+    time.sleep(1)
+    world = t.world()
+    check(
+        "Join leaves the hidden ones alone",
+        len(world.lanes[0].regions) == 1 and world.lanes[1].names() == ["a1", "a2"],
+        world,
+    )
+    press("cmd+z")
+    t.until("... Undo", "B*=b1+b2 A=a1+a2")
+    t.lua("r.SelectAllMediaItems(0, false) r.SetEditCurPos(1, false, false)")
+    press("cmd+t")
+    time.sleep(0.4)
+    t.until("Split without a selected region: nothing", "B*=b1+b2 A=a1+a2")
+    press("cmd+a")
+    press("cmd+t")
+    t.until("Split what is selected", "B*=b1+b1+b2 A=a1+a2")
+    press("cmd+z")
+    press("cmd+a")
+    press("backspace")
+    t.until("Delete what is selected", "B*= A=a1+a2")
+    press("backspace")
+    time.sleep(0.4)
+    check(
+        "Delete again: the track stays, it has hidden regions",
+        t.lua("return r.CountTracks(0)") == "2",
+    )
+    press("cmd+z")
+    t.until("... Undo", "B*=b1+b2 A=a1+a2")
+    t.lua("r.SetOnlyTrackSelected(T(1)) r.SetCursorContext(0)")
+    press("cmd+backspace")
+    time.sleep(0.5)
+    check(
+        "no track is lost by the key that deletes tracks without Undo",
+        t.lua("return r.CountTracks(0)") in "12",
+    )
+
+    # a copy of the track without regions
+    t.two_regions()
+    t.step("A.new(T(1))")
+    t.lua("r.SetOnlyTrackSelected(T(1)) r.SetCursorContext(0)")
+    press("cmd+d")
+    check(
+        "a new track with the same settings",
+        wait(lambda: t.lua("return r.CountTracks(0)") == "3", 3),
+    )
+    t.until("... is a normal one", "*=", track=2)
+    check(
+        "... and has no mark",
+        "reapertino_alternatives"
+        not in t.lua('return select(2, r.GetTrackStateChunk(T(2), "", false))'),
+    )
+    t.until("... the first one is as before", "B*= A=a1+a2")
+
+    # recording
+    t.lua("""r.DeleteTrack(T(2)) r.SetOnlyTrackSelected(T(1)) r.SetEditCurPos(0, false, false)
+        r.SetMediaTrackInfo_Value(T(1), "I_RECMODE", 1) r.SetMediaTrackInfo_Value(T(1), "I_RECARM", 1) run(1013)""")
+    check("it records", wait(lambda: t.lua("return r.GetPlayState()") == "5", 4))
+    time.sleep(0.6)
+    press(NEXT)
+    time.sleep(0.3)
+    check("no switching while recording", t.lua("return A.active_name(T(1))") == "B")
+    t.lua("run(40667)")
+    time.sleep(0.8)
+    world = t.world()
+    check(
+        "the recording is in the active one",
+        len(world.lanes) == 2
+        and len(world.lanes[0].regions) == 1
+        and world.lanes[1].names() == ["a1", "a2"],
+        world,
+    )
+    press(NEXT)
+    time.sleep(0.4)
+    world = t.world()
+    check(
+        "and goes away with it",
+        world.lanes[0].names() == ["a1", "a2"] and len(world.lanes[1].regions) == 1,
+        world,
+    )
+    check("no script has failed", not t.reaper.faults(), t.reaper.faults())
+
+
+# ---------------- What is seen ----------------
+
+
+def test_look(t, look, folder):
+    """the letter is there at every size, and over nothing else. Found by comparing pictures with and without it"""
+    from PIL import Image, ImageChops
+
+    check, reaper = t.check, t.reaper
+    t.lua("if r.GetToggleCommandState(40078) == 1 then run(40078) end")
+    count = 0
+
+    def picture():
+        nonlocal count
+        time.sleep(0.6)
+        count += 1
+        path = f"{folder or reaper.dir}/alternatives-{look}-{reaper.scale_for_test}-{count}.png"
+        reaper.shot(path)
+        return Image.open(path).convert("RGB")
+
+    def places():
+        """rectangles of the elements of REAPER in this header, and the header"""
+        text = t.lua("""local found, out = {}, {}
+            for y = 0, 900 do for x = 0, 1700 do
+              local track, what = r.GetThingFromPoint(x, y)
+              if track == T(1) and what:find("^tcp") then
+                for _, name in ipairs { what, "header" } do
+                  local f = found[name] or { x, y, x, y }
+                  found[name] = { math.min(f[1], x), math.min(f[2], y), math.max(f[3], x), math.max(f[4], y) }
+                end
+              end
+            end end
+            for name, f in pairs(found) do out[#out + 1] = name .. " " .. table.concat(f, " ") end
+            return table.concat(out, "\\n")""")
+        rows = [line.split() for line in text.split("\n")]
+        return {row[0]: tuple(int(x) for x in row[1:]) for row in rows}
+
+    for scale_height in (30, 38, 48, 72, 150):
+        height = scale_height * reaper.scale_for_test
+        t.lua(
+            f"""new_tracks(1) r.GetSetMediaTrackInfo_String(T(1), "P_NAME", "Vox", true)
+            r.SetMediaTrackInfo_Value(T(1), "I_HEIGHTOVERRIDE", {int(height)}) r.TrackList_AdjustWindows(false)"""
+        )
+        t.step("A.new(T(1))")
+        t.step("A.step(T(1), 1)")
+        wait(lambda: t.letter() == "1", 5)
+        with_letter = picture()
+        where = places()
+        # the same lanes without the text that makes them alternatives: only the letter goes
+        t.lua('r.GetSetMediaTrackInfo_String(T(1), "P_EXT:reapertino_alternatives", "", true)')
+        wait(lambda: t.letter() == "0", 5)
+        without = picture()
+        left, top, right, bottom = where["header"]
+        difference = (
+            ImageChops.difference(without, with_letter).convert("L").point(lambda v: 255 * (v > 12))
+        )
+        box = difference.crop((left, top, right + 1, bottom + 1)).getbbox()
+        name = f"{look}, {scale_height} px high"
+        if not check(f"{name}: there is a letter", box):
+            continue
+        box = (box[0] + left, box[1] + top, box[2] + left - 1, box[3] + top - 1)
+        size = (box[2] - box[0] + 1, box[3] - box[1] + 1)
+        expected = (18 * reaper.scale_for_test, 17 * reaper.scale_for_test)
+        check(
+            f"{name}: as big as the other buttons",
+            all(abs(a - b) <= 2 * reaper.scale_for_test for a, b in zip(size, expected)),
+            (size, expected),
+        )
+        for element, other in where.items():
+            if element in ("header", "tcp", "tcp.custom.letter_do") or "custom" in element:
+                continue
+            apart = other[2] < box[0] or other[0] > box[2] or other[3] < box[1] or other[1] > box[3]
+            check(f"{name}: not over {element}", apart, (box, other))
+
+
 def main():
     if PART in ("engine", "random", "safe"):
         report = Report(f"alternatives {PART}")
@@ -558,6 +1100,27 @@ def main():
                 test_refusals(tester)
             elif PART == "random":
                 test_random(tester, int(ARGUMENTS[1] or 1))
+            else:
+                test_safe(tester)
+        if PART == "safe":
+            with lab(ini={"undomaxmem": 0}) as reaper:
+                reaper.close_about()
+                test_without_undo(Tester(reaper, report))
+        return report.end()
+    if PART == "act":
+        report = Report("alternatives act")
+        with installed() as reaper:
+            reaper.close_about()
+            test_act(User(reaper, report))
+        return report.end()
+    if PART == "look":
+        look = ARGUMENTS[1] or "dark13"
+        report = Report(f"alternatives look {look}")
+        for scale in (1, 2):
+            with installed(variant=look, **({"scale": scale} if scale > 1 else {})) as reaper:
+                reaper.close_about()
+                reaper.scale_for_test = scale
+                test_look(User(reaper, report), look, ARGUMENTS[2])
         return report.end()
 
 
