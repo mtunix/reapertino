@@ -22,7 +22,7 @@ import reapertino_midi_notes.jsfx-inc
 import reapertino_midi_drawing.jsfx-inc
 import reapertino_midi_colours.jsfx-inc
 
-// Projects remember the numbers of the sliders and their ranges: a new one gets a new number
+// Projects remember the numbers of the sliders and their ranges. A new one goes to the end: REAPER counts them without gaps
 slider1:1<0,1,1{Off,On}>-On
 slider2:8<0,11,1{1/2,1/4 Dotted,1/4,1/4 Triplet,1/8 Dotted,1/8,1/8 Triplet,1/16 Dotted,1/16,1/16 Triplet,1/32,1/32 Triplet}>-Rate
 slider3:0<0,8,1{Up,Down,Up/Down,Up/Down Once,Outside In,Inside Out,Random,Random Once,As Played}>-Order
@@ -39,39 +39,38 @@ slider13:16<1,16,1>-Pattern Steps
 slider14:1<1,99,1>-Dice
 slider15:0<0,1,1{Play,Pass Through}>-While Stopped
 slider16:0<0,1,1{-,Clear}>-Clear Latch
-
-slider21:0<0,3,1{Note,Tie,Rest,Chord}>-Step 1
-slider22:0<0,3,1{Note,Tie,Rest,Chord}>-Step 2
-slider23:0<0,3,1{Note,Tie,Rest,Chord}>-Step 3
-slider24:0<0,3,1{Note,Tie,Rest,Chord}>-Step 4
-slider25:0<0,3,1{Note,Tie,Rest,Chord}>-Step 5
-slider26:0<0,3,1{Note,Tie,Rest,Chord}>-Step 6
-slider27:0<0,3,1{Note,Tie,Rest,Chord}>-Step 7
-slider28:0<0,3,1{Note,Tie,Rest,Chord}>-Step 8
-slider29:0<0,3,1{Note,Tie,Rest,Chord}>-Step 9
-slider30:0<0,3,1{Note,Tie,Rest,Chord}>-Step 10
-slider31:0<0,3,1{Note,Tie,Rest,Chord}>-Step 11
-slider32:0<0,3,1{Note,Tie,Rest,Chord}>-Step 12
-slider33:0<0,3,1{Note,Tie,Rest,Chord}>-Step 13
-slider34:0<0,3,1{Note,Tie,Rest,Chord}>-Step 14
-slider35:0<0,3,1{Note,Tie,Rest,Chord}>-Step 15
-slider36:0<0,3,1{Note,Tie,Rest,Chord}>-Step 16
-slider41:100<1,127,1>-Step 1 Velocity (%)
-slider42:100<1,127,1>-Step 2 Velocity (%)
-slider43:100<1,127,1>-Step 3 Velocity (%)
-slider44:100<1,127,1>-Step 4 Velocity (%)
-slider45:100<1,127,1>-Step 5 Velocity (%)
-slider46:100<1,127,1>-Step 6 Velocity (%)
-slider47:100<1,127,1>-Step 7 Velocity (%)
-slider48:100<1,127,1>-Step 8 Velocity (%)
-slider49:100<1,127,1>-Step 9 Velocity (%)
-slider50:100<1,127,1>-Step 10 Velocity (%)
-slider51:100<1,127,1>-Step 11 Velocity (%)
-slider52:100<1,127,1>-Step 12 Velocity (%)
-slider53:100<1,127,1>-Step 13 Velocity (%)
-slider54:100<1,127,1>-Step 14 Velocity (%)
-slider55:100<1,127,1>-Step 15 Velocity (%)
-slider56:100<1,127,1>-Step 16 Velocity (%)
+slider17:0<0,3,1{Note,Tie,Rest,Chord}>-Step 1
+slider18:0<0,3,1{Note,Tie,Rest,Chord}>-Step 2
+slider19:0<0,3,1{Note,Tie,Rest,Chord}>-Step 3
+slider20:0<0,3,1{Note,Tie,Rest,Chord}>-Step 4
+slider21:0<0,3,1{Note,Tie,Rest,Chord}>-Step 5
+slider22:0<0,3,1{Note,Tie,Rest,Chord}>-Step 6
+slider23:0<0,3,1{Note,Tie,Rest,Chord}>-Step 7
+slider24:0<0,3,1{Note,Tie,Rest,Chord}>-Step 8
+slider25:0<0,3,1{Note,Tie,Rest,Chord}>-Step 9
+slider26:0<0,3,1{Note,Tie,Rest,Chord}>-Step 10
+slider27:0<0,3,1{Note,Tie,Rest,Chord}>-Step 11
+slider28:0<0,3,1{Note,Tie,Rest,Chord}>-Step 12
+slider29:0<0,3,1{Note,Tie,Rest,Chord}>-Step 13
+slider30:0<0,3,1{Note,Tie,Rest,Chord}>-Step 14
+slider31:0<0,3,1{Note,Tie,Rest,Chord}>-Step 15
+slider32:0<0,3,1{Note,Tie,Rest,Chord}>-Step 16
+slider33:100<1,127,1>-Step 1 Velocity (%)
+slider34:100<1,127,1>-Step 2 Velocity (%)
+slider35:100<1,127,1>-Step 3 Velocity (%)
+slider36:100<1,127,1>-Step 4 Velocity (%)
+slider37:100<1,127,1>-Step 5 Velocity (%)
+slider38:100<1,127,1>-Step 6 Velocity (%)
+slider39:100<1,127,1>-Step 7 Velocity (%)
+slider40:100<1,127,1>-Step 8 Velocity (%)
+slider41:100<1,127,1>-Step 9 Velocity (%)
+slider42:100<1,127,1>-Step 10 Velocity (%)
+slider43:100<1,127,1>-Step 11 Velocity (%)
+slider44:100<1,127,1>-Step 12 Velocity (%)
+slider45:100<1,127,1>-Step 13 Velocity (%)
+slider46:100<1,127,1>-Step 14 Velocity (%)
+slider47:100<1,127,1>-Step 15 Velocity (%)
+slider48:100<1,127,1>-Step 16 Velocity (%)
 
 @init
 // what is held and latched stays when playing begins
@@ -83,8 +82,8 @@ ORDER_UP = 0; ORDER_DOWN = 1; ORDER_UP_DOWN = 2; ORDER_UP_DOWN_ONCE = 3; ORDER_O
 ORDER_RANDOM_ONCE = 7; ORDER_AS_PLAYED = 8;
 LATCH_OFF = 0; LATCH_RESET = 1; LATCH_TRANSPOSE = 2; LATCH_ADD = 3; LATCH_THROUGH = 4;
 STEP_NOTE = 0; STEP_TIE = 1; STEP_REST = 2; STEP_CHORD = 3;
-FIRST_STEP = 21;     // slider with the kind of step 1
-FIRST_VELOCITY = 41; // and with its velocity
+FIRST_STEP = 17;     // slider with the kind of step 1
+FIRST_VELOCITY = 33; // and with its velocity
 MOST_STEPS = 16;
 
 // ---------------- Memory ----------------
@@ -407,6 +406,9 @@ function key_up(place, channel, key)
       is_collecting = 0;
       slider11 == LATCH_OFF ? release(place);
     );
+  ) : !note_sounds(channel, key) ? (
+    // begun before the effect was there or switched on: the instrument waits for its end
+    midi_pass();
   );
 );
 
@@ -586,7 +588,8 @@ is_running ? (
   new_clock = beat_position * 4 / max(ts_denom, 1);
   // a time signature with another lower number counts in another way from here on: the grid and the notes go along
   was_running && ts_denom != last_denominator && !must_begin ? (
-    moved_by = new_clock - clock;
+    // whole beats. The rest is a tempo marker inside of the last block
+    moved_by = floor((new_clock - clock) * 4 + 0.5) / 4;
     !start_with_project ? origin += moved_by;
     last_step += moved_by;
     i = 0;
@@ -667,7 +670,7 @@ while (!is_over) (
       PASSED[midi_channel * 128 + midi_key] += 1;
       note_begin(midi_at, midi_channel, midi_key, midi_velocity);
     ) : (
-      PASSED[midi_channel * 128 + midi_key] > 0 ? key_up(place_of(event_at), midi_channel, midi_key) : midi_pass();
+      key_up(place_of(event_at), midi_channel, midi_key);
     );
     has_event = midi_next();
   ) : step_at < samplesblock ? (
@@ -838,6 +841,6 @@ label("While Stopped", 506, 150, 120);
 menu(15, "Play|Pass Through", 506, 167, 130, 24);
 
 draw_pattern();
-sliders_button(56, 552, 346);
+sliders_button(48, 552, 346);
 text("Turn a control with the mouse or the wheel, with Shift in small steps. Double-click: back to normal", 16, 346, 520, 18, TEXT_SMALL, look_faint, LEFT);
 window_end();

@@ -36,7 +36,8 @@ Logic's public user guide. Texts, pictures and presets are our own.
 | `tests/test_midi_fx.py` | the tests |
 
 Projects refer to an effect by its path `ReaPertino/<file>` and to a control by its number. So files keep their names, and sliders their numbers and
-ranges; a new control gets a new number.
+ranges; a new control comes behind the last one (REAPER counts
+them without gaps, so one in the middle would move all automation behind it).
 
 ## Facts about REAPER
 
