@@ -1065,6 +1065,18 @@ def test_window(T):
                 os.replace(f"{r.dir}/{n}.png", f"{shots}/{n}.png")
 
 
+def left_side(path):
+    """the left samples of a file of 24 bits or of 32 bits with a point, as LL.cell_at needs them"""
+    with open(path, "rb") as f:
+        data = f.read()
+    if struct.unpack("<H", data[data.index(b"fmt ") + 22 :][:2])[0] == 24:
+        return LL.recorded(path)[0]
+    body = data[data.index(b"data") + 8 :]
+    left = array.array("f")
+    left.frombytes(body[: len(body) // 8 * 8])
+    return [round(x * 2**31) for x in left[0::2]]
+
+
 def test_render(T):
     """a bounce has the arrangement in it and no cells, also when they play just then"""
     C = T.check
@@ -1141,6 +1153,31 @@ def test_render(T):
             and float(L("return tostring(r.Track_GetPeakInfo(TRACK[1],0))")) > 0,
             s.states(),
         )
+        # REAPER's own commands that write the sound of a track into a file. The bounce is set to another place
+        part = 'r.GetSetProjectInfo(0,"RENDER_BOUNDSFLAG",2,true) r.GetSet_LoopTimeRange2(0,true,false,5,6,false) '
+        os.makedirs(r.dir + "/recorded", exist_ok=True)
+        for what, action, first in (
+            ("Apply track FX to items", 40209, 1),
+            ("Freeze", 41223, 0),
+            ("Render tracks to stereo stem tracks", 40788, 0),
+        ):
+            L(f"""r.OnStopButton() {part} while r.CountTracks(0)>1 do r.DeleteTrack(r.GetTrack(0,0)) end
+              local it=r.GetTrackMediaItem(TRACK[1],0) r.SetMediaItemInfo_Value(it,"D_POSITION",{first}) r.SetMediaItemInfo_Value(it,"D_LENGTH",4)
+              r.SetMediaItemSelected(it,true) r.SetOnlyTrackSelected(TRACK[1])""")  # fmt: skip
+            time.sleep(0.4)
+            L(play)
+            T.until("it plays", lambda: s.states()[0] == "playing", s.states, 9)
+            time.sleep(0.5)
+            L(f"r.Main_OnCommand({action},0)", 60)
+            time.sleep(0.8)
+            path = L(
+                "local it=r.GetTrackMediaItem(r.GetTrack(0,0),0) return r.GetMediaSourceFileName(r.GetMediaItemTake_Source(r.GetActiveTake(it)))"
+            )
+            left = left_side(path)
+            heard = {LL.cell_at(left, i) for i in range(500, min(len(left), 4 * RATE) - 500, 500)}
+            C(f"{what}, while a cell plays: the region is in the file", heard == {7}, (path, heard))
+            L("r.Undo_DoUndo2(0) TRACK[1]=r.GetTrack(0,r.CountTracks(0)-1)")
+        L('r.GetSetProjectInfo(0,"RENDER_BOUNDSFLAG",0,true)')
         # freezing
         L("r.OnStopButton()")
         time.sleep(0.3)
@@ -1160,12 +1197,7 @@ def test_render(T):
         path = L(
             "local it=r.GetTrackMediaItem(TRACK[1],0) return r.GetMediaSourceFileName(r.GetMediaItemTake_Source(r.GetActiveTake(it)))"
         )
-        with open(path, "rb") as f:
-            data = f.read()
-        body = data[data.index(b"data") + 8 :]
-        left = array.array("f")
-        left.frombytes(body[: len(body) // 8 * 8])
-        left = [round(x * 2**31) for x in left[0::2]]
+        left = left_side(path)
         heard = {LL.cell_at(left, i) for i in range(0, 4 * RATE, 500)}
         C("frozen while a cell plays: the regions are in the file", heard == {7}, heard)
         C(

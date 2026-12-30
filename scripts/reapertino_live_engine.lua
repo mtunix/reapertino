@@ -60,6 +60,7 @@ local STILL_TIME = 0.5
 -- made sounds that are kept, in values of 4 bytes: about 250 MB
 local MOST_KEPT = 64000000
 local NEARLY = 0.0001 -- beats
+local MOST_REGIONS = 200 -- whose places the effects are told
 
 local project -- the one that the lines belong to
 -- For each track that has played a cell: {track, line, wish, playing, scene_of, sound_of}
@@ -744,18 +745,34 @@ local function watch_tempo()
   end
 end
 
--- The beat where a bounce would begin, nil when it could be several
-local function render_start()
+-- The beats where REAPER would begin to write a file: a bounce, the frozen sound or stem of a track, or
+-- a region with the plug-ins of its track. nil when it could be anywhere
+local function render_starts()
   local bounds = r.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", 0, false)
+  local selection_start = r.GetSet_LoopTimeRange2(0, false, false, 0, 0, false)
   local time
   if bounds == RENDER_CUSTOM then
     time = r.GetSetProjectInfo(0, "RENDER_STARTPOS", 0, false)
   elseif bounds == RENDER_PROJECT then
     time = 0
   elseif bounds == RENDER_TIME_SELECTION then
-    time = r.GetSet_LoopTimeRange2(0, false, false, 0, 0, false)
+    time = selection_start
   end
-  return time and r.TimeMap2_timeToQN(0, time)
+  local regions = r.CountSelectedMediaItems(0)
+  if not time or regions > MOST_REGIONS then
+    return nil
+  end
+  local starts = {}
+  local function add(start)
+    starts[#starts + 1] = r.TimeMap2_timeToQN(0, start)
+  end
+  add(0)
+  add(time)
+  add(selection_start)
+  for i = 0, regions - 1 do
+    add(r.GetMediaItemInfo_Value(r.GetSelectedMediaItem(0, i), "D_POSITION"))
+  end
+  return starts
 end
 
 -- Call this all the time
@@ -772,7 +789,7 @@ function Engine.step()
   local cycle_start, cycle_end = cycle()
   Link.set_cycle(cycle_start ~= nil, cycle_start or 0, cycle_end or 0)
   if not r.EnumProjects(BEING_RENDERED) then
-    Link.beat_heart(render_start())
+    Link.beat_heart(render_starts())
   end
   step_groups()
   forget_reached_wishes()

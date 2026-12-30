@@ -92,7 +92,8 @@ area the count goes on: a loop of four bars is heard as a whole in a cycle of tw
 - `beat_position` in an effect counts eighths in 6/8, and adds them up since the beginning of the project. `reapertino_live_link.lua` converts.
 - For a moment after the start `GetPlayPosition2` tells the place of a clock that ran while REAPER stood still, for example second 10.
 - When REAPER bounces while it plays, an effect only sees that the place jumps. A cell would be heard in the file. The script stands still during a bounce,
-  so after a jump to the place where a bounce would begin, the track passes unchanged until the script has counted on (`HEARTBEAT`). The price: when the user
+  so after a jump to a place where a bounce would begin, the track passes unchanged until the script has counted on (`HEARTBEAT`). The same goes for the
+  beginning of the project (Freeze, stems) and of each selected region (Apply track FX). The price: when the user
   moves the playhead exactly there while cells play, they are gone for about 0.2 seconds. Our own commands announce themselves (`Link.without_cells`).
 - Many effects start at the same time in several threads. Counting in the shared memory needs `atomic_add`, or two tracks could get the same number and
   play each other's cells (`tests/test_live.py numbers`).

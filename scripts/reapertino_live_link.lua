@@ -12,8 +12,9 @@ local IN_FRONT = -1000 -- the place of a new effect: before all others
 
 -- for all tracks
 local CYCLE_ON, CYCLE_START, CYCLE_END = 0, 1, 2
-local RENDERS, RENDER_START, HEARTBEAT = 3, 4, 5
+local RENDERS, START_COUNT, HEARTBEAT = 3, 4, 5
 local LAST_ID = 9
+local STARTS = 16 -- up to FIRST_TRACK
 -- for each track. We write ...
 local FIRST_TRACK, TRACK_SIZE = 512, 512
 local ORDER, ORDER_CELL, ORDER_BEAT = 0, 1, 2
@@ -281,10 +282,13 @@ function Link.without_cells(fn)
   end
 end
 
--- Tells the effects in each round that REAPER really plays, and where a bounce would begin (nil: that
--- is not one certain beat). They see no other difference between a bounce and a moved playhead
-function Link.beat_heart(render_start)
-  r.gmem_write(RENDER_START, render_start and to_effect(render_start) or -1)
+-- Tells the effects in each round that REAPER really plays, and the beats where a bounce would begin
+-- (nil: anywhere). They see no other difference between a bounce and a moved playhead
+function Link.beat_heart(render_starts)
+  for i, beat in ipairs(render_starts or {}) do
+    r.gmem_write(STARTS + i - 1, to_effect(beat))
+  end
+  r.gmem_write(START_COUNT, render_starts and #render_starts or -1)
   r.gmem_write(HEARTBEAT, r.gmem_read(HEARTBEAT) + 1)
 end
 
