@@ -593,3 +593,13 @@ function L.midi_collapse()
     r.MIDIEditor_OnCommand(editor, MIDI_ACTION_SHOW_ALL_ROWS)
   end
 end
+
+-- Show Other Regions: the other regions of the track are visible too, faded and locked
+function L.midi_other_regions()
+  -- so that REAPER adds no undo step "(Unknown action)": an empty undo block does not help when the
+  -- command comes from the piano roll
+  r.defer(function() end)
+  if not core.load_script("reapertino_other_regions.lua").switch() then
+    show_hint("This needs REAPER 7.74 or the SWS extension")
+  end
+end

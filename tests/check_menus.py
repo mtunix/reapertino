@@ -72,6 +72,7 @@ KEYLESS_MIDI = {
     "Color by Region",
     "Zoom to All Notes",
     "Velocity in Note Labels",
+    "Show Other Regions",
     "Region Lane",
     "Track List",
     "Bar",

@@ -376,6 +376,22 @@ PARTS = [
     ("mixer classic", "test_mixer.py classic"),
     ("piano dark13", "test_piano.py dark13"),
     ("piano classic", "test_piano.py classic"),
+    *(
+        (f"other regions {n}", f"test_other_regions.py {n}")
+        for n in (
+            "switch",
+            "restarted",
+            "mouse",
+            "commands",
+            "tracks",
+            "views",
+            "tabs",
+            "at_random",
+            "look",
+            "mouse classic",
+            "look classic",
+        )
+    ),
     ("arrange dark13", "test_arrange.py dark13"),
     ("arrange classic", "test_arrange.py classic"),
     *((f"bars {n}", f"test_bars.py {n}") for n in ("look", "click", "narrow")),

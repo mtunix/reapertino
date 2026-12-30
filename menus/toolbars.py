@@ -377,6 +377,7 @@ MIDI_VIEW = """
 40632                 Velocity in Note Labels
 -
 @midi_draw/-          MIDI Draw
+@midi_other_regions/- Show Other Regions
 40819                 Region Lane
 40818                 Track List
 -

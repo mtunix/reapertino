@@ -374,6 +374,7 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 - **A click on a marquee splits the regions** at its borders. Esc takes the marquee away.
 - **Right-click menus** have Logic's names and order. The last entry, REAPER, holds the complete original menu. If you already have menus of your own, yours stay and these are left out.
 - **The piano roll follows the selected region** and only edits that one. The yellow link button switches this off.
+- **The other regions of the track in the piano roll:** View > Show Other Regions shows them faded. They are only there to look at: clicks, frames, Select All and Delete change the notes of the active region alone. Double-click a faded note to make its region the active one. Only one region can be edited at a time, also when several are selected. In the score and the event list you see one region.
 - **Velocity and controllers in the piano roll:** the button with the curve, or `A`, shows and hides them. Regions you opened before keep the lanes they had.
 - **The two boxes above the keyboard** show the position and the note under the mouse. They are empty when the mouse is elsewhere.
 - **Panels without a tab:** a mixer or panel that stands alone has no tab strip. Right-click its thin left edge for REAPER's docker menu.
