@@ -52,7 +52,8 @@ end
 --     confirmed  the mixer side is known to be so, too
 --     followed   we have changed one side of it: older undo steps can hold two different ones
 --     misleading the width of the subtrack says this, but the text does not (another option of the
---                mixer hides it, for example) }
+--                mixer hides it, or the mixer lies behind another window in the docker)
+--     was_visible could the mixer show it at the last look? }
 local stacks
 local next_search = 0
 -- at the last look: project, changes, tracks, undo, redo
@@ -62,6 +63,10 @@ local mixer_steps = {}
 
 local function forget()
   stacks, seen = nil, {}
+end
+
+local function set_list(track, open)
+  r.SetMediaTrackInfo_Value(track, "I_FOLDERCOMPACT", open and LIST_OPEN or LIST_CLOSED)
 end
 
 local function closed_in_list(stack)
@@ -146,12 +151,12 @@ end
 
 -- ---------------- The place of the list and the mixer ----------------
 
--- the track itself, or the outermost closed stack around it
-local function visible_instead_of(track, name, closed_value)
+-- the track itself, or the outermost stack around it that is closed in the list
+local function visible_instead_of(track)
   local visible = track
   local parent = r.GetParentTrack(track)
   while parent do
-    if track_value(parent, name) == closed_value then
+    if track_value(parent, "I_FOLDERCOMPACT") == LIST_CLOSED then
       visible = parent
     end
     parent = r.GetParentTrack(parent)
@@ -171,7 +176,7 @@ local function top_of_list(project)
 end
 
 local function keep_top_of_list(track, y)
-  local visible = visible_instead_of(track, "I_FOLDERCOMPACT", LIST_CLOSED)
+  local visible = visible_instead_of(track)
   if visible ~= track then
     y = 0
   end
@@ -212,7 +217,7 @@ local function write_mixer_side(stack, text, closed)
   return r.SetTrackStateChunk(stack.track, new_text, FOR_UNDO)
 end
 
--- REAPER is just writing into this track: its text has to wait
+-- is REAPER just writing into this track?
 local function is_being_recorded(track)
   local state = r.GetPlayState()
   if state & RECORDING ~= 0 and track_value(track, "I_RECARM") == 1 then
@@ -244,9 +249,6 @@ end
 
 -- Makes both sides of a stack the same. Returns "list" or "mixer" when that one was changed
 local function link(stack, present)
-  if is_being_recorded(stack.track) then
-    return nil -- the next look comes here again
-  end
   local in_list = closed_in_list(stack)
   local text, in_mixer = read_mixer_side(stack)
   if not text then
@@ -257,13 +259,12 @@ local function link(stack, present)
   local changed
   if in_list == in_mixer then
     local looks_closed = looks_closed_in_mixer(stack)
-    stack.misleading = looks_closed ~= in_mixer and looks_closed or nil
+    stack.misleading = nil
+    if looks_closed ~= in_mixer then
+      stack.misleading = looks_closed
+    end
   elseif mixer_was_first(stack, in_list ~= stack.closed, present) then
-    r.SetMediaTrackInfo_Value(
-      stack.track,
-      "I_FOLDERCOMPACT",
-      in_mixer and LIST_CLOSED or LIST_OPEN
-    )
+    set_list(stack.track, not in_mixer)
     in_list = in_mixer
     changed = "list"
   else
@@ -337,7 +338,8 @@ local function look()
 
   local to_link = {}
   for _, stack in pairs(stacks) do
-    if has_to_be_read(stack, present) then
+    -- a track that is being recorded has its turn when that is over
+    if has_to_be_read(stack, present) and not is_being_recorded(stack.track) then
       to_link[#to_link + 1] = stack
     end
   end
@@ -367,7 +369,7 @@ end
 -- Opens or closes stacks (a list of tracks). The mixer follows as after a click
 function M.set(tracks, open)
   for _, track in ipairs(tracks) do
-    r.SetMediaTrackInfo_Value(track, "I_FOLDERCOMPACT", open and LIST_OPEN or LIST_CLOSED)
+    set_list(track, open)
   end
   r.TrackList_AdjustWindows(false)
   r.SetExtState(LIVE, LIVE_COMMAND, "1", false)

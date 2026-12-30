@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Follow Track Stacks: stacks open and close together in the track list and the mixer.
 
-test_track_stacks.py [clicks] [undo] [projects] [harmless] [switch] [load] [bare]      without a name: all"""
+test_track_stacks.py [clicks] [undo] [projects] [harmless] [switch] [load] [behind] [bare]      without a name: all"""
 
 from common import *
 
@@ -46,6 +46,8 @@ function save(name) r.Main_SaveProjectEx(0,file(name),0) end
 MIXER_ACTION = "r.Main_OnCommand(41665,0)"  # opens and closes the selected stacks in the mixer
 PAN = 'step("pan",function() r.SetMediaTrackInfo_Value(track("solo"),"D_PAN",r.GetMediaTrackInfo_Value(track("solo"),"D_PAN")+.1) end)'
 OPEN_ALL = "A00 B00 C00"
+# counts how often the helper reads and writes the text of a track
+COUNT_READS = "Reads,Writes=0,0 local read,write=r.GetTrackStateChunk,r.SetTrackStateChunk r.GetTrackStateChunk=function(...) Reads=Reads+1 return read(...) end r.SetTrackStateChunk=function(...) Writes=Writes+1 return write(...) end"
 TICK = 'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_FOLLOW_STACKS"))'
 
 
@@ -345,6 +347,24 @@ def harmless(rep):
         s.shows("closed by a script in a project without changes", "A21")
         v = s.L("return selected()..history()")
         rep.check("... the project counts as not changed", v == "a1 solo0|nil|nil", v)
+        # REAPER notices that the text of a stack with a plug-in was written, and would make a step of
+        # it with the next undo block, also with an empty one
+        s.L(
+            'step("plug-in",function() r.TrackFX_AddByName(track("C"),"ReaComp",false,-1) end)'
+            + PAN
+            + 'r.Undo_DoUndo2(0) select_only("C")'
+        )
+        s.calm()
+        before = s.L("return history()")
+        for name, want in (("STACK_CLOSE", "C21"), ("STACK_OPEN", "C00"), ("STACK_CLOSE", "C21")):
+            s.L(f'run("{name}")')
+            s.shows("a stack with a plug-in, our command", want)
+            s.calm()
+            rep.check(
+                "... no undo step", s.L("return history()") == before, s.L("return history()")
+            )
+        s.L('run("STACK_OPEN") r.TrackFX_Delete(track("C"),0)')
+        s.shows("(open)", "C00")
         # the text of a stack with everything in it
         s.L("""local t=track("C") r.TrackFX_AddByName(t,"JS:counter.jsfx",false,-1) r.TrackFX_AddByName(t,"ReaComp",false,-1) r.TrackFX_AddByName(t,"ReaEQ",false,-1)
           r.TrackFX_SetParam(t,1,0,.3) r.CreateTrackSend(track("A"),t) r.CreateTrackSend(t,track("solo"))
@@ -470,9 +490,7 @@ def load(rep):
         s = Stage(rep, r)
         s.tree([(f"t{i}", 1 if i % 5 == 0 else -1 if i % 5 == 4 else 0) for i in range(500)])
         time.sleep(3)
-        s.L(
-            "Reads,Writes=0,0 local read,write=r.GetTrackStateChunk,r.SetTrackStateChunk r.GetTrackStateChunk=function(...) Reads=Reads+1 return read(...) end r.SetTrackStateChunk=function(...) Writes=Writes+1 return write(...) end"
-        )
+        s.L(COUNT_READS)
         counts = lambda: s.L('local v=Reads.." "..Writes Reads,Writes=0,0 return v')
         time.sleep(3)
         v = counts()
@@ -494,6 +512,33 @@ def load(rep):
         rep.check("one look takes less than 0.5 ms", float(v) < 0.5, v)
 
 
+def behind(rep):
+    """the mixer lies behind the piano roll in the docker: the strips keep the width they had"""
+    with lab_with_stacks(7) as r:
+        s = Stage(rep, r)
+        s.tree()
+        s.L(
+            'select_only("c1") local item=r.CreateNewMIDIItemInProj(track("c1"),0,4) r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(item,true) r.Main_OnCommand(40153,0)'
+        )
+        time.sleep(1)
+        s.L(
+            'local h=r.MIDIEditor_GetActive() r.DockWindowAddEx(h,"midiedit","midiedit",true) r.DockWindowActivate(h)'
+        )
+        s.calm()
+        hidden = s.L("return r.GetToggleCommandState(40078)")
+        rep.check("the piano roll lies in front of the mixer", hidden == "0", hidden)
+        s.L(COUNT_READS)
+        for v in (2, 0, 2):
+            s.L(f'list("A",{v})')
+            s.shows("... the track list is followed", f"A{v}{v // 2}")
+            time.sleep(1)
+            v = int(s.L("local v=Reads Reads,Writes=0,0 return v"))
+            rep.check("... without reading again and again", v <= 4, v)
+        s.L("r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(),2)")
+        s.L("if r.GetToggleCommandState(40078)==0 then r.Main_OnCommand(40078,0) end")
+        s.stays("... the mixer comes to the front", "A21 B00 C00")
+
+
 def bare(rep):
     """without the part that starts with REAPER nothing follows"""
     with lab_with_stacks(6, more=("--no-startup",)) as r:
@@ -505,7 +550,7 @@ def bare(rep):
         s.stays("... which only changes the track list", "A20 C01")
 
 
-ALL = {f.__name__: f for f in (clicks, undo, projects, harmless, switch, load, bare)}
+ALL = {f.__name__: f for f in (clicks, undo, projects, harmless, switch, load, behind, bare)}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(ALL)

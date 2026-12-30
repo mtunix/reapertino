@@ -21,7 +21,7 @@ local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local major, minor = r.GetAppVersion():match("^(%d+)%.(%d+)")
 local version = (tonumber(major) or 7) * 1000 + (tonumber(minor) or 999) -- 7.02 is 7002
 
--- version: see above. view: only set by before_7_50, runs a function that is no undo step
+-- version: see above
 local compat = { version = version }
 reapertino_compat = compat
 
@@ -191,22 +191,9 @@ local function before_7_62()
   end
 end
 
--- ---------------- 7.50: undo blocks, showing envelopes ----------------
+-- ---------------- 7.50: selecting regions, showing envelopes ----------------
 
--- The end of every undo block, also of one without a name, made an empty step when other items were
--- selected than before, and Redo was gone. So what is no undo step goes without a block. A script
--- that is still there for a moment (reaper.defer) gets no step "ReaScript: Run"
-local function run_without_undo_block(fn)
-  r.PreventUIRefresh(1)
-  local ok, result = xpcall(fn, debug.traceback)
-  r.PreventUIRefresh(-1)
-  r.defer(function() end)
-  if not ok then
-    error(result, 0)
-  end
-end
-
--- REAPER's own "select what lies between the locators" made such a step, too
+-- REAPER's own "select what lies between the locators" made an undo step
 local function select_items_in_time_selection()
   local from, to = r.GetSet_LoopTimeRange2(0, false, false, 0, 0, false)
   if to <= from then
@@ -249,8 +236,6 @@ local function switch_envelopes_by_their_text()
 end
 
 local function before_7_50()
-  compat.view = run_without_undo_block
-
   local run_action = r.Main_OnCommand
   function r.Main_OnCommand(action, flag)
     if action ~= ACTION_SELECT_ITEMS_IN_TIME_SELECTION then
