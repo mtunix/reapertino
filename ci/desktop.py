@@ -77,7 +77,40 @@ def user32():
     library.PostMessageW.argtypes = [handle, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
     library.GetWindowTextW.argtypes = [handle, text, ctypes.c_int]
     library.SetForegroundWindow.argtypes = [handle]
+    library.WindowFromPoint.restype = handle
+    library.WindowFromPoint.argtypes = [WindowsPoint]
+    library.GetWindowThreadProcessId.argtypes = [handle, ctypes.POINTER(ctypes.c_ulong)]
     return library
+
+
+class WindowsPoint(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+def wait_for_free_way(x, y):
+    """A new Windows opens windows by itself, and one over REAPER takes the click. Names it, waits
+    until it is gone and brings REAPER to the front when it stays"""
+    library = user32()
+
+    def program_of(window):
+        number = ctypes.c_ulong()
+        library.GetWindowThreadProcessId(window, ctypes.byref(number))
+        return number.value
+
+    main = library.FindWindowW("REAPERwnd", None)
+    named = set()
+    for i in range(20):
+        window = library.WindowFromPoint(WindowsPoint(x, y))
+        if program_of(window) == program_of(main):
+            return
+        title = ctypes.create_unicode_buffer(99)
+        library.GetWindowTextW(window, title, 99)
+        if title.value not in named:
+            named.add(title.value)
+            print(f"  in the way: a window named '{title.value}'", flush=True)
+        if i > 5:
+            library.SetForegroundWindow(main)
+        time.sleep(0.5)
 
 
 # ---------------- The screen ----------------
@@ -373,6 +406,8 @@ class Mouse:
         self.graphics.CFRelease(event)
 
     def click(self, x, y, button=0, count=1):
+        if WINDOWS:
+            wait_for_free_way(int(x), int(y))
         self.move(x - 3, y)
         self.move(x, y)
         time.sleep(0.25)
@@ -382,6 +417,8 @@ class Mouse:
         time.sleep(0.8)
 
     def drag(self, x, y, to_x, to_y, steps=12):
+        if WINDOWS:
+            wait_for_free_way(int(x), int(y))
         self.move(x, y)
         time.sleep(0.25)
         self.button(0, True)
