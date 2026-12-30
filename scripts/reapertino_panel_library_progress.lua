@@ -15,22 +15,34 @@ function Library.is_looking_for_files()
   return Sounds.scanning() ~= nil or Loops.scanning() ~= nil
 end
 
+-- Is the text about the loops? Both searches may be going on.
+local function is_about_loops()
+  return Loops.progress() ~= nil and (state.page == "loops" or not Sounds.scanning())
+end
+
 -- What the searches have found stays in the lists.
 function Library.stop_searches()
   if not Library.is_looking_for_files() then
     return
   end
+  local message = "The search is stopped. What it has found stays in the list."
+  if is_about_loops() then
+    local _, all = Loops.progress()
+    message = all
+        and "The search is stopped. What it has read stays in the list, the next one reads the rest."
+      or "The search is stopped before it has read any loops. The list stays as it was."
+  end
   Sounds.halt()
   Loops.halt()
-  ui.say("The search is stopped. What it has found stays in the list.", false, 6)
+  ui.say(message, false, 6)
 end
 
 local function progress_text()
   local count_text = Library.count_text
-  local count, all = Loops.progress()
-  if count and (state.page == "loops" or not Sounds.scanning()) then
+  if is_about_loops() then
+    local count, all = Loops.progress()
     if all then
-      return ("Reading loops: %s of %s"):format(count_text(count), count_text(all))
+      return ("Reading new loops: %s of %s"):format(count_text(count), count_text(all))
     end
     return ("Looking for loops: %s files"):format(count_text(count))
   end

@@ -3153,7 +3153,9 @@ def test_again():
             edit(
                 d,
                 "reaper.ini",
-                lambda b: b.replace(f"mixerflag={new}\n".encode(), f"mixerflag={changed}\n".encode()),
+                lambda b: b.replace(
+                    f"mixerflag={new}\n".encode(), f"mixerflag={changed}\n".encode()
+                ),
             )
             run(d, "uninstall")
             T(

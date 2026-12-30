@@ -208,6 +208,68 @@ def test_loops(T, windows=False):
                 L(NAMES),
             )
             C("nothing is left behind", rest() == [], rest())
+            # the script ends while files are read, first without a list from before, then with one
+            NEW = f'{{"{N}","{A}","{B}"}}'
+            saved = lambda: open(D + "/loops.txt").read()
+            for what, places, old, count in (
+                ("without a list", both, [], 59),
+                ("with a list", NEW, both, 30),
+            ):
+                folders = [N] if old else [A, B]
+                if not old:
+                    os.remove(D + "/loops.txt")
+                before = set(re.findall(r"\t(/.*)", saved())) if old else set()
+                new(places)
+                L("LB.save_every=0 LB.scan(true)")
+                read = lambda: sum(saved().count("\t" + f + "/") for f in folders)
+                T.until(
+                    what + ": the list is saved while files are read",
+                    lambda: step() != "nil" and os.path.exists(D + "/loops.txt") and read() >= 5,
+                    lambda: step(),
+                    20,
+                )
+                q = L('local a,b=LB.progress() return a.." "..tostring(b)').split()
+                C(
+                    what + ": only files that must be read are counted",
+                    q[1] == str(count) and int(q[0]) < count,
+                    q,
+                )
+                # ended again, now in the middle of saving
+                T.until(
+                    what + ": a new list is being written",
+                    lambda: step() == "nil" or any(f.endswith(".list") for f in rest()),
+                    rest,
+                    20,
+                )
+                n, t = read(), saved()
+                C(
+                    what + ": the file is whole, nothing from before is missing",
+                    5 <= n < count
+                    and t.startswith("ReaPertinoLoops 2\n")
+                    and t.endswith(".wav\n")
+                    and before <= set(re.findall(r"\t(/.*)", t)),
+                    (n, t[-200:]),
+                )
+                new(places)
+                L("LB.scan(true) while LB.version==0 do LB.step(0) end")
+                C(
+                    what + ": the half list is shown in order",
+                    L(
+                        "for i=2,#LB.list do if LB.list[i-1].sort>LB.list[i].sort then return i end end return #LB.list"
+                    )
+                    == str(n + len(before)),
+                )
+                run()
+                C(
+                    what + ": what was saved is not read again",
+                    state().split()[1] == str(count - n)
+                    and len(L(NAMES).split()) == count + len(before),
+                    (n, state(), L(NAMES)),
+                )
+                if windows:
+                    C(what + ": the half file is gone", rest() == [], rest())
+                [os.remove(D + "/" + f) for f in rest()]
+            new(both)
             # one search after another, the first is dropped
             L("LB.scan(true) LB.step(0) LB.halt() LB.scan(true)")
             run()
@@ -332,9 +394,9 @@ def test_panel(T, variant="dark13"):
         ),
         (
             "step = step,\n})",
-            """step = function(u) step(u) local q,U=Library.state,Library.ui local go=r.GetExtState("SeekTest","do"); if go~="" then r.DeleteExtState("SeekTest","do",false)
-        if go=="loc" then Library.show_view("loc",Library.Sounds.folders()[1]) elseif go=="add" then Library.add_folder() elseif go=="menu" then local menu,o=U.menu,{} U.menu=function(m) for _,q in ipairs(m) do o[#o+1]=q[1] end end Library.open_more_menu(0,0) U.menu=menu r.SetExtState("SeekTest","menu",table.concat(o,"|"),false) else Library.show_view(go) end end
-        r.SetExtState("SeekTest","s",table.concat({q.page,q.progress or "-",tostring(Library.is_looking_for_files()),#q.items,U.said() and "said" or "-",math.floor(SEEK_X or 0),math.floor(SEEK_Y or 0)},"|"),false) end})""",
+            """step = function(u) if not SAY then SAY=Library.ui.say Library.ui.say=function(t,...) SAID=t return SAY(t,...) end end step(u) local q,U=Library.state,Library.ui local go=r.GetExtState("SeekTest","do"); if go~="" then r.DeleteExtState("SeekTest","do",false)
+        if go=="loc" then Library.show_view("loc",Library.Sounds.folders()[1]) elseif go=="stop_counting" then Library.Loops.scan(true) Library.stop_searches() elseif go=="stop_reading" then local L,e=Library.Loops,r.time_precise()+8 L.scan(true) while not select(2,L.progress()) and r.time_precise()<e do L.step(0) end L.step(0) q.progress=nil Library.stop_searches() elseif go=="add" then Library.add_folder() elseif go=="menu" then local menu,o=U.menu,{} U.menu=function(m) for _,q in ipairs(m) do o[#o+1]=q[1] end end Library.open_more_menu(0,0) U.menu=menu r.SetExtState("SeekTest","menu",table.concat(o,"|"),false) else Library.show_view(go) end end
+        r.SetExtState("SeekTest","s",table.concat({q.page,q.progress or "-",tostring(Library.is_looking_for_files()),#q.items,U.said() and SAID or "-",math.floor(SEEK_X or 0),math.floor(SEEK_Y or 0)},"|"),false) end})""",
         ),
     )
     patch(
@@ -407,10 +469,32 @@ def test_panel(T, variant="dark13"):
             see,
             2,
         )
-        C("... and says so", see()["said"] == "said", see())
+        C(
+            "... and says so",
+            see()["said"] == "The search is stopped. What it has found stays in the list.",
+            see(),
+        )
         do("loops")
         C("the loops from before are still there", int(see()["rows"]) >= 1, see())
         C("the menu offers a new search", "Search for Loops Again" in menu(), menu())
+        # the loops: ended before a file was read, and while files are read
+        do("stop_counting")
+        C(
+            "Stop while files are counted: nothing was read",
+            see()["said"]
+            == "The search is stopped before it has read any loops. The list stays as it was.",
+            see(),
+        )
+        T.until("... and it ends", lambda: see()["busy"] == "false", see, 5)
+        for i in range(300):
+            loop(f"{h}/big/More/Late {i:03} 120bpm.wav")
+        do("stop_reading")
+        C(
+            "Stop while files are read: the next search reads the rest",
+            see()["said"]
+            == "The search is stopped. What it has read stays in the list, the next one reads the rest.",
+            see(),
+        )
         r.shot(os.environ.get("REAPERTINO_SHOTS", r.dir) + f"/stopped-{variant}.png")
 
 
