@@ -266,6 +266,17 @@ def sort(m, T):
     undo()
     eq("... also after Undo", (slots(), m.run(STATE % 1)), (before, state))
 
+    # an effect that does not count: here ReaGate, which belongs to the plug-in in front of it
+    m.run('fill(1,"ReaEQ ReaGate ReaComp ReaDelay ReaGate ReaLimit")')
+    ways = m.run("""local s=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_plugins.lua").slots
+        s.that_count=function() return {0,2,3,5} end local o={}
+        for i=0,5 do for _,d in ipairs{-1,1} do local a,b=s.past_neighbour(T(1),i,d) o[#o+1]=a..">"..tostring(b) end end return table.concat(o," ")""")
+    eq(
+        "a hidden effect is no neighbour, and stands for the one before it",
+        ways,
+        "0>nil 0>2 0>nil 0>2 2>0 2>4 3>2 3>5 3>2 3>5 5>3 5>nil",
+    )
+
     # which tracks
     m.run('for i=1,4 do fill(i,"ReaSynth ReaEQ") end only(2)')
     m.command("PLUGINS_SORT")

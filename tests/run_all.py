@@ -37,6 +37,7 @@ PARTS = [
             "start",
             "mouse",
             "slots",
+            "places",
             "odd",
             "quantize",
             "values",

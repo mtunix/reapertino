@@ -28,13 +28,38 @@ local CLICKABLE = 131072
 local MOST_TRACKS = 269
 local ROW_HEIGHT = 16 -- of the list at 100 %, SLOT_ROW in the theme
 
+-- Reading the names of all plug-ins again at each step of a fader takes too long in a large song. So
+-- the places of a track are kept while it has the same plug-ins: [GUID of the track] = {key,
+-- places}. All are forgotten from time to time: a container may have got an instrument inside
+local known_places = {}
+local FORGET_AFTER = 10 -- seconds
+local forget_at = 0
+
+local function places_of(track)
+  local now = r.time_precise()
+  if now > forget_at then
+    known_places, forget_at = {}, now + FORGET_AFTER
+  end
+  local parts = { r.GetMediaTrackInfo_Value(track, "I_RECINPUT"), r.TrackFX_GetInstrument(track) }
+  for index = 0, r.TrackFX_GetCount(track) - 1 do
+    parts[#parts + 1] = r.TrackFX_GetFXGUID(track, index) or ""
+  end
+  local key, id = table.concat(parts, " "), r.GetTrackGUID(track)
+  local known = known_places[id]
+  if not known or known.key ~= key then
+    known = { key = key, places = slots.places(track) }
+    known_places[id] = known
+  end
+  return known.places
+end
+
 -- What a track shows: rows (above the line), midi and instrument (is that slot empty?), and used,
 -- the rows that must be seen. nil: neither names nor line
 local function describe(track)
   if r.GetMediaTrackInfo_Value(track, "I_FREEZECOUNT") > 0 then
     return nil
   end
-  local places = slots.places(track)
+  local places = places_of(track)
   if places.above == 0 or places.above > MOST_ROWS then
     return nil
   end
@@ -139,8 +164,8 @@ end
 -- ---------------- The mouse ----------------
 
 -- A click on a name opens our menu: the theme has buttons for that. But REAPER cannot drop a
--- plug-in on a button, it would be lost. So there are buttons only on the strip under the mouse, and none
--- while a plug-in may be dragged. A script cannot ask for the mouse button. But a drag begins on a
+-- plug-in on a button, it would be lost. So there are buttons only on the strip under the mouse, and
+-- none while a plug-in may be dragged. A script cannot ask for the mouse button. But a drag begins on a
 -- plug-in or in the FX browser, and while it lasts REAPER shows no tooltip.
 local SHOW_FX_BROWSER = 40271 -- View: Show FX browser window
 local RESTS_WITHOUT_DRAG = 1 -- seconds, where nobody can tell whether there is a tooltip

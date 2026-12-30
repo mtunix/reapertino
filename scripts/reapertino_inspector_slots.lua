@@ -52,7 +52,7 @@ return function(inspector)
           return false
         end
         r.TrackFX_Delete(track, index + 1)
-        plugins.slots.sort(track)
+        plugins.slots.settle(track)
         r.TrackFX_Show(track, index, SHOW_WINDOW)
       end)
     end
@@ -118,7 +118,7 @@ return function(inspector)
     if can_change_plugins(track) then
       U.change("Remove plug-in", function()
         r.TrackFX_Delete(track, index)
-        plugins.slots.sort(track)
+        plugins.slots.settle(track)
       end)
     end
   end
@@ -238,9 +238,9 @@ return function(inspector)
         place = count - 1
       end
       r.TrackFX_CopyToTrack(plugin.track, plugin.index, target.track, place, not copy)
-      plugins.slots.sort(target.track)
+      plugins.slots.settle(target.track)
       if not same_track and not copy then
-        plugins.slots.sort(plugin.track)
+        plugins.slots.settle(plugin.track)
       end
     end)
   end
@@ -489,6 +489,7 @@ return function(inspector)
       for i = r.TrackFX_GetCount(track) - 1, 0, -1 do
         r.TrackFX_Delete(track, i)
       end
+      plugins.slots.settle(track)
       if track ~= r.GetMasterTrack(0) then
         for i = r.GetTrackNumSends(track, 0) - 1, 0, -1 do
           r.RemoveTrackSend(track, 0, i)

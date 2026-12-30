@@ -56,6 +56,38 @@ return function(plugins)
     return { midi_effects = midi_effects, above = math.max(1, midi_effects) + 1 }
   end
 
+  -- The plug-ins of a track that count as neighbours, from first to last: their indexes. Every
+  -- question "which one is next?" is asked here. An effect of our own that belongs to the plug-in in
+  -- front of it, and that the user never sees as one, has to be left out here
+  function slots.that_count(track)
+    local list = {}
+    for index = 0, r.TrackFX_GetCount(track) - 1 do
+      list[#list + 1] = index
+    end
+    return list
+  end
+
+  -- Where a plug-in goes when it is moved past its neighbour. direction: -1 up, 1 down. Returns its
+  -- own index and the new one for TrackFX_CopyToTrack, which is nil at the end of the list. The own
+  -- one is another than the given one when that does not count: then it belongs to the one before
+  function slots.past_neighbour(track, index, direction)
+    local list = slots.that_count(track)
+    local place = 0
+    for i, other in ipairs(list) do
+      if other <= index then
+        place = i
+      end
+    end
+    local own = list[place]
+    if not own or not list[place + direction] then
+      return own or index, nil
+    elseif direction < 0 then
+      return own, list[place - 1]
+    end
+    -- behind the neighbour and all that belongs to it, one less because the moved one is taken out
+    return own, (list[place + 2] or r.TrackFX_GetCount(track)) - 1
+  end
+
   -- the slot where a plug-in stands now, from 0
   function slots.slot_of(track, index)
     local _, slot = r.TrackFX_GetNamedConfigParm(track, index, "chain_index_to_slot")
@@ -93,8 +125,15 @@ return function(plugins)
     return changed
   end
 
-  -- Adds a plug-in at this place among the others, or at the end when place is nil, and sorts.
-  -- Returns its index, nil when REAPER cannot load it
+  -- Every change of the plug-ins of a track by ReaPertino ends here, still inside of its undo step:
+  -- after adding, moving, copying and deleting. What has to follow a plug-in is put right here,
+  -- before the slots are sorted
+  function slots.settle(track)
+    slots.sort(track)
+  end
+
+  -- Adds a plug-in at this place among the others, or at the end when place is nil, and settles
+  -- the track. Returns its index, nil when REAPER cannot load it
   function slots.add(track, name, place)
     local ALWAYS_NEW, MOVE = -1, true
     local index = r.TrackFX_AddByName(track, name, false, ALWAYS_NEW)
@@ -105,7 +144,12 @@ return function(plugins)
       r.TrackFX_CopyToTrack(track, index, track, place, MOVE)
       index = place
     end
-    slots.sort(track)
+    local guid = r.TrackFX_GetFXGUID(track, index)
+    slots.settle(track)
+    -- what follows another plug-in may have come in front of it
+    while r.TrackFX_GetFXGUID(track, index) ~= guid and index < r.TrackFX_GetCount(track) do
+      index = index + 1
+    end
     return index
   end
 

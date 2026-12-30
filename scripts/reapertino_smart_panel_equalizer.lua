@@ -40,7 +40,7 @@ return function(Panel)
       if place < fx then
         r.TrackFX_CopyToTrack(track, fx, track, place, true)
       end
-      E.plugins.slots.sort(track)
+      E.plugins.slots.settle(track)
     end)
   end
 

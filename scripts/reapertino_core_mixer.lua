@@ -83,10 +83,11 @@ function L.move_plugin(direction)
     return
   end
 
+  local target
   plugin = moved_just_now(track, place) or plugin
+  plugin, target = plugins.slots.past_neighbour(track, plugin, direction)
   local guid = r.TrackFX_GetFXGUID(track, plugin)
-  local target = plugin + direction
-  if target < 0 or target >= r.TrackFX_GetCount(track) then
+  if not target then
     core.suppress_undo_step()
     note_move(guid, place)
     return
@@ -94,7 +95,7 @@ function L.move_plugin(direction)
   core.undo_step(direction < 0 and "Move plug-in up" or "Move plug-in down", function()
     local MOVE = true
     r.TrackFX_CopyToTrack(track, plugin, track, target, MOVE)
-    plugins.slots.sort(track)
+    plugins.slots.settle(track)
   end)
   note_move(guid, place)
 end
@@ -125,7 +126,7 @@ function L.fill_slot(instrument)
   local text, actions = core.load_script("reapertino_menu_text.lua")(menu)
   gfx.x, gfx.y = x, y
   local action = actions[math.floor(gfx.showmenu(text))]
-  if not action then
+  if not action or not r.ValidatePtr2(0, track, "MediaTrack*") then
     return
   end
   action()

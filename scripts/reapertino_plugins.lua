@@ -543,7 +543,7 @@ function P.load(track, file, how)
   end
   local name = file:gsub("^.*/", ""):gsub("%.[^.]*$", "")
   r.GetSetMediaTrackInfo_String(track, SETTING_KEY, name, true)
-  P.slots.sort(track)
+  P.slots.settle(track)
   return true, keeps_instrument
 end
 
