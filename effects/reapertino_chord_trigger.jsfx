@@ -1,0 +1,352 @@
+desc:ReaPertino Chord Trigger
+//tags: MIDI processing chord
+//author: ReaPertino
+// Plays a chord for one key: the same one for every key (Single), or a learned one for each (Multi). What each control does: docs/development/midi-fx.md.
+//
+// The learned chords are no sliders. They are kept with the effect, see @serialize.
+// GPL-3.0, part of ReaPertino.
+
+options:gmem=ReaPertinoMidi
+in_pin:none
+out_pin:none
+
+import reapertino_midi_notes.jsfx-inc
+import reapertino_midi_drawing.jsfx-inc
+import reapertino_midi_colours.jsfx-inc
+
+// Projects remember the numbers of the sliders and their ranges. A new one goes to the end: REAPER counts them without gaps
+slider1:1<0,1,1{Off,On}>-On
+slider2:0<0,1,1{Single,Multi}>-Mode
+slider3:3<0,18,1{Learned,Octave,Fifth,Major,Minor,Suspended 2,Suspended 4,Diminished,Augmented,Major 6,Minor 6,Dominant 7,Major 7,Minor 7,Half-Diminished 7,Diminished 7,Added 9,Major 9,Minor 9}>-Chord
+slider4:0<0,127,1>-Lowest Key
+slider5:127<0,127,1>-Highest Key
+slider6:0<-48,48,1>-Transpose (semitones)
+slider7:0<0,1,1{Off,On}>-Learn
+
+@init
+ext_noinit = 1;
+MODE_SINGLE = 0; MODE_MULTI = 1;
+CHORD_LEARNED = 0;
+
+// ---------------- Memory ----------------
+
+MOST_NOTES = 12;                         // in one chord
+CHORD_SIZE = MOST_NOTES + 1;             // how many, then the notes
+next_free = MIDI_FIRST_FREE;
+function memory(size) local(place) ( place = next_free; next_free += size; place );
+
+CHORD_LIST = memory(32 * CHORD_SIZE);    // [number in the menu]: steps from the key
+SINGLE = memory(CHORD_SIZE);             // the learned chord: steps from the key that triggers it
+MULTI = memory(128 * CHORD_SIZE);        // [key]: the notes themselves
+PLAYING = memory(2048 * CHORD_SIZE);     // [channel * 128 + key]: 1 + how many notes this key has begun, then the notes. 0: the key is up
+NEW_CHORD = memory(CHORD_SIZE);          // is being learned
+LIT_ABOVE = memory(128);                 // for the window
+LIT_BELOW = memory(128);
+
+function ready_made(number, a, b, c, d)
+  local(chord)
+(
+  chord = CHORD_LIST + number * CHORD_SIZE;
+  chord[1] = 0;
+  chord[2] = a;
+  chord[3] = b;
+  chord[4] = c;
+  chord[5] = d;
+  // 0 says that there are no more
+  chord[0] = b == 0 ? 2 : c == 0 ? 3 : d == 0 ? 4 : 5;
+);
+ready_made(1, 12, 0, 0, 0);
+ready_made(2, 7, 0, 0, 0);
+ready_made(3, 4, 7, 0, 0);
+ready_made(4, 3, 7, 0, 0);
+ready_made(5, 2, 7, 0, 0);
+ready_made(6, 5, 7, 0, 0);
+ready_made(7, 3, 6, 0, 0);
+ready_made(8, 4, 8, 0, 0);
+ready_made(9, 4, 7, 9, 0);
+ready_made(10, 3, 7, 9, 0);
+ready_made(11, 4, 7, 10, 0);
+ready_made(12, 4, 7, 11, 0);
+ready_made(13, 3, 7, 10, 0);
+ready_made(14, 3, 6, 10, 0);
+ready_made(15, 3, 6, 9, 0);
+ready_made(16, 4, 7, 14, 0);
+ready_made(17, 4, 7, 11, 14);
+ready_made(18, 3, 7, 10, 14);
+
+// until something is learned: the key itself
+SINGLE[0] = 1;
+SINGLE[1] = 0;
+
+learn_key = -1;      // the key that gets the new chord, -1: the next one that is played
+learn_held = 0;      // how many keys are down
+shown_key = 60;      // whose chord the window shows
+clicked_key = -1;    // a key held with the mouse
+playing_click = -1;
+was_changed = 0;     // the window tells REAPER that a chord is new
+
+// ---------------- Playing ----------------
+
+function chord_of(key)
+(
+  slider2 == MODE_MULTI ? MULTI + key * CHORD_SIZE
+  : slider3 == CHORD_LEARNED ? SINGLE
+  : CHORD_LIST + slider3 * CHORD_SIZE;
+);
+
+function inside(key)
+(
+  while (key > 127) ( key -= 12 );
+  while (key < 0) ( key += 12 );
+  key;
+);
+
+function chord_ends(at, channel, key, velocity)
+  local(begun, i)
+(
+  begun = PLAYING + (channel * 128 + key) * CHORD_SIZE;
+  i = 1;
+  loop(begun[0] - 1,
+    note_end(at, channel, begun[i], velocity);
+    i += 1;
+  );
+  begun[0] = 0;
+);
+
+function chord_begins(at, channel, key, velocity)
+  local(begun, chord, i, k, note, is_there)
+(
+  chord_ends(at, channel, key, 0);
+  begun = PLAYING + (channel * 128 + key) * CHORD_SIZE;
+  begun[0] = 1;
+  chord = chord_of(key);
+  i = 1;
+  loop(chord[0],
+    note = inside(chord[i] + slider6 + (slider2 == MODE_SINGLE ? key : 0));
+    // two notes of a chord may meet at the end of the keyboard
+    is_there = 0;
+    k = 1;
+    loop(begun[0] - 1,
+      begun[k] == note ? is_there = 1;
+      k += 1;
+    );
+    !is_there ? (
+      begun[begun[0]] = note;
+      begun[0] += 1;
+      note_begin(at, channel, note, velocity);
+    );
+    i += 1;
+  );
+);
+
+function end_all(at)
+(
+  notes_silence(at);
+  memset(PLAYING, 0, 2048 * CHORD_SIZE);
+  learn_held = 0;
+);
+
+// ---------------- Learning ----------------
+
+// The first key is the trigger, the keys after it are its chord. The chord is kept when all keys are up
+function learn_down(key)
+  local(i, is_there)
+(
+  learn_held += 1;
+  learn_key < 0 ? (
+    learn_key = key;
+    NEW_CHORD[0] = 0;
+  ) : (
+    is_there = 0;
+    i = 1;
+    loop(NEW_CHORD[0],
+      NEW_CHORD[i] == key ? is_there = 1;
+      i += 1;
+    );
+    !is_there && NEW_CHORD[0] < MOST_NOTES ? (
+      NEW_CHORD[0] += 1;
+      NEW_CHORD[NEW_CHORD[0]] = key;
+    );
+  );
+  shown_key = learn_key;
+);
+
+function learn_up()
+  local(chord, i)
+(
+  learn_held = max(0, learn_held - 1);
+  learn_held == 0 && NEW_CHORD[0] > 0 && learn_key >= 0 ? (
+    chord = slider2 == MODE_MULTI ? MULTI + learn_key * CHORD_SIZE : SINGLE;
+    i = 1;
+    loop(NEW_CHORD[0],
+      chord[i] = NEW_CHORD[i] - (slider2 == MODE_SINGLE ? learn_key : 0);
+      i += 1;
+    );
+    chord[0] = NEW_CHORD[0];
+    NEW_CHORD[0] = 0;
+    learn_key = -1;
+    slider2 == MODE_SINGLE ? (
+      slider3 = CHORD_LEARNED;
+      slider_automate(slider3);
+    );
+    was_changed = 1;
+  );
+);
+
+@serialize
+file_var(0, SINGLE[0]);
+file_mem(0, SINGLE + 1, MOST_NOTES);
+file_mem(0, MULTI, 128 * CHORD_SIZE);
+
+@block
+life_is_over() ? end_all(0);
+slider7 != was_learning ? (
+  was_learning = slider7;
+  learn_key = -1;
+  learn_held = 0;
+  NEW_CHORD[0] = 0;
+);
+// a key that is clicked in the window
+clicked_key != playing_click ? (
+  playing_click >= 0 ? chord_ends(0, 0, playing_click, 0);
+  playing_click = clicked_key;
+  playing_click >= 0 && slider1 > 0 ? chord_begins(0, 0, playing_click, 100);
+);
+while (midi_next()) (
+  is_known = midi_is_note() && PLAYING[(midi_channel * 128 + midi_key) * CHORD_SIZE] > 0;
+  !midi_is_note() || life_is_over() ? (
+    midi_is_panic() ? end_all(midi_at);
+    midi_pass();
+  ) : midi_kind == NOTE_OFF ? (
+    slider7 > 0 ? learn_up();
+    is_known ? chord_ends(midi_at, midi_channel, midi_key, midi_velocity)
+    : note_sounds(midi_channel, midi_key) ? note_end(midi_at, midi_channel, midi_key, midi_velocity)
+    : midi_pass();
+  ) : slider7 > 0 ? (
+    // while it learns the keys are heard as they are
+    learn_down(midi_key);
+    note_begin(midi_at, midi_channel, midi_key, midi_velocity);
+  ) : slider1 > 0 && midi_key >= min(slider4, slider5) && midi_key <= max(slider4, slider5) ? (
+    chord_begins(midi_at, midi_channel, midi_key, midi_velocity);
+    shown_key = midi_key;
+  ) : (
+    note_begin(midi_at, midi_channel, midi_key, midi_velocity);
+  );
+);
+life_tell();
+
+@gfx 660 262
+window_begin(660, 262);
+
+// ---------------- The chord that is shown ----------------
+
+function shown_chord()
+(
+  slider2 == MODE_MULTI ? MULTI + shown_key * CHORD_SIZE
+  : slider3 == CHORD_LEARNED ? SINGLE
+  : CHORD_LIST + slider3 * CHORD_SIZE;
+);
+
+function shown_offset()
+(
+  slider2 == MODE_MULTI ? 0 : shown_key;
+);
+
+// adds a note to the learned chord of this key, or takes it out
+function toggle_note(key)
+  local(chord, i, found, offset)
+(
+  // the chord from the list becomes the learned one, then the click counts
+  slider2 == MODE_SINGLE && slider3 != CHORD_LEARNED ? (
+    memcpy(SINGLE, CHORD_LIST + slider3 * CHORD_SIZE, CHORD_SIZE);
+    slider_set(3, CHORD_LEARNED);
+  );
+  chord = shown_chord();
+  offset = shown_offset();
+  found = 0;
+  i = 1;
+  loop(chord[0],
+    chord[i] + offset == key ? found = i;
+    i += 1;
+  );
+  found ? (
+    memcpy(chord + found, chord + found + 1, chord[0] - found);
+    chord[0] -= 1;
+  ) : chord[0] < MOST_NOTES ? (
+    chord[0] += 1;
+    chord[chord[0]] = key - offset;
+  );
+  sliderchange(-1);
+);
+
+function draw_keyboards()
+  local(i, chord, under, low, high)
+(
+  low = min(slider4, slider5);
+  high = max(slider4, slider5);
+  chord = shown_chord();
+  i = 0;
+  loop(128,
+    LIT_ABOVE[i] = (i < low || i > high ? 4 : 0) + (slider2 == MODE_MULTI && MULTI[i * CHORD_SIZE] > 0 ? 2 : 0) + (slider7 > 0 && i == (learn_key >= 0 ? learn_key : shown_key) ? 1 : 0);
+    LIT_BELOW[i] = 0;
+    i += 1;
+  );
+  i = 0;
+  loop(2048,
+    PLAYING[i * CHORD_SIZE] > 0 ? LIT_ABOVE[i & 127] |= 1;
+    SOUNDING[i] > 0 ? LIT_BELOW[i & 127] |= 1;
+    i += 1;
+  );
+  i = 1;
+  loop(chord[0],
+    under = chord[i] + shown_offset();
+    under >= 0 && under < 128 ? LIT_BELOW[under] |= 2;
+    i += 1;
+  );
+  label("Keys you play", 24, 108, 200);
+  under = keyboard(LIT_ABOVE, 24, 126, 612, 34);
+  pressed && !grabbed && under >= 0 ? (
+    shown_key = under;
+    slider7 == 0 && under >= low && under <= high ? clicked_key = under;
+  );
+  !held ? clicked_key = -1;
+  sprintf(#value, slider2 == MODE_MULTI ? "Chord of %s" : "Chord, shown for %s", (note_name(#key, shown_key); #key));
+  label(#value, 24, 168, 200);
+  under = keyboard(LIT_BELOW, 24, 186, 612, 34);
+  pressed && !grabbed && under >= 0 && slider7 > 0 ? toggle_note(under);
+);
+
+title("Chord Trigger");
+round_box(12, 38, 636, 58, 6, look_card);
+label("Mode", 24, 44, 60);
+menu(2, "Single|Multi", 24, 61, 84, 24);
+label("Chord", 118, 44, 60);
+slider2 == MODE_SINGLE ? (
+  menu(3, "Learned|Octave|Fifth|Major|Minor|Suspended 2|Suspended 4|Diminished|Augmented|Major 6|Minor 6|Dominant 7|Major 7|Minor 7|Half-Diminished 7|Diminished 7|Added 9|Major 9|Minor 9", 118, 61, 146, 24);
+) : text("One for each key", 118, 61, 146, 24, TEXT_SMALL, look_dim, AT_LEFT);
+label("Keys from", 280, 44, 70);
+key_field(4, 0, 280, 61, 52, 24);
+label("to", 340, 44, 40);
+key_field(5, 127, 340, 61, 52, 24);
+label("Transpose", 408, 44, 80);
+number_field(6, -48, 48, 0, 408, 61, 60, 24);
+switch(7, "Learn", 496, 61, 64, 24);
+button("Clear", 568, 61, 64, 24, 0) ? (
+  slider2 == MODE_MULTI ? MULTI[shown_key * CHORD_SIZE] = 0 : (
+    SINGLE[0] = 1;
+    SINGLE[1] = 0;
+  );
+  sliderchange(-1);
+);
+
+round_box(12, 102, 636, 126, 6, look_card);
+draw_keyboards();
+was_changed ? (
+  was_changed = 0;
+  sliderchange(-1);
+);
+sliders_button(7, 552, 237);
+text(slider7 == 0 ? "Click a key to hear its chord. Learn: a chord of your own"
+  : learn_key >= 0 ? "Now play the chord, all keys at once or one after the other, and let go"
+  : "Play the key that gets a chord. Or click it above, and the notes of the chord below", 16, 236, 530, 18, TEXT_SMALL, slider7 ? look_accent : look_faint, AT_LEFT);
+window_end();

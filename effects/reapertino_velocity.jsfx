@@ -1,0 +1,159 @@
+desc:ReaPertino Velocity Processor
+//tags: MIDI processing velocity
+//author: ReaPertino
+// Changes the velocities of notes: more even or more different, between two limits, louder, softer or by chance. What each control does: docs/development/midi-fx.md.
+// GPL-3.0, part of ReaPertino.
+
+options:gmem=ReaPertinoMidi
+in_pin:none
+out_pin:none
+
+import reapertino_midi_notes.jsfx-inc
+import reapertino_midi_drawing.jsfx-inc
+import reapertino_midi_colours.jsfx-inc
+
+// Projects remember the numbers of the sliders and their ranges. A new one goes to the end: REAPER counts them without gaps
+slider1:1<0,1,1{Off,On}>-On
+slider2:0<0,2,1{Compress/Expand,Value/Range,Add/Scale}>-Mode
+slider3:0<0,2,1{Note On,Note Off,Both}>-Process
+slider4:64<1,127,1>-Threshold
+slider5:2<0.2,10,0.1>-Ratio
+slider6:0<-64,64,1>-Make-Up
+slider7:1<1,127,1>-Lowest
+slider8:127<1,127,1>-Highest
+slider9:0<-127,127,1>-Add
+slider10:100<0,400,1>-Scale (%)
+slider11:0<0,100,1>-Random (%)
+slider12:0<0,127,1>-Lowest Key
+slider13:127<0,127,1>-Highest Key
+
+@init
+ext_noinit = 1;
+MODE_COMPRESS = 0; MODE_RANGE = 1; MODE_SCALE = 2;
+PROCESS_ON = 0; PROCESS_OFF = 1; PROCESS_BOTH = 2;
+RANDOM_WIDTH = 64;                  // up or down at 100 %
+shown_in = shown_out = 0;           // the last note, for the window
+
+// without chance. For @block
+function processed(velocity)
+(
+  slider2 == MODE_COMPRESS ? (velocity > slider4 ? slider4 + (velocity - slider4) / slider5 : velocity) + slider6
+  : slider2 == MODE_RANGE ? max(min(slider7, slider8), min(max(slider7, slider8), velocity))
+  : velocity * slider10 / 100 + slider9;
+);
+
+// the same once more for the picture: @gfx runs beside @block, and a function belongs to one of them
+function drawn(velocity)
+(
+  max(1, min(127,
+    slider2 == MODE_COMPRESS ? (velocity > slider4 ? slider4 + (velocity - slider4) / slider5 : velocity) + slider6
+    : slider2 == MODE_RANGE ? max(min(slider7, slider8), min(max(slider7, slider8), velocity))
+    : velocity * slider10 / 100 + slider9
+  ));
+);
+
+// turned round, the range is what is left alone
+function in_range(key)
+(
+  slider12 <= slider13 ? key >= slider12 && key <= slider13 : key > slider12 || key < slider13;
+);
+
+@block
+// where the project is, for chance: 960 parts of a quarter, as in a region. Without playing each note counts
+place = beat_position * 4 / max(ts_denom, 1);
+per_sample = tempo / 60 / srate;
+life_is_over() ? notes_silence(0);
+while (midi_next()) (
+  wanted = midi_kind == NOTE_ON ? slider3 != PROCESS_OFF : slider3 != PROCESS_ON;
+  // an end without a velocity stays so
+  midi_is_note() && slider1 > 0 && wanted && in_range(midi_key) && midi_velocity > 0 ? (
+    number = (play_state & 1) ? floor((place + midi_at * per_sample) * 960 + 0.5) : (counted += 1);
+    velocity = processed(midi_velocity) + (2 * chance(number, midi_key, 1) - 1) * slider11 / 100 * RANDOM_WIDTH;
+    velocity = max(1, min(127, floor(velocity + 0.5)));
+    midi_kind == NOTE_ON ? (
+      shown_in = midi_velocity;
+      shown_out = velocity;
+    );
+    midi_velocity = velocity;
+  );
+  midi_kind == NOTE_ON ? (
+    note_begin(midi_at, midi_channel, midi_key, midi_velocity);
+  ) : midi_kind == NOTE_OFF && note_sounds(midi_channel, midi_key) ? (
+    note_end(midi_at, midi_channel, midi_key, midi_velocity);
+  ) : (
+    midi_is_panic() ? notes_silence(midi_at);
+    midi_pass();
+  );
+);
+life_tell();
+
+@gfx 620 290
+window_begin(620, 290);
+
+// what comes in from left to right, what goes out from the bottom to the top
+function draw_curve(x, y, size)
+  local(i, before, now_y)
+(
+  round_box(x, y, size, size, 4, look_field);
+  i = 1;
+  loop(3,
+    box(x + size * i / 4, y + 2, 1, size - 4, look_line);
+    box(x + 2, y + size * i / 4, size - 4, 1, look_line);
+    i += 1;
+  );
+  // as it came in
+  line(x + 2, y + size - 2, x + size - 2, y + 2, look_button);
+  before = drawn(1);
+  i = 2;
+  loop(126,
+    now_y = drawn(i);
+    line(x + (i - 1) / 127 * size, y + size - before / 127 * size, x + i / 127 * size, y + size - now_y / 127 * size, slider1 > 0 ? look_accent : look_faint);
+    before = now_y;
+    i += 1;
+  );
+  shown_in > 0 ? (
+    dot(x + shown_in / 127 * size, y + size - shown_out / 127 * size, 4, look_text);
+    sprintf(#value, "%d", shown_in);
+    strcat(#value, " > ");
+    sprintf(#key, "%d", shown_out);
+    strcat(#value, #key);
+    text(#value, x + 8, y + 4, 80, 16, TEXT_SMALL, look_dim, AT_LEFT);
+  );
+);
+
+title("Velocity Processor");
+round_box(12, 38, 212, 212, 6, look_card);
+draw_curve(22, 48, 192);
+
+round_box(230, 38, 378, 58, 6, look_card);
+label("Mode", 242, 44, 60);
+menu(2, "Compress/Expand|Value/Range|Add/Scale", 242, 61, 166, 24);
+label("Process", 420, 44, 100);
+menu(3, "Note On|Note Off|Both", 420, 61, 176, 24);
+
+round_box(230, 102, 378, 90, 6, look_card);
+slider2 == MODE_COMPRESS ? (
+  knob(4, "Threshold", "", 1, 127, 64, 0, 278, 110, 0);
+  knob_step = 0.1;
+  knob(5, "Ratio", " : 1", 0.2, 10, 2, 0, 362, 110, 0);
+  knob_step = 1;
+  knob(6, "Make-Up", "", -64, 64, 0, 1, 446, 110, 0);
+) : slider2 == MODE_RANGE ? (
+  knob(7, "Lowest", "", 1, 127, 1, 0, 278, 110, 0);
+  knob(8, "Highest", "", 1, 127, 127, 0, 362, 110, 0);
+) : (
+  knob(9, "Add", "", -127, 127, 0, 1, 278, 110, 0);
+  knob(10, "Scale", " %", 0, 400, 100, 0, 362, 110, 0);
+);
+knob(11, "Random", " %", 0, 100, 0, 0, 560, 110, 0);
+
+round_box(230, 198, 378, 52, 6, look_card);
+label("Keys from", 242, 215, 70);
+key_field(12, 0, 310, 212, 60, 24);
+label("to", 380, 215, 20);
+key_field(13, 127, 402, 212, 60, 24);
+label(slider12 > slider13 ? "left alone" : "", 474, 215, 70);
+
+sliders_button(13, 512, 262);
+text("From left to right: as played. Upwards: as heard", 16, 262, 430, 18, TEXT_SMALL, look_faint, AT_LEFT);
+window_end();

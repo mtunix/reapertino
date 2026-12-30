@@ -9,13 +9,14 @@
 gfx_ext_retina = 1;
 
 TEXT_SMALL = 1; TEXT_NORMAL = 2; TEXT_LARGE = 3; // fonts
-LEFT = 0; CENTRE = 1; RIGHT = 2;
+AT_LEFT = 0; IN_MIDDLE = 1; AT_RIGHT = 2;
 MOUSE_LEFT = 1; MOUSE_RIGHT = 2; MOUSE_CTRL = 4; MOUSE_SHIFT = 8; MOUSE_ALT = 16;
 KNOB_TURN = 2.4;         // radians to both sides of the top
 KNOB_WAY = 160;          // pixels for the whole range
 FINE = 8;                // so much slower with Shift or Ctrl
 DOUBLE_CLICK_TIME = 0.35;     // seconds
 SLIDERS_SHOWN = 0;
+knob_step = 1;           // an effect sets 0.1 for a knob with one digit behind the point, and 1 again
 
 // ---------------- The window and the mouse ----------------
 
@@ -124,7 +125,7 @@ function text(string, x, y, w, h, font, colour, where)
 (
   gfx_setfont(font);
   gfx_measurestr(string, width, height);
-  gfx_x = at_x(x) + (where == CENTRE ? floor((px(w) - width) / 2) : where == RIGHT ? px(w) - width : 0);
+  gfx_x = at_x(x) + (where == IN_MIDDLE ? floor((px(w) - width) / 2) : where == AT_RIGHT ? px(w) - width : 0);
   gfx_y = px(y) + floor((px(h) - height) / 2);
   ink(colour, 1);
   gfx_drawstr(string);
@@ -167,12 +168,14 @@ function slider_drag(number, lowest, highest, normal, x, y, w, h)
 (
   way = drag_of(number, x, y, w, h);
   way != 0 ? (
-    drag_rest += way * (highest - lowest);
+    drag_rest += way * (highest - lowest) / knob_step;
     steps = drag_rest < 0 ? ceil(drag_rest) : floor(drag_rest);
     turned != 0 && grabbed == 0 ? steps = turned > 0 ? 1 : -1;
     steps != 0 ? (
       drag_rest = grabbed ? drag_rest - steps : 0;
-      slider_set(number, max(lowest, min(highest, slider(number) + steps)));
+      // whole steps, whatever adding up tenths does to the last digits
+      steps = floor(slider(number) / knob_step + 0.5) + steps;
+      slider_set(number, max(lowest, min(highest, steps * knob_step)));
     );
   );
   mouse_in(x, y, w, h) && pressed && (double_click || (mouse_now & MOUSE_ALT)) ? (
@@ -194,7 +197,7 @@ function knob(number, name, unit_name, lowest, highest, normal, centred, x, y, i
   radius = 17 * unit;
   middle_x = window_x + x * unit;
   middle_y = (y + 39) * unit;
-  text(name, x - 45, y, 90, 16, TEXT_SMALL, is_dim ? look_faint : look_text, CENTRE);
+  text(name, x - 45, y, 90, 16, TEXT_SMALL, is_dim ? look_faint : look_text, IN_MIDDLE);
   i = 0;
   loop(max(2, ceil(4.5 * unit)),
     ink(look_groove, 1);
@@ -217,14 +220,14 @@ function knob(number, name, unit_name, lowest, highest, normal, centred, x, y, i
       middle_x + sin(angle) * radius * 0.82 + cos(angle) * i, middle_y - cos(angle) * radius * 0.82 + sin(angle) * i, 1);
     i += 0.5;
   );
-  sprintf(#value, "%s%d%s", centred && slider(number) > 0 ? "+" : "", slider(number), unit_name);
-  text(#value, x - 45, y + 58, 90, 16, TEXT_SMALL, look_dim, CENTRE);
+  sprintf(#value, knob_step < 1 ? "%s%.1f%s" : "%s%d%s", centred && slider(number) > 0 ? "+" : "", slider(number), unit_name);
+  text(#value, x - 45, y + 58, 90, 16, TEXT_SMALL, look_dim, IN_MIDDLE);
 );
 
 function button(name, x, y, w, h, is_on)
 (
   round_box(x, y, w, h, 5, is_on ? look_on : look_button);
-  text(name, x, y, w, h, TEXT_SMALL, is_on ? look_on_text : look_button_text, CENTRE);
+  text(name, x, y, w, h, TEXT_SMALL, is_on ? look_on_text : look_button_text, IN_MIDDLE);
   mouse_in(x, y, w, h) && pressed && !grabbed;
 );
 
@@ -251,7 +254,7 @@ function title(name)
     gfx_line(x + i, y - 5.5 * unit, x + i, y - 0.5 * unit, 1);
     i += 1;
   );
-  text(name, 41, 8, 220, 24, TEXT_LARGE, look_text, LEFT);
+  text(name, 41, 8, 220, 24, TEXT_LARGE, look_text, AT_LEFT);
   mouse_in(12, 8, 160, 24) && pressed ? slider_set(1, slider1 > 0 ? 0 : 1);
 );
 
@@ -280,7 +283,7 @@ function menu(number, names, x, y, w, h)
     );
     place += 1;
   );
-  text(#shown, x + 8, y, w - 24, h, TEXT_SMALL, look_text, LEFT);
+  text(#shown, x + 8, y, w - 24, h, TEXT_SMALL, look_text, AT_LEFT);
   line(x + w - 15, y + h / 2 - 2, x + w - 11, y + h / 2 + 2, look_dim);
   line(x + w - 11, y + h / 2 + 2, x + w - 7, y + h / 2 - 2, look_dim);
   mouse_in(x, y, w, h) && turned != 0 && !grabbed ? slider_set(number, max(0, min(i, slider(number) - (turned > 0 ? 1 : -1))));
@@ -296,7 +299,7 @@ function menu(number, names, x, y, w, h)
 
 function label(name, x, y, w)
 (
-  text(name, x, y, w, 16, TEXT_SMALL, look_dim, LEFT);
+  text(name, x, y, w, 16, TEXT_SMALL, look_dim, AT_LEFT);
 );
 
 // a number that is dragged
@@ -305,7 +308,7 @@ function number_field(number, lowest, highest, normal, x, y, w, h)
   slider_drag(number, lowest, highest, normal, x, y, w, h);
   round_box(x, y, w, h, 5, look_field);
   sprintf(#value, "%d", slider(number));
-  text(#value, x, y, w, h, TEXT_SMALL, look_text, CENTRE);
+  text(#value, x, y, w, h, TEXT_SMALL, look_text, IN_MIDDLE);
 );
 
 function note_name(string, key)
@@ -314,6 +317,15 @@ function note_name(string, key)
   strcpy_substr(#note, "C C#D D#E F F#G G#A A#B ", (key % 12) * 2, 2);
   str_getchar(#note, 1) == ' ' ? str_setlen(#note, 1);
   sprintf(string, "%s%d", #note, floor(key / 12) - 2);
+);
+
+// a key that is dragged: "C3"
+function key_field(number, normal, x, y, w, h)
+(
+  slider_drag(number, 0, 127, normal, x, y, w, h);
+  round_box(x, y, w, h, 5, look_field);
+  note_name(#value, slider(number));
+  text(#value, x, y, w, h, TEXT_SMALL, look_text, IN_MIDDLE);
 );
 
 // ---------------- REAPER's own sliders ----------------

@@ -4,6 +4,7 @@ python3 tests/test_midi_fx.py arp        each control of the Arpeggiator, compar
 python3 tests/test_midi_fx.py model      the Arpeggiator with controls and notes by chance, compared event by event with a second one written in Python after docs/development/midi-fx.md
 python3 tests/test_midi_fx.py blocks     the same events at other block sizes and sample rates, and with tempo markers
 python3 tests/test_midi_fx.py live       playing: the same as a render; stop, pause, seek, cycle, speed, switching off, moving controls: nothing hangs
+python3 tests/test_midi_fx.py files      names and numbers, without REAPER
 python3 tests/test_midi_fx.py small      Chord Trigger, Transposer and Velocity Processor"""
 
 import math, random
@@ -311,9 +312,9 @@ class Midi:
 
     def project(s, bpm=120, sr=48000, markers=()):
         """an empty one. markers: (beat, tempo, time signature or nothing)"""
-        s.bpm, s.sr, s.tracks, s.marked = bpm, sr, 0, bool(markers)
+        s.bpm, s.sr, s.tracks, s.marked = bpm, sr, 0, any(t != bpm for _, t, _ in markers)
         s.L(
-            f"""r.Main_OnCommand(1016,0) while r.CountTracks(0)>0 do r.DeleteTrack(r.GetTrack(0,0)) end while r.CountTempoTimeSigMarkers(0)>0 do r.DeleteTempoTimeSigMarker(0,0) end
+            f"""r.Main_OnCommand(1016,0) while r.CountTracks(0)>0 do r.DeleteTrack(r.GetTrack(0,0)) end for i=r.CountTempoTimeSigMarkers(0)-1,0,-1 do r.DeleteTempoTimeSigMarker(0,i) end
           r.GetSetProjectInfo(0,"PROJECT_SRATE",{sr},true) r.GetSetProjectInfo(0,"PROJECT_SRATE_USE",1,true) r.SetCurrentBPM(0,{bpm},false) """
             + " ".join(
                 f"r.SetTempoTimeSigMarker(0,-1,r.TimeMap2_QNToTime(0,{q}),-1,-1,{t},{(sig or (0, 0))[0]},{(sig or (0, 0))[1]},false)"
@@ -607,7 +608,6 @@ def blocks(T):
                 ("steady", 120, 48000, ()),
                 ("steady", 97.3, 44100, ()),
                 ("tempo", 120, 48000, markers[:2]),
-                ("signature", 120, 48000, [(q, 120, sig) for q, _, sig in markers]),
             ):
                 m.project(bpm, sr, marks)
                 for c, notes in cases:
@@ -625,6 +625,19 @@ def blocks(T):
                 T.check(f"{name} markers, blocks of {size}: the same notes", same >= (24 if size <= 512 else 20), same)
                 for x in found:
                     T.check("  none twice, none without a beginning", not [w for w in hanging(x) if w[0] != "hangs"], hanging(x)[:3])
+            # other time signatures change nothing for an arpeggio that began with a key. Chance does change: it counts from the place that REAPER gives
+            plain = [
+                (c | {"project": 0, "random": 0, "order": c["order"] % 6}, notes)
+                for c, notes in cases
+            ]
+            both = []
+            for marks in ((), [(q, 120, sig) for q, _, sig in markers]):
+                m.project(120, 48000, marks)
+                for c, notes in plain:
+                    m.track(notes, **c)
+                both.append(m.render(14))
+            wrong = [near(a, b) for a, b in zip(*both) if near(a, b)]
+            T.check(f"4/4, 3/4, 6/8, blocks of {size}: as without them", not wrong, wrong[:1])
     # a chord on a tempo marker or a change of the time signature begins there
     with Midi(T, renderbsnew=512) as m:
         m.project(120, 48000, markers)
@@ -844,7 +857,189 @@ def by_keys(T, m):
     m.L("quiet=nil")
 
 
-PARTS = {"arp": by_hand, "model": model, "blocks": blocks, "live": live}
+# ---------------- The small ones ----------------
+
+SCALES = {  # as in effects/reapertino_transposer.jsfx, in the order of its menu
+    "Chromatic": range(12), "Major": (0, 2, 4, 5, 7, 9, 11), "Minor": (0, 2, 3, 5, 7, 8, 10), "Harmonic Minor": (0, 2, 3, 5, 7, 8, 11), "Melodic Minor": (0, 2, 3, 5, 7, 9, 11),
+    "Dorian": (0, 2, 3, 5, 7, 9, 10), "Phrygian": (0, 1, 3, 5, 7, 8, 10), "Lydian": (0, 2, 4, 6, 7, 9, 11), "Mixolydian": (0, 2, 4, 5, 7, 9, 10), "Locrian": (0, 1, 3, 5, 6, 8, 10),
+    "Major Pentatonic": (0, 2, 4, 7, 9), "Minor Pentatonic": (0, 3, 5, 7, 10), "Major Blues": (0, 2, 3, 4, 7, 9), "Minor Blues": (0, 3, 5, 6, 7, 10), "Klezmer": (0, 1, 4, 5, 7, 8, 10),
+    "Japanese": (0, 1, 5, 7, 8), "South-East Asian": (0, 1, 3, 7, 8),
+}  # fmt: skip
+CHORDS_OF_LIST = [
+    None, (0, 12), (0, 7), (0, 4, 7), (0, 3, 7), (0, 2, 7), (0, 5, 7), (0, 3, 6), (0, 4, 8), (0, 4, 7, 9), (0, 3, 7, 9), (0, 4, 7, 10), (0, 4, 7, 11), (0, 3, 7, 10), (0, 3, 6, 10),
+    (0, 3, 6, 9), (0, 4, 7, 14), (0, 4, 7, 11, 14), (0, 3, 7, 10, 14),
+]  # fmt: skip
+
+
+def inside(key):
+    while key > 127:
+        key -= 12
+    return key + 12 * max(0, -(key // 12)) if key < 0 else key
+
+
+def into_scale(key, steps, root):
+    fits = [k for k in range(128) if (k - root) % 12 in steps]
+    return min(fits, key=lambda k: (abs(k - key), k)) if fits else key
+
+
+def begun(events):
+    return [(e[0], e[2], e[3]) for e in events if e[1] == ON]
+
+
+def small(T):
+    every = [(k / 4, k / 4 + 0.2, k, 1 + k * 7 % 127) for k in range(128)]
+    at = lambda k: k * 6000
+    rand = random.Random(SEED)
+    with Midi(T) as m:
+        # ---- Transposer
+        m.project()
+        cases = [dict(s4=i, s3=(5 * i) % 12, s2=(i * 7) % 25 - 12, s5=i % 2) for i in range(17)]
+        cases += [dict(s2=24), dict(s2=-24), dict(s4=17, **{f"s{i}": 0 for i in range(6, 18)}), dict(s4=17, s3=4, **{f"s{i}": int(i in (6, 10)) for i in range(6, 18)}), dict(s1=0, s2=5)]
+        for c in cases:
+            m.track(every, TRANSPOSER, **c)
+        for c, found in zip(cases, m.render(32)):
+            number, root, by = c.get("s4", 0), c.get("s3", 0), c.get("s2", 0) * c.get("s1", 1)
+            name = "User" if number == 17 else list(SCALES)[number]
+            steps, base = (SCALES[name], root) if number < 17 else ([n for n in range(12) if c[f"s{n + 6}"]], 0)
+            to = (lambda k: inside(into_scale(k, steps, base) + by)) if c.get("s5") else (lambda k: into_scale(inside(k + by), steps, base))
+            want = [(at(k), to(k), v) for _, _, k, v in every]
+            T.check(f"Transposer: {name}, root {root}, {by:+d}", begun(found) == want, apart(begun(found), want))
+            T.check("  all end", not hanging(found), hanging(found)[:3])
+
+        # ---- Velocity Processor
+        m.project()
+        limit = lambda v: max(1, min(127, math.floor(v + 0.5)))
+        cases = [
+            ("Compress", dict(), lambda k, v: limit(v if v < 64 else 64 + (v - 64) / 2)),
+            ("Expand, with Make-Up", dict(s4=50, s5=0.5, s6=-10), lambda k, v: limit((v if v < 50 else 50 + (v - 50) * 2) - 10)),
+            ("Value/Range", dict(s2=1, s7=40, s8=90), lambda k, v: max(40, min(90, v))),
+            ("Value/Range turned round is the same", dict(s2=1, s7=90, s8=40), lambda k, v: max(40, min(90, v))),
+            ("a fixed value", dict(s2=1, s7=77, s8=77), lambda k, v: 77),
+            ("Add/Scale", dict(s2=2, s9=-20, s10=150), lambda k, v: limit(v * 1.5 - 20)),
+            ("Note Off leaves the beginnings", dict(s2=1, s7=77, s8=77, s3=1), lambda k, v: v),
+            ("only some keys", dict(s2=1, s7=77, s8=77, s12=40, s13=50), lambda k, v: 77 if 40 <= k <= 50 else v),
+            ("all but some keys", dict(s2=1, s7=77, s8=77, s12=50, s13=40), lambda k, v: v if 40 <= k <= 50 else 77),
+            ("off", dict(s1=0, s2=1, s7=77, s8=77), lambda k, v: v),
+        ]  # fmt: skip
+        for _, c, _ in cases:
+            m.track(every, VELOCITY, **c)
+        for _ in range(2):
+            m.track(every, VELOCITY, s2=1, s7=64, s8=64, s11=50)
+        found = m.render(32)
+        for (name, _, by), x in zip(cases, found):
+            want = [(at(k), k, by(k, v)) for _, _, k, v in every]
+            T.check("Velocity: " + name, begun(x) == want and not hanging(x), apart(begun(x), want))
+        x, y = found[-2:]
+        v = [e[2] for e in begun(x)]
+        T.check("Velocity: chance is the same each time, and 32 up or down at 50 %", x == y and 32 <= min(v) < 40 and 88 < max(v) <= 96, (min(v), max(v)))
+
+        # ---- Chord Trigger
+        m.project()
+        apart_keys = [(i, i + 0.5, 20 + 3 * i, 50 + i) for i in range(30)]
+        cases = [dict(s3=i) for i in range(1, 19)] + [dict(s3=0), dict(s3=3, s4=30, s5=60), dict(s3=3, s6=-7), dict(s1=0), dict(s2=1), dict(s3=3, s6=48)]
+        for c in cases:
+            m.track(apart_keys, CHORD, **c)
+        # held keys whose chords share notes
+        m.track([(0, 2, 60, 100), (1, 3, 64, 90)], CHORD, s3=3)
+        found = m.render(32)
+        for c, x in zip(cases, found):
+            want = []
+            for a, _, k, v in apart_keys:
+                chord = CHORDS_OF_LIST[c.get("s3", 3)] or (0,)
+                if c.get("s2"):
+                    chord = ()  # nothing learned: silent
+                elif c.get("s1") == 0 or not c.get("s4", 0) <= k <= c.get("s5", 127):
+                    want.append((a * 24000, k, v))
+                    continue
+                keys = []
+                for step in chord:
+                    key = inside(k + step + c.get("s6", 0))
+                    if key not in keys:
+                        keys.append(key)
+                want += [(a * 24000, key, v) for key in keys]
+            T.check(f"Chord Trigger {c}", begun(x) == want and not hanging(x), (apart(begun(x), want), hanging(x)[:3]))
+        want = [(0, ON, 60), (0, ON, 64), (0, ON, 67), (1, OFF, 64), (1, ON, 64), (1, ON, 68), (1, ON, 71), (2, OFF, 60), (2, OFF, 67), (3, OFF, 64), (3, OFF, 68), (3, OFF, 71)]
+        x = [(e[0] / 24000, e[1], e[2]) for e in found[-1]]
+        T.check("two chords share a note: it is begun anew and ends with the second", sorted(x[:3]) == sorted(want[:3]) and sorted(x[3:]) == sorted(want[3:]), x)
+
+        # ---- by chance: nothing hangs, one after the other in one chain too
+        m.project()
+        for i in range(12):
+            _, notes = by_chance(rand, 16)
+            if i < 9:
+                fx = (CHORD, TRANSPOSER, VELOCITY)[i % 3]
+                m.track(notes, fx, **{f"s{n}": rand.randint(a, b) for n, a, b in {CHORD: ((3, 1, 18), (6, -48, 48)), TRANSPOSER: ((2, -24, 24), (3, 0, 11), (4, 0, 17)), VELOCITY: ((2, 0, 2), (3, 0, 2), (11, 0, 100))}[fx]})
+            else:
+                m.track(notes, (CHORD, ARP, TRANSPOSER, VELOCITY), s3=rand.randint(1, 18), s6=rand.randint(-12, 12))
+        for i, x in enumerate(m.render(20)):
+            T.check(f"by chance {i}: {len(x)} events, none hangs", len(begun(x)) > 5 and not hanging(x, False), hanging(x, False)[:3])
+        learning(T, m)
+
+
+def learning(T, m):
+    """Learn, with a keyboard; and the chords come back with the project"""
+    m.project(120, 44100)
+    m.track((), CHORD)
+    m.L("local t=r.GetTrack(0,0) for k,v in pairs{I_RECINPUT=4096+(62<<5),I_RECARM=1,I_RECMON=1} do r.SetMediaTrackInfo_Value(t,k,v) end")
+    time.sleep(0.2)
+
+    def press(*keys):
+        for state in (ON, OFF):
+            m.L(" ".join(f"r.StuffMIDIMessage(0,{state},{k},{90 if state == ON else 0})" for k in keys))
+            time.sleep(0.12)
+
+    def param(n, v):
+        m.L(f"r.TrackFX_SetParam(r.GetTrack(0,0),0,{n - 1},{v})")
+        time.sleep(0.1)
+
+    def heard(*keys):
+        m.clear()
+        press(*keys)
+        x = m.events(0)
+        return [e[2] for e in x if e[1] == ON], hanging(x)
+
+    param(7, 1)
+    press(48)
+    press(50, 53, 57)
+    param(7, 0)
+    T.check("Single, learned: the chord follows the key", heard(60) == ([62, 65, 69], []), heard(60))
+    T.check("  the menu shows Learned", m.L("return r.TrackFX_GetParam(r.GetTrack(0,0),0,2)..''") == "0.0")
+    param(2, 1)
+    param(7, 1)
+    press(36)
+    press(60, 64)
+    press(67)  # the next key is a trigger already
+    press(71, 74)
+    param(7, 0)
+    T.check("Multi: each key has its own", (heard(36), heard(67)) == (([60, 64], []), ([71, 74], [])), (heard(36), heard(67)))
+    T.check("  a key without a chord is silent", heard(40) == ([], []), heard(40))
+    m.L("local t=r.GetTrack(0,0) local _,c=r.GetTrackStateChunk(t,'',false) r.TrackFX_Delete(t,0) r.SetTrackStateChunk(t,c,false)")
+    time.sleep(0.4)
+    T.check("saved and loaded: the chords are there", (heard(36), heard(67)) == (([60, 64], []), ([71, 74], [])), (heard(36), heard(67)))
+
+
+def files(T):
+    """a JSFX takes capital and small letters for the same: a local "held" once hid the memory HELD, and nothing complained"""
+    import re
+
+    for name in (ARP, CHORD, TRANSPOSER, VELOCITY):
+        text = open(f"{ROOT}/effects/{name}").read()
+        T.check(f"{name}: REAPER and the menus know it by its name", text.startswith("desc:ReaPertino "))
+        numbers = [int(n) for n in re.findall(r"^slider(\d+):", text, re.M)]
+        T.check(f"{name}: the sliders are numbered without gaps", numbers == list(range(1, len(numbers) + 1)), numbers)
+        for file in re.findall(r"^import (\S+)", text, re.M):
+            path = f"{ROOT}/effects/{file}"
+            text += open(path if os.path.exists(path) else f"{ROOT}/dist/panels/{file}").read()
+        text = re.sub(r"^(slider\d+:|desc:|//|in_pin|out_pin|options|import).*", "", text, flags=re.M)
+        text = re.sub(r"//.*|\"[^\"]*\"|'.'|#\w+", "", text)
+        names = {}
+        for word in re.findall(r"(?<![\w$])[A-Za-z_]\w*", text):
+            names.setdefault(word.lower(), set()).add(word)
+        twice = [sorted(n) for n in names.values() if len(n) > 1]
+        T.check(f"{name}: no name in capital and in small letters", not twice, twice)
+
+
+PARTS = {"files": files, "arp": by_hand, "model": model, "blocks": blocks, "live": live, "small": small}
 
 
 def main():

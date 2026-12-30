@@ -743,8 +743,8 @@ function draw_pattern()
   local(step, x, top, height, is_in, kind, part, value)
 (
   round_box(12, 206, 636, 134, 6, look_card);
-  text("Pattern", 24, 210, 100, 18, TEXT_NORMAL, look_text, LEFT);
-  text("Bars: velocity. Below: note, tie, rest, chord. Numbers: how many steps", 270, 210, 366, 18, TEXT_SMALL, look_faint, RIGHT);
+  text("Pattern", 24, 210, 100, 18, TEXT_NORMAL, look_text, AT_LEFT);
+  text("Bars: velocity. Below: note, tie, rest, chord. Numbers: how many steps", 270, 210, 366, 18, TEXT_SMALL, look_faint, AT_RIGHT);
   // a press in the bars or in the numbers holds them until the button is up. 100: bars, 101: numbers
   pressed && !grabbed && mouse_in(24, 230, 612, 50) ? grabbed = 100;
   pressed && !grabbed && mouse_in(24, 318, 612, 18) ? grabbed = 101;
@@ -760,7 +760,7 @@ function draw_pattern()
       round_box(x + 2, 279 - height, 32, height, 3, look_accent);
       sprintf(#value, "%d", slider(FIRST_VELOCITY + step));
       // in the bar, or above a low one
-      text(#value, x, height > 16 ? 279 - height : 264 - height, 36, 15, TEXT_SMALL, height > 16 ? 0xFFFFFF : look_dim, CENTRE);
+      text(#value, x, height > 16 ? 279 - height : 264 - height, 36, 15, TEXT_SMALL, height > 16 ? 0xFFFFFF : look_dim, IN_MIDDLE);
     );
     grabbed == 100 && held && mouse_at_x >= x && mouse_at_x < x + 38.4 ? (
       value = (mouse_now & MOUSE_ALT) || double_click ? 100 : 127 * (279 - mouse_at_y) / 48;
@@ -775,7 +775,7 @@ function draw_pattern()
     // the ruler: a click makes this the last step
     sprintf(#value, "%d", step + 1);
     step + 1 == slider13 ? round_box(x, 319, 36, 16, 4, look_button);
-    text(#value, x, 319, 36, 16, TEXT_SMALL, is_in ? look_text : look_faint, CENTRE);
+    text(#value, x, 319, 36, 16, TEXT_SMALL, is_in ? look_text : look_faint, IN_MIDDLE);
     grabbed == 101 && held && mouse_at_x >= x && mouse_at_x < x + 38.4 ? slider_set(13, step + 1);
     step += 1;
   );
@@ -795,7 +795,7 @@ function draw_keys()
   );
   notes_shown > 8 ? strcat(#keys, " ...");
   notes_shown == 0 ? strcpy(#keys, slider1 > 0 ? "Hold some keys" : "Off: the notes go through");
-  text(#keys, 200, 8, 436, 24, TEXT_NORMAL, notes_shown ? look_accent : look_faint, RIGHT);
+  text(#keys, 200, 8, 436, 24, TEXT_NORMAL, notes_shown ? look_accent : look_faint, AT_RIGHT);
 );
 
 // ---------------- The whole ----------------
@@ -806,7 +806,7 @@ draw_keys();
 round_box(12, 38, 636, 54, 6, look_card);
 label("Order", 24, 41, 60);
 text(slider3 == 0 ? "Up" : slider3 == 1 ? "Down" : slider3 == 2 ? "Up/Down" : slider3 == 3 ? "Up/Down Once" : slider3 == 4 ? "Outside In" : slider3 == 5 ? "Inside Out"
-  : slider3 == 6 ? "Random" : slider3 == 7 ? "Random Once" : "As Played", 64, 41, 100, 16, TEXT_SMALL, look_text, LEFT);
+  : slider3 == 6 ? "Random" : slider3 == 7 ? "Random Once" : "As Played", 64, 41, 100, 16, TEXT_SMALL, look_text, AT_LEFT);
 order_button(ORDER_UP, "1234", 24);
 order_button(ORDER_DOWN, "4321", 64);
 order_button(ORDER_UP_DOWN, "123321", 104);
@@ -842,5 +842,5 @@ menu(15, "Play|Pass Through", 506, 167, 130, 24);
 
 draw_pattern();
 sliders_button(48, 552, 346);
-text("Turn a control with the mouse or the wheel, with Shift in small steps. Double-click: back to normal", 16, 346, 520, 18, TEXT_SMALL, look_faint, LEFT);
+text("Turn a control with the mouse or the wheel, with Shift in small steps. Double-click: back to normal", 16, 346, 520, 18, TEXT_SMALL, look_faint, AT_LEFT);
 window_end();

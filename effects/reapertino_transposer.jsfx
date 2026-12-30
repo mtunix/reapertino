@@ -1,0 +1,212 @@
+desc:ReaPertino Transposer
+//tags: MIDI processing transpose scale
+//author: ReaPertino
+// Moves notes up or down and puts them on the nearest note of a scale. Between two notes of the scale it is the lower one.
+// A held note keeps its pitch when a control moves, and ends as it began. What each control does: docs/development/midi-fx.md.
+// GPL-3.0, part of ReaPertino.
+
+options:gmem=ReaPertinoMidi
+in_pin:none
+out_pin:none
+
+import reapertino_midi_notes.jsfx-inc
+import reapertino_midi_drawing.jsfx-inc
+import reapertino_midi_colours.jsfx-inc
+
+// Projects remember the numbers of the sliders and their ranges. A new one goes to the end: REAPER counts them without gaps
+slider1:1<0,1,1{Off,On}>-On
+slider2:0<-24,24,1>-Transpose (semitones)
+slider3:0<0,11,1{C,Db,D,Eb,E,F,F#,G,Ab,A,Bb,B}>-Root
+slider4:0<0,17,1{Chromatic,Major,Minor,Harmonic Minor,Melodic Minor,Dorian,Phrygian,Lydian,Mixolydian,Locrian,Major Pentatonic,Minor Pentatonic,Major Blues,Minor Blues,Klezmer,Japanese,South-East Asian,User}>-Scale
+slider5:0<0,1,1{Transpose First,Scale First}>-Order
+slider6:1<0,1,1{Off,On}>-User C
+slider7:1<0,1,1{Off,On}>-User Db
+slider8:1<0,1,1{Off,On}>-User D
+slider9:1<0,1,1{Off,On}>-User Eb
+slider10:1<0,1,1{Off,On}>-User E
+slider11:1<0,1,1{Off,On}>-User F
+slider12:1<0,1,1{Off,On}>-User F#
+slider13:1<0,1,1{Off,On}>-User G
+slider14:1<0,1,1{Off,On}>-User Ab
+slider15:1<0,1,1{Off,On}>-User A
+slider16:1<0,1,1{Off,On}>-User Bb
+slider17:1<0,1,1{Off,On}>-User B
+
+@init
+ext_noinit = 1;
+USER_SCALE = 17;
+FIRST_USER_NOTE = 6;                // its slider
+
+// ---------------- The scales ----------------
+
+SCALES = MIDI_FIRST_FREE;           // [scale * 12 + semitones above the root]: 1 when it belongs to the scale
+function scale(number, steps)
+  local(i)
+(
+  i = 0;
+  loop(12,
+    SCALES[number * 12 + i] = str_getchar(steps, i) == '1';
+    i += 1;
+  );
+);
+scale(0, "111111111111");
+scale(1, "101011010101");           // Major
+scale(2, "101101011010");           // Minor
+scale(3, "101101011001");           // Harmonic Minor
+scale(4, "101101010101");           // Melodic Minor
+scale(5, "101101010110");           // Dorian
+scale(6, "110101011010");           // Phrygian
+scale(7, "101010110101");           // Lydian
+scale(8, "101011010110");           // Mixolydian
+scale(9, "110101101010");           // Locrian
+scale(10, "101010010100");          // Major Pentatonic
+scale(11, "100101010010");          // Minor Pentatonic
+scale(12, "101110010100");          // Major Blues
+scale(13, "100101110010");          // Minor Blues
+scale(14, "110011011010");          // Klezmer
+scale(15, "110001011000");          // Japanese
+scale(16, "110100011000");          // South-East Asian
+SHOWN_SCALE = SCALES + 17 * 12;     // [note]: for the window
+BECAME = SHOWN_SCALE + 12;          // [channel * 128 + key]: 1 + the note that this key plays now
+KEYS_LIT = BECAME + 2048;           // for the window
+
+function belongs(key)
+  local(note)
+(
+  note = key % 12;
+  slider4 == USER_SCALE ? slider(FIRST_USER_NOTE + note) : SCALES[slider4 * 12 + (note + 12 - slider3) % 12];
+);
+
+function into_scale(key)
+  local(distance, found)
+(
+  found = -1;
+  distance = 0;
+  while (found < 0 && distance < 12) (
+    key - distance >= 0 && belongs(key - distance) ? found = key - distance
+    : key + distance <= 127 && belongs(key + distance) ? found = key + distance;
+    distance += 1;
+  );
+  // a scale of one's own without any note
+  found < 0 ? key : found;
+);
+
+// notes outside of the range of MIDI come back by octaves
+function inside(key)
+(
+  while (key > 127) ( key -= 12 );
+  while (key < 0) ( key += 12 );
+  key;
+);
+
+function changed(key)
+(
+  slider5 == 0 ? into_scale(inside(key + slider2)) : inside(into_scale(key) + slider2);
+);
+
+function key_ends(place)
+(
+  note_end(midi_at, midi_channel, BECAME[place] - 1, midi_velocity);
+  BECAME[place] = 0;
+);
+
+function end_all(at)
+(
+  notes_silence(at);
+  memset(BECAME, 0, 2048);
+);
+
+@block
+life_is_over() ? end_all(0);
+while (midi_next()) (
+  place = midi_channel * 128 + midi_key;
+  midi_kind == NOTE_ON && slider1 > 0 && !life_is_over() ? (
+    BECAME[place] ? key_ends(place);
+    BECAME[place] = 1 + changed(midi_key);
+    note_begin(midi_at, midi_channel, BECAME[place] - 1, midi_velocity);
+  ) : midi_is_note() && BECAME[place] ? (
+    key_ends(place);
+    // the same key once more, while the effect is off
+    midi_kind == NOTE_ON ? midi_pass();
+  ) : (
+    midi_is_panic() ? end_all(midi_at);
+    midi_pass();
+  );
+);
+life_tell();
+
+@gfx 620 236
+window_begin(620, 236);
+
+// one octave to click on. The notes of the scale are lit, the root has a dot
+function draw_octave(x, y, w, h)
+  local(note, white, left, top, height, width, is_lit, pass, clicked, black)
+(
+  white = w / 7;
+  clicked = -1;
+  pass = 0;
+  loop(2,
+    note = 0;
+    loop(12,
+      black = is_black(note);
+      black == pass ? (
+        left = x + white_keys_below(note) * white - (black ? white * 0.3 : 0);
+        width = black ? white * 0.6 : white - 1;
+        height = black ? h * 0.6 : h;
+        is_lit = slider4 == USER_SCALE ? slider(FIRST_USER_NOTE + note) : SCALES[slider4 * 12 + (note + 12 - slider3) % 12];
+        round_box(left, y, width, height, 3, look_line);
+        round_box(left + 1, y + 1, width - 2, height - 2, 2, is_lit ? look_on : black ? 0x2A2B2D : 0xC8C8C8);
+        note == slider3 && slider4 != USER_SCALE ? dot(left + width / 2, y + height - 9, 3, is_lit ? look_on_text : look_on);
+        mouse_in(left, y, width, height) ? clicked = note;
+      );
+      note += 1;
+    );
+    pass += 1;
+  );
+  pressed && !grabbed && clicked >= 0 ? (
+    slider4 != USER_SCALE ? (
+      // the scale that is shown becomes the user's own, then the click counts
+      note = 0;
+      loop(12,
+        SHOWN_SCALE[note] = SCALES[slider4 * 12 + (note + 12 - slider3) % 12];
+        note += 1;
+      );
+      note = 0;
+      loop(12,
+        slider_set(FIRST_USER_NOTE + note, SHOWN_SCALE[note]);
+        note += 1;
+      );
+      slider_set(4, USER_SCALE);
+    );
+    slider_set(FIRST_USER_NOTE + clicked, 1 - slider(FIRST_USER_NOTE + clicked));
+  );
+);
+
+function draw_keyboard()
+  local(i)
+(
+  memset(KEYS_LIT, 0, 128);
+  i = 0;
+  loop(2048,
+    SOUNDING[i] > 0 ? KEYS_LIT[i & 127] = 1;
+    i += 1;
+  );
+  keyboard(KEYS_LIT, 24, 168, 572, 28);
+);
+
+title("Transposer");
+round_box(12, 38, 120, 118, 6, look_card);
+knob(2, "Transpose", " st", -24, 24, 0, 1, 72, 58, 0);
+round_box(138, 38, 470, 118, 6, look_card);
+label("Root", 150, 44, 60);
+menu(3, "C|Db|D|Eb|E|F|F#|G|Ab|A|Bb|B", 150, 61, 56, 24);
+label("Scale", 212, 44, 60);
+menu(4, "Chromatic|Major|Minor|Harmonic Minor|Melodic Minor|Dorian|Phrygian|Lydian|Mixolydian|Locrian|Major Pentatonic|Minor Pentatonic|Major Blues|Minor Blues|Klezmer|Japanese|South-East Asian|User", 212, 61, 168, 24);
+label("Order", 150, 94, 100);
+menu(5, "Transpose First|Scale First", 150, 111, 230, 24);
+draw_octave(396, 48, 200, 98);
+round_box(12, 162, 596, 40, 6, look_card);
+draw_keyboard();
+sliders_button(17, 512, 210);
+text("Click the keys at the right for a scale of your own. Below: what is heard", 16, 210, 430, 18, TEXT_SMALL, look_faint, AT_LEFT);
+window_end();

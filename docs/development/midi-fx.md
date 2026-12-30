@@ -46,6 +46,8 @@ Tried with 7.86:
 - A note lands on the *nearest* sample. The effects round in the same way, so a chord on a beat is there when the step on that beat is played. At the
   same sample the order is: notes that end, what comes in, the step.
 - `beat_position` counts in the lower number of the time signature, `tempo` in quarters. All places here are in quarters: `beat_position * 4 / ts_denom`.
+  So the count jumps where the lower number changes. An arpeggio that began with a key goes on as if nothing had happened. *Start With: Project* and
+  chance follow the new count from there on, always in the same way.
 - A block is *not* cut at a tempo marker. `tempo` belongs to its first sample, so a step between the marker and the end of that block can be early or
   late by a part of the block. The next block puts it right: a step that is late is played at once, none is lost or played twice.
 - Stop, seek and the end of the cycle send the ends of the notes from regions, Pause does not. After Pause, Play sends their beginnings once more.
