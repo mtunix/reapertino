@@ -847,7 +847,6 @@ SELECT = " ".join(n for n, *_ in COMMANDS if n.startswith("select_"))
 NOTE_SELECT = "select_inside midi_highest midi_lowest midi_next midi_prev midi_first midi_last midi_following midi_channel midi_overlapped"
 STEP_BY_REAPER = "cut take_next take_prev marker_rename marker_rename_here"
 # (commands, rule, states ('' = all), what the message contains ('' = anything), why it is right)
-ALTERNATIVES = " ".join(name for name, *_ in COMMANDS if name.startswith("alternative_"))
 RIGHT = [
     (
         "play play_only record",
@@ -945,14 +944,14 @@ RIGHT = [
         "decided: a section of the song has all its regions, without the locked ones it would be torn apart",
     ),
     (
-        ALTERNATIVES,
+        "alternative_new alternative_duplicate alternative_next alternative_prev alternative_delete alternative_delete_inactive",
         "others",
         "",
         "YPOS",
         "all regions of the track go into another lane, nothing else in them changes",
     ),
     (
-        ALTERNATIVES,
+        "alternative_new alternative_duplicate alternative_next alternative_prev",
         "locked",
         "",
         "YPOS",
@@ -966,7 +965,7 @@ RIGHT = [
         "this is what it is for",
     ),
     (
-        ALTERNATIVES,
+        "alternative_new alternative_duplicate alternative_next alternative_prev",
         "regions",
         "",
         "newly selected: \\[\\]",
