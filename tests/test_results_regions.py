@@ -2713,7 +2713,8 @@ def menus(rep, p):
             (ok, diff(a, b), b["undo"]),
         )
     pitch = 'local _,n=r.MIDI_CountEvts(mt()) local o={} for i=0,n-1 do o[#o+1]=select(7,r.MIDI_GetNote(mt(),i)) end return table.concat(o," ")'
-    ok = choose("midi_menu_functions", *["up"] * 5, "enter")
+    # from the last row: MIDI Transform, Transpose..., -12, +12, -1, +1
+    ok = choose("midi_menu_functions", *["up"] * 6, "enter")
     rep.check(
         "midi_menu_functions: Transpose +1 takes the selected note",
         ok and wait(lambda: p.lua(pitch) == "60 63 64 65", 3),
