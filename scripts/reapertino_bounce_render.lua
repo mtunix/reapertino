@@ -430,11 +430,27 @@ local function group_by_region(pieces)
   return groups
 end
 
+-- Does the sound of a take begin anew behind a cut, not with the next sample? What stretches or shifts
+-- it, and its plug-ins, know nothing about the piece in front.
+local function begins_anew(take)
+  if not take or r.TakeIsMIDI(take) then
+    return false
+  end
+  return r.TakeFX_GetCount(take) > 0
+    or r.GetTakeNumStretchMarkers(take) > 0
+    or r.GetMediaItemTakeInfo_Value(take, "D_PITCH") ~= 0
+    or r.GetMediaItemTakeInfo_Value(take, "D_PLAYRATE") ~= 1
+end
+
 local function cut_region(journal, track, item, pieces)
   local _, old_text = r.GetItemStateChunk(item, "", false)
   local was_selected = r.IsMediaItemSelected(item)
   -- what is cut off, and the part that is still to be cut
   local new_items, rest = {}, item
+  -- seconds
+  local SHORT_FADE = 0.005
+  -- without fades the bounce goes on with the next sample, but two waves that do not fit would click
+  local fade = begins_anew(r.GetActiveTake(item)) and SHORT_FADE or 0
 
   -- Returns the part behind the cut.
   local function split_rest(time)
@@ -451,10 +467,9 @@ local function cut_region(journal, track, item, pieces)
         r.SetMediaItemSelected(item, was_selected)
       end)
     end
-    -- no fades at the cuts, the bounce goes on with the next sample
-    r.SetMediaItemInfo_Value(rest, "D_FADEOUTLEN", 0)
+    r.SetMediaItemInfo_Value(rest, "D_FADEOUTLEN", fade)
     r.SetMediaItemInfo_Value(rest, "D_FADEOUTLEN_AUTO", 0)
-    r.SetMediaItemInfo_Value(right, "D_FADEINLEN", 0)
+    r.SetMediaItemInfo_Value(right, "D_FADEINLEN", fade)
     r.SetMediaItemInfo_Value(right, "D_FADEINLEN_AUTO", 0)
     new_items[#new_items + 1] = right
     return right
