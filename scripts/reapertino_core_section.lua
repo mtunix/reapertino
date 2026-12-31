@@ -279,7 +279,10 @@ local function read_part(copied, item, left, right, copies)
       r.DeleteTrackMediaItem(spare, rest)
     end
   end
-  copied.at, copied.state, copied.midi_starts = item_start(copy), state_of(copy), midi_starts(copy)
+  copied.at, copied.midi_starts = item_start(copy), midi_starts(copy)
+  -- Splitting took notes away. An alias of the region that lies in the section as a whole still has
+  -- them, so they must not share one id: REAPER would give both the same notes
+  copied.state = alternatives.with_new_identities(state_of(copy), {})
   r.DeleteTrackMediaItem(spare, copy)
 end
 

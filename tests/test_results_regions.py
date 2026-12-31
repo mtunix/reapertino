@@ -3054,6 +3054,20 @@ for command, name, undo, place, now in (
         undo,
         check=f"""return #OLD_NOTES<2 and "no notes" or same_notes(OLD_NOTES,notes_of(1,{now},{now}+4)) or "" """,
     )
+# the second region of the first track once more on the track "Empty", with the same notes
+ALIAS = """local _,text=r.GetItemStateChunk(I(1,2),"",false) local alias=r.AddMediaItemToTrack(T(7)) r.SetItemStateChunk(alias,(text:gsub("(\\n%s*I?GUID )%b{}",function(word) return word..r.genGuid("") end)),false) """
+case(
+    SE,
+    "Insert Section: an alias in the section keeps its notes when a locator cuts another one",
+    "copy_section insert_section",
+    ALIAS + 'S(alias,"D_POSITION",11) sel() setloc(7,13) cursor(20)',
+    {
+        **{k: ANY for k in ("Pad", "Vox", "Kick", "Snare", "Gtr")},
+        "Keys": J(m(2), m(8), m(14), m("*21")),
+        "Empty": J(m(11, more='"Keys"'), m("*24", 2, more='"Keys"')),
+    },
+    "Insert section at playhead",
+)
 case(
     SE,
     "Insert Section: markers and the locators stay at their place when the tempo changes",
