@@ -31,6 +31,7 @@ from project import KIT, SNAP
 # which test part looks after the functions of each file scripts/reapertino_core_<name>.lua
 PART_OF_FILE = {
     "transport": "transport",
+    "skip": "transport",
     "markers": "transport",
     "tracks": "tracks",
     "automation": "tracks",
@@ -105,7 +106,7 @@ function back() clean() if r.GetPlayState()>0 then r.OnStopButton() end
   for i=0,r.CountTracks(0)-1 do local t=r.GetTrack(0,i) r.GetSetMediaTrackInfo_String(t,"P_RAZOREDITS_EXT","",true) end
   for i=0,r.CountMediaItems(0)-1 do local x=r.GetMediaItem(0,i) local s=KEEP.i[iguid(x)] or false if r.IsMediaItemSelected(x)~=s then r.SetMediaItemSelected(x,s) end end
   for i=0,r.CountTracks(0)-1 do local t=r.GetTrack(0,i) local g=r.GetTrackGUID(t) if r.IsTrackSelected(t)~=(KEEP.t[g] or false) then r.SetTrackSelected(t,KEEP.t[g] or false) end if (KEEP.z[g] or "")~="" then r.GetSetMediaTrackInfo_String(t,"P_RAZOREDITS_EXT",KEEP.z[g],true) end end
-  r.GetSet_LoopTimeRange2(0,true,true,KEEP.l[1],KEEP.l[2],false) r.GetSetRepeatEx(0,KEEP.r) r.GetSet_LoopTimeRange2(0,true,false,KEEP.a,KEEP.b,false) r.SetEditCurPos2(0,KEEP.c,false,false) r.GetSet_ArrangeView2(0,true,0,0,KEEP.v,KEEP.w) r.SetCursorContext(1,nil) r.UpdateArrange() probe() end
+  r.GetSet_LoopTimeRange2(0,true,true,KEEP.l[1],KEEP.l[2],false) r.GetSetRepeatEx(0,KEEP.r) r.SetProjExtState(0,"ReaPertino","skip_cycle","") r.GetSet_LoopTimeRange2(0,true,false,KEEP.a,KEEP.b,false) r.SetEditCurPos2(0,KEEP.c,false,false) r.GetSet_ArrangeView2(0,true,0,0,KEEP.v,KEEP.w) r.SetCursorContext(1,nil) r.UpdateArrange() probe() end
 -- a change that no step holds: the next command would take it into its own step. Then an empty step is not empty
 function rest() local a=r.Undo_CanUndo2(0) r.Undo_BeginBlock2(0) r.Undo_EndBlock2(0,"rest",-1) return r.Undo_CanUndo2(0)=="rest" and a~="rest" end
 function clean() for _,k in ipairs{"zoom","zoomed","nudge","solo","midizoom","midi_draw","waveform_zoom","lcd_divisions"} do r.DeleteExtState("ReaPertino",k,true) end for _,k in ipairs{"DeleteTracks","Armed","Mouse","LibrarySearch","LibrarySounds"} do r.DeleteExtState("ReaPertinoLive",k,false) end end
