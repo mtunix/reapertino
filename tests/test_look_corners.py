@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Rare states in which something in the track headers or in the mixer was cut off, hidden or could not be read: stereo and dual pan,
-bright track colours, a narrow track list, track alternatives, heights of the mixer between two rows, and
+bright track colours, a narrow track list, track alternatives, the curve of the Velocity Processor, heights of the mixer between two rows, and
 Stereo Out in narrow and wide strips.
   python3 tests/test_look_corners.py [classic|dark13] [1|1.25|1.5|2]"""
 
@@ -191,6 +191,25 @@ def check_alternatives(stage):
         stage.report.check("... its letter does not touch the knob", above, at)
 
 
+def check_velocity_grid(stage):
+    """the lines behind the curve of the Velocity Processor"""
+    folder = "panels-dark13" if LOOK == "dark13" else "panels"
+    with open(f"{ROOT}/dist/{folder}/reapertino_midi_colours.jsfx-inc") as f:
+        colours = dict(re.findall(r"(look_\w+) = 0x(\w+);", f.read()))
+    line, field = (tuple(bytes.fromhex(colours[name])) for name in ("look_grid", "look_field"))
+    if LOOK == "dark13":
+        clear = contrast(line, field)
+        stage.report.check("the grid can be seen on its field", clear >= 1.3, round(clear, 2))
+    stage.run(
+        """local effect = r.TrackFX_AddByName(T(1), "JS: Velocity Processor (ReaPertino)", false, -1)
+        r.TrackFX_Show(T(1), effect, 3)"""
+    )
+    time.sleep(1.5)
+    count = sum(pixel == line for pixel in stage.picture().getdata())
+    stage.report.check("the Velocity Processor draws it", count > 1000, count)
+    stage.run("r.TrackFX_Delete(T(1), 0)")
+
+
 def check_mixer(stage):
     """at each height of the mixer there is a way to the plug-ins: the button Audio FX or the lists"""
     stage.run(f"r.Main_OnCommand({ACTION_SHOW_MIXER}, 0)")
@@ -308,6 +327,7 @@ def main():
         check_narrow_list(stage)
         check_master_name(stage)
         check_alternatives(stage)
+        check_velocity_grid(stage)
         check_mixer(stage)
         check_master(stage)
     return report.end()
