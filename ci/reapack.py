@@ -45,7 +45,7 @@ PACKAGES = [
         "ReaPertino Setup.lua",
         "script",
         "ReaPertino: look, keys and panels in the style of Logic Pro",
-        """ReaPertino makes REAPER look and work in the style of Logic Pro: the look, about 365 key commands and seven panels.
+        """ReaPertino makes REAPER look and work in the style of Logic Pro: the look, about 365 key commands and ten panels.
 
 After this package is installed, open Actions > Show action list, search for "ReaPertino Setup" and run it. A window opens where you choose the look. REAPER is closed for the installation.
 

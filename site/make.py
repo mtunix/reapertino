@@ -32,6 +32,7 @@ PICTURES = {
     "classic": ("classic", None, (2560, 1280)),
     "steps": ("steps", LOW_PANEL, (2400, 1200)),
     "flex": ("flex", LOW_PANEL, (2400, 1200)),
+    "live": ("live-loops", "3369x567+471+1524", (2400, 1200)),
     "smart": ("smart", LOW_PANEL, (2400, 1200)),
     "piano": ("piano", LOW_PANEL, (2400, 1200)),
     "mixer": ("hero", "2330x590+471+1532", (2330, 1165)),
@@ -40,6 +41,7 @@ PICTURES = {
     "lists": ("lists", RIGHT_PANEL, (599,)),
     "inspector": ("smart", "466x1950+0+170", (466,)),
     "newtracks": ("newtracks", "1276x746+1282+673", (1284,)),
+    "transform": ("transform", "1276x804+1602+845", (1276,)),
 }
 
 # name: filter of ffmpeg
@@ -127,7 +129,6 @@ def keys():
         if not parts or "*(Classic)*" in action:
             continue
         action = re.sub(r"\s*\*\(.*?\)\*", "", action)
-        action = action.replace("Flex Pitch/Time", "Flex")  # pitch is not in it
         found[parts[1] or ""].setdefault(parts[2], action)
     return found
 

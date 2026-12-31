@@ -2,7 +2,7 @@
 
 `keymap/logic-keys.tsv` has the key commands of Logic 11.2, 12.3 and 13, `keymap/mapping.tsv` those that ReaPertino knows. This is what is left between them, as of version 1.1.
 
-Left out here: the keys of windows that ReaPertino does not have (Score Editor, Sampler, Environment, Project Audio, Audio File Editor, Step Input Keyboard), the letters of tool menus, and keys that Logic itself uses only while the mixer or the Step Sequencer is in front. Skip Cycle, track alternatives and Live Loops are on their own branches.
+Left out here: the keys of windows that ReaPertino does not have (Score Editor, Sampler, Environment, Project Audio, Audio File Editor, Step Input Keyboard), the letters of tool menus, and keys that Logic itself uses only while the mixer or the Step Sequencer is in front.
 
 The keys are Logic's: Control is Super, Option is Alt, Command is Ctrl.
 
@@ -39,9 +39,9 @@ In the order in which a Logic user is likely to press them.
 | Store Navigation Snapshot | Shift-Z | REAPER keeps its own list of views, and each step of zoom is in it already |
 | Automation Settings, Configure Track Header, Configure Global Tracks | Option-A, Option-T, Option-G | there is no such window. REAPER's settings are in several places, and one of them would surprise |
 | Toggle Channel Strip Format | Control-Shift-S | only the input has a mono or stereo form in REAPER, and the Inspector shows it |
-| Free Tempo Recording, Detect Tempo | Control-Option-Command-R, Option-Shift-Command-T | Smart Tempo is missing |
+| Free Tempo Recording, Detect Tempo | Control-Option-Command-R, Option-Shift-Command-T | there is no Smart Tempo |
 | Note Repeat, Spot Erase | Control-Option-Return, Control-Option-Delete | they change what a MIDI keyboard plays while it records. REAPER's record modes have nothing like it |
 | Beat Mapping, chord track, Session Players | several | these tracks do not exist |
 | New Track with Same Channel Strip | Control-Shift-Return | nearly the same as New Track with Duplicate Settings, which has its key |
-| Add to Loop Library | Control-Shift-O | possible later: the Loop Browser reads folders, but does not write tags |
+| Add to Loop Library | Control-Shift-O | Add Region to Loops in the menu of the Loop Browser does it. The key is free |
 | Print, Minimize, Zoom Window, Hide | Command-P and others | belong to macOS or to the window manager |

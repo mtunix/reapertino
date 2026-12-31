@@ -29,6 +29,8 @@ Classic has the keys of Logic 11.2. For those of Logic 12.3 add `--logic 12.3`, 
 
 **Installing again** keeps the variant, the keys of Logic 11.2 or 12.3 and the options you chose. To change the look, name the other variant. To add a part you left out, use its name without `no-`, for example `--keys`.
 
+**Your own buttons:** installing again replaces the toolbars of ReaPertino. A button that you added to one of them is gone then; the installer names the toolbar, and the backup has the old one. Put your own buttons into a toolbar that ReaPertino leaves alone, for example floating toolbar 9. A menu that you changed stays as it is, and does not get what is new in it.
+
 | Option | Meaning |
 |---|---|
 | `--logic 11.2`, `--logic 12.3` | whose keys Classic gets |
@@ -82,7 +84,7 @@ After updating REAPER, start and close it once, then install ReaPertino again. T
 ## Control bar
 
 - **The row above the tracks** (menus, tools, Snap, Drag, zoom) belongs to the control bar. It shows the values that are really set, and hides its last parts on narrow windows.
-- **Toolbar:** hidden at first, the button at the left (`Ctrl+Super+Alt+T`) shows it. It holds undo, split, join, group, lock and more. Right-click it to change it.
+- **Toolbar:** hidden at first, the button at the left (`Ctrl+Super+Alt+T`) shows it. It holds undo, split, join, group, lock and more. Right-click it to change it. [Installing again](#install) brings ours back.
 - **Text buttons above the tracks** in place of plus, duplicate, S and M: REAPER shows another toolbar there. Right-click between them > Switch toolbar > "ReaPertino: tracks", or install again. The same goes for the piano roll, with "ReaPertino: Piano Roll".
 - **Display:** bar and beat. The arrow at its right end has Show Divisions, time, samples and SMPTE, the big clock, pre-roll, autopunch and the project settings.
 - **Tempo and time signature:** click to type. Double-click the position to jump to a bar. The word below the tempo says what regions do when the tempo changes: BEATS, they follow, or TIME, they stay. Click it for tap tempo.
