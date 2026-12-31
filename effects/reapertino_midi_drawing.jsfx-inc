@@ -379,10 +379,11 @@ function white_keys_below(key)
 // All 128 keys in the width w. Before it, marks[key] is set by the effect: 0 nothing, 1 lit, 2 a dot, 3 both, plus 4: grey, not in the range.
 // Returns the key under the mouse, -1: none
 function keyboard(marks, x, y, w, h)
-  local(key, white, left, under, mark, colour, black_width)
+  local(key, white, left, under, mark, colour, black_width, gap)
 (
   white = w / 75; // C-2 to G8
   black_width = white * 0.66;
+  gap = max(1, px(0.6));
   under = -1;
   box(x, y, w, h, look_line);
   key = 0;
@@ -392,7 +393,9 @@ function keyboard(marks, x, y, w, h)
       left = x + white_keys_below(key) * white;
       colour = (mark & 4) ? 0x77787A : 0xD6D6D6;
       (mark & 1) ? colour = look_accent;
-      box(left + 0.3, y, white - 0.6, h, colour);
+      // the gap in front of a key has the same whole number of pixels everywhere
+      ink(colour, 1);
+      gfx_rect(at_x(left) + gap, px(y), at_x(left + white) - at_x(left) - gap, px(y + h) - px(y));
       mouse_in(left, y, white, h) ? under = key;
       (mark & 2) ? dot(left + white / 2, y + h - 6, 2.2, (mark & 1) ? 0xFFFFFF : look_accent);
     );

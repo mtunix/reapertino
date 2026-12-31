@@ -1348,8 +1348,20 @@ BACK = {
     "Transposer": 18,
     "Velocity Processor": 14,
 }  # the slider that brings the drawing back
+KEYBOARD_AT = {
+    "Chord Trigger": (24, 157),
+    "Transposer": (24, 193),
+}  # its left end, below the black keys
 PICTURES = os.environ.get("MIDI_FX_PICTURES")  # a folder for pictures to look at
 BAR = 29  # height of what REAPER draws above the picture of a JSFX
+
+
+def white_keys(path, x, y, width):
+    """how many pixels wide each white key is in this row of a picture"""
+    from PIL import Image
+
+    row = Image.open(path).convert("L").crop((x, y, x + width, y + 1)).tobytes()
+    return [len(key) for key in "".join("#" if v > 150 else " " for v in row).split()]
 
 
 def window(T, look="dark13"):
@@ -1384,6 +1396,15 @@ def window(T, look="dark13"):
                 r.shot(
                     f"{PICTURES}/{file[11:-5]}-{look}.png",
                     crop=f"{width}x{height + BAR}+{left}+{top}",
+                )
+            if name in KEYBOARD_AT:
+                path = r.shot(r.dir + "/keyboard.png")
+                x, y = at(*KEYBOARD_AT[name])
+                keys = white_keys(path, x, y, width - 48)
+                T.check(
+                    f"{name}: there is a line between all white keys of the keyboard, C-2 to G8",
+                    len(keys) == 75 and max(keys) - min(keys) <= 1,
+                    keys,
                 )
             click(23, 20)
             T.until(f"{name}: the button at the top switches it off", lambda: value(1) == 0)

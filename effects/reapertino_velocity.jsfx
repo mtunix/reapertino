@@ -94,7 +94,7 @@ window_begin(620, 290);
 
 // what comes in from left to right, what goes out from the bottom to the top
 function draw_curve(x, y, size)
-  local(i, before, now_y)
+  local(i, before, now_y, inner)
 (
   round_box(x, y, size, size, 4, look_field);
   i = 1;
@@ -105,16 +105,17 @@ function draw_curve(x, y, size)
   );
   // as it came in
   line(x + 2, y + size - 2, x + size - 2, y + 2, look_button);
+  inner = size - 1; // the last pixel belongs to the field as well
   before = drawn(1);
   i = 2;
   loop(126,
     now_y = drawn(i);
-    line(x + (i - 1) / 127 * size, y + size - before / 127 * size, x + i / 127 * size, y + size - now_y / 127 * size, slider1 > 0 ? look_accent : look_faint);
+    line(x + (i - 1) / 127 * inner, y + inner - before / 127 * inner, x + i / 127 * inner, y + inner - now_y / 127 * inner, slider1 > 0 ? look_accent : look_faint);
     before = now_y;
     i += 1;
   );
   shown_in > 0 ? (
-    dot(x + shown_in / 127 * size, y + size - shown_out / 127 * size, 4, look_text);
+    dot(x + shown_in / 127 * inner, y + inner - shown_out / 127 * inner, 4, look_text);
     sprintf(#value, "%d", shown_in);
     strcat(#value, " > ");
     sprintf(#key, "%d", shown_out);

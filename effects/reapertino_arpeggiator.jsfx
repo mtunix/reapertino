@@ -819,11 +819,11 @@ menu(5, "Octaves|Inversions", 504, 60, 82, 26);
 number_field(4, 1, 4, 1, 592, 60, 44, 26);
 
 round_box(12, 98, 370, 102, 6, look_card);
-knob(6, "Length", " %", 1, 150, 80, 0, 56, 106, 0);
-knob(7, "Swing", " %", 0, 100, 0, 0, 126, 106, 0);
-knob(8, "Key Velocity", " %", 0, 100, 100, 0, 200, 106, 0);
-knob(9, "Fixed Velocity", "", 1, 127, 100, 0, 274, 106, slider8 == 100);
-knob(10, "Random", " %", 0, 100, 0, 0, 342, 106, 0);
+knob(6, "Length", " %", 1, 150, 80, 0, 52, 106, 0);
+knob(7, "Swing", " %", 0, 100, 0, 0, 116, 106, 0);
+knob(8, "Key Velocity", " %", 0, 100, 100, 0, 188, 106, 0);
+knob(9, "Fixed Velocity", "", 1, 127, 100, 0, 269, 106, slider8 == 100);
+knob(10, "Random", " %", 0, 100, 0, 0, 341, 106, 0);
 
 round_box(388, 98, 260, 102, 6, look_card);
 label("Latch", 400, 104, 80);
