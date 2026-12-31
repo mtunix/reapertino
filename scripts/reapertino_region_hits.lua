@@ -180,16 +180,83 @@ function Hits.listen(items)
   return setmetatable({ regions = regions, hits = {}, done = false }, Listener)
 end
 
+-- The columns of a picture in pieces that run evenly through the source: they end at the stretch
+-- markers and where a loop begins again. -> {{first column, columns, from, to in the source}, ...}
+local function even_pieces(region, from, to, count)
+  local per_column = (to - from) / count
+  local cuts = { 0, count }
+  local function cut_at(time)
+    local column = math.floor((time - from) / per_column + 0.5)
+    if column > 0 and column < count then
+      cuts[#cuts + 1] = column
+    end
+  end
+  for i, marker in ipairs(region.map) do
+    local PLACE, SLOPE = 1, 3
+    local time = region.start + marker[PLACE] / region.rate
+    cut_at(time)
+    local next_marker = region.map[i + 1]
+    if next_marker and marker[SLOPE] ~= 0 then
+      -- bent: in short pieces it is nearly even
+      local stop, step = region.start + next_marker[PLACE] / region.rate, 8 * per_column
+      for between = math.max(time, from) + step, math.min(stop, to), step do
+        cut_at(between)
+      end
+    end
+  end
+  local length = region.source_length
+  local is_round = region.loops and length > 0
+  if is_round then
+    for round = 1, math.floor((region.offset + region.length * region.rate) / length) do
+      cut_at(region.start + (round * length - region.offset) / region.rate)
+    end
+  end
+  table.sort(cuts)
+
+  local function source_at(column)
+    local time = from + column * per_column
+    return maps.source_at(region.map, region.offset, (time - region.start) * region.rate)
+  end
+  local pieces = {}
+  for i = 1, #cuts - 1 do
+    local first, last = cuts[i], cuts[i + 1]
+    if last > first then
+      local source_from, source_to = source_at(first), source_at(last)
+      if is_round then
+        local shift = math.floor((source_from + source_to) / 2 / length) * length
+        source_from, source_to = source_from - shift, source_to - shift
+      end
+      pieces[#pieces + 1] =
+        { first = first, count = last - first, from = source_from, to = source_to }
+    end
+  end
+  return pieces
+end
+
 -- the picture of a region between two times of the song, as `count` columns: maxima and minima, and
 -- false while REAPER still builds the peaks. region: listener.regions[i]
 function Hits.wave(region, from, to, count)
   if not is_there(region) then
     return {}, {}, true
   end
-  local function source_at(time)
-    return maps.source_at(region.map, region.offset, (time - region.start) * region.rate)
+  local key = ("%.9f %.9f %d"):format(from, to, count)
+  local picture = region.picture
+  if picture and picture.key == key then
+    return picture.highs, picture.lows, true
   end
-  return ear.wave(region.source, source_at(from), source_at(to), count, region.channels)
+  local highs, lows, is_final = {}, {}, true
+  for _, piece in ipairs(even_pieces(region, from, to, count)) do
+    local up, down, is_ready =
+      ear.wave(region.source, piece.from, piece.to, piece.count, region.channels)
+    for i = 1, piece.count do
+      highs[piece.first + i], lows[piece.first + i] = up[i], down[i]
+    end
+    is_final = is_final and is_ready
+  end
+  if is_final then
+    region.picture = { key = key, highs = highs, lows = lows }
+  end
+  return highs, lows, is_final
 end
 
 return Hits

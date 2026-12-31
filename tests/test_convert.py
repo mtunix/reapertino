@@ -300,6 +300,28 @@ def test_drums():
             for i=1,2000 do if l:step(.05) then break end end local tops,lows,ready=D.Hits.wave(gone,0,1,10) return tostring(l.done).." "..#l.hits[1].." "..tostring(#l.hits[2]>0).." "..#tops..tostring(ready)"""
         )
         T("a region that is gone has no hits, the other one has", x == "true 0 true 0true", x)
+        # the picture in the window
+        for what, song in (
+            ("a region with an offset", "drum(t,1,5,.4)"),
+            ("twice as fast", 'tset(drum(t,2,5),"D_PLAYRATE",2)'),
+            ("a loop", 'local x=drum(t,0,17,1.2) iset(x,"B_LOOPSRC",1)'),
+            (
+                "stretch markers",
+                "local x=drum(t,0,6) local k=r.GetActiveTake(x) for _,q in ipairs{{0,0},{1.4,1,.5},{2,2},{4.4,4.8},{6,6}} do r.SetTakeStretchMarker(k,-1,q[1],q[2]) end r.SetTakeStretchMarkerSlope(k,1,.5)",
+            ),
+        ):
+            x = p.lua(
+                f"""wipe() local t=add("Drums",0) {song} pick_track("Drums") local l=D.Hits.listen(D.look().items) while not l:step(.05) do end
+                local g=l.regions[1] local a,b,up,ready=g.start,g.start+g.length repeat up,_,ready=D.Hits.wave(g,a,b,400) until ready
+                local o,loudest={{}},-99 for _,h in ipairs(l.hits[1]) do loudest=math.max(loudest,h.loud) end
+                for _,h in ipairs(l.hits[1]) do if h.loud>loudest-15 then local c=math.floor((h.time-a)/(b-a)*400)+1 local top=0 for i=math.max(1,c-1),math.min(400,c+1) do top=math.max(top,up[i]) end o[#o+1]=("%.2f:%.2f"):format(h.time,top/10^(h.loud/20)) end end return table.concat(o," ")"""
+            )
+            heights = [float(q.split(":")[1]) for q in x.split()]
+            T(
+                f"the picture of {what}: the waveform stands where its hits are",
+                len(heights) >= 5 and min(heights) > 0.8,
+                x,
+            )
         # what is remembered
         x = p.lua(
             'local o=D.normal() o.instrument="tom" o.threshold=-12 o.offset=-3 o.mode="double" o.note=50 D.write(o) local n=D.read() local s=("%s %s %d %d %d"):format(n.instrument,n.mode,n.threshold,n.note,n.offset) r.SetExtState("ReaPertino","drums","rubbish",false) local m=D.read() return s.." "..m.instrument..m.threshold'
