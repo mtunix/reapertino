@@ -1209,6 +1209,25 @@ CASES["tracks"] = [
         "Hide tracks",
         "",
     ),
+    (
+        "... after H has shown the group: the key hides it again",
+        "one",
+        GROUPED + 'run"HIDE_GROUP_2" run"HIDE_VIEW"',
+        "HIDE_GROUP_2",
+        'eq(hid(),"2 3 11")',
+        "Hide tracks",
+        "",
+    ),
+    (
+        "... a group that REAPER's track manager has hidden: the key shows it",
+        "one",
+        GROUPED
+        + 'for _,i in ipairs{2,3,11} do r.SetMediaTrackInfo_Value(T(i),"B_SHOWINTCP",0) end',
+        "HIDE_GROUP_2",
+        'eq(hid(),"")',
+        "Hide tracks",
+        "",
+    ),
     ("Hide a group without tracks", "one", GROUPED, "HIDE_GROUP_9", 'eq(hid(),"")', "", ""),
     # three settings: Deep/B, A, C. Menus have folders first
     (
