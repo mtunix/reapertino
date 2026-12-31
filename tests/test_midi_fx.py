@@ -314,7 +314,7 @@ class Midi:
 
     def project(s, bpm=120, sr=48000, markers=()):
         """an empty one. markers: (beat, tempo, time signature or nothing)"""
-        s.bpm, s.sr, s.tracks, s.marked = bpm, sr, 0, any(t != bpm for _, t, _ in markers)
+        s.sr, s.tracks = sr, 0
         s.L(
             f"""r.Main_OnCommand(1016,0) while r.CountTracks(0)>0 do r.DeleteTrack(r.GetTrack(0,0)) end for i=r.CountTempoTimeSigMarkers(0)-1,0,-1 do r.DeleteTempoTimeSigMarker(0,i) end
           r.GetSetProjectInfo(0,"PROJECT_SRATE",{sr},true) r.GetSetProjectInfo(0,"PROJECT_SRATE_USE",1,true) r.SetCurrentBPM(0,{bpm},false) """
@@ -378,8 +378,8 @@ class Midi:
           r.GetSetProjectInfo_String(0,"RENDER_FILE",[[{s.r.dir}]],true) r.GetSetProjectInfo_String(0,"RENDER_PATTERN","out",true) r.Main_OnCommand(42230,0)""",
             120,
         )
-        # the last block goes on behind the end, and then REAPER stops
-        last = round((end - start) * 60 / s.bpm * s.sr) if not s.marked else 1e12
+        # REAPER goes on for some blocks behind the end, how many depends on the computer
+        last = round(float(s.L(f"return r.TimeMap2_QNToTime(0,{end})")) * s.sr)
         return [
             in_order(e[:4] for e in s.events(i, True) if e[0] < last and e[4] & 1)
             for i in range(s.tracks)
