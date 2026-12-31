@@ -735,7 +735,7 @@ def test_meanwhile(T):
 
 
 def test_order(T):
-    """events that only mean something in their order (RPN, NRPN, bank and program), the end of a region, loops, notes of length 0, the grid"""
+    """events that only mean something in their order (RPN, NRPN, bank and program), the end of a region, loops, notes of length 0, the grid, Unquantize"""
     r = engine()
     with r:
         r.close_about()
@@ -849,6 +849,31 @@ def test_order(T):
             == "0+480 1000+0 3700+100 | 1000+0 3360+480 3700+100 | 1010+1 3360+480 3700+100 | 960+1 3360+480 3700+100 2",
             q,
         )
+
+        # REAPER knows where quantized notes were. An edit keeps that for all that it does not move
+        for name, edit, want in (
+            ("a selection", "E.select(O,{[O.rows[2]]=true})", "20-130 250-400 700-990"),
+            ("a velocity", 'E.commit(O,E.plan(O,{O.rows[2]},"val",9))', "20-130 250-400 700-990"),
+            (
+                "another place of one note",
+                'E.commit(O,E.plan(O,{O.rows[2]},"t",7))',
+                "20-130 247-397 700-990",
+            ),
+        ):
+            r.lua(
+                """TAKE() for i,n in ipairs{{20,130},{250,400},{700,990}} do r.MIDI_InsertNote(TK,true,false,n[1],n[2],0,58+2*i,90,true) end r.MIDI_Sort(TK)
+                r.SetMediaItemSelected(IT,true) r.Main_OnCommand(40153,0) ME=r.MIDIEditor_GetActive() r.MIDIEditor_OnCommand(ME,40469)
+                function PLACES() local o={} for i=0,2 do local _,_,_,a,b=r.MIDI_GetNote(TK,i) o[i+1]=string.format("%d-%d",a,b) end return table.concat(o," ") end"""
+            )
+            quantized = r.lua("return PLACES()")
+            r.lua(f"O=E.read(TK) {edit}")
+            r.lua("r.MIDI_SelectAll(TK,true) r.MIDIEditor_OnCommand(ME,40402)")
+            unquantized = r.lua("local s=PLACES() r.MIDIEditor_OnCommand(ME,2) return s")
+            T.check(
+                f"{name}, then Unquantize",
+                quantized == "0-110 240-390 720-1010" and unquantized == want,
+                (quantized, unquantized),
+            )
 
 
 def test_places(T):

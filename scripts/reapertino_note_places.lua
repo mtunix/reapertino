@@ -1,7 +1,8 @@
 -- Selects, moves and copies the notes of a take and changes their length, all in one go. Used by the
--- commands of the piano roll (reapertino_core_notes.lua). The List Editors and MIDI Transform write
--- their notes with reapertino_list_data_stream.lua: there a note ends where the next one of its pitch
--- begins. A nudge has to come back to where it was, so here it does not.
+-- commands of the piano roll (reapertino_core_notes.lua). The List Editors and MIDI Transform make
+-- the text of their events with reapertino_list_data_stream.lua: there a note ends where the next one
+-- of its pitch begins. A nudge has to come back to where it was, so here it does not. They only write
+-- that text with this file (Places.write_text).
 --
 -- MIDI_SetNote does it one by one. With thousands of notes that takes many seconds, even when only
 -- the selection changes. And between two notes of one pitch it takes the end of the wrong one as soon
@@ -277,6 +278,66 @@ end
 -- REAPER counts from the first event on to find each one. So the time goes with the number of
 -- changes times the number of events; more than this takes a second
 local MOST_ONE_BY_ONE = 4000000
+
+-- The events of a text of MIDI_GetAllEvts: {tick, flags, message}, and what MIDI_SetEvt does not
+-- count, one text for each place between two events
+local function events_of_text(text)
+  local events, curves = {}, {}
+  local tick, position = 0, 1
+  while position <= #text do
+    local distance, flags, message
+    distance, flags, message, position = string.unpack(EVENT_FORMAT, text, position)
+    tick = tick + distance
+    if message:find(CURVE) then
+      curves[#events] = (curves[#events] or "") .. message
+    else
+      events[#events + 1] = { tick = tick, flags = flags, message = message }
+    end
+  end
+  return events, curves
+end
+
+-- The events that are different in the new text: {{number for MIDI_SetEvt, new event, does it stay at
+-- its tick}, ...}. nil when there are more or fewer, or other curves
+local function different_events(old_text, new_text)
+  local old, old_curves = events_of_text(old_text)
+  local new, new_curves = events_of_text(new_text)
+  if #old ~= #new then
+    return
+  end
+  local different = {}
+  for i, event in ipairs(new) do
+    local before = old[i]
+    if old_curves[i] ~= new_curves[i] then
+      return
+    end
+    local stays = event.tick == before.tick
+    if not stays or event.flags ~= before.flags or event.message ~= before.message then
+      different[#different + 1] = { i - 1, event, stays }
+    end
+  end
+  return different, #new
+end
+
+-- Like MIDI_SetAllEvts. But when only some events are different, only these are written in a region
+-- with quantized notes, so that Unquantize still works
+function Places.write_text(take, text)
+  local _, old_text = r.MIDI_GetAllEvts(take, "")
+  local different, count = different_events(old_text, text)
+  if different and #different * count <= MOST_ONE_BY_ONE and has_quantized_notes(take) then
+    for _, change in ipairs(different) do
+      local number, event, stays = change[1], change[2], change[3]
+      local is_selected, is_muted = event.flags & SELECTED ~= 0, event.flags & MUTED ~= 0
+      -- with a tick REAPER forgets the old place, also when it is the same tick
+      local tick = not stays and event.tick or nil
+      r.MIDI_SetEvt(take, number, is_selected, is_muted, tick, event.message, true)
+    end
+    if select(2, r.MIDI_GetAllEvts(take, "")) == text then
+      return true
+    end
+  end
+  return r.MIDI_SetAllEvts(take, text)
+end
 
 -- Writes all events, each at its place
 function Places.write(places)
