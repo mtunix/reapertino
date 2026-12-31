@@ -27,6 +27,7 @@ import smoke
 from smoke import check
 
 NUMBER_OF_TRACKS = 12
+AUDIO_TRACK = 12  # "Lead Vocal" of lab/scene.lua, its region is the only one with audio
 STACK = 4  # "Drum Stack" of lab/scene.lua, with three tracks in it
 # the search field of the Library, from the top of the first track. No thing of REAPER, so its place
 # has to be known
@@ -34,6 +35,29 @@ SEARCH_FIELD = {"dark13": -22, "classic": 92}
 # how often everything is looked at when a window of Windows opens meanwhile
 LOOKS = 3
 PROJECT = smoke.OUT + "/test drive.rpp"
+
+# (command behind the key, the key in each look, the track whose first region is selected, what has
+# to be seen)
+KEYS_OF_PANELS = (
+    (
+        "LIVE_LOOPS",
+        {"dark13": ("l", {"alt": True}), "classic": ("b", {"alt": True})},
+        1,
+        "Live Loops at the bottom: a row of empty cells for each track, scenes below",
+    ),
+    (
+        "FLEX",
+        {"dark13": ("f", {}), "classic": ("f", {"cmd": True})},
+        AUDIO_TRACK,
+        "Flex at the bottom with the waveform of Lead Vocal, the settings at its left",
+    ),
+    (
+        "TRANSFORM",
+        {"dark13": ("9", {"cmd": True}), "classic": ("9", {"cmd": True})},
+        1,
+        "the window MIDI Transform with conditions, operations and three buttons, nothing cut off",
+    ),
+)
 
 # {name of the thing: box} of all that REAPER knows on the screen. A name is "3 tcp.mute": the number
 # of the track (0: none, -1: Stereo Out), and what it is
@@ -370,6 +394,55 @@ def piano_roll(drive):
     )
 
 
+def panels(drive):
+    """each key opens its panel and closes it again, and none of them changes the project"""
+    before = drive.project()
+    for name, keys_of_looks, track, to_see in KEYS_OF_PANELS:
+        key, modifiers = keys_of_looks[smoke.VARIANT]
+        is_open = f'reaper.GetToggleCommandState(reaper.NamedCommandLookup("_RSREAPERTINO_{name}"))'
+        select_first_region(drive, track)
+        desktop.press(key, **modifiers)
+        time.sleep(2)
+        opened = drive.number(is_open)
+        drive.shot("panel-" + name.lower().replace("_", "-"), to_see)
+        desktop.press(key, **modifiers)
+        time.sleep(1)
+        closed = drive.number(is_open)
+        check(f"{name}: its key opens and closes it", (opened, closed) == (1, 0), (opened, closed))
+    check("the panels change nothing", drive.project() == before, drive.project())
+
+
+def select_first_region(drive, track):
+    drive.reaper.lua(
+        f"""
+        local track = reaper.GetTrack(0, {track - 1})
+        reaper.SetOnlyTrackSelected(track)
+        reaper.SelectAllMediaItems(0, false)
+        reaper.SetMediaItemSelected(reaper.GetTrackMediaItem(track, 0), true)
+        reaper.UpdateArrange()
+        reaper.SetCursorContext(1, nil)
+        return 1
+        """
+    )
+
+
+def track_alternatives(drive):
+    """a second set of regions, moved by the mouse. The first one is as it was"""
+    names = 'reaper.GetMediaTrackInfo_Value(reaper.GetTrack(0,0),"I_NUMFIXEDLANES")'
+    before = drive.project()
+    select_first_region(drive, 1)
+    drive.reaper.command("_RSREAPERTINO_ALTERNATIVE_NEW")
+    time.sleep(1)
+    drive.look()
+    drive.shot("alternatives", "track 1 has no regions and the letter B, all others are as before")
+    check("track alternatives: a new one", drive.number(names) == 2, drive.number(names))
+    drive.reaper.command("_RSREAPERTINO_ALTERNATIVE_PREV")
+    time.sleep(1)
+    drive.reaper.command("_RSREAPERTINO_ALTERNATIVE_DELETE_INACTIVE")
+    time.sleep(1)
+    check("... back to the first, without the other", drive.project() == before, drive.project())
+
+
 def has_sound_device(drive):
     """the Macs at GitHub do not always have one, and without it REAPER does not play"""
     for _ in range(3):
@@ -467,6 +540,8 @@ STEPS = (
     regions,
     context_menu,
     piano_roll,
+    panels,
+    track_alternatives,
     keys,
     new_tracks,
     library_search,
