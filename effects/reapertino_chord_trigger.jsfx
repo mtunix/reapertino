@@ -1,4 +1,4 @@
-desc:ReaPertino Chord Trigger
+desc:Chord Trigger (ReaPertino)
 //tags: MIDI processing chord
 //author: ReaPertino
 // Plays a chord for one key: the same one for every key (Single), or a learned one for each (Multi). What each control does: docs/development/midi-fx.md.

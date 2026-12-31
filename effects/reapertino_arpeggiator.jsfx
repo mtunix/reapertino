@@ -1,4 +1,4 @@
-desc:ReaPertino Arpeggiator
+desc:Arpeggiator (ReaPertino)
 //tags: MIDI processing arpeggiator
 //author: ReaPertino
 // Plays the held keys one after the other, on the grid of the project. What each control does and why: docs/development/midi-fx.md.

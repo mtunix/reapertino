@@ -1232,7 +1232,8 @@ def files(T):
     for name in (ARP, CHORD, TRANSPOSER, VELOCITY):
         text = open(f"{ROOT}/effects/{name}").read()
         T.check(
-            f"{name}: REAPER and the menus know it by its name", text.startswith("desc:ReaPertino ")
+            f"{name}: REAPER and the menus know it by its name, which begins with what it is: a slot shows only a few letters",
+            re.match(r"desc:(?!ReaPertino).+ \(ReaPertino\)\n", text),
         )
         numbers = [int(n) for n in re.findall(r"^slider(\d+):", text, re.M)]
         T.check(
@@ -1360,7 +1361,7 @@ def names_and_menus(T, L):
     found = L(
         f"""P=dofile("{ROOT}/scripts/reapertino_plugins.lua") local o={{}} for _,p in ipairs(P.all()) do if p.name:find("ReaPertino") or p.name:lower():find("reapertino_") then o[#o+1]=p.name.."="..p.category end end return table.concat(o,"|")"""
     ).split("|")
-    want = sorted(f"JS: ReaPertino {n}" for n in OURS)
+    want = sorted(f"JS: {n} (ReaPertino)" for n in OURS)
     T.check(
         "REAPER finds the four, all are MIDI effects, and no shared file is among them",
         sorted(f.split(" [")[0].split("=")[0] for f in found if f.endswith("=MIDI")) == want

@@ -702,8 +702,8 @@ return {
   },
   -- our own MIDI effects. The ident of a control is the number of its slider - 1
   {
-    name = "ReaPertino Arpeggiator",
-    keys = "reapertinoarpeggiator",
+    name = "Arpeggiator (ReaPertino)",
+    keys = "arpeggiatorreapertino",
     groups = {
       {
         "Arpeggio",
@@ -726,8 +726,8 @@ return {
     },
   },
   {
-    name = "ReaPertino Chord Trigger",
-    keys = "reapertinochordtrigger",
+    name = "Chord Trigger (ReaPertino)",
+    keys = "chordtriggerreapertino",
     groups = {
       {
         "Chord",
@@ -738,8 +738,8 @@ return {
     },
   },
   {
-    name = "ReaPertino Transposer",
-    keys = "reapertinotransposer",
+    name = "Transposer (ReaPertino)",
+    keys = "transposerreapertino",
     groups = {
       {
         "Transpose",
@@ -750,8 +750,8 @@ return {
     },
   },
   {
-    name = "ReaPertino Velocity Processor",
-    keys = "reapertinovelocityprocessor",
+    name = "Velocity Processor (ReaPertino)",
+    keys = "velocityprocessorreapertino",
     groups = {
       { "Velocity", { "Mode", "1", "Mode", 0, kind = "menu" } },
       {

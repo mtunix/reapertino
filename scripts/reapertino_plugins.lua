@@ -33,7 +33,7 @@ P.CATEGORIES = {
   "Other",
 }
 local WORDS = {
-  { "MIDI", "reapertino_transposer midi ^arp arpegg velocit chord sequencer" },
+  { "MIDI", "transposer_(reapertino) midi ^arp arpegg velocit chord sequencer" },
   {
     "Metering",
     "meter analy spectrum loudness oscilloscope tuner correlat goniometer phase_detector profiler latency",
@@ -109,7 +109,7 @@ function P.slot_name(track, index)
   local _, name = r.TrackFX_GetFXName(track, index, "")
   if not slot_names[name] then
     -- without the folders of a JSFX, and our own without our name
-    slot_names[name] = P.parse(name):gsub("^.*/", ""):gsub("^ReaPertino ", "")
+    slot_names[name] = P.parse(name):gsub("^.*/", ""):gsub(" %(ReaPertino%)$", "")
   end
   return slot_names[name]
 end
@@ -442,7 +442,7 @@ function P.midi_effect_menu(pick)
   local own, effects, jsfx = {}, {}, {}
   for _, plugin in ipairs(P.all()) do
     if P.is_in(plugin, "MIDI") and not plugin.instrument then
-      local own_name = plugin.short:match("^ReaPertino (.+)")
+      local own_name = plugin.short:match("^(.+) %(ReaPertino%)$")
       table.insert(own_name and own or plugin.kind == "JS" and jsfx or effects, {
         own_name or plugin.short,
         function()

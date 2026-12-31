@@ -1,4 +1,4 @@
-desc:ReaPertino Transposer
+desc:Transposer (ReaPertino)
 //tags: MIDI processing transpose scale
 //author: ReaPertino
 // Moves notes up or down and puts them on the nearest note of a scale. Between two notes of the scale it is the lower one.

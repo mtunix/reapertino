@@ -1,4 +1,4 @@
-desc:ReaPertino Velocity Processor
+desc:Velocity Processor (ReaPertino)
 //tags: MIDI processing velocity
 //author: ReaPertino
 // Changes the velocities of notes: more even or more different, between two limits, louder, softer or by chance. What each control does: docs/development/midi-fx.md.
