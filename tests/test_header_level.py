@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""The level in the track headers is a thin line in the middle of the volume slider, at 100, 125, 150 and 200 %. The thumb shows above
-and below it, gain reduction draws no second line, the master track looks the same, and the slider moves with the mouse on the line.
+"""The level in the track headers runs through the middle of the volume slider, at 100, 125, 150 and 200 %. Without a level a rail
+stands there, and the thumb is whole. Gain reduction draws nothing, the master track looks the same, and the slider moves with the
+mouse on the rail.
   python3 tests/test_header_level.py [classic|dark13] [folder for pictures]"""
 
 from common import *
@@ -13,9 +14,10 @@ from parts import tcp
 LOOK = (sys.argv + ["dark13"])[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else None
 WELL = tuple(tcp.look(Ctx(LOOK))["well"])
+RAIL = tuple(tcp.look(Ctx(LOOK))["rail"])
 SILENT, LOUD, COMPRESSOR = 1, 2, 3
 ACTION_SHOW_MASTER_TRACK = 40075
-MOST_OF_THUMB = 0.4  # more of its height must not be behind the line
+MOST_OF_THUMB = 0.45  # more of its height must not be behind the level
 
 TRACKS = """
 local r = reaper
@@ -75,26 +77,33 @@ class Slider:
 
     def thumb(self):
         """(x of its middle, the rows in which it shows there)"""
-        first_row = range(self.top, (self.top + self.bottom) // 2)
-        grey = lambda x, y: min(self.pixels[x, y]) > 80 and not is_level(self.pixels[x, y])
+        rail = self.rail_rows()
+        above_rail = range(self.top, rail[0] if rail else (self.top + self.bottom) // 2)
+        lighter = min(WELL) + 12
+        grey = lambda x, y: min(self.pixels[x, y]) > lighter and not is_level(self.pixels[x, y])
         corner = (self.bottom - self.top) // 2
         inner = range(self.left + corner, self.right - corner)
-        columns = [x for x in inner if any(grey(x, y) for y in first_row)]
+        columns = [x for x in inner if any(grey(x, y) for y in above_rail)]
         middle = (min(columns) + max(columns)) // 2
         return middle, [y for y in range(self.top, self.bottom) if grey(middle, y)]
+
+    def rail_rows(self):
+        x = self.right - (self.bottom - self.top) // 2 - 1
+        return [y for y in range(self.top, self.bottom) if near(self.pixels[x, y], RAIL, 2)]
 
     def level_rows(self):
         x = self.left + (self.bottom - self.top) // 2
         return [y for y in range(self.top, self.bottom) if is_level(self.pixels[x, y])]
 
     def strange(self, thumb):
-        """colours beside the thumb that are neither groove nor level"""
+        """colours beside the thumb that are neither groove nor rail nor level"""
         half = self.bottom - self.top
         inner = range(self.left + half // 2, self.right - half // 2)
         beside = [x for x in inner if abs(x - thumb) > half // 2]
         middle = range(self.top + 1, self.bottom - 1)
         colours = {self.pixels[x, y] for x in beside for y in middle}
-        return {c for c in colours if not near(c, WELL, 2) and c[1] < 120}
+        colours = {c for c in colours if not near(c, WELL, 2) and not near(c, RAIL, 2)}
+        return {c for c in colours if c[1] < 120}
 
 
 def check_scale(report, scale, offset):
@@ -135,23 +144,31 @@ def check_scale(report, scale, offset):
         check("the master track has the same slider", same, (master.box, silent.box))
 
         x, rows = silent.thumb()
-        line = [y for y in range(rows[0], rows[-1]) if y not in rows]
-        check("a line crosses the thumb", line, rows)
-        if not line:
+        line = silent.rail_rows()
+        check("there is a rail", line, silent.box)
+        if not line or not rows:
             return
+        thumb = rows[-1] + 1 - rows[0]
+        check("the thumb is whole on a silent track", len(rows) == thumb, rows)
+        size = tcp.pixels(tcp.VOLUME_THUMB, scale)
+        check("the thumb is as high as it was drawn", abs(thumb - size) <= 1, (thumb, size))
+        behind = {silent.pixels[x, y] for y in line}
+        check("behind the rail it has the colour of the rail", behind == {RAIL}, behind)
+        edge = max(silent.pixels[x, rows[1]])
+        check("its edge is brighter", edge > RAIL[0] + 25, (edge, RAIL))
         above = line[0] - rows[0]
         below = rows[-1] - line[-1]
-        thumb = rows[-1] + 1 - rows[0]
-        check("the line crosses the middle of the thumb", abs(above - below) <= 1, (above, below))
+        check("the rail crosses the middle of the thumb", abs(above - below) <= 1, (above, below))
         check("the thumb is clearly seen", len(line) <= MOST_OF_THUMB * thumb, (len(line), thumb))
         middle_of_line = (line[0] + line[-1] + 1) / 2
         middle_of_groove = (silent.top + silent.bottom) / 2
         check(
-            "the line is in the middle of the groove",
+            "the rail is in the middle of the groove",
             abs(middle_of_line - middle_of_groove) <= 0.5,
             (middle_of_line, silent.box),
         )
-        check("it is about 3 px high", abs(len(line) / scale - 3) <= 0.5, len(line))
+        rows_wanted = tcp.LEVEL_ROWS[scale]
+        check("it has the rows of the layout", len(line) == rows_wanted, len(line))
 
         reaper.lua(SOUND)
         time.sleep(2)
@@ -162,9 +179,9 @@ def check_scale(report, scale, offset):
             offset_of_line = [y - slider.top for y in level]
             wanted = [y - silent.top for y in line]
             inside = level and offset_of_line == wanted[: len(level)]
-            check(f"{name}: the level fills the line from above", inside, (offset_of_line, wanted))
+            check(f"{name}: the level fills the rail from above", inside, (offset_of_line, wanted))
             enough = len(level) >= len(line) / 2
-            check(f"{name}: it has half of the line or more", enough, (len(level), len(line)))
+            check(f"{name}: it has half of the rail or more", enough, (len(level), len(line)))
             other = slider.strange(slider.thumb()[0])
             check(f"{name}: no other line in the groove", not other, sorted(other)[:3])
 
@@ -190,9 +207,9 @@ def check_scale(report, scale, offset):
                     r.SetMediaTrackInfo_Value(n == 0 and r.GetMasterTrack(0) or r.GetTrack(0, n - 1), "D_VOL", {before})"""
                 )
                 time.sleep(0.5)
-            check(f"{name}: dragged on the line", results[0] < before * 0.8, (before, results))
+            check(f"{name}: dragged on the rail", results[0] < before * 0.8, (before, results))
             alike = abs(results[0] - results[1]) < 0.02
-            check(f"{name}: ... as beside the line", alike, results)
+            check(f"{name}: ... as beside the rail", alike, results)
 
 
 def main():

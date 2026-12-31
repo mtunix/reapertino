@@ -8,8 +8,9 @@ Stacks: Logic 13 paints the header of a stack and a band beside its tracks in th
 its own to tell them apart. Logic 11 has a line beside them.
 
 Volume and level: in Logic the level runs through the middle of the volume groove, behind the round thumb. REAPER draws a meter after
-everything else and always opaque, also where there is no level. So the level is a thin line in the middle of the groove, and the thumb
-shows above and below it.
+everything else and always opaque, also where there is no level: whatever its pictures and colours are, it fills its place with
+col_vuintcol first. So the part without a level is a rail through the groove, and the rows of the thumb behind it have the colour of the
+rail. The thumb looks whole where there is no level, and where there is one it runs through the middle of the thumb.
 
 envcp.py (automation lanes) uses the buttons, the thumb and the knob from here."""
 
@@ -20,7 +21,10 @@ from parts import symbols
 from PIL import Image
 
 BUTTON_HEIGHT = 17  # also the height of the volume groove
-THUMB = 11  # the round thumb of the volume
+THUMB = 11  # the round thumb of a slider without a level
+VOLUME_THUMB = 15  # that of the volume
+# rows of the level in pixels of the screen, for each scale. The same as levelHeight in theme/rtconfig/5-tracks.txt
+LEVEL_ROWS = {1: 6, 1.25: 7, 1.5: 9, 2: 12}
 KNOB = 22  # the pan knob
 SMALL_KNOB = 18  # in a slot
 SMALL_KNOB_MARGIN = 1.5
@@ -329,7 +333,12 @@ def mono(c):
 
 def volume(c):
     """the groove is a picture of the layout, REAPER only moves the thumb"""
-    c.img("tcp_volthumb.png", THUMB, BUTTON_HEIGHT, lambda pen, scale: thumb(c, pen, scale))
+    c.img(
+        "tcp_volthumb.png",
+        VOLUME_THUMB,
+        BUTTON_HEIGHT,
+        lambda pen, scale: volume_thumb(c, pen, scale),
+    )
     c.empty("tcp_volbg.png", 24, BUTTON_HEIGHT)
     groove(c, "reapertino_pill.png")
 
@@ -357,12 +366,33 @@ def thumb(c, pen, scale):
     pen.oval(1.1, top + 1.3, size - 1.1, top + size - 1, colour)
 
 
+def volume_thumb(c, pen, scale):
+    """Round, and bright at the top and at the bottom. The rows in the middle, where REAPER draws the level over it, have the colour of
+    the rail, so that the rail does not cut it."""
+    rail, edge = look(c)["rail"], look(c)["thumb_edge"]
+    radius = pixels(VOLUME_THUMB, scale) / scale / 2
+    groove_rows = pixels(BUTTON_HEIGHT, scale)
+    middle = groove_rows / scale / 2
+    level_top = (groove_rows - LEVEL_ROWS[scale]) // 2 / scale
+    level_bottom = level_top + LEVEL_ROWS[scale] / scale
+    slope = (radius - LEVEL_ROWS[scale] / scale / 2) * 0.75
+    row = 1 / pen.factor
+    for i in range(round(2 * radius / row)):
+        height = (i + 0.5) * row - radius  # from the middle of the thumb
+        half = math.sqrt(radius**2 - height**2)
+        top = middle - radius + i * row
+        beside_level = max(0, level_top - top, top + row - level_bottom)
+        brightness = min(1, beside_level / slope)
+        colour = mix(rail, edge, brightness)
+        pen.rect(radius - half, top, radius + half, top + row, colour)
+
+
 def level_meter(c):
     """REAPER takes the level from a strip of eight bands, 4 px high each: unlit and lit, the same in a second colour, for an armed
-    track, and clipped. Unlit is clear, because the groove is below it."""
+    track, and clipped. Unlit is clear, because the rail is below it."""
     colours = look(c)
     low, middle, high = colours["meter_low"], colours["meter_mid"], colours["meter_high"]
-    well = colours["well"]
+    rail = colours["rail"]
     length = 128
 
     def colour_at(position):
@@ -386,9 +416,9 @@ def level_meter(c):
     c.img("meter_strip_h.png", length, 32, draw)
     c.img("meter_strip_h_rms.png", length, 32, draw)
     # gain reduction: only in the mixer, as in Logic
-    c.img("meter_strip_h_gr.png", length, 8, lambda pen, scale: pen.rect(0, 0, length, 8, well))
+    c.img("meter_strip_h_gr.png", length, 8, lambda pen, scale: pen.rect(0, 0, length, 8, rail))
     for name in ("meter_bg_h.png", "meter_bg_tcp.png"):
-        c.img(name, 8, 8, lambda pen, scale: pen.rect(0, 0, 8, 8, well))
+        c.img(name, 8, 8, lambda pen, scale: pen.rect(0, 0, 8, 8, rail))
     for name in ("meter_ol_h.png", "meter_ol_tcp.png"):
         c.empty(name, 8, 8)
     c.img("meter_clip_h.png", 8, 4, lambda pen, scale: pen.rect(4, 0, 8, 4, (232, 70, 56)))

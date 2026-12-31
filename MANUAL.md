@@ -536,7 +536,7 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 - Zoom has buttons for smaller and larger instead of two sliders.
 - Long names in the mixer fade out instead of being shortened.
 - Mixer: a silent track shows `-inf` in its peak field, Logic leaves it empty. Volumes between -10 and +10 dB have two decimals. A selected strip stays dark behind fader and meter. All three are drawn by REAPER itself.
-- Track headers: the level is a thin line in the middle of the volume slider. In Logic it runs behind the round thumb, but REAPER draws meters on top of everything, so the line crosses the thumb, also on a silent track. Gain reduction shows in the mixer only.
+- Track headers: the level runs through the middle of the volume slider. In Logic it runs behind the round thumb, but REAPER draws meters on top of everything, so a level that is loud enough crosses the middle of the thumb. Where there is no level a grey rail stands in its place. Gain reduction shows in the mixer only.
 - Automation lanes: the text is yellow for volume and green for pan as in Logic, and white for everything else. REAPER does not tell the theme more. The slider, the power switch and the red record button are extras of REAPER.
 - Inspector: no Pitch Source, Default Region Type, Internal MIDI In, MIDI Out Channel, Clip Length, Q-Flam or Flex. Flex has a panel of its own, for the rest REAPER has nothing like it. Reverse and Velocity Scale are extra. The faders go up to +12 dB, so 0 dB sits a little lower than in Logic.
 - Mixer: the meter numbers go in equal steps (0, 6, 12 ... 60), because REAPER's meters are linear.

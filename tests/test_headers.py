@@ -176,11 +176,8 @@ def main():
             )
             q = ink((pl + 30, by, pr - 9, by + 17), well, 30)
             ck(
-                n + ": the thumb is on the middle line, whole above and below the level",
-                q
-                and abs(q[1] - by - 3) <= 1
-                and abs(q[3] - by - 14) <= 1
-                and 9 <= q[2] - q[0] <= 12,
+                n + ": the thumb is on the middle line and whole, also where the rail is",
+                q and abs(q[1] - by - 1) <= 1 and abs(q[3] - by - 16) <= 1,
                 (q, by),
             )
             q = ink((pr + 2, by - 3, x0 + W - 2, min(by + 20, y + h - 1)), bg[0], 12)
@@ -308,7 +305,9 @@ def main():
             lev.append(len(g))
             ck(
                 f"level of a track {'with' if i else 'without'} a compressor",
-                len(g) > 8 and {z - by for _, z in g} == {7, 8} and min(x for x, _ in g) >= pl + 7,
+                len(g) > 8
+                and {z - by for _, z in g} == set(range(5, 9 if i else 11))
+                and min(x for x, _ in g) >= pl + 7,
                 (len(g), {z - by for _, z in g}),
             )
         # every height
