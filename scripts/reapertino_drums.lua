@@ -140,15 +140,25 @@ end
 function Drums.pick(hits, options)
   local loudest = loudest_of(hits)
   local all, count = {}, 0
-  local last = -math.huge
+  -- the hits so far, in boxes as long as SAME_HIT: the same one lies in the same box or beside it
+  local boxes = {}
+  local function is_new(time)
+    local box = floor(time / SAME_HIT)
+    for near = box - 1, box + 1 do
+      if boxes[near] and math.abs(time - boxes[near]) <= SAME_HIT then
+        return false
+      end
+    end
+    boxes[box] = time
+    return true
+  end
   for i, list in ipairs(hits) do
     local picked = {}
     for _, hit in ipairs(list) do
       local below = hit.loud - loudest
-      if below >= options.threshold and math.abs(hit.time - last) > SAME_HIT then
+      if below >= options.threshold and is_new(hit.time) then
         local velocity = floor(127 * 10 ^ (below / 40) + 0.5)
         picked[#picked + 1] = { time = hit.time, velocity = max(LOWEST_VELOCITY, velocity) }
-        last = hit.time
       end
     end
     count = count + #picked

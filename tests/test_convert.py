@@ -252,6 +252,12 @@ def test_drums():
             "0.000+3.000 0.50:36/127 1.50:36/127",
             "o.threshold=-12",
         )
+        # both regions hear the hits from 1.0 to 3.0
+        go(
+            "two regions overlap by several hits: one note for each",
+            "drum(t,0,3.2) drum(t,.9,6,.9)",
+            "0.000+3.200 0.50:36/127 1.00:36/90 1.50:36/127 2.25:36/64 3.00:36/127 | 0.900+5.100 4.50:36/90",
+        )
         for mode, side, want in (
             (0, "both sides", "0.50:36/127 1.00:36/127 1.50:36/127 2.00:36/127 2.50:36/127"),
             (2, "both sides as one", "0.50:36/127 1.00:36/127 1.50:36/127 2.00:36/127 2.50:36/127"),
