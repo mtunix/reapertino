@@ -22,6 +22,8 @@ DISPLAY_MENU_WIDTH = 15
 # Icons of the control bar that have a second picture for "on".
 BAR_ICONS = "library inspector help toolbar smart mixer pencil replace tuner solo list notes loop files".split()
 BAR_ICON_SIZE = 18
+# Skip Cycle, as the strip in the ruler: STRIP_SKIP in menus/reapertino_control_bar_state.lua
+SKIP = (226, 112, 46)
 
 # ---- the row below: cells of 29 px, comfortable to hit, and in them plates of 21 px as in Logic
 ROW_HEIGHT = 29
@@ -194,6 +196,7 @@ def bar_buttons(c, bar):
 
     bar.button("cb_capture", "capture" if bar.logic13 else "takes", bar.record_ink)
     bar.button("cb_play", "play")
+    bar.button("cb_skip", "skip", (40, 30, 8), SKIP)
 
     def draw_over(pen, scale, state):
         bar.draw_plate(pen, state)

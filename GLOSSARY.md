@@ -90,6 +90,10 @@ _Avoid_: edit cursor, play cursor
 The range between the locators that plays again and again while **Cycle mode** is on.
 _Avoid_: loop (a loop is a sound or a repeated region), repeat, time selection
 
+**Skip Cycle**:
+Cycle mode with swapped locators: playing jumps over the cycle area instead of repeating it.
+_Avoid_: mute range, skip region
+
 **Locators**:
 The left and right end of the cycle area.
 _Avoid_: loop points

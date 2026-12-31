@@ -23,7 +23,7 @@ if a then local n,no=0,{} local t=r.GetActiveTake(a) if t and r.TakeIsMIDI(t) th
 local t=r.GetSelectedTrack(0,0) or r.GetTrack(0,0) local function T(k) return floor(r.GetMediaTrackInfo_Value(t,k)) end p("track",select(2,r.GetTrackName(t))) p("tcolor",T"I_CUSTOMCOLOR") p("auto",T"I_AUTOMODE") p("depth",T"I_FOLDERDEPTH") p("compact",T"I_FOLDERCOMPACT") p("muted",T"B_MUTE") p("titems",r.CountTrackMediaItems(t)) p("env",r.CountTrackEnvelopes(t)) local x={} for i=0,r.TrackFX_GetCount(t)-1 do x[#x+1]=select(2,r.TrackFX_GetFXName(t,i)) end p("fx",table.concat(x,";")) local x={} for i=0,r.CountTrackEnvelopes(t)-1 do x[#x+1]=select(2,r.GetEnvelopeStateChunk(r.GetTrackEnvelope(t,i),"",false)):gsub("%s+"," ") end p("envs",table.concat(x,";")) p("icon",select(2,r.GetSetMediaTrackInfo_String(t,"P_ICON","",false)))
 local v,n=0,{} for i=0,r.CountTracks(0)-1 do local q=r.GetTrack(0,i) if r.IsTrackVisible(q,false) then v=v+1 end n[#n+1]=select(2,r.GetTrackName(q))..":"..floor(r.GetMediaTrackInfo_Value(q,"I_CUSTOMCOLOR")) end p("visible",v) p("names",table.concat(n,";"))
 local m={} for i=0,select(1,r.CountProjectMarkers(0))-1 do local _,rg,x,y,s=r.EnumProjectMarkers(i) m[#m+1]=(rg and "R" or "M")..string.format("%.2f-%.2f",x,y)..s end p("markers",table.concat(m,";"))
-local x,y=r.GetSet_LoopTimeRange(false,true,0,0,false) p("loc",string.format("%.3f %.3f",x,y)) p("cycle",r.GetSetRepeat(-1)) x,y=r.GetSet_ArrangeView2(0,false,0,0) p("view",string.format("%.2f %.2f",x,y)) p("len",r.GetProjectLength(0))
+local x,y=r.GetSet_LoopTimeRange(false,true,0,0,false) p("loc",string.format("%.3f %.3f",x,y)) p("cycle",r.GetSetRepeat(-1)) p("skip",select(2,r.GetProjExtState(0,"ReaPertino","skip_cycle"))) x,y=r.GetSet_ArrangeView2(0,false,0,0) p("view",string.format("%.2f %.2f",x,y)) p("len",r.GetProjectLength(0))
 local e=r.GetTrackEnvelopeByName(r.GetTrack(0,11) or r.GetTrack(0,r.CountTracks(0)-1),"Volume") if e then local c=r.CountEnvelopePoints(e) local q={} local s=0 for i=0,c-1 do local _,tm,vl,sh,_,se=r.GetEnvelopePoint(e,i) if se then s=s+1 end q[#q+1]=string.format("%.2f/%.2f/%d",tm,r.ScaleFromEnvelopeMode(r.GetEnvelopeScalingMode(e),vl),sh) end p("points",c) p("psel",s) p("curve",table.concat(q," ")) local _,ch=r.GetEnvelopeStateChunk(e,"",false) p("vis",ch:match("\nVIS (%d %d)")) p("act",ch:match("\nACT (%d)")) else p("points",-1) end
 for _,k in ipairs{41209,40389,40549,40557,40903,40078,40083,40075,42323,43485,43487,41046,41916,40367,43204,40365,40370,40369,42398} do p(k,r.GetToggleCommandState(k)) end
 local ed=r.MIDIEditor_GetActive() for _,k in ipairs{40042,40954,40056} do p("ed"..k,ed and r.GetToggleCommandStateEx(32060,k)==1 or ed and r.GetToggleCommandStateEx(32061,k)==1 or false) end
@@ -277,6 +277,7 @@ CASES = {
             "Create MIDI Region": (num("items", 1),),
             "Import Audio File...": (win("Import"),),
             "Cycle On/Off": (ch("cycle"),),
+            "Skip Cycle": (ch("skip"),),
             "Set Locators by Selection and Enable Cycle": (val("loc", "14.000 20.000"),),
             "Zoom to Locators": (ch("view"),),
             "Section Between Locators>Cut Section": (less("len"),),

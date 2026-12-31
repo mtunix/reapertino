@@ -24,9 +24,10 @@ reapertino_started = r.time_precise()
 local L = {}
 local core = dofile(HERE .. "reapertino_core_base.lua")
 
--- In this order: marquee, automation and region_loop add helpers to core that later parts use
+-- In this order: marquee, skip, automation and region_loop add helpers to core that later parts use
 local PARTS = {
   "marquee", -- the razor areas, and undo steps that keep them
+  "skip", -- Skip Cycle: playing jumps over the cycle area
   "transport", -- playing, recording, the playhead, cycle and locators
   "markers",
   "automation", -- lanes, points, modes

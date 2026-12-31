@@ -57,6 +57,10 @@ PARTS = [
         (f"plug-in categories {n}", f"test_plugin_categories.py {n}")
         for n in ("rules", "browse", "library")
     ),
+    *(
+        (f"skip cycle {n}", f"test_skip_cycle.py {n}")
+        for n in ("sound", "ways", "project", "signs", "signs classic")
+    ),
     *((f"freeze {n}", f"test_freeze.py {n}") for n in ("act", "look", "look classic")),
     *(
         (f"new tracks {n}", f"test_newtracks.py {n}")

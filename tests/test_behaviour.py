@@ -1032,9 +1032,9 @@ def flow(rep):
         L(
             'for i=9,1,-1 do r.DeleteProjectMarker(0,i,false) end r.AddProjectMarker2(0,false,26,0,"Bridge",-1,0) r.SetEditCurPos(27,false,false)'
         )
-        menu(618 + edges(r)[1], 157, 9)
+        menu(618 + edges(r)[1], 157, 10)
         T("Create Marker: at the click", mk, "@12.0 Bridge@26.0")
-        menu(1700, 157, 12)
+        menu(1700, 157, 13)
         T("Delete Marker: the one of the click, not the one at the playhead", mk, "Bridge@26.0")
         k.click(1400, 288)
         p("cmd+c")
@@ -1236,12 +1236,12 @@ def harm(rep):
             'r.SetExtState("ReaPertinoLive","Mouse","1230 332",false) r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_REGION_HERE"),0)'
         )
         T("... not on top of a region", "its(4)", "10+2")
-        pick(618 + edges(r)[1], 157, 209)
+        pick(618 + edges(r)[1], 157, 228)
         T("Create Marker, picked with the mouse", mk, "@12.0")
         L(
             'for i=9,1,-1 do r.DeleteProjectMarker(0,i,false) end r.AddProjectMarker2(0,false,8,0,"A",1,0) r.AddProjectMarker2(0,false,20,0,"B",1,0)'
         )
-        pick(1700, 157, 266, -64)
+        pick(1700, 157, 285, -64)
         T("Delete Marker: two with the same number", mk, "A@8.0")
         k.click(500, 276)
         k.press("cmd+backspace", 1.2)

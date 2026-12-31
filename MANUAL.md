@@ -48,6 +48,7 @@ Keep the folder `~/.config/REAPER/ReaPertino-Backups` until you have uninstalled
 REAPER 7.78 or newer is recommended; ReaPertino was made and tested with 7.86. It also works with 7.61 or newer, tested with 7.61, 7.73 and 7.77. Versions from 7.18 on work too (tested with 7.18 and 7.42), with a few limits of REAPER itself. Older ones are not supported. The installer looks up which REAPER ran last with your settings and leaves out of the menus and keys what that version does not know. What is different:
 
 - before 7.83: no MIDI/OSC Learn in the submenu REAPER of a track. Before 7.81: `Alt+C` opens the older colour window
+- before 7.82: with Skip Cycle the part that is left out is not dark, only the cycle strip and the button are orange
 - before 7.80 and 7.75: no Repair Pops/Clicks, no spectral repair, and no options for empty slots in the lists of plug-ins and sends. So the mixer has no places for MIDI FX and the instrument: it shows all plug-ins in one list. The command to sort them says so
 - before 7.66: Alt-click on a marker deletes it instead of moving the playhead there. REAPER has no setting for it yet. Undo brings the marker back
 - before 7.62: `G` shows and hides markers and regions instead of the lanes in the ruler. Before 7.36 `G`, `'`, `Ctrl+Shift+K` and `Ctrl+Shift+A` do nothing
@@ -416,6 +417,11 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 - **Right-click menus may show a key that i3 keeps**, for example Super+L for Loop. Add Alt. The menus of the row above the tracks show the one that works.
 - **Clicking an empty spot no longer moves the playhead**, as in Logic. Click in the ruler.
 - **A click on the cycle strip** switches Cycle on or off. A cycle without a range gets the first four bars.
+- **Skip Cycle** leaves out a part while playing, to hear what a cut would sound like. Set the locators around the part and press `=` (also the one of the keypad), or right-click the ruler. The strip in the ruler and the cycle button turn orange, and the part is dark on all tracks.
+  - Playing starts at the playhead and jumps over the part, exactly in time. Effects go on over the jump, so a reverb rings out. If you start inside the part, it plays from there.
+  - `=` again makes a normal cycle of it, `C` switches the cycle off and on. The commands that move the locators or change their length move the part. `U` and the commands that set the locators by a marker make a normal cycle.
+  - Recording goes through the part, and the cycle is off as long as you record. Bouncing and exporting ignore Skip Cycle, as in Logic: cut the part out with Cut Section if you want it gone.
+  - The project remembers it. Without ReaPertino the project opens with a normal cycle.
 - **A click on a marquee splits the regions** at its borders. Esc takes the marquee away.
 - **Right-click menus** have Logic's names and order. The last entry, REAPER, holds the complete original menu. If you already have menus of your own, yours stay and these are left out.
 - **The piano roll follows the selected region** and only edits that one. The yellow link button switches this off.
@@ -439,7 +445,8 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 - Shift-dragging a region ignores the grid. In Logic it keeps the direction, REAPER has no such drag.
 - Super with the mouse (Logic's Control) stays with i3.
 - MIDI Transform works with notes only, not with controllers. It cannot delete or copy events and has no map. The presets Exponential Velocity and Scale 14 Bit PitchBd are missing, Exact Quantize is extra.
-- No Skip Cycle, track alternatives, Smart Tempo or Audio File Editor, so their keys do nothing.
+- Skip Cycle: the cycle strip is orange, not striped, and drawing it from right to left does not switch it on. Press `=`.
+- No track alternatives, Smart Tempo or Audio File Editor, so their keys do nothing.
 - The yellow cycle strip is thin and at the bottom of the ruler. It turns grey while Cycle is off.
 - There are two playheads: the grey one with the handle shows where playing starts, the white one runs.
 - Piano roll: no line for the velocity inside the notes, only their colour. The keyboard is wider and the ruler higher than in Logic, REAPER fixes both. The bar with the region name is off, View > Region Lane shows it at the bottom.

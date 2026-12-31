@@ -15,7 +15,6 @@ local marquee_range, items_range = core.marquee_range, core.items_range
 local item_start, item_length = core.item_start, core.item_length
 local selected_items = core.selected_items
 
-local ACTION_PLAY = 1007
 local ACTION_RECORD = 1013
 local ACTION_STOP = 1016
 local ACTION_STOP_AND_MOVE_CURSOR = 40328 -- "Play/stop (move edit cursor on stop)"
@@ -31,10 +30,16 @@ local function cycle_is_on()
   return r.GetSetRepeatEx(0, -1) == 1
 end
 
+-- does the cycle area repeat? Not while it is skipped: then playing starts at the playhead
+local function cycle_repeats()
+  local left, right = locators()
+  return cycle_is_on() and right > left and not core.skips_cycle()
+end
+
 -- while the cycle is on, playing and recording start at the left locator
 local function move_to_cycle_start()
-  local left, right = locators()
-  if cycle_is_on() and right > left then
+  local left = locators()
+  if cycle_repeats() then
     r.SetEditCurPos2(0, left, false, false)
   end
 end
@@ -49,11 +54,11 @@ function L.play(stop_too)
     else
       move_to_cycle_start()
     end
-    run_action(ACTION_PLAY)
+    core.start_playing()
   elseif stop_too then
     run_action(ACTION_STOP_AND_MOVE_CURSOR)
   elseif state & 2 == 2 then -- paused: go on
-    run_action(ACTION_PLAY)
+    core.start_playing()
   end
 end
 
@@ -65,11 +70,8 @@ function L.stop()
   elseif r.GetPlayState() ~= 0 then
     run_action(ACTION_STOP_AND_MOVE_CURSOR)
   else
-    local left, right = locators()
-    local start = 0
-    if cycle_is_on() and right > left then
-      start = left
-    end
+    local left = locators()
+    local start = cycle_repeats() and left or 0
     r.SetEditCurPos2(0, start, true, false)
   end
 end
@@ -80,7 +82,7 @@ function L.play_from_selection()
     r.SetEditCurPos2(0, start, false, true)
   end
   if not is_playing() then
-    run_action(ACTION_PLAY)
+    core.start_playing()
   end
 end
 
@@ -88,7 +90,7 @@ function L.play_from_left_edge()
   local left_edge = r.GetSet_ArrangeView2(0, false, 0, 0, 0, 0)
   r.SetEditCurPos2(0, left_edge, false, true)
   if not is_playing() then
-    run_action(ACTION_PLAY)
+    core.start_playing()
   end
 end
 
@@ -177,6 +179,7 @@ function L.record()
   if r.GetPlayState() == 0 and not action_is_on(ACTION_AUTOPUNCH) then
     move_to_cycle_start()
   end
+  core.rest_skip()
   run_action(ACTION_RECORD)
 end
 
@@ -307,6 +310,7 @@ function L.cycle_from_selection(rounded, section)
       first, last = left, right
     end
     set_locators(first, last)
+    core.unswap_locators()
     r.GetSetRepeatEx(0, 1)
   end)
 end
@@ -420,6 +424,7 @@ function L.cycle_command(action, step, marquee_first)
       local result = core.with_cycle_as_time_selection(function()
         run_action(action)
       end)
+      core.renew_skip()
       if result == false then
         return false
       end

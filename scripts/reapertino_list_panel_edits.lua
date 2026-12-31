@@ -545,6 +545,7 @@ return function(panel)
     local finish = row.area and row.end_position or row.e and Data.time(row.e)
     if finish then
       r.GetSet_LoopTimeRange2(0, true, true, row.position, finish, false)
+      r.SetProjExtState(0, "ReaPertino", "skip_cycle", "") -- no Skip Cycle, see reapertino_core_skip.lua
       r.GetSetRepeatEx(0, 1)
       r.UpdateTimeline()
     end
