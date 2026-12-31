@@ -37,7 +37,7 @@ SHORT = {
 MARK = {"same": "", "close": "≈", "partial": "◐"}
 HEAD = """# Keys
 
-Logic's keys on this keyboard: **Ctrl** = Command, **Alt** = Option, **Super** = Control.
+Logic's keys on this keyboard: **Ctrl** = Command, **Alt** = Option, **Super** = Control. Super is the key with the Windows logo, REAPER calls it Logo in its menus on Linux.
 
 ≈ does nearly the same. ◐ does only a part of it. No mark: does the same as in Logic.
 *Classic* follows Logic 11.2 or 12.3, as you choose in the setup, *Dark 13* follows Logic 13. Most keys are equal; where they differ, the row says which one it is.

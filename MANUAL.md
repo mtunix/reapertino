@@ -1,6 +1,6 @@
 # ReaPertino: Manual
 
-Everything in detail. For a short overview and the installation in a few steps see the [README](README.md), for the keys see [KEYS.md](KEYS.md). In this manual Command is Ctrl, Option is Alt, Control is Super.
+Everything in detail. For a short overview and the installation in a few steps see the [README](README.md), for the keys see [KEYS.md](KEYS.md). In this manual Command is Ctrl, Option is Alt, Control is Super, the key with the Windows logo (REAPER calls it Logo in its menus on Linux).
 
 ## Install
 
