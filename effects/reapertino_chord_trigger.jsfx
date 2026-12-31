@@ -84,6 +84,8 @@ learn_held = 0;      // how many keys are down
 shown_key = 60;      // whose chord the window shows
 clicked_key = -1;    // a key held with the mouse
 playing_click = -1;
+drawn_at = 0;        // when the window was drawn last
+CLOSED_AFTER = 0.5;  // seconds without a picture: the window is closed
 was_changed = 0;     // the window tells REAPER that a chord is new
 
 // ---------------- Playing ----------------
@@ -222,7 +224,8 @@ slider7 != was_learning ? (
   learn_held = 0;
   NEW_CHORD[0] = 0;
 );
-// a key that is clicked in the window
+// A key that is clicked in the window. When it is closed in the meantime, nobody tells us that the button is up
+clicked_key >= 0 && time_precise() - drawn_at > CLOSED_AFTER ? clicked_key = -1;
 clicked_key != playing_click ? (
   playing_click >= 0 ? chord_ends(0, 0, playing_click, 0);
   playing_click = clicked_key;
@@ -332,6 +335,7 @@ function draw_keyboards()
   pressed && !grabbed && under >= 0 && slider7 > 0 ? toggle_note(under);
 );
 
+drawn_at = time_precise();
 title("Chord Trigger");
 round_box(12, 38, 636, 58, 6, look_card);
 label("Mode", 24, 44, 60);

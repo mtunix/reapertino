@@ -1430,27 +1430,34 @@ def window(T, look="dark13"):
             click(23, 20)
             if name == "Arpeggiator" and look == "dark13":
                 helper_ends_notes(T, L)
+            if name == "Chord Trigger" and look == "dark13":
+                closed_while_clicked(T, L, k, at)
             T.check("  no error", "error" not in str(r.windows()).lower(), r.windows())
     finally:
         r.stop()
 
 
-def helper_ends_notes(T, L):
-    """the helper of the control bar runs in an installation: a bypassed effect gets its order from there"""
-    # how many notes sound, over all places in the shared memory (effects/reapertino_midi_notes.jsfx-inc)
-    sounding = lambda: float(
+def sounding(L):
+    """how many notes sound, over all places in the shared memory (effects/reapertino_midi_notes.jsfx-inc)"""
+    return float(
         L(
             'r.gmem_attach("ReaPertinoMidi") local n=0 for i=0,r.gmem_read(0) do n=n+r.gmem_read(16+4*i+1) end return n'
         )
     )
+
+
+def helper_ends_notes(T, L):
+    """the helper of the control bar runs in an installation: a bypassed effect gets its order from there"""
     L(
         "for k,v in pairs{I_RECINPUT=4096+(62<<5),I_RECARM=1,I_RECMON=1} do r.SetMediaTrackInfo_Value(t,k,v) end r.TrackFX_SetParam(t,0,1,0) r.TrackFX_SetParam(t,0,5,150) r.TrackFX_SetParam(t,0,10,1)"
     )
     time.sleep(0.3)
     L("r.StuffMIDIMessage(0,0x90,60,90) r.StuffMIDIMessage(0,0x80,60,0)")
-    T.until("  latched, a note sounds", lambda: sounding() > 0)
+    T.until("  latched, a note sounds", lambda: sounding(L) > 0)
     L("r.TrackFX_SetEnabled(t,0,false)")
-    T.until("  bypassed: the installed helper ends it", lambda: sounding() == 0, sounding)
+    T.until(
+        "  bypassed: the installed helper ends it", lambda: sounding(L) == 0, lambda: sounding(L)
+    )
     T.check("  and it stays bypassed", L("return tostring(r.TrackFX_GetEnabled(t,0))") == "false")
     L(
         "r.TrackFX_SetEnabled(t,0,true) r.TrackFX_SetParam(t,0,15,1) r.SetMediaTrackInfo_Value(t,'I_RECARM',0)"
@@ -1597,6 +1604,17 @@ def chord_by_mouse(T, L, k, value, at, click):
     T.until("  a click below makes the chord from the list a learned one", lambda: value(3) == 0)
     click(520, 73)
     T.until("  Learn off", lambda: value(7) == 0)
+
+
+def closed_while_clicked(T, L, k, at):
+    """a key is held with the mouse in the window of the Chord Trigger, and the window is closed"""
+    k.move(*at(330, 155))
+    time.sleep(0.2)
+    k.button(1, 1)
+    T.until("Chord Trigger: a clicked key sounds", lambda: sounding(L) > 0)
+    L("r.TrackFX_Show(t,0,2)")
+    T.until("  the window is closed: its chord ends", lambda: sounding(L) == 0, lambda: sounding(L))
+    k.button(1, 0)
 
 
 def transposer_by_mouse(T, L, k, value, at, click):
