@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Live Loops: test_live.py sound (the round of a cell: length, beats, seam, pitch, volume), engine (what is heard, sample by sample: start, change, stop,
 scenes, cycle, a moved playhead, pause, tempo), grid (cells in the project, undo, saving, what becomes a cell),
-moves and tempo (more of the engine), window (the panel with the mouse).
+moves and tempo (more of the engine), times (bars, cycles, time signatures), window (the panel with the mouse).
 
 The tracks are recorded while the project plays. Cells in which every sample says where it comes from (lab/live_loops.py) show which one is heard and at which place."""
 
@@ -14,6 +14,7 @@ from test_loops import acid, clicks, library, put, samples, wav
 SCRIPTS = ROOT + "/scripts/"
 RATE = LL.RATE
 BAR = LL.BAR
+BEAT = BAR // 4
 EFFECT = "Effects/ReaPertino/" + LL.EFFECT
 
 
@@ -1470,6 +1471,145 @@ def test_gone(T):
         T.check("no fault at the end", without_fault())
 
 
+class Listener(Stage):
+    """a stage that hears the cells while the project plays, instead of recording them: also in a cycle"""
+
+    def __init__(s, r, tracks=2):
+        super().__init__(r, tracks)
+        s.L("""for i,t in ipairs(RECORDER) do r.SetMediaTrackInfo_Value(t,"I_RECARM",0) r.SetMediaTrackInfo_Value(t,"B_MAINSEND",0)
+            r.TrackFX_SetParam(t,r.TrackFX_AddByName(t,"JS:live_probe.jsfx",false,-1),0,i) end""")  # fmt: skip
+
+    def with_probe(s, code):
+        """the scripts have one shared memory at a time, and the engine needs its own again"""
+        return s.L(f"""r.gmem_attach("reapertino_live_probe") local function run() {code} end local answer=run()
+            r.gmem_attach("reapertino_live_loops") return answer""")  # fmt: skip
+
+    def listen(s, code=""):
+        """from now on"""
+        s.with_probe("for i=1,#RECORDER do r.gmem_write(i*8192+1,r.time_precise()) end")
+        time.sleep(0.2)
+        s.L(code)
+
+    def heard(s, track=1, least=20):
+        """[(second, cell, place in its file in beats, samples)] of all that is longer than a fade"""
+        text = s.with_probe(f"""local o,b={{}},{track}*8192 for i=0,r.gmem_read(b)-1 do local p=b+16+i*4
+            o[#o+1]=("%.6f %d %d %d"):format(r.gmem_read(p),r.gmem_read(p+1),r.gmem_read(p+2),r.gmem_read(p+3)) end return table.concat(o,"|")""")  # fmt: skip
+        lines = [line.split() for line in text.split("|") if line]
+        return [
+            (float(at), int(cell), int(place) / BEAT, int(count))
+            for at, cell, place, count in lines
+            if int(count) >= least
+        ]
+
+    def cells_heard(s, track=1):
+        return [line for line in s.heard(track, 200) if line[1] > 0]
+
+    def stop_playing(s):
+        s.L("r.OnStopButton()")
+        time.sleep(0.4)
+
+
+def listening_lab(**ini):
+    r = live_lab(**ini)
+    r.put("Effects/live_probe.jsfx", ROOT + "/lab/live_probe.jsfx")
+    return r
+
+
+def test_times(T):
+    """cells and the bars of the project: a cycle that is not whole bars, other time signatures, the very first sample"""
+    C = T.check
+    with listening_lab() as r:
+        s = Listener(r, 1)
+        L = s.L
+        L("PUT(1,1,1) PUT(1,2,6,2)")
+        near = lambda a, b: abs(a - b) < 0.001
+
+        s.listen("r.SetEditCurPos(0,false,false) E.start(TRACK[1],1)")
+        time.sleep(2.5)
+        s.stop_playing()
+        q = s.heard()
+        C(
+            "from a standstill: heard from the first sample on, a drum keeps its attack",
+            q[0][:3] == (0, 1, 0) and q[0][3] > RATE,
+            q[:3],
+        )
+
+        def cycle(first, last, on=1):
+            L(
+                f"r.GetSet_LoopTimeRange2(0,true,true,{first},{last},false) if r.GetToggleCommandState(1068)~={on} then r.Main_OnCommand(1068,0) end"
+            )
+
+        # three beats from bar 2 on: the next line of the grid is always the beginning of the cycle
+        cycle(2, 3.5)
+        L("r.SetEditCurPos(2,false,false) r.OnPlayButton()")
+        time.sleep(0.3)
+        s.listen("E.start(TRACK[1],1)")
+        time.sleep(4)
+        s.stop_playing()
+        q = s.cells_heard()
+        # the first 3 ms behind the end of the cycle are smoothed
+        C(
+            "a cycle of three beats: the cell begins with its first beat, each time",
+            len(q) >= 2 and all(at < 2.004 and near(place, (at - 2) * 2) for at, _, place, _ in q),
+            q,
+        )
+        # from beat 6 to 11: bar 3 begins in the middle of it
+        cycle(2.5, 5)
+        s.listen("r.SetEditCurPos(4.05,false,false) r.OnPlayButton()")
+        time.sleep(0.15)
+        L("E.start(TRACK[1],1)")
+        time.sleep(4)
+        s.stop_playing()
+        q = s.cells_heard()
+        C("a cycle around a bar line: it begins there", q and q[0][:3] == (4, 1, 0), q)
+        cycle(0, 0, 0)
+
+        # 6/8 from bar 3 on. Effects count eighths there
+        L("r.SetTempoTimeSigMarker(0,-1,4,-1,-1,120,6,8,false)")
+        in_step = lambda q: q and all(near(place % 1, at * 2 % 1) for at, _, place, _ in q)
+        L("r.SetEditCurPos(4,false,false) r.OnPlayButton()")
+        time.sleep(0.3)
+        L("E.start(TRACK[1],1)")
+        wait(lambda: s.states()[0] == "playing", 8)
+        s.listen("r.SetEditCurPos(1,true,true)")
+        time.sleep(1.5)
+        q = [line for line in s.cells_heard() if line[0] < 4]
+        C("from a part in 6/8 back into one in 4/4: on the beat", in_step(q), q)
+        s.listen("r.SetEditCurPos(5.75,true,true)")
+        time.sleep(1.5)
+        q = [line for line in s.cells_heard() if line[0] > 5.7]
+        C("... and forward again", in_step(q), q)
+        s.stop_playing()
+
+        # what the window shows, in a cycle over both parts
+        cycle(2, 7)
+        s.listen("r.SetEditCurPos(2,false,false) E.start(TRACK[1],2)")
+        for where in (2.8, 5.5):
+            wait(lambda: where < float(L("return r.GetPlayPosition()")) < where + 1, 12, 0.02)
+            shown, now = map(
+                float, L("return E.progress(TRACK[1])*8 ..' '..r.GetPlayPosition()").split()
+            )
+            C(
+                f"the line in the cell is where it plays, at {now:.1f} s",
+                abs((shown - (now - 2) * 2 + 4) % 8 - 4) < 0.05,
+                (shown, now),
+            )
+        s.stop_playing()
+        cycle(0, 0, 0)
+
+        # the time signature of the project changes while a cell plays
+        L("r.DeleteTempoTimeSigMarker(0,0) r.SetEditCurPos(0,false,false) E.start(TRACK[1],1)")
+        wait(lambda: s.states()[0] == "playing", 8)
+        time.sleep(1)
+        s.listen("r.SetTempoTimeSigMarker(0,-1,0,-1,-1,120,6,8,false)")
+        time.sleep(1.5)
+        s.stop_playing()
+        q = s.cells_heard()
+        C("another time signature while it plays: it stays on the beat", in_step(q), q)
+        problem = L("return tostring(E.problem)")
+        C("nothing went wrong", problem == "nil", problem)
+
+
 PARTS = {
     "alternatives": test_alternatives,
     "doubts": test_doubts,
@@ -1480,6 +1620,7 @@ PARTS = {
     "engine": test_engine,
     "moves": test_moves,
     "tempo": test_tempo,
+    "times": test_times,
     "gone": test_gone,
     "grid": test_grid,
     "window": test_window,

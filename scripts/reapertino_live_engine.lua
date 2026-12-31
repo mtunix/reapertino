@@ -405,7 +405,11 @@ local function next_target()
   local cycle_start, cycle_end = cycle()
   local beat = current_beat()
   if cycle_start and beat >= cycle_start - NEARLY and beat < cycle_end then
-    target = min(target, cycle_end)
+    if target >= cycle_end - NEARLY then
+      -- the effect counts on behind the end. When the cycle does not begin on a line, there is a wait
+      local line = line_after(cycle_start)
+      target = cycle_end + (line < cycle_end - NEARLY and line - cycle_start or 0)
+    end
   end
   return target
 end
@@ -520,6 +524,13 @@ function Engine.track_state(track)
   end
 end
 
+-- By how many beats everything goes back at the end of the cycle area: whole bars, as in the effect
+local function cycle_step(cycle_start, cycle_end)
+  local _, first, last = r.TimeMap_QNToMeasures(0, cycle_start + NEARLY)
+  local bar = last - first
+  return math.ceil((cycle_end - cycle_start) / bar - 0.5) * bar
+end
+
 -- Where the cell that plays is in its round, 0 to 1. nil: none plays
 function Engine.progress(track)
   local voice = known_voice(track)
@@ -534,7 +545,7 @@ function Engine.progress(track)
   -- the effect has gone back to the beginning of the cycle area already, what is heard not yet
   local cycle_start, cycle_end = cycle()
   if cycle_start and state.beat and state.beat < beat - NEARLY then
-    origin = origin + cycle_end - cycle_start
+    origin = origin + cycle_step(cycle_start, cycle_end)
   end
   return (beat - origin) / sound.beats % 1
 end
@@ -782,7 +793,7 @@ function Engine.step()
     Engine.close()
     project, was_stopped, last_tempo = current, is_stopped(), nil
   end
-  Link.read_meters()
+  Link.tell_meters()
   watch_life()
   watch_transport()
   watch_voices()
