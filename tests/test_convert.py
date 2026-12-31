@@ -35,6 +35,20 @@ def ringing(path):
         f.writeframes(array("h", [int(32767 * max(-1, min(1, v))) for v in a]).tobytes())
 
 
+def sides(path):
+    """two channels with hits at other times: .5 1.5 2.5 left, 1.0 2.0 right"""
+    a = [0.0] * (2 * 3 * SR)
+    for side, hz, times in ((0, 180, (0.5, 1.5, 2.5)), (1, 900, (1.0, 2.0))):
+        for at in times:
+            for i in range(int(0.15 * SR)):
+                a[2 * (int(at * SR) + i) + side] = (
+                    0.5 * math.sin(2 * math.pi * hz * i / SR + 1) * math.exp(-i / (0.03 * SR))
+                )
+    with wave.open(path, "wb") as f:
+        f.setparams((2, 2, SR, 0, "NONE", ""))
+        f.writeframes(array("h", [int(32767 * v) for v in a]).tobytes())
+
+
 def drums(path):
     """decaying noisy hits with silence in between"""
     a = [0.0] * (6 * SR)
@@ -77,6 +91,7 @@ def convert_lab():
         r.close_about()
         drums(r.dir + "/drums.wav")
         ringing(r.dir + "/ringing.wav")
+        sides(r.dir + "/sides.wav")
         os.makedirs(r.dir + "/mix", exist_ok=True)
         p = Project(r)
         lua = p.lua
@@ -237,6 +252,17 @@ def test_drums():
             "0.000+3.000 0.50:36/127 1.50:36/127",
             "o.threshold=-12",
         )
+        for mode, side, want in (
+            (0, "both sides", "0.50:36/127 1.00:36/127 1.50:36/127 2.00:36/127 2.50:36/127"),
+            (2, "both sides as one", "0.50:36/127 1.00:36/127 1.50:36/127 2.00:36/127 2.50:36/127"),
+            (3, "only the left side", "0.50:36/127 1.50:36/127 2.50:36/127"),
+            (4, "only the right side", "1.00:36/127 2.00:36/127"),
+        ):
+            go(
+                f"a region that plays {side} of its file",
+                f'tset(wav(t,"sides.wav",0,3,0,"Sides"),"I_CHANMODE",{mode})',
+                "0.000+3.000 " + want,
+            )
         go("only silence", "drum(t,0,.4)", None)
         go("no audio regions", "midi(t,0,2,'x')", None)
         # muted or not, and where the track goes
@@ -299,7 +325,7 @@ def test_sampler():
             T(f"{what}: one plug-in each", x[0] == str(zones), x)
             T(
                 f"{what}: {'a new file' if new_file else 'the file of the region itself'}",
-                (x[2] != "drums.wav") == new_file,
+                (x[2] not in ("drums.wav", "sides.wav")) == new_file,
                 x[2],
             )
             if want:

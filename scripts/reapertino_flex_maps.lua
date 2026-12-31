@@ -155,6 +155,39 @@ function maps.are_equal(a, b)
   return true
 end
 
+-- ---------------- The channels of a take ----------------
+-- Which channels of its file a take plays, as a list of their numbers: with "Mono (left)", one of
+-- two microphones in a stereo file. nil: all of them. An empty list: only channels that are not in
+-- the file, so it is silent
+function maps.channels_of(take)
+  local FIRST_SINGLE, FIRST_PAIR = 3, 67 -- I_CHANMODE. Below: normal, turned round, or mixed
+  local mode = floor(r.GetMediaItemTakeInfo_Value(take, "I_CHANMODE"))
+  local source = r.GetMediaItemTake_Source(take)
+  if mode < FIRST_SINGLE or not source then
+    return nil
+  end
+  local wanted = { mode - FIRST_SINGLE + 1 }
+  if mode >= FIRST_PAIR then
+    wanted = { mode - FIRST_PAIR + 1, mode - FIRST_PAIR + 2 }
+  end
+  local count = r.GetMediaSourceNumChannels(source)
+  if count == 1 and wanted[1] <= 2 then
+    return nil -- a mono file is there on both sides
+  end
+  local channels = {}
+  for _, channel in ipairs(wanted) do
+    if channel <= count then
+      channels[#channels + 1] = channel
+    end
+  end
+  return #channels < count and channels or nil
+end
+
+-- the same as text, for names
+function maps.channels_text(channels)
+  return channels and "channels " .. table.concat(channels, "+") or ""
+end
+
 -- ---------------- The markers of a take ----------------
 -- all of them, sorted. Second value: true when there was one that is no number: where a marker is
 -- there twice, pulling out the edge of the region makes such a one

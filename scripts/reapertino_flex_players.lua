@@ -19,6 +19,7 @@
 -- calls out, see `players.find`.
 local r = reaper
 local part = ... -- gives another part of the engine, see reapertino_flex_engine.lua
+local maps = part("maps")
 local members = part("member")
 local sets = part("sets")
 local hit_weight = part("memory").hit_weight
@@ -96,7 +97,11 @@ end
 
 local function recording_name(member)
   local file = r.GetMediaSourceFileName(member.src, "")
-  return (file ~= "" and file or tostring(member.src)) .. ":" .. short(member.source_length)
+  return table.concat({
+    file ~= "" and file or tostring(member.src),
+    short(member.source_length),
+    maps.channels_text(member.channels),
+  }, ":")
 end
 
 -- brings peaks of a member into `buffer`; true when all of them came. pause: makes the call
@@ -105,6 +110,38 @@ local function read_peaks(member, rate, start, channels, count, buffer, pause)
     return r.PCM_Source_GetPeaks(member.src, rate, start, channels, count, 0, buffer)
   end)
   return (got or 0) & COUNT_BITS >= count
+end
+
+-- the channels of a member that are looked at, two at the most, and how many the file has up to there
+local function channels_of(member)
+  local picked = member.channels
+  if not picked then
+    picked = r.GetMediaSourceNumChannels(member.src) > 1 and { 1, 2 } or { 1 }
+  end
+  return picked, picked[#picked] or 0
+end
+
+-- brings peaks of these channels into a list: first all the highest samples, then all the lowest
+-- ones, and the channels alternate. nil when not all of them came
+local function read_channels(member, rate, start, count, pause)
+  local picked, channels = channels_of(member)
+  if channels == 0 then
+    return nil
+  end
+  local buffer = r.new_array(count * channels * 2)
+  if not read_peaks(member, rate, start, channels, count, buffer, pause) then
+    return nil
+  end
+  if #picked == channels then
+    return buffer
+  end
+  local all, values = buffer.table(), {}
+  for i = 0, 2 * count - 1 do
+    for _, channel in ipairs(picked) do
+      values[#values + 1] = all[i * channels + channel]
+    end
+  end
+  return r.new_array(values)
 end
 
 -- a soft window: the weight of number i of `count`, from 0 on
@@ -205,14 +242,12 @@ local function spectrum(member, time, last_line, windows, pause)
   if to <= from or from < 0 or to > member.source_length then
     return nil
   end
-  local channels = min(2, r.GetMediaSourceNumChannels(member.src))
-  local size = count * channels * 2
-  local window = soft_window(windows, channels)
-  local buffer = r.new_array(size)
-  if not read_peaks(member, count / (to - from), from, channels, count, buffer, pause) then
+  local buffer = read_channels(member, count / (to - from), from, count, pause)
+  if not buffer then
     return nil
   end
-  buffer.multiply(window)
+  local size = #buffer
+  buffer.multiply(soft_window(windows, size // (2 * count)))
   buffer.fft_real(size, true)
   return buffer.table(1, 4 * last_line + 2)
 end
@@ -486,15 +521,17 @@ end
 
 -- The sound at a time in the source, in the band of HELD: {samples, attack, rest}, the energies of
 -- the first 40 ms and of 80 to 160 ms after it. nil when it is silent or cannot be read
-local function sound_of_hit(member, source, buffer, channels, pause)
+local function sound_of_hit(member, source, pause)
   local count, warm_up = HELD.warm_up + HELD.length, HELD.warm_up
   if source <= warm_up / HELD.rate then
     return nil
   end
   local start = source - warm_up / HELD.rate
-  if not read_peaks(member, HELD.rate, start, channels, count, buffer, pause) then
+  local buffer = read_channels(member, HELD.rate, start, count, pause)
+  if not buffer then
     return nil
   end
+  local channels = #buffer // (2 * count)
   -- the highest and the lowest samples of all channels, added up
   local values, samples = buffer.table(), {}
   for i = 1, count do
@@ -546,8 +583,6 @@ function players.held(member, hits, pause)
     return known.held, known.plays
   end
 
-  local channels = min(2, r.GetMediaSourceNumChannels(member.src))
-  local buffer = r.new_array((HELD.warm_up + HELD.length) * channels * 2)
   local sounds, loudest = {}, 0
   local count = min(#free, HELD.most)
   for k = 0, count - 1 do
@@ -556,7 +591,7 @@ function players.held(member, hits, pause)
     if member.loop and member.source_length > 0 then
       source = source % member.source_length
     end
-    local sound = sound_of_hit(member, source, buffer, channels, pause)
+    local sound = sound_of_hit(member, source, pause)
     if sound then
       sounds[#sounds + 1] = sound
       loudest = max(loudest, sound.attack)

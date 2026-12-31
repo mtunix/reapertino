@@ -23,7 +23,7 @@ return function(panel)
 
   -- ear.wave, and remembers in the lane when the answer is not the last word
   local function read_wave(lane, member, from, to, count)
-    local high, low, is_final = ear.wave(member.src, from, to, count)
+    local high, low, is_final = ear.wave(member.src, from, to, count, member.channels)
     if is_final == false then
       lane.ask_again = r.time_precise() + ASK_AGAIN_AFTER
     end

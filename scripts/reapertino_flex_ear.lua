@@ -110,6 +110,11 @@ local function source_name(source, length, channels)
   )
 end
 
+-- the channels that are listened to, as text. nil: all
+local function channels_name(picked)
+  return picked and "only " .. table.concat(picked, "+") or ""
+end
+
 -- REAPER's peaks. A file that has none yet, or only those of what it was before, gets them here, a
 -- little with each call. Asking for them also makes REAPER read a changed file anew: without that
 -- even the samples may be the old ones.
@@ -157,9 +162,10 @@ local function checksum(source, length, channels)
   return sum
 end
 
--- a name for the sound of a source: which part of it, its file, how long it is, and the checksum
-local function sound_name(source, length, rate, channels)
-  local words = {}
+-- a name for the sound of a source: which channels and which part of it, its file, how long it is,
+-- and the checksum
+local function sound_name(source, length, rate, channels, picked)
+  local words = { channels_name(picked) }
   local root = source
   while root do
     local is_section, from, section_length, reversed = r.PCM_Source_GetSectionInfo(root)
@@ -206,6 +212,17 @@ local function fold_to_stereo(raw, channels, count)
   raw.copy(folded, 1, 2 * count, 1)
 end
 
+-- of all channels only the picked ones stay
+local function pick_channels(raw, channels, count, picked)
+  local samples, left = raw.table(1, count * channels), {}
+  for i = 0, count - 1 do
+    for n, channel in ipairs(picked) do
+      left[i * #picked + n] = samples[i * channels + channel]
+    end
+  end
+  raw.copy(left, 1, count * #picked, 1)
+end
+
 -- Do the two sides cancel each other out? A few places are enough to see that
 local function sides_cancel(raw, count)
   local both, single = 0, 0
@@ -236,10 +253,12 @@ local function read_samples(job, first, count)
   if got == 0 then
     return 0
   end
-  if channels > 2 then
+  if job.picked then
+    pick_channels(raw, channels, got, job.picked)
+  elseif channels > 2 then
     fold_to_stereo(raw, channels, got)
   end
-  if channels > 1 then
+  if job.width > 1 then
     job.right_gain = sides_cancel(raw, got) and 0 or 1
   end
   job.samples_buffer.copy(raw, 1, got * job.width, 1)
@@ -269,7 +288,8 @@ local function loudest_sample(job, second)
   if second < 0 or second >= job.length then
     return 0
   end
-  local channels = min(job.channels, 64)
+  local picked = job.picked
+  local channels = picked and picked[#picked] or min(job.channels, 64)
   local count = 1000
   local got = read_peaks(job, count, second, channels, count)
   if got == 0 then
@@ -278,7 +298,8 @@ local function loudest_sample(job, second)
   -- REAPER gives all maxima, then all minima
   local peaks = job.raw.table(1, count * channels * 2)
   local loudest = 0
-  for c = 1, channels do
+  for n = 1, picked and #picked or channels do
+    local c = picked and picked[n] or n
     local highest, lowest = -huge, huge
     for i = 0, got - 1 do
       local up, down = peaks[i * channels + c], peaks[(count + i) * channels + c]
@@ -969,14 +990,15 @@ end
 local function make_buffers(job)
   local most_samples = PART * job.hop + job.frame_size + 2 * ceil(MARGIN * job.rate) + 8
   job.raw = r.new_array(max(most_samples * job.channels * 2, 2000 * job.channels) + 8)
-  job.width = min(job.channels, 2)
+  job.width = min(job.picked and #job.picked or job.channels, 2)
   job.samples_buffer = r.new_array(most_samples * job.width + 8)
   job.spectrum = r.new_array(job.frame_size * job.width)
 end
 
--- source: a PCM_source. from, to: only this part of it (seconds), nil: all. From the memory when
--- this source was heard already
-function ear.job(source, from, to)
+-- source: a PCM_source. from, to: only this part of it (seconds), nil: all. picked: a list of one or
+-- two channels, only these are listened to, nil: all. From the memory when this source was heard
+-- already
+function ear.job(source, from, to, picked)
   local job = setmetatable({ source = source, hits = {}, progress = 0, done = false }, Job)
   if not is_valid(source) then
     fail(job, "The audio is not there any more")
@@ -995,7 +1017,12 @@ function ear.job(source, from, to)
     return job
   end
 
-  job.length, job.rate, job.channels = length, rate, channels
+  if picked and #picked == 0 then
+    job.done, job.progress = true, 1 -- silence
+    return job
+  end
+
+  job.length, job.rate, job.channels, job.picked = length, rate, channels, picked
   job.sample_count = floor(length * rate + 0.5)
   job.frame_size = frame_size_for(rate)
   job.hop = job.frame_size // 4
@@ -1014,7 +1041,7 @@ function ear.job(source, from, to)
   job.name = source_name(source, length, channels)
   peaks_known[job.name] = nil
   build_peaks(source, job.name, 0)
-  local key = sound_name(source, length, rate, channels)
+  local key = sound_name(source, length, rate, channels, picked)
   local memory = heard[key]
   if not memory then
     memory = { blocks = {}, count = 0 }
@@ -1202,7 +1229,8 @@ local function columns_from_samples(view, highs, lows)
   local samples = picture_buffer.table(1, got * channels)
   local step = view.column * rate -- samples of a column
   mend_for_picture(samples)
-  for c = 1, channels do
+  for n = 1, view.picked and #view.picked or channels do
+    local c = view.picked and view.picked[n] or n
     for i = 1, view.count do
       -- the sides of the column, in samples from the first one that was read
       local x1, x2 = view.from * rate + (i - 1) * step - first, view.from * rate + i * step - first
@@ -1227,10 +1255,10 @@ local function columns_from_samples(view, highs, lows)
         elseif v < low then
           low = v
         end
-        if c == 1 or high > highs[i] then
+        if n == 1 or high > highs[i] then
           highs[i] = high
         end
-        if c == 1 or low < lows[i] then
+        if n == 1 or low < lows[i] then
           lows[i] = low
         end
       end
@@ -1261,14 +1289,15 @@ local function columns_from_peaks(view, highs, lows)
   -- all maxima, then all minima
   local peaks, minima = picture_buffer.table(1, count * channels * 2), count * channels
   mend_for_picture(peaks)
-  for c = 1, channels do
+  for n = 1, view.picked and #view.picked or channels do
+    local c = view.picked and view.picked[n] or n
     for i = 1, got do
       local k = (i - 1) * channels + c
       local high, low = peaks[k], peaks[minima + k]
-      if c == 1 or high > highs[before + i] then
+      if n == 1 or high > highs[before + i] then
         highs[before + i] = high
       end
-      if c == 1 or low < lows[before + i] then
+      if n == 1 or low < lows[before + i] then
         lows[before + i] = low
       end
     end
@@ -1290,10 +1319,10 @@ local function keep_picture(key, picture)
   end
 end
 
--- `count` columns between two times of the source: maxima, minima (of all channels, so nothing is
--- lost where they differ), and true when that is final, false while the peaks are not there yet.
+-- `count` columns between two times of the source: maxima, minima (of all channels or the picked
+-- ones, so nothing is lost where they differ), and true when that is final, false while the peaks are not there yet.
 -- The lists belong to the ear, do not change them
-function ear.wave(source, from, to, count)
+function ear.wave(source, from, to, count, picked)
   count = floor(count)
   local highs, lows = {}, {}
   for i = 1, count do
@@ -1309,7 +1338,7 @@ function ear.wave(source, from, to, count)
   end
 
   local name = source_name(source, length, channels)
-  local key = ("%s %.12g %.12g %d"):format(name, from, to, count)
+  local key = ("%s %.12g %.12g %d %s"):format(name, from, to, count, channels_name(picked))
   local now = r.time_precise()
   local known = pictures[key]
   if known and now - known.time < PICTURE_LIFE then
@@ -1322,6 +1351,7 @@ function ear.wave(source, from, to, count)
     length = length,
     rate = rate,
     channels = channels,
+    picked = picked,
     from = from,
     to = to,
     count = count,

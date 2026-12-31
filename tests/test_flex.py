@@ -2441,6 +2441,26 @@ def kits(T, seed=11):
             a[2],
         )
         T.check("two basses: two players", a[3] == "bass/bass2>", a[3])
+        # the same microphones as channels of one file: each region plays one of them
+        names = ["k0kick", "k0snare", "k0oh", "bass"]
+        tracks = []
+        for n in names:
+            with wave.open(f"{D}/{n}.wav") as w:
+                tracks.append(struct.unpack(f"<{w.getnframes()}h", w.readframes(w.getnframes())))
+        with wave.open(D + "/all.wav", "wb") as w:
+            w.setparams((4, 2, SR, 0, "NONE", ""))
+            w.writeframes(b"".join(struct.pack("<4h", *v) for v in zip(*tracks)))
+        a = L(
+            PRE
+            + f"""local n={q(names)} local set,lists=put(n) for i,it in ipairs(set) do local k=r.GetActiveTake(it) r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile([[{D}/all.wav]])) r.SetMediaItemTakeInfo_Value(k,"I_CHANMODE",i+2) end F.test.forget() local P=F.parts(set,lists) local o={{show(n,set,P)}}
+          for i=1,4,3 do local d=F.read{{set[i]}} local held,plays=F.test.held(d.members[1],lists[i],function(f) return f and f() end) o[#o+1]=tostring(held)..","..tostring(plays) end return table.concat(o," ")""",
+            110,
+        ).split()
+        T.check(
+            "  also when all of them are channels of one file",
+            a[0] == "k0kick+k0snare+k0oh/bass" and a[1].startswith("false") and a[2] == "true,true",
+            a,
+        )
         # a kit with a drum that rings on
         LOUD = [
             ["kick808", "snare", "oh", "room"],

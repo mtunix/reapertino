@@ -93,7 +93,7 @@ return function(panel)
   end
 
   -- ---------------- What they are ----------------
-  -- Which recording this is, as text. The addresses alone do not tell: REAPER gives those of a
+  -- Which recording this is and which channels of it are played, as text. The addresses alone do not tell: REAPER gives those of a
   -- deleted region to the next one
   function regions.sound_id(take)
     local source = r.GetMediaItemTake_Source(take)
@@ -112,6 +112,7 @@ return function(panel)
       guid,
       file_source and r.GetMediaSourceFileName(file_source, "") or "",
       source and r.GetMediaSourceLength(source) or 0,
+      r.GetMediaItemTakeInfo_Value(take, "I_CHANMODE"),
     }, " ")
   end
 

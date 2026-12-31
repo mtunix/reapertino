@@ -56,6 +56,7 @@ local function look_at(item)
   local loops = r.GetMediaItemInfo_Value(item, "B_LOOPSRC") > 0 and #map == 0
   local volume = r.GetMediaItemInfo_Value(item, "D_VOL")
     * r.GetMediaItemTakeInfo_Value(take, "D_VOL")
+  local channels = maps.channels_of(take)
   local from = maps.source_at(map, offset, 0)
   local to = maps.source_at(map, offset, length * rate)
   return {
@@ -69,7 +70,8 @@ local function look_at(item)
     source = source,
     source_length = r.GetMediaSourceLength(source),
     volume = decibels(volume),
-    job = loops and ear.job(source) or ear.job(source, from, to),
+    channels = channels,
+    job = loops and ear.job(source, nil, nil, channels) or ear.job(source, from, to, channels),
   }
 end
 
@@ -79,23 +81,36 @@ local GAP = 0.002 -- seconds: a hit may begin a little earlier than the ear says
 local MOST_CHANNELS = 128
 local peaks = r.new_array(AFTER * MOST_CHANNELS * 2)
 
-local function highest_peak(source, time, count)
-  local channels = math.min(MOST_CHANNELS, r.GetMediaSourceNumChannels(source))
+local function highest_peak(region, time, count)
+  local channels = math.min(MOST_CHANNELS, r.GetMediaSourceNumChannels(region.source))
   peaks.clear()
-  r.PCM_Source_GetPeaks(source, PEAK_RATE, time, channels, count, 0, peaks)
+  r.PCM_Source_GetPeaks(region.source, PEAK_RATE, time, channels, count, 0, peaks)
   local highest = 0
-  for i = 1, count * channels * 2 do
-    highest = math.max(highest, math.abs(peaks[i]))
+  local function look_at_channel(channel)
+    for i = channel, count * channels * 2, channels do
+      highest = math.max(highest, math.abs(peaks[i]))
+    end
+  end
+  if region.channels then
+    for _, channel in ipairs(region.channels) do
+      if channel <= channels then
+        look_at_channel(channel)
+      end
+    end
+  else
+    for channel = 1, channels do
+      look_at_channel(channel)
+    end
   end
   return highest
 end
 
 -- How loud a hit is by itself, in dB: what it adds to the sound before it. A soft hit of another
 -- drum while a loud one still rings would count as loud otherwise
-local function loudness_of(source, time)
-  local after = highest_peak(source, time, AFTER)
+local function loudness_of(region, time)
+  local after = highest_peak(region, time, AFTER)
   local start = time - GAP - BEFORE / PEAK_RATE
-  local before = start > 0 and highest_peak(source, start, BEFORE) or 0
+  local before = start > 0 and highest_peak(region, start, BEFORE) or 0
   return decibels(math.max(0, after - before))
 end
 
@@ -118,7 +133,7 @@ local function in_the_song(region)
   end
   local hits = ear.pick(region.job.hits, NORMAL_SENSE)
   for _, hit in ipairs(hits) do
-    hit.loud = hit.loud or loudness_of(region.source, hit.s)
+    hit.loud = hit.loud or loudness_of(region, hit.s)
   end
   for round = first, last do
     for _, hit in ipairs(hits) do
@@ -174,7 +189,7 @@ function Hits.wave(region, from, to, count)
   local function source_at(time)
     return maps.source_at(region.map, region.offset, (time - region.start) * region.rate)
   end
-  return ear.wave(region.source, source_at(from), source_at(to), count)
+  return ear.wave(region.source, source_at(from), source_at(to), count, region.channels)
 end
 
 return Hits
