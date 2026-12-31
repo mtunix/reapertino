@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Keys that go between the tracks and the piano roll, pressed as a user does.
-python3 tests/test_piano_keys.py [undo] [follow] [others]    without a name: all"""
+python3 tests/test_piano_keys.py [undo] [soon] [same] [follow] [others]    without a name: all"""
 
 from common import *
 
@@ -65,6 +65,87 @@ def undo(T):
                 r.rounds(6)
                 now = s.lua("return HISTORY()")
                 T.check("... Undo and Redo stay", now == history, f"{now}, before {history}")
+
+
+def soon(T):
+    """Undo and Redo right after transposing: REAPER's own action writes its undo step only 0.75 seconds later, an Undo before that took back two steps and Redo brought nothing"""
+    with installed(2, size=(1920, 1080)) as r:
+        s = Stage(r)
+        pitch = lambda: s.lua(
+            'return math.floor((select(7,r.MIDI_GetNote(r.GetActiveTake(FIND("b")),0))))'
+        )
+        state = lambda: pitch() + " " + s.lua("return tostring(r.Undo_CanUndo2(0))")
+        s.click(3)  # the keys go to the tracks
+        s.k.press("tab")
+        r.rounds(6)
+        s.lua(
+            'r.MIDI_SelectAll(r.GetActiveTake(FIND("b")),true) r.Undo_OnStateChangeEx2(0,"the step before",-1,-1)'
+        )
+        before = "60 the step before"
+        keys = {"alt+up": "61", "alt+down": "59", "alt+shift+up": "72", "alt+shift+down": "48"}
+        for key, moved in keys.items():
+            for pause in (0, 0.2, 0.4, 0.6, 0.9):  # around the 0.75 seconds
+                what = f"{key}, {pause} s, "
+                s.k.press(key)
+                T.until(f"{what}transposed", lambda: pitch() == moved, pitch, 1)
+                time.sleep(pause)
+                s.k.press("cmd+z")
+                T.until(f"{what}Undo takes back one step", lambda: state() == before, state, 1)
+                time.sleep(0.9 if pause == 0.2 else 0.1)  # REAPER's late step would come now
+                s.k.press("shift+cmd+z")
+                T.until(f"{what}Redo brings the notes back", lambda: pitch() == moved, state, 1)
+                s.k.press("cmd+z")
+                T.until(f"{what}Undo again", lambda: state() == before, state, 1)
+        s.lua(
+            'r.MIDI_SelectAll(r.GetActiveTake(FIND("b")),false) r.Undo_OnStateChangeEx2(0,"none",-1,-1)'
+        )
+        s.k.press("alt+up")
+        time.sleep(1)
+        T.check("no note is selected: no undo step", state() == "60 none", state())
+
+
+# what is in the region before transposing. N(from, to, pitch, is it selected), A(place, pitch): aftertouch
+CONTENTS = {
+    "one of three notes at the top": "N(0,480,126,true) N(480,960,127,true) N(960,1400,120,true)",
+    "one of two notes at the bottom": "N(0,480,0,true) N(480,960,5,true)",
+    "a note onto others": "N(0,960,60,true) N(480,1200,61,false) N(0,900,72,false) N(0,900,48,false) N(0,900,59,false)",
+    "a chord": "N(0,960,60,true) N(0,960,61,true) N(0,960,62,true)",
+    "marks of the score": 'N(0,960,60,true) N(960,1500,64,false) r.MIDI_InsertTextSysexEvt(t,false,false,0,15,"NOTE 0 60 articulation staccato") r.MIDI_InsertTextSysexEvt(t,false,false,960,15,"NOTE 0 64 text x")',
+    "aftertouch": "N(0,960,60,true) N(960,1500,60,false) N(0,960,64,false) A(100,60,true) A(500,60,false) A(1100,60,false) A(200,64,false)",
+    "nothing selected": "N(0,960,60,false)",
+}
+TRANSPOSING = {"UP": 40177, "DOWN": 40178, "OCTAVE_UP": 40179, "OCTAVE_DOWN": 40180}
+
+
+def same(T):
+    """our transposing gives the same region as REAPER's own"""
+    with installed(3, size=(1920, 1080)) as r:
+        s = Stage(r)
+
+        def after(content, action):
+            s.lua(
+                'local t=r.GetActiveTake(FIND("b")) r.MIDI_SetAllEvts(t,string.pack("i4Bs4",3840,0,"\\xB0\\x7B\\x00")) '
+                "local function N(from,to,pitch,on) r.MIDI_InsertNote(t,on,false,from,to,0,pitch,90,true) end local function A(at,pitch,on) r.MIDI_InsertCC(t,on,false,at,160,0,pitch,50) end "
+                f"{content} r.MIDI_Sort(t) return 1"
+            )
+            r.rounds(3)
+            s.lua(f"r.MIDIEditor_OnCommand(E(),{action}) return 1")
+            r.rounds(3)
+            # notes and other events as they are, in an order of their own
+            return s.lua(
+                'local t=r.GetActiveTake(FIND("b")) local o,_,notes,ccs,texts={},r.MIDI_CountEvts(t) for i=0,notes-1 do o[#o+1]="note "..table.concat({select(4,r.MIDI_GetNote(t,i))}," ")..tostring(select(2,r.MIDI_GetNote(t,i))) end '
+                'for i=0,ccs-1 do o[#o+1]="cc "..table.concat({select(4,r.MIDI_GetCC(t,i))}," ") end for i=0,texts-1 do o[#o+1]="text "..table.concat({select(4,r.MIDI_GetTextSysexEvt(t,i))}," ") end table.sort(o) return table.concat(o,", ")'
+            )
+
+        for what, content in CONTENTS.items():
+            for name, action in TRANSPOSING.items():
+                want = after(content, action)
+                got = after(
+                    content, f'r.NamedCommandLookup("_RSREAPERTINO_MIDI_TRANSPOSE_{name}_MIDI")'
+                )
+                T.check(
+                    f"{what}, {name}", got == want and "note" in got, f"{got}\n    REAPER: {want}"
+                )
 
 
 def follow(T):
@@ -166,7 +247,7 @@ def others(T):
             T.check("... no undo step", s.lua("return HISTORY()") == history)
 
 
-PARTS = {f.__name__: f for f in (undo, follow, others)}
+PARTS = {f.__name__: f for f in (undo, soon, same, follow, others)}
 
 
 def main():
