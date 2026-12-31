@@ -25,6 +25,8 @@ After each step it asks REAPER what has changed:
 - control bar: the cycle button
 - regions: click, drag, delete, each with one Undo, the menu, a double click for the piano roll
 - keys: Space, C, Delete, Undo
+- Live Loops, Flex and MIDI Transform: the key opens the panel and closes it, and the project stays the same
+- track alternatives: a new one, back to the first, and the other one deleted
 - the button + above the tracks, and the window Create New Track
 - the search of the Library: no letter reaches the tracks behind it
 - saved, closed and opened again: the project is the same

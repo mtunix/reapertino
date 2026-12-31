@@ -29,6 +29,8 @@ Classic has the keys of Logic 11.2. For those of Logic 12.3 add `--logic 12.3`, 
 
 **Installing again** keeps the variant, the keys of Logic 11.2 or 12.3 and the options you chose. To change the look, name the other variant. To add a part you left out, use its name without `no-`, for example `--keys`.
 
+**Your own buttons:** installing again replaces the toolbars of ReaPertino. A button that you added to one of them is gone then; the installer names the toolbar, and the backup has the old one. Put your own buttons into a toolbar that ReaPertino leaves alone, for example floating toolbar 9. A menu that you changed stays as it is, and does not get what is new in it.
+
 | Option | Meaning |
 |---|---|
 | `--logic 11.2`, `--logic 12.3` | whose keys Classic gets |
@@ -82,7 +84,7 @@ After updating REAPER, start and close it once, then install ReaPertino again. T
 ## Control bar
 
 - **The row above the tracks** (menus, tools, Snap, Drag, zoom) belongs to the control bar. It shows the values that are really set, and hides its last parts on narrow windows.
-- **Toolbar:** hidden at first, the button at the left (`Ctrl+Super+Alt+T`) shows it. It holds undo, split, join, group, lock and more. Right-click it to change it.
+- **Toolbar:** hidden at first, the button at the left (`Ctrl+Super+Alt+T`) shows it. It holds undo, split, join, group, lock and more. Right-click it to change it. [Installing again](#install) brings ours back.
 - **Text buttons above the tracks** in place of plus, duplicate, S and M: REAPER shows another toolbar there. Right-click between them > Switch toolbar > "ReaPertino: tracks", or install again. The same goes for the piano roll, with "ReaPertino: Piano Roll".
 - **Display:** bar and beat. The arrow at its right end has Show Divisions, time, samples and SMPTE, the big clock, pre-roll, autopunch and the project settings.
 - **Tempo and time signature:** click to type. Double-click the position to jump to a bar. The word below the tempo says what regions do when the tempo changes: BEATS, they follow, or TIME, they stay. Click it for tap tempo.
@@ -316,7 +318,7 @@ Flex Pitch shows the notes of a singer, or of an instrument that plays one note 
 - **Transpose and Reverse** take the corrected notes and the scale along. When something else has changed the region, for example a script or the item properties of REAPER, the panel says so and offers `Update`.
 - **Functions > Create MIDI Track from Notes** writes the notes as a MIDI region on a new track, for example to double a voice with a synth.
 - Flex Pitch cannot separate chords. The panel says so. A voice in a room with much echo can sound like several notes too: click **It is one voice: show its notes**. Look over the notes then, echo hides some and joins others. The drier the recording, the better.
-- **Functions > Remove Flex Pitch** takes everything back. The sound is made by the effect `ReaPertino Voice` on the region. On a computer without ReaPertino that effect is missing and you hear the notes as they were sung, so bounce the region first: Item > Bounce Regions in Place.
+- **Functions > Remove Flex Pitch** takes everything back. The sound is made by the effect `ReaPertino Voice` on the region. On a computer without ReaPertino that effect is missing and you hear the notes as they were sung, so bounce the region first, with `Super+B`.
 
 Not as in Logic: there is no slicing. The lines are in the panel, not on the tracks.
 
@@ -421,7 +423,7 @@ A track can have several sets of regions, for example three versions of a solo. 
 | New, empty | `Ctrl+Super+Alt+N` |
 | Duplicate the active one | `Ctrl+Super+Alt+D` |
 | Next, previous | `Super+Alt+Up`, `Super+Alt+Down` |
-| Rename | `Ctrl+Super+Alt+Return` |
+| Rename | `Ctrl+Super+Alt+Enter` |
 | Show or hide the inactive ones | `Super+Alt+A` |
 | Delete the inactive ones | `Ctrl+Super+Alt+Delete` |
 
@@ -437,7 +439,7 @@ A track can have several sets of regions, for example three versions of a solo. 
 
 ## Plug-ins and sends in the track headers
 
-Logic does not have them there, so they are off at first. Right-click the empty area below the track headers and choose **Show FX inserts in TCP**, **Show sends in TCP**, or both.
+Logic does not have them there, so they are off at first. Right-click the empty area below the track headers and choose **REAPER > Show FX inserts in TCP**, **REAPER > Show sends in TCP**, or both.
 
 - **Drag the right edge of the track headers** to make room. From 480 pixels on, a column with slots is at the right. With both options on it holds the plug-ins, and from 584 pixels on a second one the sends. At first the headers are 408 pixels wide. These are pixels at 100 %, on a screen at 200 % it is twice as many.
 - In narrower headers the slots stand below the buttons, on tracks of 100 pixels height and more. Tracks with only one row have no slots.

@@ -80,7 +80,16 @@ PANELS = {
     "flex": "_RSREAPERTINO_FLEX",
     "live": "_RSREAPERTINO_LIVE_LOOPS",
     "lists": "_RSREAPERTINO_LISTS",
+    "transform": "_RSREAPERTINO_TRANSFORM",
     "newtracks": "_RSREAPERTINO_NEW_TRACKS",
+}
+# These are windows of their own, the same command closes them again
+WINDOWS = ("transform", "newtracks")
+# the same for those that begin with a selected audio region, see check_audio_panels()
+AUDIO_PANELS = {
+    "pitch": "_RSREAPERTINO_FLEX",
+    "sampler": "_RSREAPERTINO_SAMPLER_TRACK",
+    "drums": "_RSREAPERTINO_DRUM_REPLACE",
 }
 
 # ---------------- Results ----------------
@@ -340,15 +349,19 @@ def check_panels(reaper):
         reaper.command(command)
         time.sleep(4)
         shot(name)
-        faults = read_text(FAULTS)
-        check(f"panel {name}: no error", not faults, faults)
-        if faults:
-            os.remove(FAULTS)
+        check_faults(f"panel {name}")
         if name == "loops":
             check_loops()
-        if name == "newtracks":
-            # a window of its own: close it again
+        if name in WINDOWS:
             reaper.command(command)
+
+
+def check_faults(what):
+    """did a script write an error since the last look?"""
+    faults = read_text(FAULTS)
+    check(f"{what}: no error", not faults, faults)
+    if faults:
+        os.remove(FAULTS)
 
 
 def check_loops():
@@ -365,6 +378,79 @@ def check_loops():
     shot("loops")
 
 
+def add_audio_track(reaper):
+    """a new last track with one of our loops as a region of 2 seconds. Both are selected"""
+    reaper.lua(
+        f"""
+        reaper.InsertTrackAtIndex(reaper.CountTracks(0), false)
+        local track = reaper.GetTrack(0, reaper.CountTracks(0) - 1)
+        reaper.SetOnlyTrackSelected(track)
+        local region = reaper.AddMediaItemToTrack(track)
+        local sound = reaper.PCM_Source_CreateFromFile([=[{OUT}/my loops/Drum Beat 120bpm.wav]=])
+        reaper.SetMediaItemTake_Source(reaper.AddTakeToMediaItem(region), sound)
+        reaper.SetMediaItemLength(region, 2, false)
+        reaper.SelectAllMediaItems(0, false)
+        reaper.SetMediaItemSelected(region, true)
+        reaper.UpdateArrange()
+        return 1
+        """
+    )
+
+
+def remove_last_track(reaper):
+    """and selects the audio region of the demo project, so that every panel has something to show"""
+    reaper.lua(
+        """
+        reaper.DeleteTrack(reaper.GetTrack(0, reaper.CountTracks(0) - 1))
+        local track = reaper.GetTrack(0, reaper.CountTracks(0) - 1)
+        reaper.SetOnlyTrackSelected(track)
+        reaper.SelectAllMediaItems(0, false)
+        reaper.SetMediaItemSelected(reaper.GetTrackMediaItem(track, 0), true)
+        reaper.UpdateArrange()
+        return 1
+        """
+    )
+
+
+def check_audio_panels(reaper):
+    """Flex Pitch, Convert to New Sampler Track, Replace or Double Drum Track"""
+    add_audio_track(reaper)
+    flex_side = 'reaper.SetExtState("ReaPertino", "flex_mode", "{}", false) return 1'
+    reaper.lua(flex_side.format("pitch"))
+    for name, command in AUDIO_PANELS.items():
+        reaper.command(command)
+        time.sleep(4)
+        shot(name)
+        check_faults(f"panel {name}")
+        reaper.command(command)
+        time.sleep(1)
+    reaper.lua(flex_side.format("time"))
+    remove_last_track(reaper)
+
+
+def check_effects(reaper):
+    """REAPER compiles an effect when it is added. One with a mistake has only the parameters Bypass,
+    Wet and Delta"""
+    files = [name for name in sorted(os.listdir(ROOT + "/effects")) if name.endswith(".jsfx")]
+    bad = reaper.lua(
+        f"""
+        reaper.InsertTrackAtIndex(reaper.CountTracks(0), false)
+        local track = reaper.GetTrack(0, reaper.CountTracks(0) - 1)
+        local bad = ""
+        for name in ("{" ".join(files)}"):gmatch("%S+") do
+          local fx = reaper.TrackFX_AddByName(track, "JS:ReaPertino/" .. name, false, -1)
+          if fx < 0 or reaper.TrackFX_GetNumParams(track, fx) <= 3 then
+            bad = bad .. name .. " "
+          end
+        end
+        return bad
+        """
+    )
+    check(f"REAPER knows our {len(files)} effects", files and not bad, bad)
+    check_faults("effects")
+    remove_last_track(reaper)
+
+
 def check_bounce(reaper):
     """Bounce Regions in Place: the window opens, and the file is made, with umlauts in its name"""
     command = "_RSREAPERTINO_BOUNCE_REGIONS"
@@ -375,23 +461,14 @@ def check_bounce(reaper):
         f"""
         local folder = [=[{folder.replace(chr(92), "/")}]=]
         reaper.GetSetProjectInfo_String(0, "RECORD_PATH", folder, true)
-        reaper.InsertTrackAtIndex(reaper.CountTracks(0), false)
-        local track = reaper.GetTrack(0, reaper.CountTracks(0) - 1)
-        reaper.SetOnlyTrackSelected(track)
-        local region = reaper.AddMediaItemToTrack(track)
-        local sound = reaper.PCM_Source_CreateFromFile([=[{OUT}/my loops/Drum Beat 120bpm.wav]=])
-        reaper.SetMediaItemTake_Source(reaper.AddTakeToMediaItem(region), sound)
-        reaper.SetMediaItemLength(region, 2, false)
-        reaper.SelectAllMediaItems(0, false)
-        reaper.SetMediaItemSelected(region, true)
         return 1
         """
     )
+    add_audio_track(reaper)
     reaper.command(command)
     time.sleep(3)
     shot("bounce")
-    faults = read_text(FAULTS)
-    check("the window Bounce Regions in Place: no error", not faults, faults)
+    check_faults("the window Bounce Regions in Place")
     reaper.command(command)
     time.sleep(2)
 
@@ -438,10 +515,10 @@ def check_bounce(reaper):
     reaper.lua(
         """
         reaper.Undo_DoUndo2(0)
-        reaper.DeleteTrack(reaper.GetTrack(0, reaper.CountTracks(0) - 1))
         return 1
         """
     )
+    remove_last_track(reaper)
 
 
 def check_playing(reaper):
@@ -487,7 +564,9 @@ def check_everything(reaper):
     check_commands(reaper)
     print_fonts_and_key_names(reaper)
     make_demo_project(reaper)
+    check_audio_panels(reaper)
     check_panels(reaper)
+    check_effects(reaper)
     check_bounce(reaper)
     check_playing(reaper)
     desktop.close_notices()

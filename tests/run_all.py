@@ -30,6 +30,7 @@ PARTS = [
     ("installer upgrade", "test_install.py upgrade"),
     ("installer new name", "test_install.py named"),
     ("installer again", "test_install.py again"),
+    ("installer rewritten", "test_install.py rewritten"),
     ("installer menu bar", "test_install.py menubar"),
     ("installer toolbars", "test_install.py toolbars"),
     ("installer older", "test_install.py older"),

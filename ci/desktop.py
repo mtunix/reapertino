@@ -406,6 +406,9 @@ NAMED_KEYS = {
 }
 
 
+HOLD_SECONDS = 0.12
+
+
 def press(key, cmd=False, ctrl=False, shift=False, alt=False, to_main=True):
     """a real key press. cmd: Command on a Mac, Ctrl elsewhere; ctrl: Control on a Mac, Super on
     Linux. to_main: bring REAPER's main window to the front first; a panel that is being typed into
@@ -415,10 +418,7 @@ def press(key, cmd=False, ctrl=False, shift=False, alt=False, to_main=True):
     elif WINDOWS:
         press_on_windows(key, cmd, shift, alt, to_main)
     else:
-        held = (("ctrl+", cmd), ("super+", ctrl), ("shift+", shift), ("alt+", alt))
-        name = NAMED_KEYS[key][2] if key in NAMED_KEYS else key
-        chord = "".join(modifier for modifier, wanted in held if wanted) + name
-        subprocess.run(["xdotool", "key", chord], timeout=10)
+        press_on_linux(key, cmd, ctrl, shift, alt)
     time.sleep(1.2)
 
 
@@ -426,6 +426,17 @@ def type_text(text):
     """small letters and digits, to whatever has the keyboard"""
     for letter in text:
         press(letter, to_main=False)
+
+
+def press_on_linux(key, cmd, ctrl, shift, alt):
+    """as long as a person does: a panel with the keyboard sees Ctrl a moment after the key, and
+    "xdotool key" is over by then"""
+    held = (("ctrl", cmd), ("super", ctrl), ("shift", shift), ("alt", alt))
+    names = [name for name, wanted in held if wanted]
+    names.append(NAMED_KEYS[key][2] if key in NAMED_KEYS else key)
+    subprocess.run(["xdotool", "keydown", *names], timeout=10)
+    time.sleep(HOLD_SECONDS)
+    subprocess.run(["xdotool", "keyup", *reversed(names)], timeout=10)
 
 
 def press_on_mac(key, cmd, ctrl, shift, alt, to_main):

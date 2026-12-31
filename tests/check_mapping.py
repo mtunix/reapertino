@@ -77,6 +77,37 @@ def check_logic_versions(T, rows):
     )
 
 
+def check_numbers_in_texts(T, rows):
+    """what README, website and setup window say about how much there is. A key that does the same in
+    the piano roll counts once"""
+
+    def text(name):
+        with open(f"{ROOT}/{name}", encoding="utf-8") as f:
+            return f.read()
+
+    page = text("site/index.html")
+    for key_map in ("dark13", "classic", "classic12"):
+        chords = {B.norm(r["chord"]) for r in rows if key_map in B.KEY_MAPS_OF[r["variant"]]}
+        for name in ("README.md", "site/index.html", "setup/choices.py", "ci/reapack.py"):
+            said = [int(n) for n in re.findall(r"[Aa]bout (\d+) key", text(name))]
+            T(
+                f"{name}: about so many keys as {key_map} has",
+                said and all(abs(n - len(chords)) <= 15 for n in said),
+                (said, len(chords)),
+            )
+    big = {what: int(n) for n, what in re.findall(r"<p><b>(\d+)</b>([^<,]+)", page)}
+    icons = len(glob.glob(ROOT + "/dist/track_icons/ReaPertino/*.png"))
+    T("website: the track icons", big.get("original track icons") == icons, (big, icons))
+    # the tests become more all the time: not more than there are, and not far behind
+    import run_all
+
+    parts, said = len(run_all.PARTS), big.get("groups of automated tests", 0)
+    T("website: the groups of tests", parts * 0.75 <= said <= parts, (said, parts))
+    # one article for each, and two for the windows of REAPER: piano roll and mixer
+    articles = page.split('id="panels"')[1].split("</section>")[0].count("<article")
+    T("website: the panels", big.get("working panels") == articles - 2, (big, articles))
+
+
 def main():
     rep = Report("mapping")
     T = rep.check
@@ -168,6 +199,7 @@ def main():
     )
     T("every script is used", set(S) == used, set(S) ^ used)
     check_logic_versions(T, rows)
+    check_numbers_in_texts(T, rows)
     i3 = i3_keys()
     extra = {r["chord"]: r["extra"] for r in B.load("extra-keys.tsv")}
     for v in B.VARIANTS:

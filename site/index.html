@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ReaPertino: a REAPER theme in the style of Logic Pro</title>
-<meta name="description" content="The look, about 365 key commands and eight panels in the style of Logic Pro, inside your REAPER. Free, open source, and undone with one click.">
+<meta name="description" content="The look, about 365 key commands and ten panels in the style of Logic Pro, inside your REAPER. Free, open source, and undone with one click.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://mtunix.github.io/reapertino/">
@@ -65,7 +65,7 @@
 </section>
 
 <section class="band" id="panels">
-  <h2>Eight panels that really work.</h2>
+  <h2>Ten panels that really work.</h2>
   <p class="sub">They sit on top of normal REAPER projects. Take ReaPertino away and your music is still all there.</p>
 
   <article class="wide">
@@ -80,8 +80,16 @@
 
   <article class="wide">
     <div class="copy">
+      <h3>Live Loops <kbd>Alt</kbd><kbd>L</kbd></h3>
+      <p>A grid of loops, one row for each track. Start and stop them while the song plays, one by one or a whole scene. They wait for the next bar and follow the tempo by themselves.</p>
+    </div>
+    <img class="shot" src="img/live.webp" srcset="img/live-s.webp 1200w, img/live.webp 2400w" sizes="(max-width:1300px) 94vw, 1240px" width="2400" height="404" alt="Live Loops: the second scene plays, the third one waits for the next bar" loading="lazy">
+  </article>
+
+  <article class="wide">
+    <div class="copy">
       <h3>Flex <kbd>F</kbd></h3>
-      <p>See how early or late every hit was played, in milliseconds. One click brings a take into time, and drums with several microphones move as one. It can even keep the feel of a drummer who always plays the snare a little late.</p>
+      <p>See how early or late every hit was played, in milliseconds. One click brings a take into time, and drums with several microphones move as one. It can even keep the feel of a drummer who always plays the snare a little late. Its Pitch side shows the notes of a voice and tunes them.</p>
     </div>
     <img class="shot" src="img/flex.webp" srcset="img/flex-s.webp 1200w, img/flex.webp 2400w" sizes="(max-width:1300px) 94vw, 1240px" width="2400" height="531" alt="Flex shows four drum microphones, each hit has a line and a number for how far it is from the grid" loading="lazy">
   </article>
@@ -113,13 +121,16 @@
     </article>
   </div>
 
-  <article class="wide">
-    <div class="copy">
-      <h3>Piano roll <kbd>P</kbd></h3>
-      <p>REAPER’s own editor in new clothes: notes coloured by velocity, a tidy bar on top, and the keys you expect.</p>
-    </div>
-    <img class="shot" src="img/piano.webp" srcset="img/piano-s.webp 1200w, img/piano.webp 2400w" sizes="(max-width:1300px) 94vw, 1240px" width="2400" height="531" alt="The piano roll with a melody" loading="lazy">
-  </article>
+  <div class="two">
+    <article class="wide">
+      <div class="copy"><h3>Piano roll <kbd>P</kbd></h3><p>REAPER’s own editor in new clothes: notes coloured by velocity, a tidy bar on top, and the keys you expect.</p></div>
+      <img class="shot" src="img/piano.webp" srcset="img/piano-s.webp 1200w, img/piano.webp 2400w" sizes="(max-width:900px) 94vw, 730px" width="2400" height="531" alt="The piano roll with a melody" loading="lazy">
+    </article>
+    <article class="wide">
+      <div class="copy"><h3>MIDI Transform <kbd>Ctrl</kbd><kbd>9</kbd></h3><p>Many notes at once, by a rule: humanize, crescendo, half speed.</p></div>
+      <img class="shot" src="img/transform.webp" width="1276" height="804" alt="MIDI Transform with the preset Crescendo: conditions, operations and how many notes would change" loading="lazy">
+    </article>
+  </div>
 
   <div class="two">
     <article class="wide">
@@ -172,7 +183,7 @@
 </section>
 
 <section class="band numbers" aria-label="In numbers">
-  <p><b>365</b>key commands, more or less</p><p><b>8</b>working panels</p><p><b>41</b>original track icons</p><p><b>268</b>groups of automated tests</p>
+  <p><b>365</b>key commands, more or less</p><p><b>10</b>working panels</p><p><b>41</b>original track icons</p><p><b>500</b>groups of automated tests</p>
 </section>
 
 <section class="band back">
@@ -200,9 +211,9 @@
 <section class="band faq">
   <h2>Good to know</h2>
   <details><summary>Is this Logic Pro?</summary><p>No. It is REAPER with another look, other keys and extra panels. All pictures in the theme are drawn by its own code. Nothing from Apple is included.</p></details>
-  <details><summary>What happens to my projects?</summary><p>They stay normal REAPER projects and open in any REAPER 7, with or without the theme. Even the patterns of the Step Sequencer are plain MIDI regions.</p></details>
+  <details><summary>What happens to my projects?</summary><p>They stay normal REAPER projects and open in any REAPER 7, with or without the theme. Even the patterns of the Step Sequencer are plain MIDI regions. Only what our own effects do, such as Flex Pitch, Live Loops and the MIDI effects, needs ReaPertino to be heard.</p></details>
   <details><summary>Does it run on macOS and Windows?</summary><p>It was made and tested on Linux. For macOS and Windows an automatic test installs it into a real REAPER and opens every panel, but hardly anyone has worked with it there yet. If you try it, please <a href="https://github.com/mtunix/reapertino/issues">tell us how it goes</a>.</p></details>
-  <details><summary>What is missing?</summary><p>There are no Live Loops and no Session Players, and some details differ because REAPER draws them itself. The manual has the <a href="https://github.com/mtunix/reapertino/blob/main/MANUAL.md#not-like-logic">whole list</a>.</p></details>
+  <details><summary>What is missing?</summary><p>There are no Session Players and no Smart Tempo, Live Loops play audio only, and some details differ because REAPER draws them itself. The manual has the <a href="https://github.com/mtunix/reapertino/blob/main/MANUAL.md#not-like-logic">whole list</a>.</p></details>
   <details><summary>Can I have only the look?</summary><p>Yes. The setup window has three starting points: everything like Logic, look and panels with your own keys and menus, or only the look. The picture in it shows what you get.</p></details>
   <details><summary>What does it cost?</summary><p>Nothing. It is free software under the GPL&nbsp;3.0. If it makes your day, you can <a href="https://ko-fi.com/mtunix">buy me a coffee</a>.</p></details>
 </section>
