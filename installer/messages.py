@@ -12,6 +12,11 @@ from installer.names import FILE, INI_FILE, KEY_FILE, MOUSE_FILE
 from installer.text import Ini
 
 
+# REAPER writes this into reaper-mouse.ini at its first start, so it is nobody's own mouse action:
+# [(section, key, value)]
+WRITTEN_BY_REAPER = [("MM_CTX_MIDI_NOTE_CLK", "mm_4", "2 m")]
+
+
 def text(rel, note):
     """a note as one line. rel: the file it is about"""
     return str(note) if note.what == rel else f"{rel}: {note}"
@@ -80,6 +85,8 @@ def replaced_settings(f, messages):
         if not (before or "").strip() or key == "lastthemefn5":
             continue
         if same_setting(key, before.strip(), ours):
+            continue
+        if (section, key, before.strip()) in WRITTEN_BY_REAPER:
             continue
         # switching single bits is no replacement
         if bits_on or bits_off:

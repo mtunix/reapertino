@@ -2586,15 +2586,20 @@ def test_menubar():
             b"item_2=40072 Undo History", b"item_2=40072 My history"
         )
     )
-    # an older version showed the main toolbar (bit 8). Its record says 12, and that is no change of the user
     with world(
         {"reaper.ini": ini(b""), "reaper-mouse.ini": b"[MM_CTX_MIDI_NOTE_CLK]\nmm_4=2 m\n"}
+    ) as d:
+        c, o = run(d, "install")
+        T("what REAPER wrote at its first start is no action of the user", not note(o, "mouse"), o)
+    # an older version showed the main toolbar (bit 8). Its record says 12, and that is no change of the user
+    with world(
+        {"reaper.ini": ini(b""), "reaper-mouse.ini": b"[MM_CTX_MIDI_NOTE_CLK]\nmm_4=5 m\n"}
     ) as d:
         a = tree(d)
         c, o = run(d, "install")
         T(
             "one replaced mouse action is named",
-            "1 of your mouse actions is replaced (kept in the backup): [MM_CTX_MIDI_NOTE_CLK] mm_4=2 m -> 1 m"
+            "1 of your mouse actions is replaced (kept in the backup): [MM_CTX_MIDI_NOTE_CLK] mm_4=5 m -> 1 m"
             in o,
             o,
         )
