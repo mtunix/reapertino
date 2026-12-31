@@ -8,6 +8,7 @@ local undo_step, without_undo_step, show_hint =
   core.undo_step, core.without_undo_step, core.show_hint
 local midi_take, read_notes = core.midi_take, core.read_notes
 local item_start = core.item_start
+local Places = core.load_script("reapertino_note_places.lua")
 
 local MIDI_ACTION_PASTE = 40011
 local MIDI_ACTION_SELECT_NEXT_NOTE = 40413
@@ -20,10 +21,6 @@ local MIDI_ACTION_HIDE_UNUSED_ROWS = 40454
 -- changes only what is given; REAPER sorts the notes later, with MIDI_Sort
 local function set_note_selected(take, note, selected)
   r.MIDI_SetNote(take, note.index, selected, nil, nil, nil, nil, nil, nil, true)
-end
-
-local function set_note_place(take, note, from, to)
-  r.MIDI_SetNote(take, note.index, nil, nil, from, to, nil, nil, nil, true)
 end
 
 local function insert_selected_copy(take, note, from, to)
@@ -40,12 +37,26 @@ local function selected_notes(take)
   return list
 end
 
+-- For commands that move notes: all of the take (reapertino_note_places.lua), and the selected ones
+local function notes_to_move(take)
+  local places = Places.read(take)
+  local list = {}
+  for _, note in ipairs(places.notes) do
+    if note.selected and note.to then
+      list[#list + 1] = note
+    end
+  end
+  return places, list
+end
+
 local function time_to_ppq(take, time)
   return math.floor(r.MIDI_GetPPQPosFromProjTime(take, time) + 0.5)
 end
 
-local function region_start(take)
-  return item_start(r.GetMediaItemTake_Item(take))
+-- the first place where a note can be and is audible: the start of the region, or that of its source
+-- when the region begins before it
+local function first_place(take)
+  return math.max(0, time_to_ppq(take, item_start(r.GetMediaItemTake_Item(take))))
 end
 
 -- ---------------- Selecting ----------------
@@ -385,7 +396,7 @@ function L.midi_nudge(what, direction, section)
   end
   local moves = what == "position"
   undo_step(moves and "Nudge notes" or "Nudge length", function()
-    local notes = selected_notes(take)
+    local places, notes = notes_to_move(take)
     if #notes == 0 then
       return false
     end
@@ -397,25 +408,29 @@ function L.midi_nudge(what, direction, section)
     if distance == 0 then
       distance = direction
     end
-    -- in front of the region nothing would be audible
-    if moves and notes[1].from + distance < time_to_ppq(take, region_start(take)) then
+    if moves and distance < 0 and notes[1].from + distance < first_place(take) then
       return false
     end
     local changed = false
     for _, note in ipairs(notes) do
       if moves then
-        set_note_place(take, note, note.from + distance, note.to + distance)
+        Places.move(note, note.from + distance, note.to + distance)
         changed = true
       elseif note.to + distance > note.from then
-        set_note_place(take, note, note.from, note.to + distance)
+        Places.move(note, note.from, note.to + distance)
         changed = true
       end
     end
     if changed then
-      r.MIDI_Sort(take)
+      Places.write(places)
     end
     return changed
   end)
+end
+
+-- can the notes go to the playhead
+local function playhead_is_in_reach(take)
+  return time_to_ppq(take, core.playhead()) >= first_place(take)
 end
 
 -- the first selected note goes to the playhead, the others keep their distance
@@ -425,24 +440,18 @@ function L.midi_to_playhead(section)
     return
   end
   undo_step("Move notes to playhead", function()
-    local playhead = core.playhead()
-    -- in front of the region nothing would be audible
-    if playhead < region_start(take) - 1e-6 then
+    if not playhead_is_in_reach(take) then
       return false
     end
-    local notes = selected_notes(take)
+    local places, notes = notes_to_move(take)
     if #notes == 0 then
       return false
     end
-    local first = notes[1].from
+    local distance = time_to_ppq(take, core.playhead()) - notes[1].from
     for _, note in ipairs(notes) do
-      first = math.min(first, note.from)
+      Places.move(note, note.from + distance, note.to + distance)
     end
-    local distance = time_to_ppq(take, playhead) - first
-    for _, note in ipairs(notes) do
-      set_note_place(take, note, note.from + distance, note.to + distance)
-    end
-    r.MIDI_Sort(take)
+    Places.write(places)
   end)
 end
 
@@ -461,7 +470,7 @@ function L.midi_to_playhead_next(section)
     return
   end
   -- the notes cannot go there: the next one stays unselected too
-  if core.playhead() < region_start(take) - 1e-6 then
+  if not playhead_is_in_reach(take) then
     return
   end
   local wanted = notes[last_selected + 1]
@@ -505,14 +514,22 @@ function L.midi_split_locators(section)
     local changed = false
     for _, time in ipairs({ left, right }) do
       local cut = time_to_ppq(take, time)
-      for _, note in ipairs(selected_notes(take)) do
+      local places, notes = notes_to_move(take)
+      local cut_notes = {}
+      for _, note in ipairs(notes) do
         if note.from < cut and cut < note.to then
-          set_note_place(take, note, nil, cut)
-          insert_selected_copy(take, note, cut, note.to)
-          changed = true
+          Places.move(note, note.from, cut)
+          cut_notes[#cut_notes + 1] = note
         end
       end
-      r.MIDI_Sort(take)
+      if #cut_notes > 0 then
+        Places.write(places)
+        for _, note in ipairs(cut_notes) do
+          insert_selected_copy(take, note, cut, note.to)
+        end
+        r.MIDI_Sort(take)
+        changed = true
+      end
     end
     return changed
   end)
@@ -560,19 +577,21 @@ function L.midi_quantize_half(section)
       return false
     end
     local changed = false
-    for _, note in ipairs(selected_notes(take)) do
+    local places, notes = notes_to_move(take)
+    local earliest = first_place(take)
+    for _, note in ipairs(notes) do
       local place = r.MIDI_GetProjQNFromPPQPos(take, note.from)
       local line = nearest_grid_line(place, step, swing or 0)
       local distance = half_way(r.MIDI_GetPPQPosFromProjQN(take, line) - note.from)
-      if distance ~= 0 then
-        set_note_place(take, note, note.from + distance, note.to + distance)
+      if distance ~= 0 and note.from + distance >= earliest then
+        Places.move(note, note.from + distance, note.to + distance)
         changed = true
       end
     end
     if not changed then
       return false
     end
-    r.MIDI_Sort(take)
+    Places.write(places)
   end)
 end
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Keys that go between the tracks and the piano roll, pressed as a user does.
-python3 tests/test_piano_keys.py [undo] [soon] [same] [transpose] [follow] [others]    without a name: all"""
+python3 tests/test_piano_keys.py [undo] [soon] [same] [transpose] [nudge] [follow] [others]    without a name: all"""
 
 from common import *
 
@@ -232,6 +232,50 @@ def transpose(T):
         T.check("... and all presses count", first == "0-119:45", first)
 
 
+def nudge(T):
+    """notes nudged onto others of the same pitch and back are as before, and so are those others"""
+    with installed(3, size=(1920, 1080)) as r:
+        s = Stage(r)
+        s.lua(
+            't=r.GetActiveTake(FIND("b")) r.MIDIEditor_OnCommand(E(),41013) '  # grid: 1/4
+            "function N(from,to,pitch,on) r.MIDI_InsertNote(t,on,false,from,to,0,pitch,90,true) end function EVENTS() local o,at,tick,_,all={},1,0,r.MIDI_GetAllEvts(t,'') while at<=#all do local step,flags,message step,flags,message,at=string.unpack('i4Bs4',all,at) tick=tick+step o[#o+1]=tick..' '..flags..' '..message end table.sort(o) return table.concat(o,'|') end "
+            'function START() local o={} for i=0,select(2,r.MIDI_CountEvts(t))-1 do local _,_,_,from,to=r.MIDI_GetNote(t,i) o[#o+1]=string.format("%d-%d",from,to) end return table.concat(o," ") end '
+            'function DO(name) r.MIDIEditor_OnCommand(E(),r.NamedCommandLookup("_RSREAPERTINO_MIDI_"..name.."_MIDI")) end '
+            'function FILL(fill) r.MIDI_SetAllEvts(t,string.pack("i4Bs4",3840,0,"\\xB0\\x7B\\x00")) fill() r.MIDI_Sort(t) before=EVENTS() end return 1'
+        )
+        r.rounds(6)
+        contents = {
+            "onto the next": "N(960,1920,60,true) N(1920,2880,60,false) N(1920,2880,62,false)",
+            "two in a row": "N(960,1920,60,true) N(1920,2880,60,true)",
+            "with marks of the score and a curve": 'N(960,1920,60,true) N(1920,3000,60,false) r.MIDI_InsertTextSysexEvt(t,false,false,960,15,"NOTE 0 60 articulation staccato") r.MIDI_InsertCC(t,false,false,1920,0xB0,0,1,50) r.MIDI_SetCCShape(t,0,5,0.5)',
+        }
+        ways = (("NUDGE_RIGHT", "NUDGE_LEFT"), ("NUDGE_LONGER", "NUDGE_SHORTER"))
+        for what, content in contents.items():
+            for there, back in ways:
+                s.lua(f"FILL(function() {content} end) return 1")
+                changed = s.lua(f'DO("{there}") return tostring(EVENTS()~=before)')
+                result = s.lua(f'DO("{back}") return tostring(EVENTS()==before).." "..START()')
+                T.check(
+                    f"{what}: {there} and {back}",
+                    changed == "true" and result.startswith("true"),
+                    result,
+                )
+        s.lua("FILL(function() N(960,1920,60,true) N(0,480,50,false) end) return 1")
+        moved = s.lua('for _=1,3 do DO("NUDGE_RIGHT") end return START()')
+        T.check("behind the end of the source", moved == "0-480 3840-4800", moved)
+
+        # the region begins before its source: there is no place for notes
+        s.lua(
+            'FILL(function() N(240,1440,60,true) end) r.SetMediaItemTakeInfo_Value(t,"D_STARTOFFS",-1) return 1'
+        )
+        for name in ("NUDGE_LEFT", "QUANTIZE_HALF"):
+            s.lua(f'DO("{name}") return 1')
+            length = s.lua(
+                "local _,_,_,from,to=r.MIDI_GetNote(t,0) return math.floor(to-from)..(from>=0 and '' or ' in front')"
+            )
+            T.check(f"{name} at the start of the source keeps the length", length == "1200", length)
+
+
 def follow(T):
     """the piano roll shows the region that the arrow keys pick, also after a click on an empty place"""
     with installed(1, size=(1920, 1080)) as r:
@@ -358,7 +402,7 @@ def others(T):
             T.check("... no undo step", s.lua("return HISTORY()") == history)
 
 
-PARTS = {f.__name__: f for f in (undo, soon, same, transpose, follow, others)}
+PARTS = {f.__name__: f for f in (undo, soon, same, transpose, nudge, follow, others)}
 
 
 def main():
