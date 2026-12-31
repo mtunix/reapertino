@@ -1223,6 +1223,7 @@ KNOWN = [
         if VERSION < 7050
         else []
     ),
+    ("empty step", "Remove active take from MIDI source data pool", "", "O9"),
     ("empty step", "", "is Close FX", "O4"),
     ("empty step", "Explode takes", "", "O5"),
     # a click with modifiers on a fader or a pan that stands there already
