@@ -1280,6 +1280,21 @@ def learning(T, m):
         "  the menu shows Learned",
         m.L("return r.TrackFX_GetParam(r.GetTrack(0,0),0,2)..''") == "0.0",
     )
+    param(7, 1)
+    press(48)
+    down = lambda state: m.L(
+        " ".join(f"r.StuffMIDIMessage(0,{state},{k},90)" for k in (52, 55)) + " return 1"
+    )
+    down(ON)
+    time.sleep(0.12)
+    param(7, 0)
+    down(OFF)
+    time.sleep(0.12)
+    T.check(
+        "Learn is switched off while the chord is still held: it is kept",
+        heard(60) == ([64, 67], []),
+        heard(60),
+    )
     param(2, 1)
     param(7, 1)
     press(36)
