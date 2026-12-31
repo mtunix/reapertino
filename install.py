@@ -86,6 +86,7 @@ from installer.merge import (
     is_our_script,
     kb_parse,
     key_entries,
+    same_setting,
 )
 from installer.messages import install_messages, text
 from installer.names import (
@@ -210,7 +211,7 @@ def options(manifest):
     for name, value in manifest.get("options", {}).items():
         if name in OPTIONS or (name == "logic" and value in CLASSIC_KEY_MAPS):
             chosen[name] = value
-    # the records of 1.0.6 and older do not have it. It needs the scripts
+    # the records of 1.0.7 and older do not have it. It needs the scripts
     chosen.setdefault("level", chosen["panels"])
     return chosen
 
@@ -984,7 +985,54 @@ def undo_all(folder, olds):
         for place_of_note, (note, _) in undo(folder, manifest).items():
             if note.text.startswith(STAYS):
                 notes.setdefault(place_of_note, (note, manifest))
+    undo_mistaken_values(folder, olds)
     return notes
+
+
+def undo_mistaken_values(folder, olds):
+    """Up to 1.0.7 a value of ours that REAPER had written in its own form, see same_setting(), was
+    taken for one of the user, so an update recorded it as the value before. The records of the
+    installations before that update still have the real one"""
+    corrected = set()  # (path, section)
+    for earlier in updated_ones(folder.root, olds):
+        for f in earlier["files"]:
+            if f["kind"] != "settings":
+                continue
+            ini = Ini(folder.read(f["path"]))
+            for section, key, ours, before, *_ in f["record"]:
+                now = ini.get(section, key)
+                if now not in (None, ours, before) and same_setting(key, now, ours):
+                    ini.set(section, key, before)
+                    corrected.add((f["path"], section))
+                    name = key if section == "reaper" else f"[{section}] {key}"
+                    forget_message(olds, f"{f['path']}: {name}={now} ")
+            for section, _, _, _, _, had_section, *_ in f["record"]:
+                if not had_section and (f["path"], section) in corrected:
+                    ini.drop_empty(section)
+            content = ini.bytes()
+            if content != (folder.read(f["path"]) or b""):
+                folder.write(f["path"], content if content.strip() or f["before"] else None)
+
+
+def updated_ones(root, olds):
+    """the manifests of the installations that were updated to these, newest first. An uninstall ends
+    the row: what was there after it is the user's own"""
+    good, _ = manifests(root)
+    installed = {manifest["dir"] for manifest in olds}
+    result = []
+    for manifest in good[::-1]:
+        if manifest["state"] == "replaced":
+            result.append(manifest)
+        elif manifest["dir"] not in installed and manifest["state"] != "preparing":
+            break
+    return result
+
+
+def forget_message(olds, beginning):
+    """about a version of the user that is only in a backup: it is back"""
+    for manifest in olds:
+        kept = manifest.get("kept", [])
+        manifest["kept"] = [entry for entry in kept if not entry[0].startswith(beginning)]
 
 
 # ---------------- Writing the changes ----------------
@@ -1660,7 +1708,8 @@ class Cleaner:
             now = ini.get(section, key)
             rule = bit_rule(how)
             if rule is None:
-                if now in (None, str(value), str(scaled_value(key, value, scale))):
+                ours = (str(value), str(scaled_value(key, value, scale)))
+                if now is None or any(same_setting(key, now, x) for x in ours):
                     ini.set(section, key, None)
                     ini.drop_empty(section)
                 continue
@@ -1689,7 +1738,7 @@ class Cleaner:
         present = [
             (section, key)
             for section, key, action, _ in actions
-            if renamed(ini.get(section, key) or "") == action
+            if same_setting(key, renamed(ini.get(section, key) or ""), action)
         ]
         if 2 * len(present) >= len(actions):
             for section, key in present:
@@ -1822,7 +1871,7 @@ def difference(root, f):
         changed = []
         for section, key, ours, *_ in record:
             value = ini.get(section, key)
-            if value != ours:
+            if not same_setting(key, value, ours):
                 changed.append(f"{key}={value} (installed: {ours})")
         return f"{rel}: {', '.join(changed)}" if changed else ""
     if kind == "keys":

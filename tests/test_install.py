@@ -1542,7 +1542,7 @@ def check_level(T):
         check(d, "--level brings the scripts along", True, True, "behind")
         q = I.options(I.active(d))
         T("level: ... and the helper", q["panels"] and q["startup"] and not q["keys"], q)
-    # the records of 1.0.6 and older do not have it
+    # the records of 1.0.7 and older do not have it
     older = {"variant": "dark13", "files": [], "options": {"panels": True}}
     T("level: an update draws it behind the thumb", I.options(older)["level"])
     older["options"]["panels"] = False
@@ -3482,6 +3482,106 @@ def test_again():
     return rep.end()
 
 
+def test_rewritten():
+    """REAPER writes two of our values in a form of its own: the mouse action 0 as "0 m" when one beside it is changed, and the closed lane of the
+    piano roll with the height 9 when the piano roll was open. That is no change by the user"""
+    rep = Report("installer rewritten")
+    T = rep.check
+    import installer.merge, installer.messages
+
+    get = lambda d, p, s, k: I.Ini(rd(d, p)).get(s, k) if os.path.exists(d + "/" + p) else None
+    lane = lambda d: get(d, "reaper.ini", "midiedit", "lane0")
+    drag = lambda d: get(d, "reaper-mouse.ini", "MM_CTX_AREASEL", "mm_2")
+
+    def session(d, height=b"9"):
+        """what REAPER does to them"""
+        edit(d, "reaper-mouse.ini", lambda b: re.sub(rb"(?m)^(mm_\d+=0)(\r?)$", rb"\1 m\2", b))
+        edit(d, "reaper.ini", lambda b: b.replace(b"lane0=0 -1 0", b"lane0=" + height + b" -1 0"))
+
+    @contextlib.contextmanager
+    def up_to_1_0_7():
+        """compares as these versions did"""
+        places = installer.merge, installer.messages, I
+        now = I.same_setting
+        for place in places:
+            place.same_setting = lambda key, a, b: a == b
+        try:
+            yield
+        finally:
+            for place in places:
+                place.same_setting = now
+
+    mine = {**BASE, "reaper.ini": INI.encode() + b"\n[midiedit]\nlane0=53 -1 0\nnumlanes=1\n"}
+    for name, w in (("typical", BASE), ("own lane", mine), *list(WORLDS.items())[:3:2]):
+        with world(w) as d:
+            a = tree(d)
+            run(d, "install", "--variant", "dark13")
+            session(d)
+            T(
+                f"{name}: REAPER wrote them",
+                (lane(d), drag(d)) == ("9 -1 0", "0 m"),
+                (lane(d), drag(d)),
+            )
+            c, o = run(d, "status")
+            T(f"{name}: status sees no change", c == 0 and "lane0" not in o and "mm_" not in o, o)
+            c, o = run(d, "install")
+            T(
+                f"{name}: an update says nothing about them",
+                "9 -1 0" not in o and "=0 m" not in o,
+                o,
+            )
+            session(d)
+            c, o = run(d, "uninstall")
+            T(f"{name}: uninstall gives every byte back", tree(d) == a and "and stays" not in o, o)
+            # two updates by versions that took them for the user's
+            with up_to_1_0_7():
+                run(d, "install", "--variant", "dark13")
+                for variant in ("classic", "dark13"):
+                    session(d)
+                    run(d, "install", "--variant", variant)
+                session(d)
+                with tempfile.TemporaryDirectory(prefix="reapertinoinstall-") as e:
+                    shutil.copytree(d, e, dirs_exist_ok=True)
+                    c, o = run(e, "uninstall")
+                    T(
+                        f"{name}: older versions left them",
+                        (lane(e), drag(e)) == ("9 -1 0", "0 m"),
+                        o,
+                    )
+            c, o = run(d, "uninstall")
+            T(
+                f"{name}: ... which comes right now",
+                tree(d) == a and "lane0" not in o,
+                (o, lane(d), drag(d)),
+            )
+    with world(BASE) as d:
+        run(d, "install")
+        session(d, b"100")
+        c, o = run(d, "uninstall")
+        T("an open lane is the user's choice", lane(d) == "100 -1 0" and "lane0=100 -1 0" in o, o)
+    # what somebody chose without ReaPertino is his own
+    with world(BASE) as d:
+        run(d, "install")
+        run(d, "uninstall")
+        edit(d, "reaper-mouse.ini", lambda b: b + b"[MM_CTX_AREASEL]\nmm_2=0 m\n")
+        a = tree(d)
+        c, o = run(d, "install")
+        T("... no message about a value that means the same", "mm_2" not in o, o)
+        run(d, "uninstall")
+        T("an action of the user himself stays", tree(d) == a)
+    with world(BASE) as d:
+        run(d, "install")
+        session(d)
+        shutil.rmtree(d + "/" + I.BACKUPS)
+        run(d, "uninstall", "--without-backup")
+        T(
+            "--without-backup takes them out too",
+            (lane(d), drag(d)) == (None, None),
+            (lane(d), drag(d)),
+        )
+    return rep.end()
+
+
 def test_lab():
     rep = Report("installer lab")
     T = rep.check
@@ -3623,6 +3723,7 @@ if __name__ == "__main__":
         "toolbars",
         "older",
         "again",
+        "rewritten",
         "lab",
         "startup",
     ]
@@ -3639,6 +3740,7 @@ if __name__ == "__main__":
                 "toolbars": test_toolbars,
                 "older": test_older,
                 "again": test_again,
+                "rewritten": test_rewritten,
                 "lab": test_lab,
                 "startup": test_startup,
             }[x]()

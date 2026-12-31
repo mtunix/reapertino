@@ -302,6 +302,29 @@ def is_signed_number(text):
     return re.fullmatch(r"-?\d+", text or "") is not None
 
 
+# A lane of the piano roll that is this low is closed, see HIGHEST_CLOSED_LANE in
+# scripts/reapertino_core_notes.lua
+HIGHEST_CLOSED_LANE = 20
+
+
+def same_setting(key, value, other):
+    """do these two values of a key mean the same? REAPER writes two of ours in a form of its own,
+    although nobody changed them: the mouse action 0 (nothing) becomes "0 m", and the closed lane of
+    the piano roll "0 -1 0" gets the height 9 when the piano roll was open once"""
+    return _in_one_form(key, value) == _in_one_form(key, other)
+
+
+def _in_one_form(key, value):
+    if value is None:
+        return None
+    if key.startswith("mm_") and value.strip() == "0":
+        return "0 m"
+    height, space, rest = value.partition(" ")
+    if key == "lane0" and is_number(height) and int(height) <= HIGHEST_CLOSED_LANE:
+        return "0" + space + rest
+    return value
+
+
 class Settings:
     """data: [[section, key, value, how]], see preferences.py. record: a list of [section, key, our
     value, value before or None, the bits we turned on, whether the section was there]. When we
@@ -357,7 +380,7 @@ class Settings:
             if now is None:
                 ini.set(section, key, before)
                 notes.append(Note(entry, name, f"was missing, your old value {before} is back"))
-            elif now == ours:
+            elif same_setting(key, now, ours):
                 ini.set(section, key, before)
             elif (bits_on or bits_off) and is_signed_number(now):
                 ini.set(section, key, Settings._bits_back(now, before, bits_on, bits_off))

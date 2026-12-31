@@ -7,7 +7,7 @@ folder is always the Folder of install.py, the resource folder with the changes 
 import os
 import re
 
-from installer.merge import STAYS, SWITCHED, Note, key_entries
+from installer.merge import STAYS, SWITCHED, Note, key_entries, same_setting
 from installer.names import FILE, INI_FILE, KEY_FILE, MOUSE_FILE
 from installer.text import Ini
 
@@ -77,7 +77,9 @@ def replaced_settings(f, messages):
     """one note for all preferences of the user that are replaced. f: a file of the manifest"""
     replaced = []
     for section, key, ours, before, bits_on, _, *bits_off in f["record"]:
-        if before is None or before.strip() in ("", ours) or key == "lastthemefn5":
+        if not (before or "").strip() or key == "lastthemefn5":
+            continue
+        if same_setting(key, before.strip(), ours):
             continue
         # switching single bits is no replacement
         if bits_on or bits_off:
