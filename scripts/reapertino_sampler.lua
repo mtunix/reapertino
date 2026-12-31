@@ -189,39 +189,27 @@ local function copy_to(track, item)
   return copy
 end
 
-local function has_effects(item)
-  for i = 0, r.CountTakes(item) - 1 do
-    local take = r.GetTake(item, i)
-    if take and r.TakeFX_GetCount(take) > 0 then
-      return true
-    end
+-- Glues the selected regions into a file with 32 bit float: in others, what is above 0 dB is cut off
+local function glue()
+  local SETTINGS = {
+    OPENCOPY_CFGIDX = "1", -- not as many bits as the file had, but the format in the next line
+    APPLYFX_FORMAT = "ZXZhdyAAAA==", -- WAV, 32 bit float
+  }
+  local before = {}
+  for name, value in pairs(SETTINGS) do
+    before[name] = select(2, r.GetSetProjectInfo_String(0, name, "", false))
+    r.GetSetProjectInfo_String(0, name, value, true)
   end
-  return false
+  r.Main_OnCommand(ACTION_GLUE, 0)
+  for name, value in pairs(before) do
+    r.GetSetProjectInfo_String(0, name, value, true)
+  end
 end
 
--- Takes the gain of a region away and tells how much it was. In a file, more than 0 dB is cut off.
--- Before effects it stays: they would sound different without it
-local function remove_gain(item)
-  if has_effects(item) then
-    return 1
-  end
-  local gain = r.GetMediaItemInfo_Value(item, "D_VOL")
-  r.SetMediaItemInfo_Value(item, "D_VOL", 1)
-  -- other takes have a gain of their own
-  if not plays_all_takes(item) then
-    local take = r.GetActiveTake(item)
-    local take_gain = r.GetMediaItemTakeInfo_Value(take, "D_VOL")
-    gain = gain * math.abs(take_gain)
-    r.SetMediaItemTakeInfo_Value(take, "D_VOL", take_gain < 0 and -1 or 1)
-  end
-  return gain
-end
-
--- writes a region into a new file, with everything that belongs to it but its gain. -> the region
--- with that file, the gain. track: an empty one
+-- writes a region into a new file, with everything that belongs to it. -> the region with that file.
+-- track: an empty one
 local function write_file(item, track)
   local copy = copy_to(track, item)
-  local gain = remove_gain(copy)
   local length = r.GetMediaItemInfo_Value(copy, "D_LENGTH")
   r.SetMediaItemInfo_Value(copy, "D_POSITION", SILENCE)
   r.SelectAllMediaItems(0, false)
@@ -232,8 +220,8 @@ local function write_file(item, track)
     r.SetMediaItemInfo_Value(silence, "D_LENGTH", SILENCE)
     r.SetMediaItemSelected(silence, true)
   end
-  r.Main_OnCommand(ACTION_GLUE, 0)
-  return r.GetTrackMediaItem(track, 0), gain
+  glue()
+  return r.GetTrackMediaItem(track, 0)
 end
 
 local function remove_items(track)
@@ -247,9 +235,8 @@ end
 -- track: the new one, for the copy that REAPER writes into a file
 local function sound_of(item, track)
   local is_written = not is_simple(item)
-  local gain = 1
   if is_written then
-    item, gain = write_file(item, track)
+    item = write_file(item, track)
   end
   local take = item and r.GetActiveTake(item)
   local source = take and r.GetMediaItemTake_Source(take)
@@ -259,8 +246,7 @@ local function sound_of(item, track)
       file = file,
       start = r.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS") + (is_written and SILENCE or 0),
       length = r.GetMediaSourceLength(source),
-      volume = gain
-        * r.GetMediaItemInfo_Value(item, "D_VOL")
+      volume = r.GetMediaItemInfo_Value(item, "D_VOL")
         * r.GetMediaItemTakeInfo_Value(take, "D_VOL"),
       -- the file has them already
       fade_in = is_written and 0 or fade(item, "IN"),

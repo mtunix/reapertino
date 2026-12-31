@@ -453,6 +453,27 @@ def test_sampler():
             new_file=True,
             limit=0.01,
         )
+        go(
+            "louder than 0 dB behind an effect",
+            f'local x=drum(t,0,3) iset(x,"D_VOL",4) r.TakeFX_AddByName(r.GetActiveTake(x),"ReaEQ",1) {FADER}',
+            1,
+            new_file=True,
+            limit=0.01,
+        )
+        go(
+            "louder than 0 dB because all takes play",
+            f'local x=drum(t,0,3) local k=r.AddTakeToMediaItem(x) r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile(os.getenv("RP_OUT").."/drums.wav")) iset(x,"B_ALLTAKESPLAY",1) {FADER}',
+            1,
+            new_file=True,
+            limit=0.01,
+        )
+        T(
+            "the format for glued files is as before",
+            p.lua(
+                'local o={} for _,n in ipairs{"OPENCOPY_CFGIDX","APPLYFX_FORMAT"} do o[#o+1]=select(2,r.GetSetProjectInfo_String(0,n,"",false)) end return table.concat(o,"|")'
+            )
+            == "0|",
+        )
         SIDES = 'wav(t,"sides.wav",0,3,0,"Sides")'
         for what, name, value in (
             ("the phase", "B_PHASE", 1),
