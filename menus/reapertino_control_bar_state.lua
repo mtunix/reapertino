@@ -1043,7 +1043,7 @@ local errors = 0
 
 -- REAPER's file has only the user's own settings
 if other_regions.is_on() then
-  pcall(other_regions.apply_settings)
+  pcall(other_regions.start)
 end
 
 local function loop()

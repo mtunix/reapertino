@@ -75,6 +75,25 @@ function Other.apply_settings()
   return set_bits("midieditor", EDITOR_BITS, EDITOR_WITH_OTHERS, IN_MEMORY)
 end
 
+-- At the start of the helper. REAPER has the values of its file then, those of the user. He may have
+-- changed them while ReaPertino was not there, so they count, and not what was noted when this was
+-- switched on. When the helper is started anew they are ours already, and the note stays
+function Other.start()
+  local editor_bits, opacity = r.GetExtState(SAVED, SWITCH):match("^(%d+) (%d+)$")
+  local present_bits = get_setting("midieditor") & EDITOR_BITS
+  local present_opacity = get_setting("midivu") & OPACITY_BITS
+  if present_bits ~= EDITOR_WITH_OTHERS then
+    editor_bits = present_bits
+  end
+  if present_opacity ~= OPACITY_40_PERCENT then
+    opacity = present_opacity
+  end
+  if editor_bits and opacity then
+    r.SetExtState(SAVED, SWITCH, editor_bits .. " " .. opacity, true)
+  end
+  Other.apply_settings()
+end
+
 -- ---------------- Which regions ----------------
 
 -- the takes of the editor as a set. editable: only those that can be edited. Also their number

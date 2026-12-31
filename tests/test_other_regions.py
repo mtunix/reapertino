@@ -251,6 +251,26 @@ def restarted(T):
         r.rounds(20)
         s.shows("off stays off after a restart", "0.1", "")
 
+        # Taken out while it was on, another opacity chosen, installed again: the new one counts
+        s.switch(True)
+        chosen = 5 << 24
+
+        def other_opacity():
+            with open(r.dir + "/reaper.ini") as f:
+                text = f.read()
+            bits = int(re.search(r"(?m)^midivu=(\d+)", text)[1]) & ~OPACITY | chosen
+            with open(r.dir + "/reaper.ini", "w") as f:
+                f.write(re.sub(r"(?m)^midivu=.*", f"midivu={bits}", text))
+
+        restart(r, other_opacity)
+        s.kit()
+        s.lua(SONG)
+        s.open()
+        s.shows("on, after a change in the file", "0.1", "0.0 0.2")
+        s.switch(False)
+        got = int(s.lua('return BITS("midivu")')) & OPACITY
+        T.check("off: the opacity that the user has chosen since", got == chosen, got)
+
 
 def mouse(T):
     """real mouse and keys in the piano roll, on the faded notes"""
