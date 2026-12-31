@@ -169,8 +169,22 @@ return first and (first + last) // 2 or 0
 """
 
 
+def lane_name_begin(stage, name, right, y):
+    """the first x of this name of the first lane, which ends at a button"""
+    stage.run(f'r.GetSetMediaTrackInfo_String(T(4), "P_LANENAME:0", "{name}", true)')
+    stage.run("r.TrackList_AdjustWindows(false)")  # REAPER 7.18 does not draw it on its own
+    time.sleep(0.5)
+    image = stage.picture()
+    left, button, half = right - round(75 * SCALE), right - round(24 * SCALE), round(8 * SCALE)
+    ground = light(image.getpixel((button, y)))
+    for x in range(left, button):
+        if any(abs(light(image.getpixel((x, y + i))) - ground) > 0.05 for i in range(-half, half)):
+            return x
+    return None
+
+
 def check_alternatives(stage):
-    """shown track alternatives: the inactive ones can be seen on tracks of every colour"""
+    """shown track alternatives: the inactive ones can be seen on tracks of every colour, and so can their names"""
     stage.track_heights(66)
     list_right = stage.places(4, "tcp.size")["tcp.size"][2]
     stage.run('r.SetMediaTrackInfo_Value(T(4), "I_CUSTOMCOLOR", 0)')
@@ -189,6 +203,11 @@ def check_alternatives(stage):
         stage.report.check(f"{what} can be seen", y > 0 and clear >= 1.6, (y, round(clear, 2)))
         above = at["tcp.custom.letter_do"][3] < at["tcp.pan"][1]
         stage.report.check("... its letter does not touch the knob", above, at)
+    first_lane = top + (bottom - top) // 4
+    border = lane_name_begin(stage, "WWWWWWWWWWWW", list_right, first_lane)
+    name = lane_name_begin(stage, "Final", list_right, first_lane)
+    whole = border and name and name > border + 1
+    stage.report.check("a name of five letters is whole", whole, (border, name))
 
 
 def check_velocity_grid(stage):
