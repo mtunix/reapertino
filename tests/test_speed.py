@@ -53,6 +53,68 @@ def drawings(reaper, slowness=0):
     return drawn / seconds, taken / seconds
 
 
+# The levels that REAPER tells, in place of real ones: a sound comes in blocks, and between two of them REAPER tells about 5 dB less
+EVEN_TONE = f"""
+local r = reaper
+real_peak_info = r.Track_GetPeakInfo
+local tone = r.GetTrack(0, {SOUNDING_ABOVE - 1})
+local count = 0
+tone_is_on = true
+r.Track_GetPeakInfo = function(track, channel)
+  if track ~= tone or not tone_is_on then return 0 end
+  count = count + 1
+  return count % 10 < 4 and 0.056 or 0.1
+end
+"""
+# the level of that track as the theme gets it: 1 silent, 255 full
+TOLD_LEVEL = f"""
+local r = reaper
+local value_of = {{}}
+local index = 0
+while true do
+  local name, _, value = r.ThemeLayout_GetParameter(index)
+  if not name then break end
+  value_of[name] = value
+  index = index + 1
+end
+if value_of.lgLevelFrom ~= 1 then return "out of sight" end
+return value_of.lgLevel0 >> 8 * {SOUNDING_ABOVE - 1} & 255
+"""
+SCROLL = """
+local r = reaper
+r.SetOnlyTrackSelected(r.GetTrack(0, NUMBER - 1))
+r.Main_OnCommand(40913, 0)
+"""
+
+
+def check_even_tone(report, reaper):
+    """it does not tremble, and nothing is left of it when its track was out of sight"""
+    told = lambda: reaper.lua(TOLD_LEVEL)
+    reaper.lua(EVEN_TONE)
+    time.sleep(1)
+    often, _ = drawings(reaper)
+    report.check("an even tone: the bar stands still", often == 0, (often, told()))
+    report.check("... and is there", told().isdigit() and int(told()) > 100, told())
+    reaper.lua(SCROLL.replace("NUMBER", str(TRACKS)))
+    report.until("its track is out of sight", lambda: told() == "out of sight", told)
+    reaper.lua("tone_is_on = false")
+    time.sleep(1)
+    reaper.lua(
+        """local told, highest = reaper.ThemeLayout_SetParameter, 0
+        reaper.ThemeLayout_SetParameter = function(index, value, save)
+          local name = reaper.ThemeLayout_GetParameter(index)
+          if name == "lgLevel0" then highest = math.max(highest, value >> 8 & 255) end
+          return told(index, value, save)
+        end
+        function highest_told() reaper.ThemeLayout_SetParameter = told return highest end"""
+    )
+    reaper.lua(SCROLL.replace("NUMBER", "1"))
+    report.until("it is back", lambda: told() == "1", told)
+    highest = reaper.lua("return highest_told()")
+    report.check("... without a level from before", int(highest) <= 1, highest)
+    reaper.lua("reaper.Track_GetPeakInfo = real_peak_info")
+
+
 def main():
     report = Report("speed")
     with installed() as reaper:
@@ -63,6 +125,7 @@ def main():
         often, _ = drawings(reaper)
         report.check("silence: the track list is not drawn anew", often == 0, often)
 
+        check_even_tone(report, reaper)
         reaper.lua(f"sound({SOUNDING_BELOW}, true)")
         time.sleep(1)
         often, _ = drawings(reaper)

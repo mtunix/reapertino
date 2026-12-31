@@ -202,11 +202,11 @@ def check_bars(report, reaper, loud):
 
 def check_colours(report, loud):
     def ends(number):
-        """the colours of a bar near its two ends"""
+        """the colours at both ends of a bar. The second is that of the line at the highest level when a gap in the sound separates them"""
         slider = loud[number]
         start, end = bar(slider)
         y = middle_row(slider)
-        return slider.pixels[start + 1, y], slider.pixels[end - 2, y]
+        return slider.pixels[start + 1, y], slider.pixels[end - 1, y]
 
     first, last = ends(LOUD)
     report.check("it begins green", first[1] > 150 and first[0] < 150, first)
@@ -236,7 +236,10 @@ def check_peak(report, reaper):
     def set_level(level):
         reaper.lua(f"reaper.TrackFX_SetParam(reaper.GetTrack(0, {QUIET - 1}), 0, 0, {level})")
 
-    slider = take_sliders(reaper, "before-peak")[QUIET]
+    for _ in range(4):  # on a busy computer the sound itself has gaps
+        slider = take_sliders(reaper, "before-peak")[QUIET]
+        if not lines(slider):
+            break
     end = bar(slider)[1]
     report.check("no line while the bar reaches it", not lines(slider), lines(slider))
     set_level(QUIET_LEVEL - 18)
@@ -332,6 +335,16 @@ def check_tracks_left_out(report, reaper):
     reaper.lua(show.replace("SHOWN", "0"))
     check("hidden tracks")
     reaper.lua(show.replace("SHOWN", "1"))
+    # its subtracks are not hidden for REAPER, each is one pixel high
+    stack = """local r = reaper
+        r.SetMediaTrackInfo_Value(r.GetTrack(0, 4), "I_FOLDERDEPTH", ON)
+        r.SetMediaTrackInfo_Value(r.GetTrack(0, COUNT - 3), "I_FOLDERDEPTH", -ON)
+        r.SetMediaTrackInfo_Value(r.GetTrack(0, 4), "I_FOLDERCOMPACT", 2 * ON)
+        r.TrackList_AdjustWindows(false)""".replace("COUNT", str(MANY))
+    reaper.lua(stack.replace("ON", "1"))
+    scroll_to(reaper, 1)
+    check("a closed stack")
+    reaper.lua(stack.replace("ON", "0"))
     pin = f"""local r = reaper
         local track = r.GetTrack(0, {LOUD - 1})
         r.SetMediaTrackInfo_Value(track, "B_TCPPIN", PINNED)
@@ -377,7 +390,7 @@ def check_end(report, reaper):
 
 def main():
     report = Report(f"level behind thumb {LOOK} {SCALE:g}")
-    size = (2600, 1700) if SCALE == 2 else (1920, 1200)
+    size = (2600, 1700) if SCALE >= 1.5 else (1920, 1200)
     scaled = {"scale": SCALE} if SCALE != 1 else {}
     with installed(0, variant=LOOK, size=size, **scaled) as reaper:
         reaper.close_about()

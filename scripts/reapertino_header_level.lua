@@ -5,8 +5,9 @@
 --
 -- Used by menus/reapertino_control_bar_state.lua. The other half is in
 -- theme/rtconfig/8b-with-scripts.txt, which explains the parameters: lgLevelFrom is the first track
--- they are about, lgLevelGoOn and lgLevelSkip leave out some behind it, lgLevel... has the lengths of the bars, lgPeak... the places of the lines at the
--- highest level. The master track has two of its own. Nothing is written while nothing changes.
+-- they are about, lgLevelGoOn and lgLevelSkip leave out some behind it, lgLevel... has the lengths
+-- of the bars, lgPeak... the places of the lines at the highest level. The master track has two of
+-- its own. Nothing is written while nothing changes.
 local r = reaper
 local M = {}
 
@@ -15,29 +16,36 @@ local TRACKS_PER_PARAMETER, BITS_PER_TRACK = 3, 8
 local MOST_TRACKS = 96 -- from the first visible one on, see find_visible_tracks()
 local NOBODY_TELLS, SILENT, FULL = 0, 1, 255
 
+-- pixels at 100 %: tooLow in theme/rtconfig/5-tracks.txt. A hidden track has 0, one in a closed
+-- stack 1
+local LOWEST_WITH_SLIDER = 17
+
 local LOOK_AGAIN_AFTER = 0.15 -- seconds between two looks at the settings and the scroll position
 local PEAK_STAYS = 2 -- seconds that the line at the highest level stands still
+local FORGET_AFTER = 0.5 -- seconds. A track that was out of sight for longer begins anew
 -- REAPER draws the whole track list anew for each change, and the more tracks the project has the
 -- longer that takes: 0.4 ms with 10, 6 ms with 300. Large projects get fewer pictures in a second,
 -- so that this never takes more than a tenth of the time that everything else needs too
 local MOST_OF_THE_TIME = 0.1
 local METER_IS_OFF = 1 -- bit of I_VUMODE
 
--- the theme that was looked at, and the indices of its parameters: first_track, go_on,
--- skip, master_level, master_peak, and in levels and peaks one for each three tracks, from 0. nil with another theme
+-- the theme that was looked at, and the indices of its parameters: first_track, go_on, skip,
+-- master_level, master_peak, and in levels and peaks one for each three tracks, from 0. nil with
+-- another theme
 local theme_file, parameters
 local told = {} -- [index of a parameter] = its value
 
 -- the settings of REAPER's meters: the range in dB, and how many dB a bar falls in a second
 local range_bottom, range_top, fall
 local first_track, last_track = 0, -1 -- the visible ones, from 0
-local go_on, skip = 0, 0 -- from this track on so many are left out before it, from 0
+local go_on, skip = 0, 0 -- so many tracks before the track go_on, from 0, are left out
 local master_is_visible = false
-local next_look, last_update = 0, nil
+local next_look = 0
 local has_to_draw, next_drawing = false, 0
 
-local bar_of = {} -- [track] = the level in dB that is shown
-local peak_of = {} -- [track] = { level = in dB, time = when it was there }
+-- [track] = { heard = the level that REAPER told, bar and peak = what is shown, all in dB,
+-- time = of both, peak_time = when the peak was there }
+local shown = {}
 
 -- ---------------- The parameters of the theme ----------------
 
@@ -127,8 +135,8 @@ local function find_visible_tracks()
   local lower_edge = window_height()
   local function is_visible(track)
     local top = r.GetMediaTrackInfo_Value(track, "I_TCPY")
-    local height = r.GetMediaTrackInfo_Value(track, "I_TCPH") -- 0 when it is hidden
-    return height > 0 and top + height > 0 and top < lower_edge
+    local height = r.GetMediaTrackInfo_Value(track, "I_TCPH")
+    return height >= LOWEST_WITH_SLIDER and top + height > 0 and top < lower_edge
   end
 
   local SHOWN_IN_LIST = 1 -- without it the place of the master track is an old one
@@ -155,9 +163,9 @@ local function find_visible_tracks()
 end
 
 local function forget_deleted_tracks()
-  for track in pairs(bar_of) do
+  for track in pairs(shown) do
     if not r.ValidatePtr(track, "MediaTrack*") then
-      bar_of[track], peak_of[track] = nil, nil
+      shown[track] = nil
     end
   end
 end
@@ -173,37 +181,45 @@ local function as_length(level)
   return SILENT + math.floor(part * (FULL - SILENT) + 0.5)
 end
 
+local function heard_level(track)
+  local signal = math.max(r.Track_GetPeakInfo(track, 0), r.Track_GetPeakInfo(track, 1))
+  return signal > 0 and 20 * math.log(signal, 10) or -math.huge
+end
+
 -- The length of the bar and the place of the line. The bar jumps up and falls slowly, as REAPER's
 -- meters do. The line stands still for a while and then goes back to the bar
-local function bar_and_line(track, now, seconds)
+local function bar_and_line(track, now)
   if r.GetMediaTrackInfo_Value(track, "I_VUMODE") & METER_IS_OFF ~= 0 then
     return SILENT, SILENT
   end
-  local signal = math.max(r.Track_GetPeakInfo(track, 0), r.Track_GetPeakInfo(track, 1))
-  local level = signal > 0 and 20 * math.log(signal, 10) or -math.huge
-  level = math.max(level, (bar_of[track] or -math.huge) - fall * seconds)
-  bar_of[track] = level
-  local peak = peak_of[track]
-  if not peak then
-    peak = { level = level, time = now }
-    peak_of[track] = peak
-  elseif level >= peak.level or now > peak.time + PEAK_STAYS then
-    peak.level, peak.time = level, now
+  local heard = heard_level(track)
+  local state = shown[track]
+  if not state or now > state.time + FORGET_AFTER then
+    state = { heard = heard, bar = heard, peak = heard, time = now, peak_time = now }
+    shown[track] = state
   end
-  return as_length(level), as_length(peak.level)
+  -- When no new sound has come since the last time, REAPER tells about 5 dB less. So the
+  -- level before counts, too: else the bar of an even tone would tremble
+  local fallen = state.bar - fall * (now - state.time)
+  state.bar = math.max(heard, state.heard, fallen)
+  state.heard, state.time = heard, now
+  if state.bar >= state.peak or now > state.peak_time + PEAK_STAYS then
+    state.peak, state.peak_time = state.bar, now
+  end
+  return as_length(state.bar), as_length(state.peak)
 end
 
-local function tell_master_track(now, seconds)
+local function tell_master_track(now)
   local bar, line = SILENT, SILENT
   if master_is_visible then
-    bar, line = bar_and_line(r.GetMasterTrack(0), now, seconds)
+    bar, line = bar_and_line(r.GetMasterTrack(0), now)
   end
   local bar_changed = tell(parameters.master_level, bar)
   local line_changed = tell(parameters.master_peak, line)
   return bar_changed or line_changed
 end
 
-local function tell_tracks(now, seconds)
+local function tell_tracks(now)
   local changed = tell(parameters.first_track, first_track + 1)
   changed = tell(parameters.go_on, go_on + 1) or changed
   changed = tell(parameters.skip, skip) or changed
@@ -217,7 +233,7 @@ local function tell_tracks(now, seconds)
       end
       local bar, line = SILENT, SILENT
       if place < count then
-        bar, line = bar_and_line(r.GetTrack(0, place), now, seconds)
+        bar, line = bar_and_line(r.GetTrack(0, place), now)
       end
       bars = bars | bar << BITS_PER_TRACK * i
       lines = lines | line << BITS_PER_TRACK * i
@@ -235,16 +251,14 @@ function M.update(now)
   if not find_parameters() then
     return
   end
-  local seconds = last_update and now - last_update or 0
-  last_update = now
   if now >= next_look then
     next_look = now + LOOK_AGAIN_AFTER
     read_meter_settings()
     find_visible_tracks()
     forget_deleted_tracks()
   end
-  local master_changed = tell_master_track(now, seconds)
-  local tracks_changed = tell_tracks(now, seconds)
+  local master_changed = tell_master_track(now)
+  local tracks_changed = tell_tracks(now)
   has_to_draw = has_to_draw or master_changed or tracks_changed
   if has_to_draw and now >= next_drawing then
     has_to_draw = false
