@@ -49,6 +49,7 @@ local Bounce = {
 local EXT_SECTION, EXT_KEY = "ReaPertino", "bounce_regions"
 
 local UNABLE = "The regions could not be bounced."
+local NOT_WRITABLE = "No file can be written into the recording folder of the project."
 
 -- ---------------- Choices ----------------
 
@@ -342,6 +343,9 @@ end
 -- and why. made: gets the paths of all files that may be left behind, also after an error.
 local function make_files(selection, options, name, made)
   local folder = Files.folder()
+  if not Files.is_writable(folder) then
+    return nil, NOT_WRITABLE
+  end
   for _, entry in ipairs(selection.tracks) do
     Render.cut_regions(entry)
   end

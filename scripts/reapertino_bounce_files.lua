@@ -64,6 +64,18 @@ function Files.folder()
   return (path:gsub("[/\\]+$", ""))
 end
 
+-- Can a file be written there? When REAPER finds out itself, its window stays open with an error.
+function Files.is_writable(folder)
+  local path = Files.path(folder, Files.unused_name(folder, "Bounce") .. ".wav")
+  local file = io.open(path, "wb")
+  if not file then
+    return false
+  end
+  file:close()
+  os.remove(path)
+  return true
+end
+
 -- ---------------- Sound ----------------
 
 -- The highest value in this part of a file, 1 is full level.

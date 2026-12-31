@@ -1387,6 +1387,16 @@ def safe():
             and p.files() == [],
             (f, diff(a, b), p.files()),
         )
+        closed = p.r.dir + "/closed"
+        os.makedirs(closed, exist_ok=True)
+        os.chmod(closed, 0o555)
+        for what, path in (("not writable", closed), ("cannot be made", closed + "/deeper")):
+            refuse(
+                f"the folder for the file is {what}",
+                G,
+                "No file can be written into the recording folder of the project. Nothing was changed.",
+                extra=f'r.GetSetProjectInfo_String(0,"RECORD_PATH","{path}",true)',
+            )
         # while it plays, another speed
         p.fresh()
         L(G)
