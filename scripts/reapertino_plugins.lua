@@ -109,7 +109,8 @@ function P.slot_name(track, index)
   local _, name = r.TrackFX_GetFXName(track, index, "")
   if not slot_names[name] then
     -- without the folders of a JSFX, and our own without our name
-    slot_names[name] = P.parse(name):gsub("^.*/", ""):gsub(" %(ReaPertino%)$", "")
+    local short = P.parse(name):gsub("^.*/", "")
+    slot_names[name] = short:gsub("^ReaPertino ", ""):gsub(" %(ReaPertino%)$", "")
   end
   return slot_names[name]
 end
