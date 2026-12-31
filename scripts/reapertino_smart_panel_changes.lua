@@ -69,7 +69,7 @@ return function(Panel)
   -- ---------------- One undo step ----------------
 
   -- fn returns false when nothing has changed, and then why, if there is something to say. The
-  -- layout is read again at once
+  -- layout is read again at once. Returns what was said
   function Panel.change(name, fn)
     local reason
     U.change(name, function()
@@ -81,6 +81,7 @@ return function(Panel)
       say(reason, true)
     end
     Panel.refresh(true)
+    return reason
   end
 
   -- Changes a control in the own layout of the track: fn(control as it is kept, all groups)

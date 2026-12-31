@@ -664,7 +664,11 @@ local function delete_plugins(track, first, last)
 end
 
 local function is_midi_effect_on(track, index)
-  local _, name = r.TrackFX_GetFXName(track, index, "")
+  -- not the name that the user gave it
+  local ok, name = r.TrackFX_GetNamedConfigParm(track, index, "original_name")
+  if not ok then
+    name = select(2, r.TrackFX_GetFXName(track, index, ""))
+  end
   local short, vendor, kind, is_instrument = P.parse(name)
   if is_instrument then
     return false

@@ -27,7 +27,7 @@ return function(Panel)
 
   -- ---------------- No equalizer ----------------
 
-  -- behind the instrument, in front of everything else
+  -- behind the instrument and the MIDI effects, in front of everything else
   local function insert_equalizer()
     if not Panel.thawed() then
       return
@@ -38,7 +38,8 @@ return function(Panel)
       if fx < 0 then
         return false, "ReaEQ could not be loaded."
       end
-      local place = r.TrackFX_GetInstrument(track) + 1
+      local places = E.plugins.slots.places(track)
+      local place = places.instrument and places.instrument + 1 or places.midi_effects
       if place < fx then
         r.TrackFX_CopyToTrack(track, fx, track, place, true)
       end

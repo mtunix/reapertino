@@ -124,15 +124,14 @@ sliders_back(18);
 life_is_over() ? end_all(0);
 while (midi_next()) (
   place = midi_channel * 128 + midi_key;
-  midi_kind == NOTE_ON && slider1 > 0 && !life_is_over() ? (
+  midi_kind == NOTE_ON && !life_is_over() ? (
     BECAME[place] ? key_ends(place);
-    BECAME[place] = 1 + changed(midi_key);
+    BECAME[place] = 1 + (slider1 > 0 ? changed(midi_key) : midi_key);
     note_begin(midi_at, midi_channel, BECAME[place] - 1, midi_velocity);
-  ) : midi_is_note() && BECAME[place] ? (
+  ) : midi_kind == NOTE_OFF && BECAME[place] ? (
     key_ends(place);
-    // the same key once more, while the effect is off
-    midi_kind == NOTE_ON ? midi_pass();
-  ) : (
+  ) : midi_kind != NOTE_OFF || !note_sounds(midi_channel, midi_key) ? (
+    // an end without a beginning goes through as well, but not when another key plays this note
     midi_is_panic() ? end_all(midi_at);
     midi_pass();
   );

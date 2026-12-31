@@ -100,9 +100,13 @@ return function(Panel)
     if not learner or learner.guid ~= block.guid or not E.there(Panel.strip, learner) then
       learner = block
     end
-    Panel.change("Add control " .. label, function()
+    local refused = Panel.change("Add control " .. label, function()
       return E.add_control(Panel.strip, learner, block.f, param)
     end)
+    if refused then
+      report(refused, true)
+      return
+    end
     report("“" .. label .. "” has a control now. Move the next knob, or click Done.")
   end
 

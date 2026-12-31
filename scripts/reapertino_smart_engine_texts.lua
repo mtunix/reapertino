@@ -88,10 +88,54 @@ return function(E)
 
   -- ---------------- The steps of a switch or menu ----------------
 
+  -- two steps with the names "0" and "1" are a switch
+  local function name_switch(steps)
+    if #steps == 2 and tonumber(steps[1].text) == 0 and tonumber(steps[2].text) then
+      steps[1].text, steps[2].text = "Off", "On"
+    end
+    return steps
+  end
+
+  -- The steps of a JSFX slider whose values have names; nil for others. Looking for them as
+  -- below would find wrong ones: REAPER cuts off the decimals for the text of a value, but the
+  -- slider takes the nearest step, so the middle of what is called "1/4" can be the next one already
+  local function steps_of_jsfx(track, fx, param)
+    if E.config(track, fx, "fx_type") ~= "JS" then
+      return nil
+    end
+    local ok, step = r.TrackFX_GetParameterStepSizes(track, fx, param)
+    local _, low, high = r.TrackFX_GetParam(track, fx, param)
+    if not ok or step <= 0 or high <= low then
+      return nil
+    end
+    local count = math.floor((high - low) / step + 0.5)
+    if count < 1 or count >= MAX_STEPS or abs(count * step - (high - low)) > step / 1000 then
+      return nil
+    end
+    -- a slider with numbers writes another one here
+    if raw_text(track, fx, param, 0) ~= raw_text(track, fx, param, 0.25 / count) then
+      return nil
+    end
+    local steps = { are_exact = true }
+    for i = 0, count do
+      -- a little behind the step, because the decimals are cut off
+      local text = raw_text(track, fx, param, math.min(1, (i + 0.25) / count))
+      if not text then
+        return nil
+      end
+      steps[i + 1] = { text = E.tidy(text), raw = text, v = i / count }
+    end
+    return name_switch(steps)
+  end
+
   -- The steps of a parameter: {{text, raw = the text as the plug-in writes it, v = value in the
   -- middle of the step}}. nil when there are too many or the plug-in says nothing
   function E.steps(track, fx, param)
-    local steps, last_text = {}, nil
+    local steps, last_text = steps_of_jsfx(track, fx, param), nil
+    if steps then
+      return steps
+    end
+    steps = {}
     for probe = 0, STEP_PROBES do
       local text = raw_text(track, fx, param, probe / STEP_PROBES)
       if not text then
@@ -113,10 +157,7 @@ return function(E)
       if #steps > 1 then
         steps[1].v, steps[#steps].v = 0, 1
       end
-      if #steps == 2 and tonumber(steps[1].text) == 0 and tonumber(steps[2].text) then
-        steps[1].text, steps[2].text = "Off", "On"
-      end
-      return steps
+      return name_switch(steps)
     end
     -- JSFX and others with numbers only
     local ok, step, _, _, is_toggle = r.TrackFX_GetParameterStepSizes(track, fx, param)
@@ -132,7 +173,7 @@ return function(E)
     local text = raw_text(track, plugin.fx, param, value)
     local nearest, distance = 1, math.huge
     for i, step in ipairs(steps) do
-      if text and step.raw == text then
+      if text and step.raw == text and not steps.are_exact then
         return i
       end
       if abs(step.v - value) < distance then

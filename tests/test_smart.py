@@ -606,6 +606,8 @@ INSPECTOR, TRACK, MASTER, ARROWS, COMPARE, CONTROLS, EQ, WINDOW, CHAIN = (
     1864,
     1898,
 )
+LEARN_SIGN = (280, 702)  # the line in front of what Learn says, orange for a warning
+INSERT_EQ = (1077, 914)  # in the view "eq" of a strip without one
 # the panel is as wide as the window
 WINDOW += STRIP
 CHAIN += STRIP
@@ -962,6 +964,8 @@ def test_panel(T):
 
 def test_more(T):
     """menus, learning new knobs, scrolling, another strip, numbers of the equalizer, the standard for all projects"""
+    from PIL import Image
+
     r = panel_lab()
     ck = T.check
     with r:
@@ -1062,6 +1066,31 @@ def test_more(T):
         sl(0.4)
         L("r.Undo_DoUndo2(0)")
         sl(0.6)
+        # Learn, when the plug-in has as many controls as it can have
+        full = 'local b=lay().blocks[2] local n=0 for _,g in ipairs(b.def) do n=n+#g end return n.." "..select(2,r.GetSetMediaTrackInfo_String(T(1),"P_EXT:reapertino_smart","",false))'
+        before = L(
+            'return select(2,r.GetSetMediaTrackInfo_String(T(1),"P_EXT:reapertino_smart","",false))'
+        )
+        L(
+            "for i=1,40 do local b=lay().blocks[2] if not E.add_control(T(1),b,b.f,0) then break end end"
+        )
+        sl(0.8)
+        menu(290, 774, *(["down"] * 6), "enter")
+        n = L(full)
+        L("r.TrackFX_SetParamNormalized(T(1),1,6,.4)")
+        sl(0.9)
+        keep("learnfull")
+        grab("full")
+        with Image.open(r.dir + "/full.png") as picture:
+            sign = picture.convert("RGB").getpixel(LEARN_SIGN)
+        ck(
+            "Learn warns when there is no room for another control",
+            n.startswith("32 ") and L(full) == n and sign[0] > sign[2] + 60,
+            (n[:3], sign),
+        )
+        k.click(1826, BAR)
+        L(f'r.GetSetMediaTrackInfo_String(T(1),"P_EXT:reapertino_smart",[==[{before}]==],true)')
+        sl(0.8)
         # the strip behind the track
         k.click(436, 702)
         sl(0.3)
@@ -1152,6 +1181,31 @@ r.TrackFX_CopyToTrack(t,1,t,0x2000000+(r.TrackFX_GetCount(t)+1)+1,true) local _,
             "[ReaComp prepared ok]" in n and "Nope" in n and "missing" in n,
             n,
         )
+        # JSFX: REAPER cuts off the decimals for the name of a value, the slider takes the nearest one
+        n = L(
+            "r.InsertTrackAtIndex(1,true) local t,o,n=T(2),{},0 "
+            'for i,name in ipairs{"arpeggiator","chord_trigger","transposer","velocity"} do '
+            'r.TrackFX_AddByName(t,"JS:ReaPertino/reapertino_"..name..".jsfx",false,-1) '
+            "for p=0,r.TrackFX_GetNumParams(t,i-1)-4 do local s=E.steps(t,i-1,p) if s and #s>2 then "
+            "for at,x in ipairs(s) do n=n+1 r.TrackFX_SetParamNormalized(t,i-1,p,x.v) "
+            'local _,now=r.TrackFX_GetFormattedParamValue(t,i-1,p,"") '
+            'if now~=x.raw or E.step_at(s,t,{fx=i-1,key="",state="ok"},p)~=at then o[#o+1]=x.raw.." -> "..now end '
+            'end end end end r.DeleteTrack(t) return (n>100 and "many" or n).." "..table.concat(o,", ")'
+        )
+        ck("MIDI effects: every entry of a menu sets what it is called", n == "many ", n[:300])
+        # a new equalizer stands behind the MIDI effects, also without an instrument
+        L(
+            'local t=T(1) while r.TrackFX_GetCount(t)>0 do r.TrackFX_Delete(t,0) end r.SetMediaTrackInfo_Value(t,"I_RECINPUT",4096+63*32) for _,n in ipairs{"JS:ReaPertino/reapertino_arpeggiator.jsfx","ReaComp"} do r.TrackFX_AddByName(t,n,false,-1) end r.SetOnlyTrackSelected(t)'
+        )
+        sl(1.2)
+        k.click(EQ, BAR)
+        sl(0.8)
+        k.click(*INSERT_EQ)
+        sl(1)
+        n = L(
+            'local o={} for i=0,r.TrackFX_GetCount(T(1))-1 do o[#o+1]=select(2,r.TrackFX_GetFXName(T(1),i,"")):match("Arpeggiator") or select(2,r.TrackFX_GetFXName(T(1),i,"")):match("Rea%u%w+") end return table.concat(o," ")'
+        )
+        ck("Insert ReaEQ: behind the MIDI effects", n == "Arpeggiator ReaEQ ReaComp", n)
         # nothing of all this left a fault
         ck("no fault", "rror" not in r.windows(), r.windows())
 

@@ -6,7 +6,8 @@ python3 tests/test_midi_fx.py blocks     the same events at other block sizes an
 python3 tests/test_midi_fx.py live       playing: the same as a render; stop, pause, seek, cycle, speed, switching off, moving controls: nothing hangs
 python3 tests/test_midi_fx.py files      names and numbers, without REAPER
 python3 tests/test_midi_fx.py window [classic]   an installation: names, menus, Smart Controls, the windows with the mouse
-python3 tests/test_midi_fx.py small      Chord Trigger, Transposer and Velocity Processor"""
+python3 tests/test_midi_fx.py small      Chord Trigger, Transposer and Velocity Processor
+python3 tests/test_midi_fx.py held       held notes over a pause, a key that begins twice, regions that overlap: nothing hangs, nothing is cut"""
 
 import math, random
 from common import *
@@ -1162,6 +1163,84 @@ def small(T):
         learning(T, m)
 
 
+PLAY, PAUSE, STOP = 1007, 1008, 1016  # REAPER's actions
+
+
+def held(T):
+    """the same key can begin twice and end once: after a pause REAPER sends the beginnings of held notes again"""
+    # as it plays, and with the ways in which a key goes through
+    cases = (
+        ("Velocity Processor", VELOCITY, {}),
+        ("Chord Trigger", CHORD, {}),
+        ("Chord Trigger, off", CHORD, dict(s1=0)),
+        ("Chord Trigger, a key outside of the range", CHORD, dict(s4=80)),
+        ("Chord Trigger, while it learns", CHORD, dict(s7=1)),
+        ("Transposer", TRANSPOSER, dict(s2=5)),
+        ("Transposer, off", TRANSPOSER, dict(s1=0)),
+        ("Arpeggiator, off", ARP, dict(on=0)),
+        ("Arpeggiator, Latch: Through", ARP, dict(latch=4)),
+    )
+    with Midi(T) as m:
+        m.project()
+        for _, effect, controls in cases:
+            m.track([(0, 3, 60, 100)], effect, **controls)
+        for what, commands in (("a pause", (PAUSE, PAUSE)), ("Play while it plays", (PLAY,))):
+            m.clear()
+            m.L(f"r.SetEditCurPos(0,false,false) r.Main_OnCommand({PLAY},0)")
+            time.sleep(0.4)
+            for command in commands:
+                m.L(f"r.Main_OnCommand({command},0)")
+                time.sleep(0.3)
+            time.sleep(1.5)
+            m.L(f"r.Main_OnCommand({STOP},0)")
+            time.sleep(0.3)
+            for i, (name, _, _) in enumerate(cases):
+                found = m.events(i)
+                T.check(
+                    f"{name}: a note that is held over {what} ends",
+                    len(begun(found)) > 1 and not hanging(found, False),
+                    found[-6:],
+                )
+
+        # two keyboards, or one that loses an end
+        for name, effect, controls in cases:
+            m.project(120, 44100)
+            m.track((), effect, **controls)
+            m.L(
+                "local t=r.GetTrack(0,0) for k,v in pairs{I_RECINPUT=4096+(62<<5),I_RECARM=1,I_RECMON=1} do r.SetMediaTrackInfo_Value(t,k,v) end"
+            )
+            time.sleep(0.2)
+            if controls.get("latch"):
+                m.L("r.StuffMIDIMessage(0,0x90,40,90) r.StuffMIDIMessage(0,0x80,40,0)")
+                time.sleep(0.1)
+            m.clear()
+            m.L("r.StuffMIDIMessage(0,0x90,60,90) r.StuffMIDIMessage(0,0x90,60,80)")
+            time.sleep(0.15)
+            m.L("r.StuffMIDIMessage(0,0x80,60,0)")
+            time.sleep(0.15)
+            # the latched key of the Arpeggiator goes on
+            found = [e for e in m.events(0) if e[2] != 40]
+            T.check(
+                f"{name}: a key that begins twice ends once",
+                begun(found) and not hanging(found, False),
+                found,
+            )
+
+        # one region over the other: both begin and both end
+        m.project()
+        over = [(0, 2, 60, 100), (1, 3, 60, 90)]
+        for effect, controls in ((TRANSPOSER, dict(s2=12)), (CHORD, dict(s3=1))):
+            m.track([*over, (2.5, 5, 48, 70)], effect, **controls)
+        for name, found in zip(("Transposer", "Chord Trigger"), m.render(6)):
+            # the end that is left over belongs to a key whose note another key plays now
+            end = [e[0] / 24000 for e in found if e[1] == OFF and e[2] == 60]
+            T.check(
+                f"{name}: a second end of a key does not cut the note of another key",
+                end[-1:] == [5] and not [e for e in end if 2.5 < e < 5],
+                (end, found),
+            )
+
+
 def learning(T, m):
     """Learn, with a keyboard; and the chords come back with the project"""
     m.project(120, 44100)
@@ -1269,8 +1348,20 @@ BACK = {
     "Transposer": 18,
     "Velocity Processor": 14,
 }  # the slider that brings the drawing back
+KEYBOARD_AT = {
+    "Chord Trigger": (24, 157),
+    "Transposer": (24, 193),
+}  # its left end, below the black keys
 PICTURES = os.environ.get("MIDI_FX_PICTURES")  # a folder for pictures to look at
 BAR = 29  # height of what REAPER draws above the picture of a JSFX
+
+
+def white_keys(path, x, y, width):
+    """how many pixels wide each white key is in this row of a picture"""
+    from PIL import Image
+
+    row = Image.open(path).convert("L").crop((x, y, x + width, y + 1)).tobytes()
+    return [len(key) for key in "".join("#" if v > 150 else " " for v in row).split()]
 
 
 def window(T, look="dark13"):
@@ -1306,6 +1397,15 @@ def window(T, look="dark13"):
                     f"{PICTURES}/{file[11:-5]}-{look}.png",
                     crop=f"{width}x{height + BAR}+{left}+{top}",
                 )
+            if name in KEYBOARD_AT:
+                path = r.shot(r.dir + "/keyboard.png")
+                x, y = at(*KEYBOARD_AT[name])
+                keys = white_keys(path, x, y, width - 48)
+                T.check(
+                    f"{name}: there is a line between all white keys of the keyboard, C-2 to G8",
+                    len(keys) == 75 and max(keys) - min(keys) <= 1,
+                    keys,
+                )
             click(23, 20)
             T.until(f"{name}: the button at the top switches it off", lambda: value(1) == 0)
             click(23, 20)
@@ -1330,27 +1430,34 @@ def window(T, look="dark13"):
             click(23, 20)
             if name == "Arpeggiator" and look == "dark13":
                 helper_ends_notes(T, L)
+            if name == "Chord Trigger" and look == "dark13":
+                closed_while_clicked(T, L, k, at)
             T.check("  no error", "error" not in str(r.windows()).lower(), r.windows())
     finally:
         r.stop()
 
 
-def helper_ends_notes(T, L):
-    """the helper of the control bar runs in an installation: a bypassed effect gets its order from there"""
-    # how many notes sound, over all places in the shared memory (effects/reapertino_midi_notes.jsfx-inc)
-    sounding = lambda: float(
+def sounding(L):
+    """how many notes sound, over all places in the shared memory (effects/reapertino_midi_notes.jsfx-inc)"""
+    return float(
         L(
             'r.gmem_attach("ReaPertinoMidi") local n=0 for i=0,r.gmem_read(0) do n=n+r.gmem_read(16+4*i+1) end return n'
         )
     )
+
+
+def helper_ends_notes(T, L):
+    """the helper of the control bar runs in an installation: a bypassed effect gets its order from there"""
     L(
         "for k,v in pairs{I_RECINPUT=4096+(62<<5),I_RECARM=1,I_RECMON=1} do r.SetMediaTrackInfo_Value(t,k,v) end r.TrackFX_SetParam(t,0,1,0) r.TrackFX_SetParam(t,0,5,150) r.TrackFX_SetParam(t,0,10,1)"
     )
     time.sleep(0.3)
     L("r.StuffMIDIMessage(0,0x90,60,90) r.StuffMIDIMessage(0,0x80,60,0)")
-    T.until("  latched, a note sounds", lambda: sounding() > 0)
+    T.until("  latched, a note sounds", lambda: sounding(L) > 0)
     L("r.TrackFX_SetEnabled(t,0,false)")
-    T.until("  bypassed: the installed helper ends it", lambda: sounding() == 0, sounding)
+    T.until(
+        "  bypassed: the installed helper ends it", lambda: sounding(L) == 0, lambda: sounding(L)
+    )
     T.check("  and it stays bypassed", L("return tostring(r.TrackFX_GetEnabled(t,0))") == "false")
     L(
         "r.TrackFX_SetEnabled(t,0,true) r.TrackFX_SetParam(t,0,15,1) r.SetMediaTrackInfo_Value(t,'I_RECARM',0)"
@@ -1499,6 +1606,17 @@ def chord_by_mouse(T, L, k, value, at, click):
     T.until("  Learn off", lambda: value(7) == 0)
 
 
+def closed_while_clicked(T, L, k, at):
+    """a key is held with the mouse in the window of the Chord Trigger, and the window is closed"""
+    k.move(*at(330, 155))
+    time.sleep(0.2)
+    k.button(1, 1)
+    T.until("Chord Trigger: a clicked key sounds", lambda: sounding(L) > 0)
+    L("r.TrackFX_Show(t,0,2)")
+    T.until("  the window is closed: its chord ends", lambda: sounding(L) == 0, lambda: sounding(L))
+    k.button(1, 0)
+
+
 def transposer_by_mouse(T, L, k, value, at, click):
     white = 200 / 7
     click(396 + white * 1.5, 138)
@@ -1538,6 +1656,7 @@ PARTS = {
     "blocks": blocks,
     "live": live,
     "small": small,
+    "held": held,
     "bypass": bypass,
 }
 
