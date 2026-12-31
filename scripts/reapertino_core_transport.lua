@@ -24,6 +24,7 @@ local ACTION_RECORD_MODE_NORMAL = 40252
 local ACTION_RECORDING_TRIMS_ITEMS = 41186 -- "tape mode"
 local ACTION_RECORDING_ADDS_TAKES = 41330
 local ACTION_LINK_LOOP_TO_TIME_SELECTION = 40621
+local ACTION_STRETCH_TO_TIME_SELECTION = 41206
 
 -- ---------------- Playing ----------------
 
@@ -408,8 +409,10 @@ function L.cycle_command(action, step, marquee_first)
     core.show_hint("Select regions or a marquee first")
     return
   end
+  -- the others may also change only automation or markers
+  local changes_places = marquee_first or action == ACTION_STRETCH_TO_TIME_SELECTION
   local function run()
-    local before = marquee_first and places_of_all_items()
+    local before = changes_places and places_of_all_items()
     if marquee_first and marquee_range() then
       if not marquee_cuts_something() then
         return false

@@ -1185,6 +1185,11 @@ REGRESSION = [
     ),
     ("show and hide automation", "", [["key", "a"], ["key", "a"]]),
     (
+        "stretch to the locators without a selected region",
+        "",
+        [["click", ["ruler", 0.81, 8], []], ["key", "alt+cmd+l"]],
+    ),
+    (
         "paste into the piano roll before any notes were copied",
         "",
         [
