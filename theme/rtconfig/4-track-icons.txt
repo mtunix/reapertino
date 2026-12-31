@@ -88,7 +88,9 @@ endmacro
 
 ; All icons on one kind of background. elements, images: how the names of the elements and of the pictures begin, "_kick" and so on is added.
 ; place: a variable with the place of the icon, or [0] when this background is not used.
-; mixerImages: the same, for the three icons that have a larger tile in the mixer.
+; mixerImages: the same, for the icons that have a larger tile in the mixer.
+; Without the icon "stack", which only the header of a stack can have: stackSymbol adds it where it is needed. The tracks of Classic have no
+; element left over, see letterParameters in part 8b.
 macro trackSymbols elements images mixerImages place
 	trackSymbol elements images place	kick 1
 	trackSymbol elements images place	snare 2
@@ -131,6 +133,9 @@ macro trackSymbols elements images mixerImages place
 	trackSymbol elements images place	click 39
 	trackSymbol elements images place	reference 40
 	trackSymbol elements mixerImages place	audio 41
+endmacro
+
+macro stackSymbol elements mixerImages place
 	trackSymbol elements mixerImages place	stack 42
 endmacro
 

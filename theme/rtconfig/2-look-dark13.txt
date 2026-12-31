@@ -183,7 +183,9 @@ endmacro
 ; The pictures of the icons on a strip and on a selected strip.
 macro mixerIcons
 	trackSymbols mcp.custom.sym reapertino_sym reapertino_sym_m iconOnStrip
+	stackSymbol mcp.custom.sym reapertino_sym_m iconOnStrip
 	trackSymbols mcp.custom.sym_strip reapertino_sym_strip reapertino_sym_strip_m iconOnStripSelected
+	stackSymbol mcp.custom.sym_strip reapertino_sym_strip_m iconOnStripSelected
 endmacro
 macro masterMixerIcons
 	picture master.mcp.custom.icon reapertino_sym_m_audio iconOnStrip

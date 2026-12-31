@@ -131,8 +131,8 @@ def check_meters(look, text, variant):
 
 
 def check_custom_elements(look, text):
-    """REAPER has room for 200 in each panel, see letterParameters in theme/rtconfig/8b-with-scripts.txt"""
-    MOST = 200
+    """test_layout_warnings.py asks REAPER itself, this is only faster"""
+    MOST = 199  # in each panel, tried with REAPER 7.86
     count = {}
     for name in {s.split()[1] for s in walter.expand(text) if s.startswith("custom ")}:
         panel = name.partition(".custom.")[0]

@@ -57,5 +57,7 @@ macro trackIcons
 	trackSymbols tcp.custom.sym reapertino_sym reapertino_sym iconOnTrack
 	trackSymbols tcp.custom.sym_sel reapertino_sym_sel reapertino_sym_sel iconOnTrackSelected
 	trackSymbols tcp.custom.sym_st reapertino_sym_st reapertino_sym_st iconOnFrame
+	stackSymbol tcp.custom.sym_st reapertino_sym_st iconOnFrame
 	trackSymbols tcp.custom.sym_st_sel reapertino_sym_st_sel reapertino_sym_st_sel iconOnFrameSelected
+	stackSymbol tcp.custom.sym_st_sel reapertino_sym_st_sel iconOnFrameSelected
 endmacro

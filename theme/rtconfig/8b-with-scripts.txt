@@ -19,7 +19,7 @@ macro freezeButton
 endmacro
 
 ; The letter of the active track alternative. scripts/reapertino_track_icons.lua tells which one, packed as in part 4, three tracks in each parameter: 1 to 6 are A to F, 7 is any other name,
-; 0 is a track without alternatives. Not more letters: REAPER has room for 200 custom elements, and the icons of Classic need most of it.
+; 0 is a track without alternatives. Not more letters: REAPER has room for 199 custom elements in a track header, and the icons of Classic need most of it. tests/test_layout_warnings.py notices when there are more.
 macro letterParameters a b c d e f g i
 	define_parameter lgLetter##a 'Letters of track alternatives, set by a script' 0 0 16777215
 	define_parameter lgLetter##b 'Letters of track alternatives, set by a script' 0 0 16777215
