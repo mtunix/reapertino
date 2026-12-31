@@ -18,6 +18,8 @@ local SELECTED, MUTED = 1, 2 -- bits of the flags
 local NOTE_ON, NOTE_OFF = 0x90, 0x80
 -- what the score knows about the note at the same place
 local NOTATION = "^\255\15NOTE (%d+) (%d+)"
+-- how a controller in front of it is bent. MIDI_SetEvt does not count these
+local CURVE = "^\255\15CCBZ "
 
 -- The end that belongs to a note: the first one of its channel and pitch. When notes lie over each
 -- other, the first one that is selected like the note itself
@@ -39,11 +41,16 @@ function Places.read(take)
   local events, notes = {}, {}
   local sounding = {} -- a list for each channel and pitch
   local tick, position = 0, 1
+  local number = -1 -- of the event for MIDI_SetEvt
   while position <= #text do
     local distance, flags, message
     distance, flags, message, position = string.unpack(EVENT_FORMAT, text, position)
     tick = tick + distance
     local event = { tick = tick, flags = flags, message = message, index = #events + 1, order = 1 }
+    if not message:find(CURVE) then
+      number = number + 1
+      event.number = number
+    end
     events[#events + 1] = event
     local status, pitch, velocity = message:byte(1, 3)
     local kind, channel = (status or 0) & 0xF0, (status or 0) & 0x0F
@@ -262,7 +269,7 @@ local function write_one_by_one(places)
   select_one_by_one(places)
   for _, event in ipairs(places.moved) do
     local is_selected, is_muted = event.flags & SELECTED ~= 0, event.flags & MUTED ~= 0
-    r.MIDI_SetEvt(take, event.index - 1, is_selected, is_muted, event.tick, event.message, true)
+    r.MIDI_SetEvt(take, event.number, is_selected, is_muted, event.tick, event.message, true)
   end
   for _, copy in ipairs(places.copies) do
     local note = copy.note

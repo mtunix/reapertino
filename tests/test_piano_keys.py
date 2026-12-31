@@ -375,6 +375,24 @@ def unquantize(T):
             (quantized, s.lua("return NOTES()")),
         )
 
+        # a controller with a bent curve is two events in the text of the notes, but one for MIDI_SetEvt
+        s.lua(
+            't=r.GetActiveTake(FIND("b")) r.MIDI_SetAllEvts(t,string.pack("i4Bs4",3840,0,"\\xB0\\x7B\\x00")) r.MIDI_InsertCC(t,false,false,0,0xB0,0,1,55) r.MIDI_InsertCC(t,false,false,120,0xB0,0,1,95) r.MIDI_SetCCShape(t,0,5,.4,false) for i,n in ipairs{{250,400},{700,990}} do r.MIDI_InsertNote(t,true,false,n[1],n[2],0,60+2*i,90,true) end r.MIDI_Sort(t) r.MIDIEditor_OnCommand(E(),40469) r.MIDI_SetNote(t,1,false) return 1'
+        )
+        r.rounds(3)
+        s.lua(
+            'r.MIDIEditor_OnCommand(E(),r.NamedCommandLookup("_RSREAPERTINO_MIDI_NUDGE_RIGHT_MIDI")) return 1'
+        )
+        r.rounds(3)
+        controllers = s.lua(
+            'local o={} for i=0,select(3,r.MIDI_CountEvts(t))-1 do local _,_,_,at,_,_,_,v=r.MIDI_GetCC(t,i) o[#o+1]=string.format("%d:%d",at,v) end return table.concat(o," ")'
+        )
+        T.check(
+            "a quantized note nudged behind a bent controller: only the note moves",
+            s.lua("return NOTES()") == "480-630 720-1010" and controllers == "0:55 120:95",
+            (s.lua("return NOTES()"), controllers),
+        )
+
         # legato moves only the ends
         s.lua(
             'r.MIDI_SetAllEvts(t,string.pack("i4Bs4",3840,0,"\\xB0\\x7B\\x00")) for i=0,2 do r.MIDI_InsertNote(t,true,false,i*240,i*240+100,0,60+i,90,true) end r.MIDI_Sort(t) r.MIDIEditor_OnCommand(E(),40765) return 1'
