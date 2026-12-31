@@ -1,4 +1,5 @@
-"""What can be chosen on the first page of the setup window, and what it says about the choice."""
+"""What can be chosen in the setup window, and what it says about the choice. All but LEVELS belongs to
+the first page."""
 
 import install as I
 
@@ -24,7 +25,8 @@ SETS = [
     ("look", "Only the look", set()),
 ]
 
-# The second page: how the track headers show the level. (value, name, what it means)
+# The second page: how the track headers show the level. BEHIND is the option --level of install.py,
+# ACROSS is --no-level. (value, name, what it means)
 BEHIND, ACROSS = "behind", "across"
 LEVELS = [
     (

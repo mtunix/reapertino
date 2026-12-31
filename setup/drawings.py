@@ -40,51 +40,73 @@ def stroke(points, width):
     return distance
 
 
-def both(first, second):
+def overlap(first, second):
     """a shape: where these two lie on each other"""
     return lambda x, y: max(first(x, y), second(x, y))
 
 
+# ---------------- The volume slider on the second page ----------------
+
+# A slider of a track header in Dark 13, twice as large as in REAPER, and simplified. The colours are
+# those of theme/palettes/dark13.toml, the shades between them are mixed by eye
+SLIDER_WIDTH, SLIDER_HEIGHT = 250, 58
+SLIDER_MIDDLE = SLIDER_HEIGHT / 2
+THUMB_X = 150
+# the level starts here, gets lighter in two steps and ends to the right of the thumb
+GREEN_FROM, LIGHT_GREEN_FROM, YELLOW_FROM, LEVEL_END = 28, 172, 180, 188
+GREEN, LIGHT_GREEN, YELLOW = "#4bd964", "#9ed74a", "#f0d430"
+RAIL = "#545455"  # where REAPER's meter has no level
+
+
 def volume_slider(behind):
-    """(layers, width, height) for drawing(): the volume slider of a track header in twice its size,
-    with the level behind the thumb or across it"""
-    WIDTH, HEIGHT, MIDDLE = 250, 58, 29
-    THUMB_X = 150
-    header = (box(0, 0, WIDTH, HEIGHT, 6), "#262626", 1)
-    groove = (box(14, MIDDLE - 17, WIDTH - 14, MIDDLE + 17, 17), "#1a1a1a", 1)
-    disc = lambda radius: box(
-        THUMB_X - radius, MIDDLE - radius, THUMB_X + radius, MIDDLE + radius, radius
-    )
+    """(layers, width, height) for drawing(): with the level behind the thumb, or with REAPER's
+    meter across it"""
+    header = (box(0, 0, SLIDER_WIDTH, SLIDER_HEIGHT, 6), "#262626", 1)
+    groove = (slider_bar(14, SLIDER_WIDTH - 14, 17, radius=17), "#1a1a1a", 1)
     if behind:
-        height, start = 5, both(box(28, MIDDLE - 5, 400, MIDDLE + 5, 5), box(0, 0, 100, HEIGHT, 0))
-        thumb = [
-            (disc(15), "#000000", 0.35),
-            (disc(14), "#a0a0a0", 0.4),
-            (disc(13), "#ffffff", 0.3),
-        ]
+        layers = [header, groove, *level(5, radius=5), *glass_thumb()]
     else:
-        height, start = 7, box(28, MIDDLE - 7, 100, MIDDLE + 7, 0)
-        # darker towards the middle
-        thumb = [(disc(15), "#8c8c8d", 1)]
-        for half, colour in ((11, "#7a7a7b"), (9, "#676768"), (7, "#545455")):
-            band = box(0, MIDDLE - half, WIDTH, MIDDLE + half, 0)
-            thumb.append((both(disc(15), band), colour, 1))
-    line = lambda left, right, colour: (
-        box(left, MIDDLE - height, right, MIDDLE + height, 0),
-        colour,
-        1,
-    )
-    level = [
-        (start, "#4bd964", 1),
-        line(98, 172, "#4bd964"),
-        line(172, 180, "#9ed74a"),
-        line(180, 188, "#f0d430"),
+        rail = (slider_bar(GREEN_FROM, SLIDER_WIDTH - GREEN_FROM, 7), RAIL, 1)
+        layers = [header, groove, rail, *thumb_with_rail(), *level(7)]
+    return layers, SLIDER_WIDTH, SLIDER_HEIGHT
+
+
+def slider_bar(left, right, half_height, radius=0):
+    """a shape: a bar in the middle of the slider"""
+    return box(left, SLIDER_MIDDLE - half_height, right, SLIDER_MIDDLE + half_height, radius)
+
+
+def disc(radius):
+    """a shape: a disc where the thumb is"""
+    return slider_bar(THUMB_X - radius, THUMB_X + radius, radius, radius)
+
+
+def level(half_height, radius=0):
+    """radius: of the corners at its start"""
+    longer = slider_bar(GREEN_FROM, LIGHT_GREEN_FROM + 20, half_height, radius)
+    green = overlap(longer, slider_bar(0, LIGHT_GREEN_FROM, half_height))
+    return [
+        (green, GREEN, 1),
+        (slider_bar(LIGHT_GREEN_FROM, YELLOW_FROM, half_height), LIGHT_GREEN, 1),
+        (slider_bar(YELLOW_FROM, LEVEL_END, half_height), YELLOW, 1),
     ]
-    if behind:
-        layers = [header, groove, *level, *thumb]
-    else:
-        layers = [header, groove, line(28, WIDTH - 28, "#545455"), *thumb, *level]
-    return layers, WIDTH, HEIGHT
+
+
+def glass_thumb():
+    """see volume_thumb in theme/parts/tcp.py"""
+    return [(disc(15), "#000000", 0.35), (disc(14), "#a0a0a0", 0.4), (disc(13), "#ffffff", 0.3)]
+
+
+def thumb_with_rail():
+    """darker towards the middle, see volume_thumb_across in theme/parts/tcp.py"""
+    layers = [(disc(15), "#8c8c8d", 1)]
+    for half_height, colour in ((11, "#7a7a7b"), (9, "#676768"), (7, RAIL)):
+        band = slider_bar(0, SLIDER_WIDTH, half_height)
+        layers.append((overlap(disc(15), band), colour, 1))
+    return layers
+
+
+# ---------------- Pictures ----------------
 
 
 def rgb(colour):

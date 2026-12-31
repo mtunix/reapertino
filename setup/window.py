@@ -244,7 +244,8 @@ def start_reaper(program, root):
 
 
 class Window:
-    """Three pages: main() with the choices, work() while install.py works, result() at the end"""
+    """Its pages: main() with the choices, level_page() with one more question, work() while
+    install.py works, result() at the end"""
 
     def __init__(self, resource, reaper="", ready=""):
         # only here: without Tk the rest of this file should still work, see main()
@@ -421,20 +422,33 @@ class Window:
             right = self.px(4) if column < len(choices) - 1 else 0
             card.grid(row=0, column=column, sticky="nswe", padx=(left, right))
             cards[value] = card
-            button = self.ttk.Radiobutton(
-                inside,
-                text=name,
-                variable=variable,
-                value=value,
-                style="Card.TRadiobutton",
-                command=action,
-            )
+            button = self.card_button(inside, variable, value, name, action)
             button.pack(side="left")
-            # the whole card can be clicked
-            for part in (card, inside):
-                part.bind("<Button-1>", lambda event, button=button: button.invoke())
-            self.light_up(card, card)
+            self.click_anywhere(card, (card, inside), button)
         return cards
+
+    def card_button(self, inside, variable, value, name, action):
+        """the round button of a card that can be chosen"""
+        return self.ttk.Radiobutton(
+            inside,
+            text=name,
+            variable=variable,
+            value=value,
+            style="Card.TRadiobutton",
+            command=action,
+        )
+
+    def click_anywhere(self, card, pieces, button):
+        """a click on these pieces of the card is one on its button"""
+        for piece in pieces:
+            piece.bind("<Button-1>", lambda event: button.invoke())
+        self.light_up(card, card)
+
+    @staticmethod
+    def mark_chosen(cards, variable):
+        """cards: {value: card}"""
+        for value, card in cards.items():
+            card.state(["selected" if value == variable.get() else "!selected"])
 
     @staticmethod
     def light_up(widget, target):
@@ -686,9 +700,8 @@ class Window:
         """message: in place of what the choice means, see meaning()"""
         parts = self.chosen()
         self.set.set(set_of(parts))
-        for variable, cards in ((self.variant, self.look_cards), (self.set, self.set_cards)):
-            for value, card in cards.items():
-                card.state(["selected" if value == variable.get() else "!selected"])
+        self.mark_chosen(self.look_cards, self.variant)
+        self.mark_chosen(self.set_cards, self.set)
         self.show_logic_choice("keys" in parts)
         warning, title, text = message or meaning(parts)
         self.meaning_sign.configure(image=self.signs[warning])
@@ -762,7 +775,7 @@ class Window:
             self.resource = os.path.abspath(folder)
             self.main()
 
-    # ---------------- The work, in a thread of its own ----------------
+    # ---------------- The second page: how to show the level ----------------
 
     def install(self):
         """our scripts can draw the level, so with them there is one more question"""
@@ -780,38 +793,34 @@ class Window:
         self.level_cards = {}
         for column, (value, name, description) in enumerate(LEVELS):
             row.columnconfigure(column, weight=1, uniform="levels")
-            card, inside = self.card(row, 16)
+            card = self.level_card(row, value, name, description)
             card.grid(row=0, column=column, sticky="nswe", padx=(self.px(10) if column else 0, 0))
             self.level_cards[value] = card
-            layers, width, height = volume_slider(behind=value == BEHIND)
-            picture = self.ttk.Label(
-                inside, image=self.new_picture(layers, width, height), style="Card.TLabel"
-            )
-            picture.pack(pady=(self.px(4), self.px(16)))
-            button = self.ttk.Radiobutton(
-                inside,
-                text=name,
-                variable=self.level,
-                value=value,
-                style="Card.TRadiobutton",
-                command=self.show_level_choice,
-            )
-            button.pack(anchor="w")
-            meaning_of_it = self.label(
-                inside, description, "Card.Small.TLabel", 290, pady=(self.px(4), 0)
-            )
-            # the whole card can be clicked
-            for part in (card, inside, picture, meaning_of_it):
-                part.bind("<Button-1>", lambda event, button=button: button.invoke())
-            self.light_up(card, card)
         self.show_level_choice()
         buttons = self.row(page, pady=(self.px(20), 0))
         self.button(buttons, "Install now", self.start_installing, "Go.TButton").focus_set()
         self.button(buttons, "Back", self.back_to_choices)
 
+    def level_card(self, on, value, name, description):
+        """a picture, the button, and what it means"""
+        card, inside = self.card(on, 16)
+        picture = self.ttk.Label(inside, image=self.level_picture(value), style="Card.TLabel")
+        picture.pack(pady=(self.px(4), self.px(16)))
+        button = self.card_button(inside, self.level, value, name, self.show_level_choice)
+        button.pack(anchor="w")
+        text = self.label(inside, description, "Card.Small.TLabel", 290, pady=(self.px(4), 0))
+        self.click_anywhere(card, (card, inside, picture, text), button)
+        return card
+
+    def level_picture(self, value):
+        """drawn once: it is large, on a screen with a high resolution that takes a second"""
+        name = f"level-{value}"
+        if name not in self.images:
+            self.images[name] = self.new_picture(*volume_slider(behind=value == BEHIND))
+        return self.images[name]
+
     def show_level_choice(self):
-        for value, card in self.level_cards.items():
-            card.state(["selected" if value == self.level.get() else "!selected"])
+        self.mark_chosen(self.level_cards, self.level)
 
     def back_to_choices(self):
         """the first page, as the user left it"""
@@ -821,6 +830,8 @@ class Window:
         for variable, value in zip(variables, values):
             variable.set(value)
         self.show_choice()
+
+    # ---------------- The work, in a thread of its own ----------------
 
     def start_installing(self):
         arguments = ["install", "--variant", self.variant.get()]
