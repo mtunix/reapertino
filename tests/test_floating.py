@@ -77,7 +77,17 @@ def wm(T):
     with installed(ini={"dockheight": 398}) as r:
         i3 = I3(r)
         try:
-            time.sleep(1)
+            # the lab does not see the titles here. REAPER's evaluation notice has a link that opens a
+            # browser: no click before it is gone
+            about = lambda: any(n.startswith("About REAPER") for n in i3.windows())
+            wait(about, 10)
+            for _ in range(10):
+                if about():
+                    i3.msg('[title="^About REAPER"] focus')
+                    r.xkey("Escape")
+                    wait(lambda: not about(), 1.5)
+            if about():
+                raise RuntimeError("REAPER's evaluation notice stays open")
             s = Stage(r, lambda: list(i3.windows()))
             for name in PANELS:
                 place = s.open(name)
