@@ -318,6 +318,14 @@ def quick(T):
                 (seconds, count),
             )
 
+        # quantized notes are written one by one, but only as long as that is quick
+        s.lua(
+            "r.MIDI_SetAllEvts(t,many) r.MIDIEditor_OnCommand(E(),40469) r.MIDI_SelectAll(t,false) r.MIDI_SetNote(t,0,true) return 1"
+        )
+        for name in ("FOLLOWING", "TRANSPOSE_UP", "NUDGE_RIGHT"):
+            seconds = float(s.lua(f'return DO("{name}")'))
+            T.check(f"{name} with {MANY_NOTES} quantized notes", seconds < 1.5, seconds)
+
 
 def unquantize(T):
     """after quantizing REAPER knows where the notes were. Our commands keep that for all notes that they do not move"""
