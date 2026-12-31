@@ -295,6 +295,7 @@ midi_similar	midi_same("similar", S)	Select similar notes
 midi_overlapped	midi_overlapped(S)	Select overlapped notes
 midi_first	midi_end(-1, S)	Select first note
 midi_last	midi_end(1, S)	Select last note
+midi_correct_overlaps	midi_correct_overlaps(S)	Correct overlapping notes
 midi_transpose_up	midi_transpose(1, S)	Transpose notes up a semitone
 midi_transpose_down	midi_transpose(-1, S)	Transpose notes down a semitone
 midi_transpose_octave_up	midi_transpose(12, S)	Transpose notes up an octave

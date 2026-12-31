@@ -349,7 +349,7 @@ MIDI_FUNCTIONS = """
 40457  Humanize...
 -
 40765  Force Legato
-40659  Note Overlap Correction
+@midi_correct_overlaps/40659  Note Overlap Correction
 40902  Reverse
 40906  Invert
 40463  Velocity +10

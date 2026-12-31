@@ -426,7 +426,7 @@ both	midi	Piano roll	Main Windows Tracks and Various Editors	Move Region/Event t
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Move Region/Event to Playhead Position and Select Next Region/Event (Pickup Clock+)	Shift-Semicolon (;)	shift+semicolon	@midi_to_playhead_next	ReaPertino: Move notes to playhead, select next	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Set Region/Event/Marquee Start to Playhead Position	Command-Left Bracket ([)	cmd+bracketleft	40790	Edit: Trim left edge of note to edit cursor	same	
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Set Region/Event/Marquee End to Playhead Position	Command-Right Bracket (])	cmd+bracketright	40791	Edit: Trim right edge of note to edit cursor	same	
-both	midi	Piano roll	Tables. Various Editors	Trim Note End to Remove Overlaps to Following Notes (8 Ticks Gap)	Backslash (\)	backslash	40659	Correct overlapping notes	close	no gap
+both	midi	Piano roll	Tables. Various Editors	Trim Note End to Remove Overlaps to Following Notes (8 Ticks Gap)	Backslash (\)	backslash	@midi_correct_overlaps	ReaPertino: Correct overlapping notes	close	no gap
 both	midi	Piano roll	Tables. Various Editors	Trim Note End to Following Notes (8 Ticks Gap)	Shift-Backslash (\)	shift+backslash	40765	Edit: Make notes legato, preserving note start times	close	legato, no gap
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Delete Duplicated MIDI Events	Option-D	alt+d	40404	Remove selected duplicate notes	close	among the selected notes
 both	midi	Piano roll	Main Windows Tracks and Various Editors	Toggle Snap to Grid	Command-G	cmd+g	1014	View: Toggle snap to grid	same	

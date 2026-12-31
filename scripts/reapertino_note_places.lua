@@ -1,9 +1,10 @@
--- Moves the notes of a take and changes their length, all in one go. Used by the commands of the
--- piano roll (reapertino_core_notes.lua). The List Editors and MIDI Transform write their notes with
+-- Selects, moves and copies the notes of a take and changes their length, all in one go. Used by the
+-- commands of the piano roll (reapertino_core_notes.lua). The List Editors and MIDI Transform write their notes with
 -- reapertino_list_data_stream.lua: there a note ends where the next one of its pitch begins. A nudge
 -- has to come back to where it was, so here it does not.
 --
--- MIDI_SetNote does it one by one, and between two notes of one pitch it takes the end of the wrong
+-- MIDI_SetNote does it one by one. With thousands of notes that takes many seconds, even when only
+-- the selection changes. And between two notes of one pitch it takes the end of the wrong
 -- one as soon as they lie over each other, also on the way: notes get another length, even those
 -- that nobody moved. Here each note keeps its own end. When two notes of one pitch lie over each
 -- other in the result, REAPER ends both at the first end; moved apart they are as before.
@@ -31,7 +32,8 @@ end
 
 -- All events of a take, and its notes in their order: {from, to (both in ppq), selected, muted,
 -- channel, pitch, velocity, first, last (the events of its start and end), marks (those of the
--- score)}. A note without an end has no `to` and cannot be moved
+-- score)}. A note without an end of its own has no `last`: it sounds up to the end of another one of
+-- its pitch, or of the source
 function Places.read(take)
   local _, text = r.MIDI_GetAllEvts(take, "")
   local events, notes = {}, {}
@@ -62,10 +64,14 @@ function Places.read(take)
       sounding[voice] = sounding[voice] or {}
       table.insert(sounding[voice], note)
     elseif kind == NOTE_ON or kind == NOTE_OFF then
-      local note = take_out_note_of_end(sounding[channel << 7 | pitch] or {}, is_selected)
+      local voice = sounding[channel << 7 | pitch] or {}
+      local note = take_out_note_of_end(voice, is_selected)
       if note then
         note.to = tick
         note.last = event
+      end
+      for _, other in ipairs(voice) do
+        other.foreign_end = other.foreign_end or tick
       end
     else
       local mark_channel, mark_pitch = message:match(NOTATION)
@@ -80,32 +86,62 @@ function Places.read(take)
       end
     end
   end
-  return { take = take, events = events, notes = notes }
+  local source_end = table.remove(events)
+  for _, note in ipairs(notes) do
+    note.to = note.to or note.foreign_end or source_end.tick
+  end
+  return { take = take, events = events, source_end = source_end, notes = notes }
 end
 
--- Where a note goes. Nothing is written yet
-function Places.move(note, from, to)
-  if not note.last then
-    return
+-- ---------------- Changes: nothing is written before Places.write ----------------
+
+function Places.select(note, is_selected)
+  for _, event in ipairs({ note.first, note.last }) do
+    event.flags = event.flags & ~SELECTED | (is_selected and SELECTED or 0)
   end
+end
+
+-- At one tick: the ends, what did not move, the starts. Then no note ends another one, and a
+-- controller at the same place counts already
+local ENDS, STARTS = 0, 2
+
+local function add_event(places, tick, flags, message, order)
+  local events = places.events
+  local event =
+    { tick = tick, flags = flags, message = message, index = #events + 1, order = order }
+  events[#events + 1] = event
+  return event
+end
+
+local function end_message(note)
+  return string.char(NOTE_OFF | note.channel, note.pitch, 0)
+end
+
+-- Where a note goes
+function Places.move(places, note, from, to)
+  note.last = note.last or add_event(places, to, note.first.flags, end_message(note), ENDS)
   note.first.tick = from
   note.last.tick = to
-  -- at one tick: the ends, what did not move, the starts. Then no note ends another one, and a
-  -- controller at the same place counts already
-  local BEHIND_THE_OTHERS = 2
-  note.first.order = BEHIND_THE_OTHERS
-  note.last.order = to > from and 0 or BEHIND_THE_OTHERS
+  note.first.order = STARTS
+  note.last.order = to > from and ENDS or STARTS
   for _, mark in ipairs(note.marks) do
     mark.tick = from
-    mark.order = BEHIND_THE_OTHERS
+    mark.order = STARTS
   end
 end
 
--- Writes all events, with the moved ones at their new place
+-- The same note once more, selected. What the score knows about it stays with the old one
+function Places.add_copy(places, note, from, to)
+  local flags = note.first.flags | SELECTED
+  add_event(places, from, flags, note.first.message, STARTS)
+  add_event(places, to, flags, end_message(note), to > from and ENDS or STARTS)
+end
+
+-- ---------------- Writing ----------------
+
+-- Writes all events, each at its place
 function Places.write(places)
   local events = places.events
-  -- the last event is the end of the source: notes behind it make the source longer
-  local source_end = table.remove(events)
   table.sort(events, function(a, b)
     if a.tick ~= b.tick then
       return a.tick < b.tick
@@ -114,8 +150,9 @@ function Places.write(places)
     end
     return a.index < b.index
   end)
-  local last_event = events[#events]
+  local source_end, last_event = places.source_end, events[#events]
   if last_event then
+    -- notes behind the end make the source longer
     source_end.tick = math.max(source_end.tick, last_event.tick)
   end
   events[#events + 1] = source_end

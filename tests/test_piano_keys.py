@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Keys that go between the tracks and the piano roll, pressed as a user does.
-python3 tests/test_piano_keys.py [undo] [soon] [same] [transpose] [nudge] [follow] [others]    without a name: all"""
+python3 tests/test_piano_keys.py [undo] [soon] [same] [transpose] [nudge] [quick] [follow] [others]    without a name: all"""
 
 from common import *
 
@@ -276,6 +276,49 @@ def nudge(T):
             T.check(f"{name} at the start of the source keeps the length", length == "1200", length)
 
 
+def quick(T):
+    """correcting overlaps can be taken back alone, and no command stands still with thousands of notes"""
+    with installed(2, size=(1920, 1080)) as r:
+        s = Stage(r)
+        s.lua(
+            't=r.GetActiveTake(FIND("b")) function N(from,to,pitch,on) r.MIDI_InsertNote(t,on,false,from,to,0,pitch,90,true) end '
+            'function NOTES() local o={} for i=0,select(2,r.MIDI_CountEvts(t))-1 do local _,on,_,from,to=r.MIDI_GetNote(t,i) o[#o+1]=string.format("%d-%d%s",from,to,on and "*" or "") end return table.concat(o," ") end '
+            'function DO(name) local start=r.time_precise() r.MIDIEditor_OnCommand(E(),r.NamedCommandLookup("_RSREAPERTINO_MIDI_"..name.."_MIDI")) return tostring(r.time_precise()-start) end '
+            'r.MIDI_SetAllEvts(t,string.pack("i4Bs4",3840,0,"\\xB0\\x7B\\x00")) N(0,960,60,true) N(480,1200,60,true) r.MIDI_Sort(t) r.Undo_OnStateChangeEx2(0,"the step before",-1,-1) return 1'
+        )
+        s.click(3)
+        s.k.press("tab")
+        before, corrected = "0-960* 480-960*", "0-480* 480-1200*"
+        state = lambda: s.lua('t=r.GetActiveTake(FIND("b")) return NOTES().."|"..HISTORY()')
+        s.k.press("backslash")
+        step = "ReaPertino: Correct overlapping notes"
+        T.until("the overlap is gone", lambda: state() == f"{corrected}|{step}|nil", state)
+        s.k.press("cmd+z")
+        T.until("Undo", lambda: state() == f"{before}|the step before|{step}", state)
+        s.k.press("shift+cmd+z")
+        T.until("Redo", lambda: state() == f"{corrected}|{step}|nil", state)
+        s.k.press("backslash")
+        r.rounds(4)
+        T.check("nothing to correct: no step", state() == f"{corrected}|{step}|nil", state())
+
+        s.lua(
+            f'r.MIDI_SetAllEvts(t,"") for i=0,{MANY_NOTES - 1} do N(i*120,i*120+119,40+i%40,true) end r.MIDI_Sort(t) many=select(2,r.MIDI_GetAllEvts(t,"")) return 1'
+        )
+        for name in ("FIRST", "OVERLAPPED", "REPEAT", "NUDGE_RIGHT", "SPLIT_LOCATORS"):
+            seconds = float(
+                s.lua(
+                    f'r.MIDI_SetAllEvts(t,many) r.GetSet_LoopTimeRange2(0,true,true,2.1,2.7,false) return DO("{name}")'
+                )
+            )
+            count = int(s.lua("return select(2,r.MIDI_CountEvts(t))"))
+            want = MANY_NOTES * 2 if name == "REPEAT" else MANY_NOTES
+            T.check(
+                f"{name} with {MANY_NOTES} notes",
+                seconds < 1.5 and want <= count <= want + 2,
+                (seconds, count),
+            )
+
+
 def follow(T):
     """the piano roll shows the region that the arrow keys pick, also after a click on an empty place"""
     with installed(1, size=(1920, 1080)) as r:
@@ -402,7 +445,7 @@ def others(T):
             T.check("... no undo step", s.lua("return HISTORY()") == history)
 
 
-PARTS = {f.__name__: f for f in (undo, soon, same, transpose, nudge, follow, others)}
+PARTS = {f.__name__: f for f in (undo, soon, same, transpose, nudge, quick, follow, others)}
 
 
 def main():

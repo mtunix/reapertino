@@ -797,10 +797,12 @@ def pooled(T):
         # Undo and Redo, with the helper's turns between them
         begin()
         first = s.events()
-        # our command: the undo step of REAPER's own transposing comes only 0.75 seconds later
+        # our command: the undo step of REAPER's own transposing comes only 0.75 seconds later. An Undo
+        # before that is right too, but in pooled regions Redo is gone then
         transpose = 'r.NamedCommandLookup("_RSREAPERTINO_MIDI_TRANSPOSE_UP_MIDI")'
         change("Transpose", lambda: s.lua(f"DO({SELECT_ALL},{transpose})"), family)
         second = s.events()
+        time.sleep(0.8)
         s.lua(f"r.Main_OnCommand({UNDO},0)")
         s.shows("Undo", "0.1", others)
         T.check("... the notes are back", s.events() == first, s.changed(first))
