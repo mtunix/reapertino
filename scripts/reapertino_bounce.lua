@@ -536,6 +536,7 @@ function Bounce.go(options, name)
     name = Bounce.name(selection)
   end
   options = Bounce.fit(options, selection)
+  Helpers.look_up_sample_rate()
 
   r.PreventUIRefresh(1)
   if r.GetPlayState() ~= 0 then

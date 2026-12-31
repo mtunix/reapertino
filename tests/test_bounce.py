@@ -1212,6 +1212,17 @@ def files_():
             f == "true|nil" and open(d + "/Late.wav", "rb").read() == MINE,
             (f, p.files()),
         )
+        p.fresh('r.GetSetProjectInfo(0,"PROJECT_SRATE_USE",0,true)')
+        f = p.lua(
+            'local _,rate=r.GetAudioDeviceInfo("SRATE","") pick({"Guitar",1},{"Guitar",2},{"Guitar",3}) return go({files="region"},"Rate").." "..rate',
+            60,
+        )
+        rates = [sound(d + "/" + x)[4] for x in p.files()]
+        ck(
+            "a project without a sample rate: all files have that of the device",
+            f == "true|nil 48000" and rates == [48000] * 3,
+            (f, rates),
+        )
         for n, w in (
             ("Riff.wav", "Riff_bip"),
             ("Take 3.5", "Take 3.5_bip"),

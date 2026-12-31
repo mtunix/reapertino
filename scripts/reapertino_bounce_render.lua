@@ -67,7 +67,9 @@ end
 local function set_render_options(journal, folder, normalize)
   local old_settings = floor(r.GetSetProjectInfo(0, "RENDER_SETTINGS", 0, false))
   for name, value in pairs({
-    RENDER_SRATE = 0,
+    -- not 0, "as the project": when the project has no rate of its own that is 44100, also when the
+    -- audio device runs at 48000
+    RENDER_SRATE = Helpers.sample_rate(),
     RENDER_CHANNELS = 2,
     RENDER_ADDTOPROJ = 0,
     RENDER_BOUNDSFLAG = BOUNDS_TIME_SELECTION,
