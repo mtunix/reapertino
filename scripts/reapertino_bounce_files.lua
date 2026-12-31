@@ -14,10 +14,14 @@ local SILENCE = 3e-5
 -- names that Windows keeps for devices, beside COM1, LPT1 and so on
 local DEVICE_NAMES = { CON = true, PRN = true, AUX = true, NUL = true }
 
--- A name that every system takes, without the $ of REAPER's wildcards.
+-- A name that every system takes, without the $ of REAPER's wildcards. Also without ".wav": REAPER
+-- does not write it twice, so its file would have another name than the one we looked for.
 function Files.legal_name(name)
   local MOST_BYTES = 120
   name = name:gsub('[%c/\\:*?"<>|$]', "_"):gsub("^[%s%.]+", ""):gsub("[%s%.]+$", "")
+  while name:lower():find("%.wav$") do
+    name = name:sub(1, -5):gsub("[%s%.]+$", "")
+  end
   while #name > MOST_BYTES do
     local last_letter = utf8.offset(name, -1) or #name
     name = name:sub(1, last_letter - 1)
@@ -37,10 +41,16 @@ function Files.path(folder, file_name)
   return folder .. SEPARATOR .. file_name
 end
 
--- A name that no file has yet, without ".wav": "Vocal_bip", "Vocal_bip_2" ...
+-- Is there anything with this name? REAPER only sees files that can be opened, not a link to a drive
+-- that is away. A thing that is there can be renamed to the name it has.
+local function is_taken(path)
+  return r.file_exists(path) or os.rename(path, path) ~= nil
+end
+
+-- A name that nothing has yet, without ".wav": "Vocal_bip", "Vocal_bip_2" ...
 function Files.unused_name(folder, name)
   local result, number = name, 1
-  while r.file_exists(Files.path(folder, result .. ".wav")) do
+  while is_taken(Files.path(folder, result .. ".wav")) do
     number = number + 1
     result = name .. "_" .. number
   end

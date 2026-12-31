@@ -1161,7 +1161,7 @@ def files_():
             ("CON", "Bounce CON.wav"),
             ("  ", "Riff_bip.wav"),
             ("ä" * 200, "ä" * 60 + ".wav"),
-            ("x.wav", "x.wav.wav"),
+            ("x.wav", "x.wav"),
         ):
             shutil.rmtree(d, ignore_errors=True)
             f = p.lua(
@@ -1173,6 +1173,45 @@ def files_():
             'return select(2,r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(r.GetSelectedMediaItem(0,0)),"P_NAME","",false)).."|"..select(2,r.GetTrackName(r.GetSelectedTrack(0,0)))'
         )
         ck("region and track have the name as it was typed", t == "x.wav|x.wav", t)
+        # REAPER writes "Vocal.wav" for the name "Vocal.wav" and would ask whether to replace the old one
+        MINE = b"somebody else's"
+        LINK = "/nonexistent/on another drive.wav"
+        for o in ("{tail=false}", "{}"):
+            for n in ("Vocal.wav", "Vocal.WAV"):
+                p.fresh()
+                os.makedirs(d, exist_ok=True)
+                with open(d + "/Vocal.wav", "wb") as f_:
+                    f_.write(MINE)
+                f = p.lua(f'pick({{"Guitar",1}}) return go({o},"{n}")', 60)
+                ck(
+                    f"typed with its ending, {n} {o}: the old file stays",
+                    f == "true|nil"
+                    and p.files() == ["Vocal.wav", "Vocal_2.wav"]
+                    and open(d + "/Vocal.wav", "rb").read() == MINE,
+                    (f, p.files()),
+                )
+            p.fresh()
+            os.makedirs(d, exist_ok=True)
+            os.symlink(LINK, d + "/Take.wav")
+            f = p.lua(f'pick({{"Guitar",1}}) return go({o},"Take")', 60)
+            ck(
+                f"a link to a drive that is away, {o}: it stays",
+                f == "true|nil"
+                and os.path.islink(d + "/Take.wav")
+                and os.path.exists(d + "/Take_2.wav"),
+                (f, p.files()),
+            )
+        p.fresh(DRY)  # with the echo it would render twice and look for a name again
+        f = p.lua(
+            f"""local RUN=r.Main_OnCommand r.Main_OnCommand=function(i,f) RUN(i,f) if i==42230 then local h=io.open("{d}/Late.wav","wb") h:write("{MINE.decode()}") h:close() end end
+            pick({{"Guitar",1}}) local a=go({{}},"Late") r.Main_OnCommand=RUN return a""",
+            60,
+        )
+        ck(
+            "another program writes a file of this name while REAPER renders: it stays",
+            f == "true|nil" and open(d + "/Late.wav", "rb").read() == MINE,
+            (f, p.files()),
+        )
         for n, w in (
             ("Riff.wav", "Riff_bip"),
             ("Take 3.5", "Take 3.5_bip"),

@@ -156,7 +156,6 @@ local function render_with_tail(journal, folder, name, length, made)
   -- seconds: what is kept behind the last sound, and what is no tail yet
   local MARGIN, SHORTEST_TAIL = 0.05, 0.001
   for i, tail in ipairs(TAILS) do
-    local final_name = Files.unused_name(folder, name)
     local long_name = Files.unused_name(folder, name .. " with tail")
     local path, file_length, sound_end = render_once(journal, folder, long_name, length, tail, made)
     if not path then
@@ -165,7 +164,8 @@ local function render_with_tail(journal, folder, name, length, made)
     end
     if i == #TAILS or sound_end < file_length - SILENT_REST then
       local wanted_length = max(length, min(file_length, sound_end + MARGIN))
-      local final_path = Files.path(folder, final_name .. ".wav")
+      -- only now: while REAPER was rendering, another program may have written a file of this name
+      local final_path = Files.path(folder, Files.unused_name(folder, name) .. ".wav")
       made[#made + 1] = final_path
       return {
         path = finish_file(path, final_path, file_length, wanted_length),
