@@ -1442,6 +1442,54 @@ def test_regions(t):
     t.expect("Move to Focused Track: into the alternative that is heard", "B*=a1 A=c1", 2)
 
 
+def test_hidden_audio(t):
+    """panels that take many regions at once leave the hidden ones out"""
+    wav = t.reaper.dir + "/clicks.wav"
+    write_wav(wav)
+    scene = f"""new_tracks(2)
+        local function audio(track, name)
+          local item = r.AddMediaItemToTrack(T(track))
+          local take = r.AddTakeToMediaItem(item)
+          r.SetMediaItemTake_Source(take, r.PCM_Source_CreateFromFile([[{wav}]]))
+          r.SetMediaItemInfo_Value(item, "D_LENGTH", 1)
+          r.GetSetMediaItemTakeInfo_String(take, "P_NAME", name, true)
+          A.put_into_active(item)
+          return item
+        end
+        local function names(items)
+          local o = {{}}
+          for i, item in ipairs(items) do
+            o[i] = r.GetTakeName(r.GetActiveTake(item)) .. (r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") < 0 and " (hidden)" or "")
+          end
+          table.sort(o)
+          return table.concat(o, ", ")
+        end
+        local function engine(name) return dofile([[{ROOT}/scripts/reapertino_]] .. name .. ".lua") end """
+    two = 'audio(1, "a") A.new(T(1)) audio(1, "b") '
+
+    found = t.lua(scene + two + 'return names(engine("drums").look().items)')
+    t.check("Drum Replacement: only what is heard", found == "b", found)
+    # REAPER's Select All takes the hidden ones too
+    found = t.lua(scene + two + f'run({SELECT_ALL}) return names(engine("sampler").look().items)')
+    t.check("Convert to New Sampler Track: only what is heard", found == "b", found)
+    # two microphones that were flexed together, then the first track gets a copy of its alternative
+    found = t.lua(
+        scene
+        + """local items = { audio(1, "near"), audio(2, "far") }
+        local F = engine("flex_engine")
+        local doc = F.read(F.sets(items)[1])
+        doc.set.quantize = true
+        local written = F.write(doc, F.plan(doc, { { t = 0.3, v = 0.5 }, { t = 0.8, v = 0.5 } }))
+        A.duplicate(T(1), A.new_groups())
+        return tostring(written) .. ": " .. names(F.sets({ items[2] })[1])"""
+    )
+    t.check(
+        "Flex: with the region of the alternative that is heard, not with its hidden original",
+        found == "true: far, near",
+        found,
+    )
+
+
 def test_sections(t):
     """what is cut comes back into the same alternative, wherever that is by now"""
     song = """new_tracks(2) add(1, "a1", 0, 4) add(1, "a2", 6, 10) add(2, "z", 0, 10) A.new(T(1))
@@ -1755,7 +1803,7 @@ def main():
             for test in {
                 "act": (test_act,),
                 "together": (test_together,),
-                "regions": (test_regions, test_sections),
+                "regions": (test_regions, test_hidden_audio, test_sections),
                 "piano": (test_piano,),
             }[PART]:
                 test(User(reaper, report))

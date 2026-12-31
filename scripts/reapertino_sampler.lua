@@ -12,6 +12,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 local L = dofile(HERE .. "reapertino_core.lua")
 local Hits = dofile(HERE .. "reapertino_region_hits.lua")
+local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 
 local Sampler = { core = L, Hits = Hits }
 
@@ -32,8 +33,7 @@ end
 -- {items = the selected audio regions in the order of time, name}, or nil and why
 function Sampler.look()
   local items = {}
-  for i = 0, r.CountSelectedMediaItems(0) - 1 do
-    local item = r.GetSelectedMediaItem(0, i)
+  for _, item in ipairs(hidden_regions.selected()) do
     local take = r.GetActiveTake(item)
     local LOCKED = 1
     local is_locked = floor(r.GetMediaItemInfo_Value(item, "C_LOCK")) & LOCKED ~= 0

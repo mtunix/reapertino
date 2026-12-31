@@ -15,6 +15,8 @@ local part = ... -- gives another part of the engine, see reapertino_flex_engine
 local members = part("member")
 local memory = part("memory")
 local follow = part("follow")
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local is_hidden = dofile(HERE .. "reapertino_hidden_regions.lua").is_hidden
 local sets = {}
 local max, min, abs = math.max, math.min, math.abs
 
@@ -256,8 +258,9 @@ function sets.same_values(a, b)
   return true
 end
 
--- The selected regions that can be flexed, and behind them those with the same ids. Second value:
--- why the first one left out cannot be flexed
+-- The selected regions that can be flexed, and behind them those with the same ids, but none in a
+-- track alternative that is hidden: its copy that is heard stands for it. Second value: why the
+-- first one left out cannot be flexed
 local function gather(items)
   local regions, seen, ids, why = {}, {}, {}, nil
   local function take(item, chosen)
@@ -283,7 +286,7 @@ local function gather(items)
   if next(ids) then
     for i = 0, r.CountMediaItems(0) - 1 do
       local item = r.GetMediaItem(0, i)
-      if not seen[item] then
+      if not seen[item] and not is_hidden(item) then
         local id = set_id(item)
         if id and ids[id] and not members.why_not(item) then
           take(item, false)

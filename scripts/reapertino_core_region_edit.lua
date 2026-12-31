@@ -486,7 +486,7 @@ end
 
 -- the first selected item, and its track; without one the first selected track
 local function item_or_track()
-  local item = r.GetSelectedMediaItem(0, 0)
+  local item = selected_items()[1]
   local track = item and r.GetMediaItem_Track(item) or r.GetSelectedTrack(0, 0)
   return item, track
 end
