@@ -997,8 +997,8 @@ end
 
 -- ---------------- At the start ----------------
 
--- {name, open when nothing was saved}. The inspector is open until it is closed for the first time,
--- as in Logic
+-- {name, open when nothing was saved, its action when that has another name}. The inspector is open
+-- until it is closed for the first time, as in Logic
 local PANELS = {
   { "inspector", true },
   { "library", false },
@@ -1006,6 +1006,7 @@ local PANELS = {
   { "smart", false },
   { "steps", false },
   { "flex", false },
+  { "live", false, "LIVE_LOOPS" },
 }
 
 -- once per session: a copy of this script that is started later must not close them again
@@ -1016,7 +1017,7 @@ local function open_panels()
   r.SetExtState(LIVE, "PanelsOpened", "1", false)
   for _, panel in ipairs(PANELS) do
     local name, open_by_default = panel[1], panel[2]
-    local panel_command = own_action(name:upper())
+    local panel_command = own_action(panel[3] or name:upper())
     local saved = r.GetExtState(SAVED, "panel_" .. name)
     local should_be_open = saved == "1" or saved == "" and open_by_default
     if panel_command ~= 0 and should_be_open and not is_on(panel_command) then
