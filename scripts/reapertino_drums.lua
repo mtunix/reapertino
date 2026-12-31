@@ -94,8 +94,8 @@ local function is_heard(item)
   local MUTED, LOCKED = "B_MUTE", 1
   return r.GetMediaItemInfo_Value(item, MUTED) == 0
     and floor(r.GetMediaItemInfo_Value(item, "C_LOCK")) & LOCKED == 0
-    -- a take on a lane that does not play
-    and r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") ~= 0
+    -- a lane that does not play has 0, one of an alternative that is not shown less than that
+    and r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0
 end
 
 -- {track, items = its audio regions, those that are muted or locked stay out}, or nil and why

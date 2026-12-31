@@ -12,6 +12,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 local L = dofile(HERE .. "reapertino_core.lua")
 local Hits = dofile(HERE .. "reapertino_region_hits.lua")
+local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 
 local Sampler = { core = L, Hits = Hits }
 
@@ -29,20 +30,29 @@ end
 
 -- ---------------- What is selected ----------------
 
+-- muted or locked, or on a lane that does not play
+local function is_out(item)
+  local LOCKED = 1
+  return r.GetMediaItemInfo_Value(item, "B_MUTE") > 0
+    or floor(r.GetMediaItemInfo_Value(item, "C_LOCK")) & LOCKED ~= 0
+    or r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") == 0
+end
+
 -- {items = the selected audio regions in the order of time, name}, or nil and why
 function Sampler.look()
-  local items = {}
-  for i = 0, r.CountSelectedMediaItems(0) - 1 do
-    local item = r.GetSelectedMediaItem(0, i)
+  local items, some_are_out = {}, false
+  for _, item in ipairs(hidden_regions.selected()) do
     local take = r.GetActiveTake(item)
-    local LOCKED = 1
-    local is_locked = floor(r.GetMediaItemInfo_Value(item, "C_LOCK")) & LOCKED ~= 0
-    if take and not r.TakeIsMIDI(take) and not is_locked then
-      items[#items + 1] = item
+    if take and not r.TakeIsMIDI(take) then
+      if is_out(item) then
+        some_are_out = true
+      else
+        items[#items + 1] = item
+      end
     end
   end
   if #items == 0 then
-    return nil, "Select audio regions first"
+    return nil, some_are_out and "These regions are muted or locked" or "Select audio regions first"
   end
   local function start(item)
     return r.GetMediaItemInfo_Value(item, "D_POSITION")

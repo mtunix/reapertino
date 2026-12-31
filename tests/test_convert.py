@@ -80,6 +80,7 @@ local function pick_track(n) r.SelectAllMediaItems(0,false) r.SetOnlyTrackSelect
 local function pick_all(n) r.SelectAllMediaItems(0,false) local t=find_track(n) for i=0,r.CountTrackMediaItems(t)-1 do r.SetMediaItemSelected(r.GetTrackMediaItem(t,i),true) end end
 -- saved and opened again, REAPER writes the tracks as it will after an Undo
 local function again(name) local f=os.getenv("RP_OUT").."/again.rpp" r.Main_SaveProjectEx(0,f,0) r.Main_openProject("noprompt:"..f) end
+local function alternative(t,x) r.SetMediaTrackInfo_Value(t,"I_FREEMODE",2) r.UpdateTimeline() iset(x,"I_FIXEDLANE",1) r.UpdateTimeline() r.SetMediaTrackInfo_Value(t,"C_LANEPLAYS:0",1) r.SetMediaTrackInfo_Value(t,"C_LANESCOLLAPSED",2) r.UpdateTimeline() end
 local function base() r.Undo_EndBlock("base",-1) end
 """
 )
@@ -258,6 +259,11 @@ def test_drums():
             "drum(t,0,3.2) drum(t,.9,6,.9)",
             "0.000+3.200 0.50:36/127 1.00:36/90 1.50:36/127 2.25:36/64 3.00:36/127 | 0.900+5.100 4.50:36/90",
         )
+        go(
+            "the regions of an alternative that is not shown stay out",
+            "drum(t,0,1.2) alternative(t,drum(t,2,3))",
+            "0.000+1.200 0.50:36/127 1.00:36/90",
+        )
         for mode, side, want in (
             (0, "both sides", "0.50:36/127 1.00:36/127 1.50:36/127 2.00:36/127 2.50:36/127"),
             (2, "both sides as one", "0.50:36/127 1.00:36/127 1.50:36/127 2.00:36/127 2.50:36/127"),
@@ -383,6 +389,12 @@ def test_sampler():
             new_file=True,
             limit=0.01,
         )
+        go("a muted region stays out", 'drum(t,0,3) iset(drum(t,3,6,3),"B_MUTE",1)', 1)
+        go(
+            "a region of an alternative that is not shown stays out",
+            "drum(t,0,3) alternative(t,drum(t,3,6,3))",
+            1,
+        )
         # from the hits: the notes stand on them
         p.lua(
             'wipe() local t=add("Drums",0) drum(t,1,7) again() r.Undo_BeginBlock() pick_all("Drums") base()'
@@ -411,6 +423,7 @@ def test_sampler():
             ("more zones than notes", "drum(t,0,1) drum(t,1,2) drum(t,2,3)", "o.low=60 o.high=61"),
             ("only MIDI regions", 'midi(t,0,2,"x")', ""),
             ("a locked region", 'iset(drum(t,0,2),"C_LOCK",1)', ""),
+            ("a muted region", 'iset(drum(t,0,2),"B_MUTE",1)', ""),
         ):
             p.lua(
                 f'wipe() local t=add("Drums",0) {song} again() r.Undo_BeginBlock() pick_all("Drums") base()'

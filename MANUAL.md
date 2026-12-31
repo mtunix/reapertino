@@ -462,6 +462,7 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 - **Create Zones From Regions**: each region gets a note, in the order of time. **Transient Markers**: each hit gets one, found as in [Flex](#flex). What lies before the first hit is a zone too, so nothing gets lost.
 - **Trigger Note Range**: the first zone gets the lowest note. When there are more zones than notes the window says so, and OK stays grey.
 - Each zone is one ReaSamplOmatic5000, REAPER's own sampler. It plays the part of your file that the region shows, no new file is written. Regions with another speed or pitch, a loop, long fades, stretch markers, effects or automation of their own are written into a new file first. The new track sounds as the regions did, with the fader and pan of their track, but without its plug-ins.
+- Muted and locked regions are left out.
 - All notes play equally loud, whatever their velocity. To change that, open a sampler and raise or lower its volume for the lowest velocity.
 
 ## Replace or Double Drum Track
