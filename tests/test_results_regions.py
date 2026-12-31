@@ -884,6 +884,19 @@ case(
     TK + 'S(I(3,2),"C_LOCK",1) sel(I(3,2))',
 )
 case(O, "Flatten and Merge: nothing selected", "flatten_merge")
+HIDE = 'r.SetMediaTrackInfo_Value(T(%d),"B_SHOWINTCP",0) r.TrackList_AdjustWindows(false) '
+case(
+    O,
+    "Flatten and Merge: a region with one take on a hidden track, which REAPER leaves alone",
+    "flatten_merge",
+    HIDE % 3 + "sel(I(3,2))",
+)
+case(
+    O,
+    "Flatten and Merge: takes on a hidden track",
+    "flatten_merge",
+    HIDE % 3 + TK + "sel(I(3,2))",
+)
 case(
     O,
     "Delete Take: the active one goes, the others keep name and place",
@@ -1786,6 +1799,12 @@ case(
     "Join regions",
     world="tempo",
     tol=6e-4,
+)
+case(
+    R_,
+    "Join: regions on a hidden track, which REAPER leaves alone",
+    "join",
+    HIDE % 1 + "sel(I(1,1),I(1,2))",
 )
 case(
     R_,
