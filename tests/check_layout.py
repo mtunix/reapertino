@@ -170,7 +170,7 @@ def check_levels(look, text, scripts):
     script = lua_numbers("scripts/reapertino_header_level.lua")
     tracks, bits = script["MOST_TRACKS"], script["BITS_PER_TRACK"]
     numbers = range(tracks // script["TRACKS_PER_PARAMETER"])
-    wanted = {"lgLevelFrom", "lgLevelMaster", "lgPeakMaster"}
+    wanted = {"lgLevelFrom", "lgLevelGoOn", "lgLevelSkip", "lgLevelMaster", "lgPeakMaster"}
     wanted |= {f"lg{kind}{i}" for kind in ("Level", "Peak") for i in numbers}
     ck(f"{look}: the script tells as many levels as the layout reads", set(levels) == wanted)
     last_places = [int(n) for n in re.findall(r"(?m)^\tfindLevelBlock kind \d+ (\d+)", text)]
@@ -191,7 +191,7 @@ def check_parameters(look, text):
     here |= {f"lg{kind}{i}" for i in range(88) for kind in ("Icon", "Letter")}
     here |= {f"lgSlots{i}" for i in range(270)}
     # those of the level: see check_levels(). A theme without scripts has none, the script knows that
-    here |= {"lgLevelFrom", "lgLevelMaster", "lgPeakMaster"}
+    here |= {"lgLevelFrom", "lgLevelGoOn", "lgLevelSkip", "lgLevelMaster", "lgPeakMaster"}
     files = glob.glob(ROOT + "/scripts/**/*.lua", recursive=True) + glob.glob(ROOT + "/menus/*.lua")
     wanted = set()
     for path in files:

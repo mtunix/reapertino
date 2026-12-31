@@ -63,6 +63,7 @@ while true do
   index = index + 1
 end
 local place = NUMBER - value_of.lgLevelFrom
+if NUMBER >= value_of.lgLevelGoOn then place = place - value_of.lgLevelSkip end
 local three_tracks = value_of["lgLevel" .. place // 3]
 return three_tracks and three_tracks >> 8 * (place % 3) & 255
 """
@@ -303,6 +304,37 @@ def check_many_tracks(report, reaper):
     report.check("... and the silent one above it none", bar(before) is None, bar(before))
 
 
+def check_tracks_left_out(report, reaper):
+    """more than 96 tracks from the first visible one to the last, but nobody sees those in between"""
+
+    def check(what):
+        time.sleep(1)
+        picture = take_picture(reaper, "left-out")
+        for number, loud in ((LOUD, True), (MANY - 1, False), (MANY, True)):
+            slider = slider_of(reaper, picture, number, SCALE)
+            seen = bar(slider) is not None
+            report.check(f"{what}: track {number} has a bar or not", seen == loud, bar(slider))
+            hidden = not slider.rail_rows()
+            report.check(f"{what}: ... REAPER's meter is hidden on it", hidden, slider.rail_rows())
+
+    show = """local r = reaper
+        for i = 5, COUNT - 2 do r.SetMediaTrackInfo_Value(r.GetTrack(0, i - 1), "B_SHOWINTCP", SHOWN) end
+        r.TrackList_AdjustWindows(false)""".replace("COUNT", str(MANY))
+    reaper.lua(show.replace("SHOWN", "0"))
+    check("hidden tracks")
+    reaper.lua(show.replace("SHOWN", "1"))
+    pin = f"""local r = reaper
+        local track = r.GetTrack(0, {LOUD - 1})
+        r.SetMediaTrackInfo_Value(track, "B_TCPPIN", PINNED)
+        r.TrackList_AdjustWindows(false)
+        return r.GetMediaTrackInfo_Value(track, "B_TCPPIN")"""
+    # an older REAPER has no pinned tracks
+    if float(reaper.lua(pin.replace("PINNED", "1"))) == 1:
+        scroll_to(reaper, MANY)
+        check("a pinned track")
+        reaper.lua(pin.replace("PINNED", "0"))
+
+
 def scroll_to(reaper, number):
     reaper.lua(f"""local r = reaper
         r.SetOnlyTrackSelected(r.GetTrack(0, {number - 1}))
@@ -354,6 +386,7 @@ def main():
         check_peak(report, reaper)
         check_work(report, reaper, loud, x)
         check_many_tracks(report, reaper)
+        check_tracks_left_out(report, reaper)
         check_end(report, reaper)
     return report.end()
 

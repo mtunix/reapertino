@@ -116,7 +116,8 @@ endmacro
 ; The level in the volume slider, behind the thumb as in Logic. REAPER draws its own meter above everything else, so it is hidden here, and
 ; scripts/reapertino_header_level.lua tells the levels about 30 times a second:
 ;   lgLevelFrom		the first track they are about, normally the first one that can be seen
-;   lgLevel0 to 31	the levels of 96 tracks from there on, three tracks in each parameter, 8 bits for a track
+;   lgLevelGoOn		from this track on, lgLevelSkip tracks before it are left out: nobody sees them
+;   lgLevel0 to 31	the levels of 96 tracks from the first one on, three tracks in each parameter, 8 bits for a track
 ;   lgPeak0 to 31	the same for the highest level of the last seconds
 ;   ...Master		those of the master track
 ; 1 is no level and 255 a full one. 0 says that nobody tells it: then REAPER's meter stands there, also on tracks that are not among the 96.
@@ -132,6 +133,8 @@ macro levelParameters kind text a b c d e f g i
 	define_parameter kind##i 'text' 0 0 16777215
 endmacro
 define_parameter lgLevelFrom 'The first track of lgLevel0 and lgPeak0, set by a script' 0 0 100000
+define_parameter lgLevelGoOn 'The first track behind those that are left out, set by a script' 0 0 100000
+define_parameter lgLevelSkip 'How many are left out, set by a script' 0 0 100000
 define_parameter lgLevelMaster 'Level of the master track, set by a script' 0 0 255
 define_parameter lgPeakMaster 'Highest level of the master track, set by a script' 0 0 255
 levelParameters lgLevel 'Levels in the track headers, set by a script' 0 1 2 3 4 5 6 7
@@ -160,6 +163,7 @@ endmacro
 ; kind: lgLevel or lgPeak. value: the variable that gets it.
 macro readLevelOf kind value
 	set levelIndex	- trackidx lgLevelFrom
+	set levelIndex	trackidx{0}>=lgLevelGoOn{0} - levelIndex lgLevelSkip .
 	set levelBlock	[0]
 	set levelPlace	0
 	findLevelBlock kind 0 23		0 1 2 3 4 5 6 7

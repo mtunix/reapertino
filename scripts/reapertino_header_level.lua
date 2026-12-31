@@ -5,28 +5,29 @@
 --
 -- Used by menus/reapertino_control_bar_state.lua. The other half is in
 -- theme/rtconfig/8b-with-scripts.txt, which explains the parameters: lgLevelFrom is the first track
--- they are about, lgLevel... has the lengths of the bars, lgPeak... the places of the lines at the
+-- they are about, lgLevelGoOn and lgLevelSkip leave out some behind it, lgLevel... has the lengths of the bars, lgPeak... the places of the lines at the
 -- highest level. The master track has two of its own. Nothing is written while nothing changes.
 local r = reaper
 local M = {}
 
 -- these must be the same in the theme, tests/check_layout.py compares them
 local TRACKS_PER_PARAMETER, BITS_PER_TRACK = 3, 8
-local MOST_TRACKS = 96 -- from the first visible one on
+local MOST_TRACKS = 96 -- from the first visible one on, see find_visible_tracks()
 local NOBODY_TELLS, SILENT, FULL = 0, 1, 255
 
 local LOOK_AGAIN_AFTER = 0.15 -- seconds between two looks at the settings and the scroll position
 local PEAK_STAYS = 2 -- seconds that the line at the highest level stands still
 local METER_IS_OFF = 1 -- bit of I_VUMODE
 
--- the theme that was looked at, and the indices of its parameters: first_track, master_level,
--- master_peak, and in levels and peaks one for each three tracks, from 0. nil with another theme
+-- the theme that was looked at, and the indices of its parameters: first_track, go_on,
+-- skip, master_level, master_peak, and in levels and peaks one for each three tracks, from 0. nil with another theme
 local theme_file, parameters
 local told = {} -- [index of a parameter] = its value
 
 -- the settings of REAPER's meters: the range in dB, and how many dB a bar falls in a second
 local range_bottom, range_top, fall
 local first_track = 0 -- the first visible one, from 0
+local go_on, skip = 0, 0 -- from this track on so many are left out before it, from 0
 local next_look, last_update = 0, nil
 
 local bar_of = {} -- [track] = the level in dB that is shown
@@ -37,6 +38,8 @@ local peak_of = {} -- [track] = { level = in dB, time = when it was there }
 local FIRST_TRACK = "lgLevelFrom"
 local SINGLE = {
   [FIRST_TRACK] = "first_track",
+  lgLevelGoOn = "go_on",
+  lgLevelSkip = "skip",
   lgLevelMaster = "master_level",
   lgPeakMaster = "master_peak",
 }
@@ -100,17 +103,28 @@ local function read_meter_settings()
   fall = number_setting("vudecay", 120)
 end
 
--- Those after it are told whether they can be seen or not: a script does not know how high the
--- window is, and reading the levels of 96 tracks takes only 0.1 ms
-local function find_first_visible_track()
+-- Those after the first one are told whether they can be seen or not: a script does not know how
+-- high the window is, and reading the levels of 96 tracks takes only 0.1 ms.
+-- When they do not reach, the largest number of tracks that nobody sees is left out: between a
+-- pinned track and those that the list was scrolled to, or in a large stack that is closed
+local function find_visible_tracks()
+  local first, before
+  local widest, behind_it = 0, 0
   for i = 0, r.CountTracks(0) - 1 do
     local track = r.GetTrack(0, i)
     local height = r.GetMediaTrackInfo_Value(track, "I_TCPH") -- 0 when it is hidden
     if height > 0 and r.GetMediaTrackInfo_Value(track, "I_TCPY") + height > 0 then
-      return i
+      first = first or i
+      local unseen = before and i - before - 1 or 0
+      if i - first - math.max(widest, unseen) >= MOST_TRACKS then
+        break
+      elseif unseen > widest then
+        widest, behind_it = unseen, i
+      end
+      before = i
     end
   end
-  return 0
+  return first or 0, behind_it, widest
 end
 
 local function forget_deleted_tracks()
@@ -161,11 +175,16 @@ end
 
 local function tell_tracks(now, seconds)
   local changed = tell(parameters.first_track, first_track + 1)
+  changed = tell(parameters.go_on, go_on + 1) or changed
+  changed = tell(parameters.skip, skip) or changed
   local count = r.CountTracks(0)
   for number = 0, MOST_TRACKS // TRACKS_PER_PARAMETER - 1 do
     local bars, lines = 0, 0
     for i = 0, TRACKS_PER_PARAMETER - 1 do
       local place = first_track + number * TRACKS_PER_PARAMETER + i
+      if place >= go_on - skip then
+        place = place + skip
+      end
       local bar, line = SILENT, SILENT
       if place < count then
         bar, line = bar_and_line(r.GetTrack(0, place), now, seconds)
@@ -191,7 +210,7 @@ function M.update(now)
   if now >= next_look then
     next_look = now + LOOK_AGAIN_AFTER
     read_meter_settings()
-    first_track = find_first_visible_track()
+    first_track, go_on, skip = find_visible_tracks()
     forget_deleted_tracks()
   end
   local master_changed = tell_master_track(now, seconds)
