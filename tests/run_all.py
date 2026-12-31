@@ -531,6 +531,11 @@ PARTS = [
         for s in ("1", "1.25", "1.5", "2")
     ),
     ("speed", "test_speed.py"),
+    *(
+        (f"pairs {part} {share}", f"test_pairs.py {part} {share}")
+        for part in ("audio", "notes")
+        for share in ("1/2", "2/2")
+    ),
     *((f"headers slots {v}", f"test_header_slots.py {v}") for v in ("dark13", "classic")),
     ("setup", "test_setup.py"),
     *(

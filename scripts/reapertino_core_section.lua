@@ -63,39 +63,58 @@ local function state_of(item)
   return (select(2, r.GetItemStateChunk(item, "", false)))
 end
 
--- the state of the part of a region between the two times. The region stays as it is: a copy of it
--- is cut
-local function state_of_part(track, item, left, right)
-  local copy = r.AddMediaItemToTrack(track)
-  r.SetItemStateChunk(copy, state_of(item), false)
+-- New ids for a copy: two regions with the same one would confuse REAPER. known: {[old] = new}, so
+-- aliases that were copied together stay aliases of each other
+local function with_new_ids(state, known)
+  return (
+    state:gsub("{%x+%-%x+%-%x+%-%x+%-%x+}", function(id)
+      known[id] = known[id] or r.genGuid("")
+      return known[id]
+    end)
+  )
+end
+
+-- The state of the part of a region between the two times. A copy of the region is cut, on a track of
+-- its own: REAPER would note the change on any other track, and the next command that changes nothing
+-- would get an undo step for it. New ids, else the region would become an alias of the copy.
+-- copies: {ids = see with_new_ids, track = made with the first copy}
+local function state_of_part(item, left, right, copies)
+  if not copies.track then
+    local count = r.CountTracks(0)
+    r.InsertTrackAtIndex(count, false)
+    copies.track = r.GetTrack(0, count)
+  end
+  local spare = copies.track
+  local copy = r.AddMediaItemToTrack(spare)
+  r.SetItemStateChunk(copy, with_new_ids(state_of(item), copies.ids), false)
   if item_start(copy) < left - SAME then
     local part = r.SplitMediaItem(copy, left)
     if part then
-      r.DeleteTrackMediaItem(track, copy)
+      r.DeleteTrackMediaItem(spare, copy)
       copy = part
     end
   end
   if item_end(copy) > right + SAME then
     local rest = r.SplitMediaItem(copy, right)
     if rest then
-      r.DeleteTrackMediaItem(track, rest)
+      r.DeleteTrackMediaItem(spare, rest)
     end
   end
   local at, state = item_start(copy), state_of(copy)
-  r.DeleteTrackMediaItem(track, copy)
+  r.DeleteTrackMediaItem(spare, copy)
   return at, state
 end
 
-local function read_items(track, left, right)
+local function read_items(track, left, right, copies)
   local items = {}
   for _, item in ipairs(core.items_on_track(track)) do
     local from, to = item_start(item), item_end(item)
     if from < right - SAME and to > left + SAME then
       local at, state = from, nil
       if from < left - SAME or to > right + SAME then
-        at, state = state_of_part(track, item, left, right)
+        at, state = state_of_part(item, left, right, copies)
       else
-        state = state_of(item)
+        state = with_new_ids(state_of(item), copies.ids)
       end
       items[#items + 1] = { at = at - left, state = state }
     end
@@ -210,7 +229,8 @@ local function read_envelope(envelope, left, right)
   }
 end
 
-local function read_track(track, left, right)
+-- copies: see state_of_part, the same for all tracks
+local function read_track(track, left, right, copies)
   local envelopes = {}
   for i = 0, r.CountTrackEnvelopes(track) - 1 do
     local envelope = r.GetTrackEnvelope(track, i)
@@ -222,7 +242,7 @@ local function read_track(track, left, right)
   end
   return {
     guid = r.GetTrackGUID(track),
-    items = read_items(track, left, right),
+    items = read_items(track, left, right, copies),
     envelopes = envelopes,
   }
 end
@@ -266,9 +286,14 @@ local function read_markers(left, right)
 end
 
 local function read_section(left, right)
-  local tracks = { read_track(r.GetMasterTrack(0), left, right) }
-  for _, track in ipairs(core.all_tracks()) do
-    tracks[#tracks + 1] = read_track(track, left, right)
+  local copies = { ids = {} }
+  local all = core.all_tracks()
+  local tracks = { read_track(r.GetMasterTrack(0), left, right, copies) }
+  for _, track in ipairs(all) do
+    tracks[#tracks + 1] = read_track(track, left, right, copies)
+  end
+  if copies.track then
+    r.DeleteTrack(copies.track)
   end
   return {
     seconds = right - left,
@@ -353,17 +378,6 @@ local function make_room(section, time)
   core.set_locators(left, right)
   core.set_time_selection(from, to)
   r.UpdateTimeline()
-end
-
--- New ids for a copy: two regions with the same one would confuse REAPER. known: {[old] = new}, so
--- aliases that were copied together stay aliases of each other
-local function with_new_ids(state, known)
-  return (
-    state:gsub("{%x+%-%x+%-%x+%-%x+%-%x+}", function(id)
-      known[id] = known[id] or r.genGuid("")
-      return known[id]
-    end)
-  )
 end
 
 local function highest_group()
