@@ -797,7 +797,9 @@ def pooled(T):
         # Undo and Redo, with the helper's turns between them
         begin()
         first = s.events()
-        change("Transpose", lambda: s.lua(f"DO({SELECT_ALL},40177)"), family)
+        # our command: the undo step of REAPER's own transposing comes only 0.75 seconds later
+        transpose = 'r.NamedCommandLookup("_RSREAPERTINO_MIDI_TRANSPOSE_UP_MIDI")'
+        change("Transpose", lambda: s.lua(f"DO({SELECT_ALL},{transpose})"), family)
         second = s.events()
         s.lua(f"r.Main_OnCommand({UNDO},0)")
         s.shows("Undo", "0.1", others)

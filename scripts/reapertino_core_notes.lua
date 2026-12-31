@@ -291,6 +291,78 @@ end
 
 -- ---------------- Moving, length, splitting ----------------
 
+local HIGHEST_PITCH = 127
+local POLY_AFTERTOUCH = 0xA0 -- the kind of controller that belongs to one pitch
+
+-- every take that can be edited in this piano roll
+local function editable_takes(editor)
+  local takes = {}
+  local take = r.MIDIEditor_EnumTakes(editor, 0, true)
+  while take do
+    takes[#takes + 1] = take
+    take = r.MIDIEditor_EnumTakes(editor, #takes, true)
+  end
+  return takes
+end
+
+-- the aftertouch of these notes goes along. notes: as they were before
+local function transpose_aftertouch(take, notes, semitones)
+  local notes_at = {} -- by channel and pitch
+  for _, note in ipairs(notes) do
+    local key = note.channel << 8 | note.pitch
+    notes_at[key] = notes_at[key] or {}
+    table.insert(notes_at[key], note)
+  end
+  local _, _, controller_count = r.MIDI_CountEvts(take)
+  for i = 0, controller_count - 1 do
+    local _, _, _, place, kind, channel, pitch = r.MIDI_GetCC(take, i)
+    local notes_here = kind == POLY_AFTERTOUCH and notes_at[channel << 8 | pitch] or {}
+    for _, note in ipairs(notes_here) do
+      if place >= note.from and place <= note.to then
+        r.MIDI_SetCC(take, i, nil, nil, nil, nil, nil, pitch + semitones, nil, true)
+        break
+      end
+    end
+  end
+end
+
+-- As REAPER's own actions do it (40177 to 40180): when one note would leave the range, all stay.
+-- Those actions are not used because their undo step comes only 0.75 seconds later, to put quick
+-- repeats into one. An Undo before that takes back the step before it too, and Redo does not bring
+-- the new notes back. An undo block around the action does not help, the late step comes anyway
+function L.midi_transpose(semitones, section)
+  local take, editor = midi_take(section)
+  if not take then
+    return
+  end
+  undo_step("Transpose notes", function()
+    local notes_of = {}
+    local note_count = 0
+    local takes = editable_takes(editor)
+    for i, edited in ipairs(takes) do
+      notes_of[i] = selected_notes(edited)
+      for _, note in ipairs(notes_of[i]) do
+        local new_pitch = note.pitch + semitones
+        if new_pitch < 0 or new_pitch > HIGHEST_PITCH then
+          return false
+        end
+        note_count = note_count + 1
+      end
+    end
+    if note_count == 0 then
+      return false
+    end
+    for i, edited in ipairs(takes) do
+      for _, note in ipairs(notes_of[i]) do
+        local new_pitch = note.pitch + semitones
+        r.MIDI_SetNote(edited, note.index, nil, nil, nil, nil, nil, new_pitch, nil, true)
+      end
+      transpose_aftertouch(edited, notes_of[i], semitones)
+      r.MIDI_Sort(edited)
+    end
+  end)
+end
+
 -- By the nudge value; a division is a grid step of the piano roll. All selected notes go the same
 -- way: by what it is for the first one. what: "position" or "length"
 function L.midi_nudge(what, direction, section)

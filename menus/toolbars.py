@@ -357,10 +357,10 @@ MIDI_FUNCTIONS = """
 -
 40404  Delete Duplicates
 -
-40177  Transpose +1
-40178  Transpose -1
-40179  Transpose +12
-40180  Transpose -12
+@midi_transpose_up/40177  Transpose +1
+@midi_transpose_down/40178  Transpose -1
+@midi_transpose_octave_up/40179  Transpose +12
+@midi_transpose_octave_down/40180  Transpose -12
 40759  Transpose...
 -
 @midi_transform/-  MIDI Transform...

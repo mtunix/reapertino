@@ -332,10 +332,10 @@ NOTES = """
 40765                 Force Legato
 40457                 Humanize...
 >Transpose
-    40177                 +1 Semitone
-    40178                 -1 Semitone
-    40179                 +12 Semitones
-    40180                 -12 Semitones
+    @midi_transpose_up/40177          +1 Semitone
+    @midi_transpose_down/40178        -1 Semitone
+    @midi_transpose_octave_up/40179   +12 Semitones
+    @midi_transpose_octave_down/40180 -12 Semitones
 <
 >Velocity
     40463                 +10
