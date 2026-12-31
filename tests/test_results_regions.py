@@ -222,6 +222,12 @@ go = lambda x: (
 )
 
 
+def rounded_offsets(text):
+    return re.sub(
+        r"(?<=SOFFS )[\d. ]+", lambda m: str([round(float(x), 9) for x in m[0].split()]), text
+    )
+
+
 def run(rep, p, c, verbose):
     # a command that changes nothing must leave Undo and Redo alone also when something changed
     # right before that is no step yet, as a click on a region: REAPER would take it into a step of
@@ -303,7 +309,8 @@ def run(rep, p, c, verbose):
         )
         p.redo()
         y = parts(p.lua("return snap()"))
-        d = diff(s1, y)
+        # REAPER writes the last digits of a start offset in another way after it has read them
+        d = diff(*({k: rounded_offsets(v) for k, v in x.items()} for x in (s1, y)))
         # settings of the piano roll that nobody changed
         if VERSION < 7050:
             d = [x for x in d if not re.search(": - (KEYSNAP|TRACKSEL) 0$", x)]
@@ -2930,6 +2937,87 @@ case(
     LEFT_OVER + "tsel(2) cursor(20)",
     {k: ANY for k in ("Keys", "Vox", "Kick", "Snare", "Gtr")},
     "Insert section at playhead",
+)
+case(
+    SE,
+    "Cut and Insert Section: a locked region is divided at the locators too, all parts stay locked",
+    "cut_section insert_section",
+    'S(I(1,2),"C_LOCK",1) sel() setloc(9,11) cursor(9)',
+    {
+        "Keys": J(
+            m(2), m(8, 1, more="lock"), m("*9", 2, 8, more="lock"), m(11, 1, 8, more="lock"), m(14)
+        ),
+        "Pad": J(m(2), m(8, 1), m("*9", 2, 8), m(11, 1, 8)),
+        "Vox": J(V(2), V(8, 1, 2), V("*9", 2, 3), V(11, 1, 5), V(14, off=4)),
+        "Kick": J(m(2), m(8, 1), m("*9", 2, 8), m(11, 1, 8)),
+        "Snare": J(m(8, 1), m("*9", 2, 8), m(11, 1, 8)),
+    },
+    "Insert section at playhead",
+)
+case(
+    SE,
+    "Insert Section: a line with steps keeps them, a bent one its shape, where a locator cuts it",
+    "copy_section insert_section",
+    """local SQUARE,SLOW=1,2 for _,x in ipairs{{1,SQUARE},{2,SLOW}} do local e=trackenv(x[1],{0,1},{4,.3},{9,.8},{16,.2}) for i=0,r.CountEnvelopePoints(e)-1 do r.SetEnvelopePoint(e,i,nil,nil,x[2],nil,nil,true) end r.Envelope_SortPoints(e) end
+      OLD_CURVE={} for t=1,2 do OLD_CURVE[t]={} for i=1,59 do OLD_CURVE[t][i]=(select(2,r.Envelope_Evaluate(env(t,"Volume"),6+i/10,0,0))) end end """
+    + LEFT_OVER
+    + "cursor(20)",
+    {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "Volume Keys", "Volume Pad")},
+    "Insert section at playhead",
+    check="""for t=1,2 do for i=1,59 do local a,b=(select(2,r.Envelope_Evaluate(env(t,"Volume"),20+i/10,0,0))),OLD_CURVE[t][i] if math.abs(a-b)>.01*math.abs(b) then return "track "..t.." at "..i.." "..a.." "..b end end end return "" """,
+)
+# the tempo and the bar lines of a stretch of the song, and where the notes of the first track are
+TEMPO_READER = """
+      function tempo_of(from,to) local o={} for i=0,100 do local a,b,q=r.TimeMap_GetTimeSigAtTime(0,from+(to-from)*(i+.5)/101) o[#o+1]={a,b,q} end return o end
+      function same_tempo(a,b) for i=1,#a do if a[i][1]~=b[i][1] or a[i][2]~=b[i][2] or not near(a[i][3],b[i][3],.02) then return i..": "..table.concat(a[i]," ").." - "..table.concat(b[i]," ") end end end
+      function notes_of(track,from,to) local o={} for i=1,r.CountTrackMediaItems(T(track)) do local tk=r.GetActiveTake(I(track,i)) local p,e=P(I(track,i)),P(I(track,i))+L(I(track,i)) for k=0,(select(2,r.MIDI_CountEvts(tk)))-1 do local _,_,_,x,y,_,q=r.MIDI_GetNote(tk,k) x,y=r.MIDI_GetProjTimeFromPPQPos(tk,x),r.MIDI_GetProjTimeFromPPQPos(tk,y) if math.min(y,e,to)-math.max(x,p,from)>.002 then o[#o+1]={math.max(x,p,from)-from,q} end end end table.sort(o,function(x,y) return x[1]<y[1] end) return o end
+      function same_notes(a,b) if #a~=#b then return #a.." notes, now "..#b end for i=1,#a do if a[i][2]~=b[i][2] or not near(a[i][1],b[i][1],.003) then return "note "..i..": "..a[i][1].." "..a[i][2].." - "..b[i][1].." "..b[i][2] end end end """
+TEMPO_CHANGES = {
+    "with other time signatures inside": "r.SetTempoTimeSigMarker(0,-1,0,-1,-1,120,4,4,false) r.SetTempoTimeSigMarker(0,-1,8,-1,-1,90,3,4,false) r.SetTempoTimeSigMarker(0,-1,12,-1,-1,150,5,8,false) ",
+    "with a gradual change inside": "r.SetTempoTimeSigMarker(0,-1,0,-1,-1,120,4,4,false) r.SetTempoTimeSigMarker(0,-1,6,-1,-1,96,0,0,true) r.SetTempoTimeSigMarker(0,-1,13,-1,-1,160,0,0,false) ",
+}
+for kind, tempo in TEMPO_CHANGES.items():
+    for first in ("copy", "cut"):
+        # a cut section comes back where it was, a copied one into the middle of another tempo
+        place = "9" if first == "cut" else "3"
+        case(
+            SE,
+            f"Insert Section, {first}, {kind}: tempo, bars and notes as they were, in the section and around it",
+            f"{first}_section insert_section",
+            tempo
+            + "r.UpdateTimeline() "
+            + TEMPO_READER
+            + f"""AT={place} IN_TEMPO,IN_NOTES=tempo_of(9,12.5),notes_of(1,9,12.5) OLD_TEMPO,OLD_NOTES=tempo_of(12.5,20),notes_of(1,12.5,20)
+              if AT==3 then OLD_TEMPO,OLD_NOTES=tempo_of(3,20),notes_of(1,3,20) end sel() setloc(9,12.5) cursor(AT)""",
+            {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "tempo")},
+            "Insert section at playhead",
+            check="""local stop=AT+3.5 local far=stop+(AT==3 and 17 or 7.5) local a=same_tempo(IN_TEMPO,tempo_of(AT,stop)) or same_notes(IN_NOTES,notes_of(1,AT,stop)) if a then return "inside "..a end
+              a=same_tempo(OLD_TEMPO,tempo_of(stop,far)) or same_notes(OLD_NOTES,notes_of(1,stop,far)) return a and "behind "..a or "" """,
+        )
+case(
+    SE,
+    "Insert Section: markers and the locators stay at their place when the tempo changes",
+    "copy_section insert_section",
+    'sel() setloc(2,6) r.AddProjectMarker2(0,false,13,0,"in",-1,0) r.AddProjectMarker2(0,true,14,18,"Verse",-1,0) cursor(12+2/3)',
+    {
+        **{k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "tempo")},
+        "markers": "in@17 Verse@18-22",
+    },
+    "Insert section at playhead",
+    world="tempo",
+    tol=6e-4,
+)
+case(
+    SE,
+    "Insert Section: a file in a folder whose name looks like an id of REAPER is found",
+    "copy_section insert_section",
+    """local d=os.getenv("RP_OUT").."/x{3EF337B7-BAE4-3544-BDB8-C99A4045B178}" r.RecursiveCreateDirectory(d,0) local f=io.open(clickfile(),"rb") local all=f:read("a") f:close() f=io.open(d.."/clicks.wav","wb") f:write(all) f:close()
+      local it=audio(7,8,2) r.SetMediaItemTake_Source(r.GetActiveTake(it),r.PCM_Source_CreateFromFile(d.."/clicks.wav")) """
+    + LEFT_OVER
+    + "cursor(20)",
+    {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Empty", "Gtr")},
+    "Insert section at playhead",
+    check="""local n=r.GetMediaSourceFileName(r.GetMediaItemTake_Source(r.GetActiveTake(I(7,2))),"") return r.CountTrackMediaItems(T(7))==2 and r.file_exists(n) and n:find("3EF337B7") and "" or n""",
 )
 PATTERN = """local E=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_pattern.lua") local q=E.new_pattern(16) E.add_row(q,"note",60).steps={[1]={on=true},[5]={on=true}} sel(E.create_region(T(7),20,q,"Beat")) """
 case(
