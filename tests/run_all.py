@@ -137,6 +137,7 @@ PARTS = [
             "blocks",
             "live",
             "small",
+            "bypass",
             "window",
             "window classic",
         )

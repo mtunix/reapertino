@@ -56,8 +56,9 @@ Tried with 7.86:
   for sound, so nothing is heard and nothing can be ended: our effects end their notes in the first block after it. Play then sends the beginnings
   of held notes once more.
 - **A JSFX is not told that it is bypassed**, and the instrument behind it is not told either: the last note would hang. So the effects write into
-  shared memory (`gmem`) how many notes they have sounding and that they are alive. When one falls silent with notes sounding, our helper in REAPER
-  looks for a bypassed effect of ours, switches it on for a moment with the order to end its notes, and off again. The button *On* in the effect needs
+  shared memory (`gmem`) how many notes they have sounding and that they are alive. When one of ours was bypassed and one stands still with
+  notes sounding, our helper in REAPER switches the bypassed one on for a moment with the order to end its notes, and off again: all in one go
+  within an undo block, else REAPER makes two undo steps of it. In a pause it waits until REAPER plays again. The button *On* in the effect needs
   no helper. Not covered: an effect that is deleted or set offline while it plays, one in a container, and effects of a take.
 
 ## Arpeggiator
