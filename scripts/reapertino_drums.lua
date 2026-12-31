@@ -218,6 +218,10 @@ function Drums.go(selection, hits, options)
     local _, name = r.GetTrackName(selection.track)
     local instrument = chosen_instrument(options)[2]
     r.GetSetMediaTrackInfo_String(track, "P_NAME", name .. " " .. instrument, true)
+    for _, delay in ipairs({ "I_PLAY_OFFSET_FLAG", "D_PLAY_OFFSET" }) do
+      local value = r.GetMediaTrackInfo_Value(selection.track, delay)
+      r.SetMediaTrackInfo_Value(track, delay, value)
+    end
     r.SelectAllMediaItems(0, false)
     for i, item in ipairs(selection.items) do
       if #all[i] > 0 then

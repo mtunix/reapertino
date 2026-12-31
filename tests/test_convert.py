@@ -291,6 +291,11 @@ def test_drums():
                 x == f"Drums Snare 1 true {muted} 4",
                 x,
             )
+        x = p.lua(
+            """wipe() local t=add("Drums",0) drum(t,0,3) r.SetMediaTrackInfo_Value(t,"I_PLAY_OFFSET_FLAG",0) r.SetMediaTrackInfo_Value(t,"D_PLAY_OFFSET",.03) pick_track("Drums") base()
+            local s=D.look() local l=D.Hits.listen(s.items) while not l:step(.05) do end local o=D.normal() o.mode="double" D.go(s,l.hits,o) local new=r.GetTrack(0,1) return ("%.3f %d"):format(r.GetMediaTrackInfo_Value(new,"D_PLAY_OFFSET"),r.GetMediaTrackInfo_Value(new,"I_PLAY_OFFSET_FLAG"))"""
+        )
+        T("a track with a delay: the notes come as late as the drums", x == "0.030 0", x)
         # one of two regions is deleted while the ear works
         p.lua(
             'wipe() local t=add("Drums",0) drum(t,0,3) drum(t,4,7) again() pick_track("Drums") base()'
