@@ -953,7 +953,15 @@ if r.file_exists(HERE .. "reapertino_header_level.lua") then
 end
 
 local level_errors = 0
-local ERRORS_OF_LEVELS = 5 -- one after the other
+local MOST_LEVEL_ERRORS = 5 -- one after the other
+
+-- nobody tells the levels from now on, and the last ones would stand still
+local function end_levels()
+  if levels then
+    pcall(levels.leave)
+    levels = nil
+  end
+end
 
 local function tell_levels(now)
   if not levels then
@@ -961,16 +969,14 @@ local function tell_levels(now)
   end
   local ok = pcall(levels.update, now)
   level_errors = ok and 0 or level_errors + 1
-  if level_errors >= ERRORS_OF_LEVELS then
-    pcall(levels.leave)
-    levels = nil
+  if level_errors >= MOST_LEVEL_ERRORS then
+    end_levels()
   end
 end
 
--- nobody tells the levels from now on, and the last ones would stand still
 r.atexit(function()
-  if levels and not another_copy_runs() then
-    pcall(levels.leave)
+  if not another_copy_runs() then -- that one tells them now
+    end_levels()
   end
 end)
 
@@ -1109,6 +1115,8 @@ local function loop()
   errors = ok and 0 or errors + 1
   if ok and go_on or not ok and errors < ERRORS_BEFORE_END then
     r.defer(loop)
+  elseif not ok then
+    end_levels() -- the script goes on with the track icons, so atexit does not come yet
   end
 end
 loop()
