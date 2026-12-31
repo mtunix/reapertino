@@ -1152,6 +1152,18 @@ r.TrackFX_CopyToTrack(t,1,t,0x2000000+(r.TrackFX_GetCount(t)+1)+1,true) local _,
             "[ReaComp prepared ok]" in n and "Nope" in n and "missing" in n,
             n,
         )
+        # JSFX: REAPER cuts off the decimals for the name of a value, the slider takes the nearest one
+        n = L(
+            "r.InsertTrackAtIndex(1,true) local t,o,n=T(2),{},0 "
+            'for i,name in ipairs{"arpeggiator","chord_trigger","transposer","velocity"} do '
+            'r.TrackFX_AddByName(t,"JS:ReaPertino/reapertino_"..name..".jsfx",false,-1) '
+            "for p=0,r.TrackFX_GetNumParams(t,i-1)-4 do local s=E.steps(t,i-1,p) if s and #s>2 then "
+            "for at,x in ipairs(s) do n=n+1 r.TrackFX_SetParamNormalized(t,i-1,p,x.v) "
+            'local _,now=r.TrackFX_GetFormattedParamValue(t,i-1,p,"") '
+            'if now~=x.raw or E.step_at(s,t,{fx=i-1,key="",state="ok"},p)~=at then o[#o+1]=x.raw.." -> "..now end '
+            'end end end end r.DeleteTrack(t) return (n>100 and "many" or n).." "..table.concat(o,", ")'
+        )
+        ck("MIDI effects: every entry of a menu sets what it is called", n == "many ", n[:300])
         # nothing of all this left a fault
         ck("no fault", "rror" not in r.windows(), r.windows())
 
