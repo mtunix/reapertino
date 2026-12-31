@@ -49,7 +49,8 @@ local function each_selected_piece(track, areas, has_marquee, take)
   local is_free = track_value(track, "I_FREEMODE") ~= FREE_POSITIONING_OFF
   for i = 0, r.CountTrackMediaItems(track) - 1 do
     local item = r.GetTrackMediaItem(track, i)
-    if r.GetActiveTake(item) then
+    -- below 0: in an inactive track alternative
+    if r.GetActiveTake(item) and item_value(item, "C_LANEPLAYS") >= 0 then
       local start = item_value(item, "D_POSITION")
       local stop = start + item_value(item, "D_LENGTH")
       if has_marquee then

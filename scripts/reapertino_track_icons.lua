@@ -25,6 +25,7 @@ local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 dofile(HERE .. "reapertino_compat.lua")
 local names = dofile(HERE .. "reapertino_track_names.lua")
+local alternatives = dofile(HERE .. "reapertino_alternatives.lua")
 
 local M = { names = names }
 
@@ -35,6 +36,9 @@ local TRACKS_PER_PARAMETER = 3
 local BITS_PER_TRACK = 8
 local FLAG_FIRST_IN_STACK = 64
 local FLAG_FROZEN = 128 -- lights the freeze button
+-- In lgLetter0, lgLetter1 ... the letter of the active track alternative, packed the same way: 1 to 6
+-- for A to F, 7 for any other name, 0 without alternatives
+local LETTERS, OTHER_NAME = "ABCDEF", 7
 
 -- the choice by hand
 local ICON_KEY = "P_EXT:reapertino_icon"
@@ -151,8 +155,9 @@ end
 
 -- ---------------- Telling the theme ----------------
 
--- the theme that was looked at, and where its parameters lgIcon0, lgIcon1 ... are: [number] = index
-local theme_file, parameter_index
+-- the theme that was looked at, and where its parameters lgIcon0, lgIcon1 ... and lgLetter0 ... are:
+-- [number] = index
+local theme_file, parameter_index, letter_index
 
 -- does the present theme have our parameters? Else it is another theme
 local function find_parameters()
@@ -162,7 +167,7 @@ local function find_parameters()
   if file == theme_file and parameter_index and still_there then
     return first ~= nil
   end
-  theme_file, parameter_index = file, {}
+  theme_file, parameter_index, letter_index = file, {}, {}
   for i = 0, 499 do
     local name = r.ThemeLayout_GetParameter(i)
     if not name then
@@ -171,6 +176,10 @@ local function find_parameters()
     local number = name:match("^lgIcon(%d+)$")
     if number then
       parameter_index[tonumber(number)] = i
+    end
+    number = name:match("^lgLetter(%d+)$")
+    if number then
+      letter_index[tonumber(number)] = i
     end
   end
   return parameter_index[0] ~= nil
@@ -202,16 +211,23 @@ local function track_bits()
   return bits
 end
 
--- Looks at all tracks: about 1 ms for 200. Only the picture changes, so it goes on while REAPER
--- records
-function M.update()
-  if not find_parameters() then
-    return
+-- the letter of the active alternative of every track that has some, [0] is the first one
+local function track_letters()
+  local bits = {}
+  for i = 0, math.min(MOST_TRACKS, r.CountTracks(0)) - 1 do
+    local name = alternatives.active_name(r.GetTrack(0, i))
+    if name then
+      bits[i] = #name == 1 and LETTERS:find(name, 1, true) or OTHER_NAME
+    end
   end
-  local bits = track_bits()
+  return bits
+end
+
+-- writes the bits of the tracks into these parameters. True when something is new
+local function write_parameters(parameters, bits)
   local changed = false
   for number = 0, MOST_TRACKS // TRACKS_PER_PARAMETER - 1 do
-    local index = parameter_index[number]
+    local index = parameters[number]
     if index then
       local value = 0
       for i = 0, TRACKS_PER_PARAMETER - 1 do
@@ -225,7 +241,18 @@ function M.update()
       end
     end
   end
-  if changed then
+  return changed
+end
+
+-- Looks at all tracks: about 1 ms for 200. Only the picture changes, so it goes on while REAPER
+-- records
+function M.update()
+  if not find_parameters() then
+    return
+  end
+  local new_icons = write_parameters(parameter_index, track_bits())
+  local new_letters = write_parameters(letter_index, track_letters())
+  if new_icons or new_letters then
     r.TrackList_AdjustWindows(false)
   end
 end

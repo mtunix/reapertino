@@ -98,6 +98,9 @@ KEYLESS_MIDI = {
 }
 # the same for the right-click menus, without their submenu REAPER
 KEYLESS_CLICK = {
+    "Choose...",
+    "Rename by Region",
+    "Delete Active",
     "Marker List...",
     "Create Marker",
     "Rename Marker...",

@@ -68,6 +68,7 @@ function L.region_here()
     if not item then
       return false
     end
+    core.load_script("reapertino_alternatives.lua").put_into_active(item)
     select_only_items({ item })
     r.SetOnlyTrackSelected(track)
     focus_arrange()
@@ -415,18 +416,20 @@ local function locked_selected_items()
   return locked
 end
 
--- locked regions stay as they are
+-- locked regions stay as they are, and each track alternative keeps its own
 function L.join()
   undo_step("Join regions", function()
-    local locked = locked_selected_items()
-    for _, item in ipairs(locked) do
+    local left_out = locked_selected_items()
+    local others = core.load_script("reapertino_alternatives.lua").other_lanes(selected_items())
+    table.move(others, 1, #others, #left_out + 1, left_out)
+    for _, item in ipairs(left_out) do
       r.SetMediaItemSelected(item, false)
     end
     local any = r.CountSelectedMediaItems(0) > 0
     if any then
       glue_selected_items()
     end
-    for _, item in ipairs(locked) do
+    for _, item in ipairs(left_out) do
       r.SetMediaItemSelected(item, true)
     end
     return any

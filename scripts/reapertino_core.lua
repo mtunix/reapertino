@@ -34,6 +34,7 @@ local PARTS = {
   "tracks", -- new, delete, solo, hide, heights, stacks, icons, tuner
   "freeze",
   "mixer", -- moving plug-ins
+  "alternatives", -- several sets of regions on one track
   "region_select",
   "region_edit", -- delete, cut, paste, split, join, takes, names, colours
   "region_loop", -- the key L

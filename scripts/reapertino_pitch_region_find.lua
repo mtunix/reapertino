@@ -75,7 +75,7 @@ local function region_at(time)
       break
     end
     local is_there = start + item_value(item, "D_LENGTH") > time + 1e-7
-    local is_played = not (has_lanes and item_value(item, "C_LANEPLAYS") == 0)
+    local is_played = not (has_lanes and item_value(item, "C_LANEPLAYS") <= 0)
     if is_there and is_audio(r.GetActiveTake(item)) and is_played then
       found = item
     end

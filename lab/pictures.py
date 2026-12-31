@@ -873,6 +873,37 @@ def transform(path):
         studio.lab.shot(path + ".png", WITHOUT_MENU_BAR)
 
 
+def alternatives(path):
+    with Studio("dark13", dock=LOW_DOCK) as studio:
+        studio.show_bars()
+        studio.select("Synth Lead", 1)
+        studio.run("_RSREAPERTINO_ALTERNATIVE_DUPLICATE")
+        # another melody: every second region goes, the notes of the others are higher
+        studio.lua("""
+            local track = r.GetSelectedTrack(0, 0)
+            local number = 0
+            for i = r.CountTrackMediaItems(track) - 1, 0, -1 do
+              local item = r.GetTrackMediaItem(track, i)
+              if r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0 then
+                number = number + 1
+                local take = r.GetActiveTake(item)
+                local _, notes = r.MIDI_CountEvts(take)
+                for k = 0, notes - 1 do
+                  local _, _, _, _, _, _, pitch = r.MIDI_GetNote(take, k)
+                  r.MIDI_SetNote(take, k, nil, nil, nil, nil, nil, pitch + k % 3 * 2, nil, true)
+                end
+                r.MIDI_Sort(take)
+                if number % 2 == 0 then r.DeleteTrackMediaItem(track, item) end
+              end
+            end
+            """)
+        studio.run("_RSREAPERTINO_ALTERNATIVE_NEW")
+        studio.run("_RSREAPERTINO_ALTERNATIVE_PREV")
+        studio.run("_RSREAPERTINO_ALTERNATIVE_SHOW")
+        time.sleep(3)
+        studio.shot(path + ".png")
+
+
 PICTURES = {
     "hero": hero,
     "classic": classic,
@@ -888,6 +919,7 @@ PICTURES = {
     "newtracks": newtracks,
     "bounce": bounce,
     "transform": transform,
+    "alternatives": alternatives,
     "flex": flex,
     "pitch": pitch,
 }
