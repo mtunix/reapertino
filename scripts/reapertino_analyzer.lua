@@ -31,7 +31,7 @@ local LOOK_AGAIN_AFTER = 0.5 -- seconds, while a move waits for silence
 
 -- What tells which plug-in it is: the name of its file. REAPER has none for one that is offline, but
 -- the name that the plug-in had at first
-local function identity(track, fx)
+function Analyzer.identity(track, fx)
   local ok, ident = r.TrackFX_GetNamedConfigParm(track, fx, "fx_ident")
   if ok and ident ~= "" then
     return ident
@@ -42,17 +42,17 @@ end
 
 -- text: the name of its file or the name it calls itself
 function Analyzer.is_analyzer(text)
-  return text:find(FILE, 1, true) ~= nil or text:find("^JS: ReaPertino Analyzer") ~= nil
+  return text:find(FILE, 1, true) ~= nil or text:find("^JS: Analyzer %(ReaPertino%)") ~= nil
 end
 
 -- Is this plug-in an Analyzer, also one that is offline or not installed here? fx: its number on the
 -- track, as in REAPER's TrackFX functions
 function Analyzer.is_ours(track, fx)
-  return Analyzer.is_analyzer(identity(track, fx))
+  return Analyzer.is_analyzer(Analyzer.identity(track, fx))
 end
 
 local function is_reaeq(track, fx)
-  return identity(track, fx):lower():find("reaeq", 1, true) ~= nil
+  return Analyzer.identity(track, fx):lower():find("reaeq", 1, true) ~= nil
     and not Analyzer.is_ours(track, fx)
 end
 
@@ -222,13 +222,15 @@ local function find_plugins(lines, chain_depth)
   return plugins
 end
 
--- the lines inside of an FX chain, without the Analyzers in it
-function Analyzer.leave_out(lines)
+-- The lines inside of an FX chain, without the Analyzers in it and without those for which
+-- is_unwanted(line with the name of its file) is true
+function Analyzer.leave_out(lines, is_unwanted)
   local dropped = {}
   for _, plugin in ipairs(find_plugins(lines, 0)) do
     local is_ours = false
     for i = plugin[1], plugin[2] do
-      is_ours = is_ours or lines[i]:match("^%s*<JS ") and lines[i]:find(FILE, 1, true)
+      local is_name = lines[i]:match("^%s*<JS ")
+      is_ours = is_ours or is_name and (lines[i]:find(FILE, 1, true) or is_unwanted(lines[i]))
     end
     for i = plugin[1], is_ours and plugin[2] or 0 do
       dropped[i] = true

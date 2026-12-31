@@ -99,8 +99,8 @@ return function(E)
         end)
       end
     end
-    -- the Analyzer is a switch of its ReaEQ and no plug-in
-    for _, fx in ipairs(Plugins.analyzer.plugins_of_user(track)) do
+    -- without those that belong to a switch of a ReaEQ and to Live Loops: they have nothing to set
+    for _, fx in ipairs(Plugins.slots.that_count(track)) do
       add(fx, 0)
     end
 

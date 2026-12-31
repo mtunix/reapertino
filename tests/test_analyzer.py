@@ -1276,14 +1276,14 @@ def test_lists(T):
             "it is not among the plug-ins to choose from",
             L(
                 P
-                + 'local n,all=0,P.all(true) for _,x in ipairs(all) do if x.name:find("ReaPertino Analyzer") then n=n+1 end end return n.." "..(#all>20 and "many" or #all)'
+                + 'local n,all=0,P.all(true) for _,x in ipairs(all) do if x.name:find("Analyzer (ReaPertino)",1,true) then n=n+1 end end return n.." "..(#all>20 and "many" or #all)'
             )
             == "0 many",
         )
         T.check(
             "REAPER itself knows it",
             L(
-                'local i=0 while true do local ok,n=r.EnumInstalledFX(i) if not ok then return "no" end if n:find("ReaPertino Analyzer") then return "yes" end i=i+1 end'
+                'local i=0 while true do local ok,n=r.EnumInstalledFX(i) if not ok then return "no" end if n:find("Analyzer (ReaPertino)",1,true) then return "yes" end i=i+1 end'
             )
             == "yes",
         )

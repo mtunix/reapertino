@@ -1,4 +1,4 @@
-desc:ReaPertino Analyzer (behind a ReaEQ, for the Smart Controls)
+desc:Analyzer (ReaPertino)
 //tags: analysis spectrum
 //author: ReaPertino
 // scripts/reapertino_analyzer.lua knows this effect by its file and by the first words of the line above, so both must stay.

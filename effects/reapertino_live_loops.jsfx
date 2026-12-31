@@ -1,4 +1,4 @@
-desc:ReaPertino Live Loops (the cells of a track)
+desc:Live Loops (ReaPertino)
 //tags: loop player
 //author: ReaPertino
 // Plays the cells of one track in place of what comes in, so the plug-ins behind it work on the cell. It is the first effect of the track.

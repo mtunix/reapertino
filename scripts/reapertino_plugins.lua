@@ -268,8 +268,8 @@ local function find_installed()
     index = index + 1
     local short, vendor, kind, is_instrument = P.parse(name)
     local is_listed = kind ~= "" or BUILT_IN[name]
-    -- it does nothing by itself, the Smart Controls add it
-    if ident and P.analyzer.is_analyzer(ident) then
+    -- these do nothing by themselves: the Smart Controls and Live Loops add them
+    if ident and (P.analyzer.is_analyzer(ident) or P.slots.is_name_of_live_loops(ident)) then
       is_listed = false
     end
     if short ~= "" and is_listed then
@@ -568,9 +568,12 @@ end
 
 P.find_instrument = find_instrument
 
+-- the effect of Live Loops stays, the cells of the track need it
 local function delete_plugins(track, first, last)
   for i = last, first, -1 do
-    r.TrackFX_Delete(track, i)
+    if not P.slots.is_live_loops(track, i) then
+      r.TrackFX_Delete(track, i)
+    end
   end
 end
 
@@ -589,13 +592,14 @@ end
 -- The place behind the MIDI effects that stand at first and right behind it.
 local function behind_midi_effects(track, first)
   reaper_categories.read()
-  local i = first
+  local i = math.max(first, P.slots.first_place(track))
   while i < r.TrackFX_GetCount(track) and is_midi_effect_on(track, i) do
     i = i + 1
   end
   return i
 end
 P.behind_midi_effects = behind_midi_effects
+P.delete_plugins = delete_plugins
 
 -- The instrument of the track stays, and what stands in front of it. The new plug-ins, from
 -- first_new on, take the place of those behind it. MIDI effects of the setting work only in front of
@@ -683,16 +687,18 @@ local function fx_chain_lines(state)
 end
 
 -- The inside of the track's FX chain as an .RfxChain file has it, without the automation of this
--- song (the blocks <PARMENV) and without Analyzers, which show and do not sound. nil without plug-ins
+-- song (the blocks <PARMENV), without Analyzers, which show and do not sound, and without the
+-- effect of Live Loops. nil without plug-ins
 local function chain_as_text(track)
   local ok, state = r.GetTrackStateChunk(track, "", false)
   if not ok then
     return nil
   end
+  local lines = P.analyzer.leave_out(fx_chain_lines(state), P.slots.is_name_of_live_loops)
   local kept = {}
   local depth = 0
   local automation_depth -- set while we are inside of an automation block
-  for _, line in ipairs(P.analyzer.leave_out(fx_chain_lines(state))) do
+  for _, line in ipairs(lines) do
     local first = line:match("^%s*(%S)")
     if first == "<" then
       depth = depth + 1

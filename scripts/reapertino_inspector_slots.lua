@@ -316,7 +316,8 @@ return function(inspector)
     end
     slots.add_target(track, index, x, y, width, height)
 
-    if hit.held and hit.moved and not carried then
+    local can_move = not plugins.slots.is_live_loops(track, index)
+    if hit.held and hit.moved and not carried and can_move then
       carried = { track = track, index = index, name = name, width = width, color = color }
     end
     local function open_menu()
@@ -492,9 +493,7 @@ return function(inspector)
       return
     end
     U.change("Reset channel strip", function()
-      for i = r.TrackFX_GetCount(track) - 1, 0, -1 do
-        r.TrackFX_Delete(track, i)
-      end
+      plugins.delete_plugins(track, 0, r.TrackFX_GetCount(track) - 1)
       plugins.slots.settle(track)
       if track ~= r.GetMasterTrack(0) then
         for i = r.GetTrackNumSends(track, 0) - 1, 0, -1 do
