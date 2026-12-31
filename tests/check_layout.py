@@ -119,6 +119,7 @@ def check_meters(look, text, variant):
     strips = zip(("stripSizesNormal", "stripSizesNarrow", "stripSizesWide"), sizes["widths"])
     strips = [(name, width, False) for name, width in strips]
     strips.append(("stripSizesMaster", sizes["widths"][0], True))
+    strips.append(("stripSizesNarrowMaster", sizes["widths"][1], True))
     for name, width, master in strips:
         meters = [mcp.Meter(sizes, width, kit.Scale(s), master) for s in SCALES]
         for value, want in (

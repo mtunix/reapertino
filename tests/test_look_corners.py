@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Rare states in which something in the track headers or in the mixer was cut off, hidden or could not be read: stereo and dual pan,
-bright track colours, a narrow track list, and heights of the mixer between two rows.
+bright track colours, a narrow track list, heights of the mixer between two rows, and Stereo Out in narrow and wide strips.
   python3 tests/test_look_corners.py [classic|dark13] [1|1.25|1.5|2]"""
 
 from common import *
@@ -168,6 +168,61 @@ def check_mixer(stage):
     )
 
 
+def dark_columns(image, place):
+    """how wide the dark block of a meter is, without its frame"""
+    left, top, right, bottom = place
+    y = (top + 3 * bottom) // 4
+    row = [sum(image.getpixel((x, y))) for x in range(left - 2, right + 2)]
+    middle = (min(row) + max(row)) / 2
+    return sum(v < middle for v in row)
+
+
+def menu_place(stage, mute):
+    """REAPER does not tell the place of this button, so look above M"""
+    left, top, right, bottom = mute
+    return tuple(
+        int(v)
+        for v in stage.run(
+            f"""local x1, y1, x2, y2 = 9999, 9999, 0, 0
+            for y = {2 * top - bottom - 9}, {top} do for x = {left - 30}, {left + 4 * (right - left)} do
+              local _, thing = r.GetThingFromPoint(x, y)
+              if thing == "master.mcp.menubutton" then
+                x1, y1, x2, y2 = math.min(x1, x), math.min(y1, y), math.max(x2, x + 1), math.max(y2, y + 1)
+              end
+            end end
+            return x1 .. " " .. y1 .. " " .. x2 .. " " .. y2"""
+        ).split()
+    )
+
+
+def check_master(stage):
+    """the strip Stereo Out in each width: its meter covers nothing, and it looks like that of a track"""
+    size = f"{round(700 * SCALE)}, {round(500 * SCALE)}"
+    stage.run(f'r.BR_Win32_SetWindowPos(r.BR_Win32_GetMixerHwnd(), "HWND_TOP", 0, 0, {size}, 0)')
+    for layout in ("", "Narrow", "Wide"):
+        stage.run(
+            f"""for _, panel in ipairs {{ "mcp", "master_mcp" }} do r.ThemeLayout_SetLayout(panel, "{layout}") end
+            r.ThemeLayout_RefreshAll()"""
+        )
+        time.sleep(1)
+        what = f"Stereo Out, {layout or 'Normal'}"
+        at = stage.places(0, "mcp.meter", "mcp.volume", "mcp.volume.label", "mcp.mute")
+        if not stage.report.check(f"{what}: all is there", len(at) == 4, at):
+            continue
+        meter = at.pop("mcp.meter")
+        at["menu"] = menu_place(stage, at["mcp.mute"])
+        heights = [at[name][3] - at[name][1] for name in ("menu", "mcp.mute")]
+        stage.report.check(f"{what}: the menu button is whole", heights[0] == heights[1], heights)
+        covered = [name for name, place in at.items() if overlap(meter, place)]
+        stage.report.check(f"{what}: the meter covers nothing", not covered, (meter, at))
+        if layout == "Narrow":
+            image = stage.picture()
+            track = stage.places(3, "mcp.meter")["mcp.meter"]
+            blocks = dark_columns(image, meter), dark_columns(image, track)
+            same = abs(blocks[0] - blocks[1]) <= 1
+            stage.report.check(f"{what}: the bars are as in a track", same, blocks)
+
+
 def main():
     report = Report(f"look corners {LOOK} {SCALE:g}")
     scaled = {"scale": SCALE} if SCALE != 1 else {}
@@ -181,6 +236,7 @@ def main():
         check_numbers(stage)
         check_narrow_list(stage)
         check_mixer(stage)
+        check_master(stage)
     return report.end()
 
 

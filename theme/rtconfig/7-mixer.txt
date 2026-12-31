@@ -214,8 +214,14 @@ macro numberFields field digits
 	set fieldTop		+ meterTop fieldTop
 	set fieldBottom		+ meterTop fieldBottom
 	set fieldSize		- fieldBottom fieldTop
-	picture field lg_mcp_box '+ [0 fieldTop 0 fieldSize] * scale [MIXER_LEFT 0 fieldWidth]'
-	show digits '+ [0 digitsTop] * scale [MIXER_LEFT 0 fieldWidth 14]'
+	set fieldLeft		* scale MIXER_LEFT
+	set fieldRight		+ fieldLeft * scale fieldWidth
+	; Where the meter would cover the round corners, the field ends at it. Whole pixels, because REAPER rounds place and size up.
+	setPixels wholeLeft MIXER_LEFT
+	set fieldLeft		fieldRight{0}>meterLeft{0} wholeLeft .
+	set fieldRight		fieldRight{0}>meterLeft{0} meterLeft .
+	picture field lg_mcp_box '- [fieldLeft fieldTop fieldRight fieldSize] [0 0 fieldLeft]'
+	show digits '- + [fieldLeft digitsTop fieldRight] * scale [0 0 0 14] [0 0 fieldLeft]'
 	textStyle digits 2 'STRIP_TEXT_BRIGHT' '[0 0 0 0 0.5]'
 	set digits##.font	?isNarrow{0} + [1] [fontSet] .
 endmacro
@@ -372,9 +378,8 @@ macro masterMixerPanel
 	set master.mcp.meter.vu.rmsdiv	[0 -200]
 
 	muteAndSoloMixer master.mcp.mute master.mcp.solo
-	set menuLeft		?isNarrow{0} - + stripLeft stripRow stripButton MIXER_LEFT		; the RMS value stands at the right
-	set menuWidth		?isNarrow{0} stripButton - fieldWidth 1
-	stripElement master.mcp.menubutton showRecordRow menuLeft recordTop menuWidth MIXER_BUTTON
+	set menuWidth		?isNarrow{0} stripButton - / fieldRight scale + MIXER_LEFT 1
+	stripElement master.mcp.menubutton showRecordRow MIXER_LEFT recordTop menuWidth MIXER_BUTTON		; the RMS value stands at the right
 
 	nameBar master.mcp.custom.nameBar 'STRIP_MASTER'
 	; REAPER calls it MASTER, Logic Stereo Out.
@@ -397,6 +402,7 @@ endmacro
 macro mixerNarrow
 	stripSizesNarrow
 	mixerPanel
+	stripSizesNarrowMaster
 	masterMixerPanel
 endmacro
 

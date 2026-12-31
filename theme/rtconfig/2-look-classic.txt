@@ -133,6 +133,11 @@ macro stripSizesNarrow
 	setPerScale meterLeft	31 39 46 63
 	setPerScale meterWidth	15 19 23 29
 endmacro
+; Its master, called after it: REAPER takes a pixel at each side of the meter for the RMS value.
+macro stripSizesNarrowMaster
+	setPerScale meterLeft	32 40 47 64
+	setPerScale meterWidth	14 18 22 28
+endmacro
 macro stripSizesWide
 	set stripWidth		104
 	set stripLeft		5
@@ -150,6 +155,8 @@ macro stripSizesMaster
 	set stripLeft		+ stripLeft * 0.5 - 104 stripWidth
 	set stripWidth		104
 	set fieldWidth		29
+	set faderLeft		13								; as in a normal strip, also beside wide ones
+	set tickRight		19
 	setPerScale meterLeft	34 43 49 68
 	setPerScale meterWidth	66 84 102 134
 endmacro
