@@ -32,6 +32,13 @@ local NORMAL_SENSE = 50
 local Listener = {}
 Listener.__index = Listener
 
+-- A region can be deleted, or come back as another one with Undo, while the ear works
+local function is_there(region)
+  return region.take
+    and r.ValidatePtr2(0, region.take, "MediaItem_Take*")
+    and r.GetMediaItemTake_Source(region.take) == region.source
+end
+
 local function decibels(volume)
   return 20 * math.log(math.max(1e-9, math.abs(volume)), 10)
 end
@@ -58,6 +65,7 @@ local function look_at(item)
     map = map,
     offset = offset,
     loops = loops,
+    take = take,
     source = source,
     source_length = r.GetMediaSourceLength(source),
     volume = decibels(volume),
@@ -123,16 +131,17 @@ local function in_the_song(region)
   return found
 end
 
--- true when everything was heard. A file that is missing has no hits
+-- true when everything was heard. A file that is missing has no hits, nor has a region that is gone
 function Listener:step(seconds)
   local stop = r.time_precise() + seconds
   for i, region in ipairs(self.regions) do
     if not self.hits[i] then
       local rest = stop - r.time_precise()
-      if rest <= 0 or region.job and not region.job:step(rest) then
+      local can_be_heard = region.job and is_there(region)
+      if rest <= 0 or can_be_heard and not region.job:step(rest) then
         return false
       end
-      self.hits[i] = region.job and in_the_song(region) or {}
+      self.hits[i] = can_be_heard and in_the_song(region) or {}
     end
   end
   self.done = true
@@ -159,7 +168,7 @@ end
 -- the picture of a region between two times of the song, as `count` columns: maxima and minima, and
 -- false while REAPER still builds the peaks. region: listener.regions[i]
 function Hits.wave(region, from, to, count)
-  if not region.source then
+  if not is_there(region) then
     return {}, {}, true
   end
   local function source_at(time)

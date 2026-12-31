@@ -253,6 +253,15 @@ def test_drums():
                 x == f"Drums Snare 1 true {muted} 4",
                 x,
             )
+        # one of two regions is deleted while the ear works
+        p.lua(
+            'wipe() local t=add("Drums",0) drum(t,0,3) drum(t,4,7) again() pick_track("Drums") base()'
+        )
+        x = p.lua(
+            """local s=D.look() local l=D.Hits.listen(s.items) local gone,region=l.regions[1],s.items[1] r.DeleteTrackMediaItem(r.GetMediaItemTrack(region),region)
+            for i=1,2000 do if l:step(.05) then break end end local tops,lows,ready=D.Hits.wave(gone,0,1,10) return tostring(l.done).." "..#l.hits[1].." "..tostring(#l.hits[2]>0).." "..#tops..tostring(ready)"""
+        )
+        T("a region that is gone has no hits, the other one has", x == "true 0 true 0true", x)
         # what is remembered
         x = p.lua(
             'local o=D.normal() o.instrument="tom" o.threshold=-12 o.offset=-3 o.mode="double" o.note=50 D.write(o) local n=D.read() local s=("%s %s %d %d %d"):format(n.instrument,n.mode,n.threshold,n.note,n.offset) r.SetExtState("ReaPertino","drums","rubbish",false) local m=D.read() return s.." "..m.instrument..m.threshold'
