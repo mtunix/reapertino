@@ -60,7 +60,7 @@ THEMES = {f"{name}.ReaperThemeZip" for name in (*VARIANTS.values(), *Before.VARI
 # Scripts of the control bar and the menus. REAPER has to know them without our keys too. These are
 # the beginnings of their names behind RSREAPERTINO_, a space ends a name.
 ALWAYS = (
-    "ICONS_|INSPECTOR |LIBRARY |SMART |STEPS |FLEX |LISTS|LOOPS |NEW_TRACKS |"
+    "ICONS_|INSPECTOR |LIBRARY |SMART |STEPS |FLEX |LISTS|LOOPS |LIVE_LOOPS |NEW_TRACKS |"
     "BOUNCE_REGIONS |TRANSFORM |AUTOMATION_VIEW |FOLLOW_STACKS |REPLACE |TUNER |FREEZE_|TOOL_POINTER |"
     "WAVEFORM_ZOOM |LCD_|"
     "TIMEBASE_|MENU_|MARKER_LIST |PROJECT_BAY |PLAY_ONLY |STOP |RECORD |REWIND |FORWARD "

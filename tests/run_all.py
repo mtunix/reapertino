@@ -110,6 +110,21 @@ PARTS = [
         for n in ("files", "lab", "save", "look", "look classic", "dexed", "plugins")
     ),
     *(
+        (f"live {n}", f"test_live.py {n}")
+        for n in (
+            "sound",
+            "engine",
+            "moves",
+            "tempo",
+            "grid",
+            "render",
+            "numbers",
+            "missing",
+            "doubts",
+            "window",
+        )
+    ),
+    *(
         (f"loops {n}", f"test_loops.py {n}")
         for n in (
             "files",
@@ -137,6 +152,7 @@ PARTS = [
             "blocks",
             "live",
             "small",
+            "bypass",
             "window",
             "window classic",
         )
