@@ -82,6 +82,10 @@ class Stage:
         return Image.open(path).convert("RGB")
 
 
+def overlap(a, b):
+    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+
+
 def check_two_knobs(stage):
     """both small knobs of stereo and dual pan are whole, and the name ends before them"""
     for height in HEIGHTS:
@@ -117,6 +121,24 @@ def check_numbers(stage):
         stage.report.check(f"the number on the colour {colour}", contrast >= 4, round(contrast, 1))
 
 
+def check_narrow_list(stage):
+    """without the column of the icons nothing lies on the buttons"""
+    buttons = ("tcp.env", "tcp.fx", "tcp.mute", "tcp.solo", "tcp.label")
+    stage.run("r.SetOnlyTrackSelected(T(3))")
+    stage.track_heights(72)
+    for stacks in (False, True):
+        stage.run(f'r.SetMediaTrackInfo_Value(T(1), "I_FOLDERDEPTH", {int(stacks)})')
+        for width in (160, 200, 230, 300):
+            stage.list_width(width)
+            at = stage.places(3, "tcp.folder", *buttons)
+            what = f"{width} wide, {'with' if stacks else 'without'} a stack"
+            folder = at.pop("tcp.folder", None)
+            hidden = [name for name, place in at.items() if folder and overlap(folder, place)]
+            stage.report.check(f"{what}: Make a stack lies on nothing", not hidden, hidden)
+            there = bool(folder) == (width >= 240)
+            stage.report.check(f"{what}: Make a stack is there or not", there, folder)
+
+
 def main():
     report = Report(f"look corners {LOOK} {SCALE:g}")
     scaled = {"scale": SCALE} if SCALE != 1 else {}
@@ -128,6 +150,7 @@ def main():
         time.sleep(1)
         check_two_knobs(stage)
         check_numbers(stage)
+        check_narrow_list(stage)
     return report.end()
 
 

@@ -334,7 +334,7 @@ macro trackPanel
 	stackArrow
 	iconTile tcp.custom.tile
 	trackIcons
-	show tcp.folder 'folderstate==1 [0] !track_selected [0] !threeRows{0} [0] + [iconX thirdRowTop] * scale [-9 0 18 16]'		; makes a stack
+	show tcp.folder 'folderstate==1 [0] !showIcon{0} [0] !track_selected [0] !threeRows{0} [0] + [iconX thirdRowTop] * scale [-9 0 18 16]'		; makes a stack
 	trackNumber
 endmacro
 
