@@ -31,7 +31,7 @@ macro readMasterLevel
 	set levelValue	0
 endmacro
 
-macro levelBehindThumb loud rise low
+macro levelBehindThumb loud rise low peak
 endmacro
 
 ; ---- Mixer

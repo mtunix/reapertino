@@ -136,7 +136,7 @@ def check_parameters(look, text):
     here |= {f"lg{kind}{i}" for i in range(88) for kind in ("Icon", "Letter")}
     here |= {f"lgSlots{i}" for i in range(270)}
     if "lgLevelFrom" in text:
-        here |= {f"lgLevel{i}" for i in range(32)}
+        here |= {f"lg{kind}{i}" for i in range(32) for kind in ("Level", "Peak")}
     else:  # a theme without scripts, the script looks for them first
         here |= {"lgLevelFrom"}
     files = glob.glob(ROOT + "/scripts/**/*.lua", recursive=True) + glob.glob(ROOT + "/menus/*.lua")

@@ -170,6 +170,38 @@ def check_work(report, reaper, loud, x, rows):
     report.check("a name can be typed during sound", name == "bass", name)
 
 
+def lines(slider):
+    """x and colour of the thin line at the highest level: coloured, with groove on both sides"""
+    middle = (slider.top + slider.bottom) // 2
+    xs = [x for x in range(slider.left, slider.right) if coloured(slider.pixels[x, middle])]
+    groups = []
+    for x in xs:
+        if groups and x == groups[-1][-1] + 1:
+            groups[-1].append(x)
+        else:
+            groups.append([x])
+    return [(g[0], slider.pixels[g[0], middle]) for g in groups if len(g) <= 2 * SCALE]
+
+
+def check_peak(report, reaper, sliders):
+    """a line stays for two seconds at the highest level"""
+    loud = sliders("before-peak")
+    end = bar(loud[QUIET])[1]
+    report.check("no line while the bar reaches it", not lines(loud[QUIET]), lines(loud[QUIET]))
+    reaper.lua(f"reaper.TrackFX_SetParam(reaper.GetTrack(0, {QUIET - 1}), 0, 0, -58)")
+    time.sleep(0.6)
+    found = lines(sliders("peak")[QUIET])
+    report.check("quieter: one line stays", len(found) == 1, found)
+    if found:
+        report.check("... where the bar ended", abs(found[0][0] - end) <= 3, (found, end))
+        report.check("... in the colour of that place", found[0][1][1] > 150, found)
+    time.sleep(2.5)
+    found = lines(sliders("after-peak")[QUIET])
+    report.check("after two seconds it is gone", not found, found)
+    reaper.lua(f"reaper.TrackFX_SetParam(reaper.GetTrack(0, {QUIET - 1}), 0, 0, -40)")
+    time.sleep(2)  # REAPER writes its undo step a bit later
+
+
 def check_many_tracks(report, reaper):
     reaper.lua(f"""local r = reaper
         for i = 5, 150 do
@@ -256,6 +288,7 @@ def main():
         time.sleep(2)
         loud = sliders("loud")
         check_bars(report, reaper, silent, loud, x, rows)
+        check_peak(report, reaper, sliders)
         check_work(report, reaper, loud, x, rows)
         check_many_tracks(report, reaper)
         check_end(report, reaper)
