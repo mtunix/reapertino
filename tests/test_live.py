@@ -1409,7 +1409,35 @@ def test_doubts(T):
         )
 
 
+def test_alternatives(T):
+    """a track with alternatives: a cell silences the regions of the active one, and those of the others are never heard"""
+    C = T.check
+    with live_lab() as r:
+        s = Stage(r)
+        L = s.L
+        L(f"""local function region(cell) local it=r.AddMediaItemToTrack(TRACK[1]) local tk=r.AddTakeToMediaItem(it) r.SetMediaItemTake_Source(tk,r.PCM_Source_CreateFromFile("{r.dir}/cells/"..cell..".wav"))
+          for k,v in pairs{{B_LOOPSRC=1,D_LENGTH=60,D_FADEINLEN=0,D_FADEOUTLEN=0,D_FADEINLEN_AUTO=-1,D_FADEOUTLEN_AUTO=-1}} do r.SetMediaItemInfo_Value(it,k,v) end return it end
+          A=dofile("{SCRIPTS}reapertino_alternatives.lua") PUT(1,1,1)
+          region(5) A.new(TRACK[1]) A.put_into_active(region(4)) A.new(TRACK[1]) r.UpdateArrange()""")
+        lanes = "local o={} for i=0,r.CountTrackMediaItems(TRACK[1])-1 do local it=r.GetTrackMediaItem(TRACK[1],i) o[#o+1]=r.GetMediaItemInfo_Value(it,'I_FIXEDLANE')..':'..r.GetMediaItemInfo_Value(it,'C_LANEPLAYS')..':'..r.GetMediaItemInfo_Value(it,'B_MUTE') end return table.concat(o,' ')"
+        # alternative: the cell number of its region
+        for place, own in ((1, 5), (2, 4), (3, None)):
+            L(f"A.activate(TRACK[1],{place})")
+            before = L(lanes)
+            s.record()
+            s.wait_until(0.4)
+            L("E.click(TRACK[1],1)")
+            s.wait_until(4.4)
+            L("E.click(TRACK[1],1)")
+            s.wait_until(7.0)
+            heard = [(at, cell, start) for at, cell, start, _ in s.stop()[0].rounds() if cell]
+            want = [(0, own, 0), (BAR, 1, 0), (3 * BAR, own, 0)] if own else [(BAR, 1, 0)]
+            C(f"alternative {place}: its region, the cell, its region", heard == want, heard)
+            C("... the lanes are as before", L(lanes) == before, (before, L(lanes)))
+
+
 PARTS = {
+    "alternatives": test_alternatives,
     "doubts": test_doubts,
     "missing": test_missing,
     "numbers": test_numbers,

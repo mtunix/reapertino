@@ -487,6 +487,54 @@ def project(T):
         s.check("... and it is skipped", s.play(3.4), [(1, 3)])
 
 
+def alternatives(T):
+    """a track with alternatives: only the active one is heard, and it jumps to the sample. Switching while it plays"""
+    with song() as r:
+        s = Song(T, r)
+        module = f'dofile("{ROOT}/scripts/reapertino_alternatives.lua")'
+        # B plays the same numbers half as loud, so what is heard tells which one it is
+        s.L(
+            f"""local t=r.GetTrack(0,0) local A={module} A.duplicate(t,A.new_groups())
+            for i=0,r.CountTrackMediaItems(t)-1 do local it=r.GetTrackMediaItem(t,i) if r.GetMediaItemInfo_Value(it,"I_FIXEDLANE")==0 then r.SetMediaItemInfo_Value(it,"D_VOL",.5) end end
+            r.SetOnlyTrackSelected(t) r.UpdateArrange()"""
+        )
+        active = lambda: s.L(f"return {module}.active_name(r.GetTrack(0,0))")
+
+        def listen(on_the_way=lambda: None):
+            """what is heard from 0.5 s on, over the area"""
+            s.reset()
+            s.ear()
+            s.L('own("PLAY")')
+            on_the_way()
+            wait(lambda: s.pos() > 3.6, 12, 0.02)
+            s.L("r.gmem_write(0,0) A(1016)")
+            r.rounds(2)
+            return s.heard()
+
+        for name, share in (("B", 0.5), ("A", 1)):
+            if active() != name:
+                s.L('own("ALTERNATIVE_NEXT")')
+            T.check(f"alternative {name} is active", active() == name, active())
+            heard = [x / share for x in listen()]
+            s.check(f"{name}: only this one is heard", jumps(s.from_start(heard)), [(1, 3)])
+
+        def switch():
+            wait(lambda: s.pos() > 0.7, 10, 0.01)
+            s.L('own("ALTERNATIVE_NEXT")')
+
+        heard = listen(switch)
+        T.check("switched while it plays", active() == "B", active())
+        # A has the numbers of the area from 1 s on, B half of them
+        behind = [2 * x for x in heard if 1.5 * SR < x < 1.75 * SR]
+        in_step = [b - a for a, b in zip(behind, behind[1:]) if abs(b - a - 1) < 0.2]
+        T.check(
+            "... behind the area B is heard, and nothing of it",
+            len(in_step) > 0.3 * SR and max(heard) < 2 * SR,
+            (len(in_step), max(heard) / SR),
+        )
+        T.check("Skip Cycle is still on", s.L("return tostring(skips())") == "true")
+
+
 def signs(T, variant="dark13"):
     from PIL import Image
 
@@ -585,5 +633,5 @@ if __name__ == "__main__":
     if args[0] == "signs":
         signs(T, *args[1:])
     else:
-        {"sound": sound, "ways": ways, "project": project}[args[0]](T)
+        {"sound": sound, "ways": ways, "project": project, "alternatives": alternatives}[args[0]](T)
     sys.exit(T.end())
