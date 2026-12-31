@@ -35,6 +35,20 @@ def ringing(path):
         f.writeframes(array("h", [int(32767 * max(-1, min(1, v))) for v in a]).tobytes())
 
 
+def sides(path):
+    """two channels with hits at other times: .5 1.5 2.5 left, 1.0 2.0 right"""
+    a = [0.0] * (2 * 3 * SR)
+    for side, hz, times in ((0, 180, (0.5, 1.5, 2.5)), (1, 900, (1.0, 2.0))):
+        for at in times:
+            for i in range(int(0.15 * SR)):
+                a[2 * (int(at * SR) + i) + side] = (
+                    0.5 * math.sin(2 * math.pi * hz * i / SR + 1) * math.exp(-i / (0.03 * SR))
+                )
+    with wave.open(path, "wb") as f:
+        f.setparams((2, 2, SR, 0, "NONE", ""))
+        f.writeframes(array("h", [int(32767 * v) for v in a]).tobytes())
+
+
 def drums(path):
     """decaying noisy hits with silence in between"""
     a = [0.0] * (6 * SR)
@@ -66,6 +80,7 @@ local function pick_track(n) r.SelectAllMediaItems(0,false) r.SetOnlyTrackSelect
 local function pick_all(n) r.SelectAllMediaItems(0,false) local t=find_track(n) for i=0,r.CountTrackMediaItems(t)-1 do r.SetMediaItemSelected(r.GetTrackMediaItem(t,i),true) end end
 -- saved and opened again, REAPER writes the tracks as it will after an Undo
 local function again(name) local f=os.getenv("RP_OUT").."/again.rpp" r.Main_SaveProjectEx(0,f,0) r.Main_openProject("noprompt:"..f) end
+local function alternative(t,x) r.SetMediaTrackInfo_Value(t,"I_FREEMODE",2) r.UpdateTimeline() iset(x,"I_FIXEDLANE",1) r.UpdateTimeline() r.SetMediaTrackInfo_Value(t,"C_LANEPLAYS:0",1) r.SetMediaTrackInfo_Value(t,"C_LANESCOLLAPSED",2) r.UpdateTimeline() end
 local function base() r.Undo_EndBlock("base",-1) end
 """
 )
@@ -77,6 +92,7 @@ def convert_lab():
         r.close_about()
         drums(r.dir + "/drums.wav")
         ringing(r.dir + "/ringing.wav")
+        sides(r.dir + "/sides.wav")
         os.makedirs(r.dir + "/mix", exist_ok=True)
         p = Project(r)
         lua = p.lua
@@ -237,6 +253,28 @@ def test_drums():
             "0.000+3.000 0.50:36/127 1.50:36/127",
             "o.threshold=-12",
         )
+        # both regions hear the hits from 1.0 to 3.0
+        go(
+            "two regions overlap by several hits: one note for each",
+            "drum(t,0,3.2) drum(t,.9,6,.9)",
+            "0.000+3.200 0.50:36/127 1.00:36/90 1.50:36/127 2.25:36/64 3.00:36/127 | 0.900+5.100 4.50:36/90",
+        )
+        go(
+            "the regions of an alternative that is not shown stay out",
+            "drum(t,0,1.2) alternative(t,drum(t,2,3))",
+            "0.000+1.200 0.50:36/127 1.00:36/90",
+        )
+        for mode, side, want in (
+            (0, "both sides", "0.50:36/127 1.00:36/127 1.50:36/127 2.00:36/127 2.50:36/127"),
+            (2, "both sides as one", "0.50:36/127 1.00:36/127 1.50:36/127 2.00:36/127 2.50:36/127"),
+            (3, "only the left side", "0.50:36/127 1.50:36/127 2.50:36/127"),
+            (4, "only the right side", "1.00:36/127 2.00:36/127"),
+        ):
+            go(
+                f"a region that plays {side} of its file",
+                f'tset(wav(t,"sides.wav",0,3,0,"Sides"),"I_CHANMODE",{mode})',
+                "0.000+3.000 " + want,
+            )
         go("only silence", "drum(t,0,.4)", None)
         go("no audio regions", "midi(t,0,2,'x')", None)
         # muted or not, and where the track goes
@@ -253,6 +291,11 @@ def test_drums():
                 x == f"Drums Snare 1 true {muted} 4",
                 x,
             )
+        x = p.lua(
+            """wipe() local t=add("Drums",0) drum(t,0,3) r.SetMediaTrackInfo_Value(t,"I_PLAY_OFFSET_FLAG",0) r.SetMediaTrackInfo_Value(t,"D_PLAY_OFFSET",.03) pick_track("Drums") base()
+            local s=D.look() local l=D.Hits.listen(s.items) while not l:step(.05) do end local o=D.normal() o.mode="double" D.go(s,l.hits,o) local new=r.GetTrack(0,1) return ("%.3f %d"):format(r.GetMediaTrackInfo_Value(new,"D_PLAY_OFFSET"),r.GetMediaTrackInfo_Value(new,"I_PLAY_OFFSET_FLAG"))"""
+        )
+        T("a track with a delay: the notes come as late as the drums", x == "0.030 0", x)
         # one of two regions is deleted while the ear works
         p.lua(
             'wipe() local t=add("Drums",0) drum(t,0,3) drum(t,4,7) again() pick_track("Drums") base()'
@@ -262,6 +305,28 @@ def test_drums():
             for i=1,2000 do if l:step(.05) then break end end local tops,lows,ready=D.Hits.wave(gone,0,1,10) return tostring(l.done).." "..#l.hits[1].." "..tostring(#l.hits[2]>0).." "..#tops..tostring(ready)"""
         )
         T("a region that is gone has no hits, the other one has", x == "true 0 true 0true", x)
+        # the picture in the window
+        for what, song in (
+            ("a region with an offset", "drum(t,1,5,.4)"),
+            ("twice as fast", 'tset(drum(t,2,5),"D_PLAYRATE",2)'),
+            ("a loop", 'local x=drum(t,0,17,1.2) iset(x,"B_LOOPSRC",1)'),
+            (
+                "stretch markers",
+                "local x=drum(t,0,6) local k=r.GetActiveTake(x) for _,q in ipairs{{0,0},{1.4,1,.5},{2,2},{4.4,4.8},{6,6}} do r.SetTakeStretchMarker(k,-1,q[1],q[2]) end r.SetTakeStretchMarkerSlope(k,1,.5)",
+            ),
+        ):
+            x = p.lua(
+                f"""wipe() local t=add("Drums",0) {song} pick_track("Drums") local l=D.Hits.listen(D.look().items) while not l:step(.05) do end
+                local g=l.regions[1] local a,b,up,ready=g.start,g.start+g.length repeat up,_,ready=D.Hits.wave(g,a,b,400) until ready
+                local o,loudest={{}},-99 for _,h in ipairs(l.hits[1]) do loudest=math.max(loudest,h.loud) end
+                for _,h in ipairs(l.hits[1]) do if h.loud>loudest-15 then local c=math.floor((h.time-a)/(b-a)*400)+1 local top=0 for i=math.max(1,c-1),math.min(400,c+1) do top=math.max(top,up[i]) end o[#o+1]=("%.2f:%.2f"):format(h.time,top/10^(h.loud/20)) end end return table.concat(o," ")"""
+            )
+            heights = [float(q.split(":")[1]) for q in x.split()]
+            T(
+                f"the picture of {what}: the waveform stands where its hits are",
+                len(heights) >= 5 and min(heights) > 0.8,
+                x,
+            )
         # what is remembered
         x = p.lua(
             'local o=D.normal() o.instrument="tom" o.threshold=-12 o.offset=-3 o.mode="double" o.note=50 D.write(o) local n=D.read() local s=("%s %s %d %d %d"):format(n.instrument,n.mode,n.threshold,n.note,n.offset) r.SetExtState("ReaPertino","drums","rubbish",false) local m=D.read() return s.." "..m.instrument..m.threshold'
@@ -299,7 +364,7 @@ def test_sampler():
             T(f"{what}: one plug-in each", x[0] == str(zones), x)
             T(
                 f"{what}: {'a new file' if new_file else 'the file of the region itself'}",
-                (x[2] != "drums.wav") == new_file,
+                (x[2] not in ("drums.wav", "sides.wav")) == new_file,
                 x[2],
             )
             if want:
@@ -351,6 +416,62 @@ def test_sampler():
             new_file=True,
             limit=0.01,
         )
+        go("a muted region stays out", 'drum(t,0,3) iset(drum(t,3,6,3),"B_MUTE",1)', 1)
+        go(
+            "a region of an alternative that is not shown stays out",
+            "drum(t,0,3) alternative(t,drum(t,3,6,3))",
+            1,
+        )
+        FADER = 'r.SetMediaTrackInfo_Value(t,"D_VOL",.2)'
+        go(
+            "12 dB louder than its file, and one that is not",
+            f'iset(drum(t,0,3),"D_VOL",4) drum(t,3.2,6,3.2) {FADER}',
+            2,
+        )
+        go(
+            "12 dB louder with a long fade: the new file is not cut off",
+            f'local x=drum(t,0,3) iset(x,"D_VOL",4) iset(x,"D_FADEINLEN",.3) {FADER}',
+            1,
+            new_file=True,
+            limit=0.01,
+        )
+        go(
+            "12 dB louder and turned over, by its take",
+            f'tset(drum(t,0,3),"D_VOL",-4) {FADER}',
+            1,
+            new_file=True,
+            limit=0.01,
+        )
+        go(
+            "12 dB louder into an effect that ends at 0 dB",
+            f'local x=drum(t,0,3) iset(x,"D_VOL",4) r.TakeFX_AddByName(r.GetActiveTake(x),"JS: utility/volume",1) {FADER}',
+            1,
+            new_file=True,
+            limit=0.01,
+        )
+        SIDES = 'wav(t,"sides.wav",0,3,0,"Sides")'
+        for what, name, value in (
+            ("the phase", "B_PHASE", 1),
+            ("the width", "D_WIDTH", 0.2),
+        ):
+            go(f"{what} of the track", f'{SIDES} r.SetMediaTrackInfo_Value(t,"{name}",{value})', 1)
+        go(
+            "the delay of the track",
+            f"{SIDES} for k,v in pairs{{I_PLAY_OFFSET_FLAG=0,D_PLAY_OFFSET=.03}} do r.SetMediaTrackInfo_Value(t,k,v) end",
+            1,
+        )
+        go(
+            "a pan for each side",
+            f"{SIDES} for k,v in pairs{{I_PANMODE=6,D_DUALPANL=.3,D_DUALPANR=-.8}} do r.SetMediaTrackInfo_Value(t,k,v) end",
+            1,
+        )
+        go(
+            "all takes play: a new file",
+            'local x=drum(t,0,3) local k=r.AddTakeToMediaItem(x) r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile(os.getenv("RP_OUT").."/sides.wav")) r.SetActiveTake(k) iset(x,"B_ALLTAKESPLAY",1)',
+            1,
+            new_file=True,
+            limit=0.01,
+        )
         # from the hits: the notes stand on them
         p.lua(
             'wipe() local t=add("Drums",0) drum(t,1,7) again() r.Undo_BeginBlock() pick_all("Drums") base()'
@@ -379,6 +500,7 @@ def test_sampler():
             ("more zones than notes", "drum(t,0,1) drum(t,1,2) drum(t,2,3)", "o.low=60 o.high=61"),
             ("only MIDI regions", 'midi(t,0,2,"x")', ""),
             ("a locked region", 'iset(drum(t,0,2),"C_LOCK",1)', ""),
+            ("a muted region", 'iset(drum(t,0,2),"B_MUTE",1)', ""),
         ):
             p.lua(
                 f'wipe() local t=add("Drums",0) {song} again() r.Undo_BeginBlock() pick_all("Drums") base()'
@@ -390,6 +512,16 @@ def test_sampler():
                 not q.startswith("nil") and not changed(A, state(p)),
                 q,
             )
+        p.lua(
+            'wipe() local t=add("Drums",0) drum(t,0,2) sel=wav(t,"sides.wav",2,4,0,"Sides") r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(sel,true) r.Main_OnCommand(40440,0) pick_all("Drums") r.Undo_BeginBlock() base()'
+        )
+        A = state(p)
+        q = p.lua(CONVERT % "")
+        T(
+            "one of two files is offline: nothing changes",
+            q == "no: A file is missing or offline" and not changed(A, state(p)),
+            q,
+        )
     return rep.end()
 
 

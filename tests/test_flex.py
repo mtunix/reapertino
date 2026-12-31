@@ -1326,6 +1326,22 @@ def sets(T):
             a == "6 1 3 true 3 3 3 true",
             a,
         )
+        # the alternative of one track is duplicated: now its region is a copy, the original is hidden
+        a = L(
+            K
+            + f"""go({{a,b,c}},Q) r.SetOnlyTrackSelected(r.GetTrack(0,0)) local core=dofile([[{ROOT}/scripts/reapertino_core.lua]]) core.alternative("duplicate") r.UpdateTimeline()
+          local seen,hidden for i=0,1 do local it=r.GetTrackMediaItem(r.GetTrack(0,0),i) if V(it,"C_LANEPLAYS")<0 then hidden=it else seen=it end end
+          local function has(s,it) for _,x in ipairs(s[1]) do if x==it then return true end end return false end local o={{}}
+          for _,it in ipairs{{b,seen}} do local s=F.sets{{it}} o[#o+1]=#s[1].." "..tostring(has(s,seen)).." "..tostring(has(s,hidden)) end
+          core.alternative("activate",1) r.UpdateTimeline() local s=F.sets{{b}} o[#o+1]=#s[1].." "..tostring(has(s,seen)).." "..tostring(has(s,hidden)) core.alternative("activate",2) r.UpdateTimeline()
+          local before=marks(r.GetActiveTake(hidden)) go(F.sets{{b}}[1],{{strength=50}}) o[4]=tostring(marks(r.GetActiveTake(seen))==marks(r.GetActiveTake(b))) o[5]=tostring(marks(r.GetActiveTake(hidden))==before)
+          r.DeleteTrack(r.GetTrack(0,0)) return table.concat(o,"|")"""
+        )
+        T.check(
+            "an alternative that is not shown: the region that is seen goes with the others",
+            a == "3 true false|3 true false|3 false true|true|true",
+            a,
+        )
         a = L(
             K
             + """go({a,b,c},Q) r.Undo_OnStateChange("x") local s=F.sets{b} local again=F.sets{b}==s local other=F.sets{a}==s s=F.sets{b} r.SetMediaItemInfo_Value(b,"D_LENGTH",3) local len=F.sets{b}==s s=F.sets{b} r.SetMediaItemInfo_Value(c,"D_POSITION",16) r.Undo_OnStateChange("y") local moved=F.sets{b}==s s=F.sets{b} local d=F.read(s[1]) d.set.strength=50 F.write(d,F.plan(d,ears(d,G))) return table.concat({tostring(again),tostring(other),tostring(len),tostring(moved),tostring(F.sets{b}==s)}," ")"""
@@ -2441,6 +2457,26 @@ def kits(T, seed=11):
             a[2],
         )
         T.check("two basses: two players", a[3] == "bass/bass2>", a[3])
+        # the same microphones as channels of one file: each region plays one of them
+        names = ["k0kick", "k0snare", "k0oh", "bass"]
+        tracks = []
+        for n in names:
+            with wave.open(f"{D}/{n}.wav") as w:
+                tracks.append(struct.unpack(f"<{w.getnframes()}h", w.readframes(w.getnframes())))
+        with wave.open(D + "/all.wav", "wb") as w:
+            w.setparams((4, 2, SR, 0, "NONE", ""))
+            w.writeframes(b"".join(struct.pack("<4h", *v) for v in zip(*tracks)))
+        a = L(
+            PRE
+            + f"""local n={q(names)} local set,lists=put(n) for i,it in ipairs(set) do local k=r.GetActiveTake(it) r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile([[{D}/all.wav]])) r.SetMediaItemTakeInfo_Value(k,"I_CHANMODE",i+2) end F.test.forget() local P=F.parts(set,lists) local o={{show(n,set,P)}}
+          for i=1,4,3 do local d=F.read{{set[i]}} local held,plays=F.test.held(d.members[1],lists[i],function(f) return f and f() end) o[#o+1]=tostring(held)..","..tostring(plays) end return table.concat(o," ")""",
+            110,
+        ).split()
+        T.check(
+            "  also when all of them are channels of one file",
+            a[0] == "k0kick+k0snare+k0oh/bass" and a[1].startswith("false") and a[2] == "true,true",
+            a,
+        )
         # a kit with a drum that rings on
         LOUD = [
             ["kick808", "snare", "oh", "room"],

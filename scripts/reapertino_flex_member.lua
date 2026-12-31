@@ -5,6 +5,7 @@
 --
 --   it, tk, src     the region (item), its take, the audio source
 --   source_length   seconds of the source
+--   channels        the channels of it that are played, nil: all (see maps.channels_of)
 --   pos, len        position and length in the project, seconds
 --   speed, start    play rate and start offset of the take now
 --   flags, fade     I_STRETCHFLAGS and F_STRETCHFADESIZE now
@@ -169,6 +170,7 @@ function member.load(item)
     tk = take,
     src = source,
     source_length = r.GetMediaSourceLength(source),
+    channels = maps.channels_of(take),
     pos = r.GetMediaItemInfo_Value(item, "D_POSITION"),
     len = r.GetMediaItemInfo_Value(item, "D_LENGTH"),
     loop = r.GetMediaItemInfo_Value(item, "B_LOOPSRC") == 1,

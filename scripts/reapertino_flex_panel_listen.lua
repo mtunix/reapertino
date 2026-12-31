@@ -149,10 +149,11 @@ return function(panel)
     if not is_enough then
       lane.hears_all = lane.loop_length ~= nil
       if lane.hears_all then
-        lane.job = ear.job(member.src)
+        lane.job = ear.job(member.src, nil, nil, member.channels)
       else
         lane.heard_from, lane.heard_to = from - HEARD_BESIDE, to + HEARD_BESIDE
-        lane.job = ear.job(member.src, max(0, lane.heard_from), max(0, lane.heard_to))
+        lane.job =
+          ear.job(member.src, max(0, lane.heard_from), max(0, lane.heard_to), member.channels)
       end
     end
     return lane

@@ -118,15 +118,17 @@ What happens when a slider is dragged: `Settings` sees the mouse, `Changes.begin
 ## The ear
 
     local ear = dofile(HERE .. "reapertino_flex_ear.lua")
-    local job = ear.job(source[, from, to])   -- from the memory when this source was heard already (file name, size, section)
+    local job = ear.job(source[, from, to[, channels]])   -- channels: a list of one or two, nil = all; from the memory when this source was heard already (file name, size, section)
     job:step(0.008)                           -- works for about that many seconds; true when all is done
     job.done, job.progress (0..1), job.fault  -- fault: text when the source cannot be read (offline, empty)
     job.hits                                  -- {{s = seconds in the source, v = strength 0..1, l = loudness in dB against the loudest of the seconds around, nil when very weak}, ...} in order, all candidates
     ear.pick(job.hits, sense)                 -- sense 0..100 (50 = default): the ones that count, a new list
     ear.merge({hits, hits, ...})              -- several members, times already on one time line: hits closer than 12 ms become one, the loudest within its own microphone gives the place (l, without it v), v = the strongest
-    ear.wave(source, from, to, n)             -- n columns between two source times: two plain Lua lists, maxima and minima over all channels (a sum would hide sides that cancel out), not to be changed; quick enough for each frame while zooming, with a small memory. A third value: false while REAPER still makes the peaks, ask again then
+    ear.wave(source, from, to, n[, channels]) -- n columns between two source times: two plain Lua lists, maxima and minima over all channels (a sum would hide sides that cancel out), not to be changed; quick enough for each frame while zooming, with a small memory. A third value: false while REAPER still makes the peaks, ask again then
 
 `s` is where the attack begins, not where it is loudest: a marker there keeps the attack whole. Where a quiet hit is followed by one at least 12 dB louder within 18 ms (hat before a snare), the loud one gives the place. Samples that are no numbers or huge count as silence.
+
+Two microphones may lie in one stereo file, and a region plays one side of it (REAPER's channel mode). `maps.channels_of(take)` tells which channels a region plays. The ear, the waveform and the sorting by players must all be given them: with all channels, such a region would get the hits of the other microphone too, and two players in one file would look like one.
 
 A line that goes from note to note without a break gets louder nowhere, so this ear hears one hit. On demand (Functions > Set Hits Where Notes Begin) the panel asks `reapertino_pitch_ear.lua` and gives the beginnings of the notes to `F.mark`: points of their own without a place, so they are quantized like hits. Never by itself: the timing of a finished project must not change.
 

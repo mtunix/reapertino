@@ -12,6 +12,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 local L = dofile(HERE .. "reapertino_core.lua")
 local Hits = dofile(HERE .. "reapertino_region_hits.lua")
+local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 
 local Sampler = { core = L, Hits = Hits }
 
@@ -29,20 +30,36 @@ end
 
 -- ---------------- What is selected ----------------
 
+local function has_sound(take)
+  local source = r.GetMediaItemTake_Source(take)
+  return r.GetMediaSourceSampleRate(source) > 0 and r.GetMediaSourceLength(source) > 0
+end
+
+-- muted or locked, or on a lane that does not play
+local function is_out(item)
+  local LOCKED = 1
+  return r.GetMediaItemInfo_Value(item, "B_MUTE") > 0
+    or floor(r.GetMediaItemInfo_Value(item, "C_LOCK")) & LOCKED ~= 0
+    or r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") == 0
+end
+
 -- {items = the selected audio regions in the order of time, name}, or nil and why
 function Sampler.look()
-  local items = {}
-  for i = 0, r.CountSelectedMediaItems(0) - 1 do
-    local item = r.GetSelectedMediaItem(0, i)
+  local items, some_are_out = {}, false
+  for _, item in ipairs(hidden_regions.selected()) do
     local take = r.GetActiveTake(item)
-    local LOCKED = 1
-    local is_locked = floor(r.GetMediaItemInfo_Value(item, "C_LOCK")) & LOCKED ~= 0
-    if take and not r.TakeIsMIDI(take) and not is_locked then
-      items[#items + 1] = item
+    if take and not r.TakeIsMIDI(take) then
+      if is_out(item) then
+        some_are_out = true
+      elseif not has_sound(take) then
+        return nil, "A file is missing or offline"
+      else
+        items[#items + 1] = item
+      end
     end
   end
   if #items == 0 then
-    return nil, "Select audio regions first"
+    return nil, some_are_out and "These regions are muted or locked" or "Select audio regions first"
   end
   local function start(item)
     return r.GetMediaItemInfo_Value(item, "D_POSITION")
@@ -127,6 +144,10 @@ local function file_of(source)
   return file ~= "" and file or nil
 end
 
+local function plays_all_takes(item)
+  return r.GetMediaItemInfo_Value(item, "B_ALLTAKESPLAY") > 0 and r.CountTakes(item) > 1
+end
+
 local function is_simple(item)
   local take = r.GetActiveTake(item)
   local function item_value(name)
@@ -146,6 +167,7 @@ local function is_simple(item)
     and take_value("D_PAN") == 0
     and take_value("I_CHANMODE") == 0
     and take_value("D_VOL") > 0
+    and not plays_all_takes(item)
     and r.GetTakeNumStretchMarkers(take) == 0
     and r.CountTakeEnvelopes(take) == 0
     and r.TakeFX_GetCount(take) == 0
@@ -167,10 +189,39 @@ local function copy_to(track, item)
   return copy
 end
 
--- writes a region into a new file, with everything that belongs to it. -> the region with that file.
--- track: an empty one
+local function has_effects(item)
+  for i = 0, r.CountTakes(item) - 1 do
+    local take = r.GetTake(item, i)
+    if take and r.TakeFX_GetCount(take) > 0 then
+      return true
+    end
+  end
+  return false
+end
+
+-- Takes the gain of a region away and tells how much it was. In a file, more than 0 dB is cut off.
+-- Before effects it stays: they would sound different without it
+local function remove_gain(item)
+  if has_effects(item) then
+    return 1
+  end
+  local gain = r.GetMediaItemInfo_Value(item, "D_VOL")
+  r.SetMediaItemInfo_Value(item, "D_VOL", 1)
+  -- other takes have a gain of their own
+  if not plays_all_takes(item) then
+    local take = r.GetActiveTake(item)
+    local take_gain = r.GetMediaItemTakeInfo_Value(take, "D_VOL")
+    gain = gain * math.abs(take_gain)
+    r.SetMediaItemTakeInfo_Value(take, "D_VOL", take_gain < 0 and -1 or 1)
+  end
+  return gain
+end
+
+-- writes a region into a new file, with everything that belongs to it but its gain. -> the region
+-- with that file, the gain. track: an empty one
 local function write_file(item, track)
   local copy = copy_to(track, item)
+  local gain = remove_gain(copy)
   local length = r.GetMediaItemInfo_Value(copy, "D_LENGTH")
   r.SetMediaItemInfo_Value(copy, "D_POSITION", SILENCE)
   r.SelectAllMediaItems(0, false)
@@ -182,7 +233,7 @@ local function write_file(item, track)
     r.SetMediaItemSelected(silence, true)
   end
   r.Main_OnCommand(ACTION_GLUE, 0)
-  return r.GetTrackMediaItem(track, 0)
+  return r.GetTrackMediaItem(track, 0), gain
 end
 
 local function remove_items(track)
@@ -196,8 +247,9 @@ end
 -- track: the new one, for the copy that REAPER writes into a file
 local function sound_of(item, track)
   local is_written = not is_simple(item)
+  local gain = 1
   if is_written then
-    item = write_file(item, track)
+    item, gain = write_file(item, track)
   end
   local take = item and r.GetActiveTake(item)
   local source = take and r.GetMediaItemTake_Source(take)
@@ -207,7 +259,8 @@ local function sound_of(item, track)
       file = file,
       start = r.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS") + (is_written and SILENCE or 0),
       length = r.GetMediaSourceLength(source),
-      volume = r.GetMediaItemInfo_Value(item, "D_VOL")
+      volume = gain
+        * r.GetMediaItemInfo_Value(item, "D_VOL")
         * r.GetMediaItemTakeInfo_Value(take, "D_VOL"),
       -- the file has them already
       fade_in = is_written and 0 or fade(item, "IN"),
@@ -232,6 +285,20 @@ local SAMPLE_START, SAMPLE_END = 13, 14
 
 local LOUDEST = 2 -- the highest volume that the parameter allows, +6 dB
 
+-- A louder zone than that: all zones get softer, and the fader of the track goes up by as much. ->
+-- how much
+local function make_room(sounds)
+  local loudest = LOUDEST
+  for _, sound in pairs(sounds) do
+    loudest = max(loudest, sound.volume)
+  end
+  local more = loudest / LOUDEST
+  for _, sound in pairs(sounds) do
+    sound.volume = sound.volume / more
+  end
+  return more
+end
+
 local function add_zone(track, zone, sound, name)
   local index = r.TrackFX_AddByName(track, PLUGIN, false, -1)
   if index < 0 then
@@ -245,7 +312,7 @@ local function add_zone(track, zone, sound, name)
   local PLAY_AS_SAMPLE = "1" -- at its own pitch, whatever the note
   r.TrackFX_SetNamedConfigParm(track, index, "MODE", PLAY_AS_SAMPLE)
   r.TrackFX_SetNamedConfigParm(track, index, "renamed_name", name)
-  set(VOLUME, min(LOUDEST, sound.volume))
+  set(VOLUME, sound.volume)
   set(VELOCITY_GAIN, 1)
   set(NOTE_START, zone.note / 127)
   set(NOTE_END, zone.note / 127)
@@ -295,7 +362,21 @@ local function lowest_track(items)
   return lowest
 end
 
--- the fader and pan of the track where the regions were, when it is only one
+-- what belongs to the sound of a track beside its plug-ins and automation
+local FADERS = {
+  "D_VOL",
+  "I_PANMODE", -- before the pans, it says which of them count
+  "D_PAN",
+  "D_WIDTH",
+  "D_DUALPANL",
+  "D_DUALPANR",
+  "D_PANLAW",
+  "B_PHASE",
+  "I_PLAY_OFFSET_FLAG",
+  "D_PLAY_OFFSET", -- the delay
+}
+
+-- the fader, the pan ... of the track where the regions were, when it is only one
 local function copy_faders(items, track)
   local source = r.GetMediaItem_Track(items[1])
   for _, item in ipairs(items) do
@@ -303,7 +384,7 @@ local function copy_faders(items, track)
       return
     end
   end
-  for _, name in ipairs({ "D_VOL", "D_PAN" }) do
+  for _, name in ipairs(FADERS) do
     r.SetMediaTrackInfo_Value(track, name, r.GetMediaTrackInfo_Value(source, name))
   end
 end
@@ -324,6 +405,7 @@ function Sampler.go(selection, zones, options, name)
         problem = "REAPER could not write a region into a file"
       end
     end
+    local more = problem and 1 or make_room(sounds)
     for i, zone in ipairs(zones) do
       zone.note = options.low + i - 1
       if not problem and not add_zone(track, zone, sounds[zone.item], name .. " " .. i) then
@@ -339,6 +421,7 @@ function Sampler.go(selection, zones, options, name)
       return false
     end
     copy_faders(selection.items, track)
+    r.SetMediaTrackInfo_Value(track, "D_VOL", more * r.GetMediaTrackInfo_Value(track, "D_VOL"))
     local notes = add_notes(track, zones, name)
     for _, item in ipairs(selection.items) do
       r.SetMediaItemInfo_Value(item, "B_MUTE", 1)

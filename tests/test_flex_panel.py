@@ -1098,6 +1098,33 @@ def regions(T):
         p.L("r.Main_OnCommand(40439,0)")
         time.sleep(1)
         T.check("online again: the region is back", not empty())
+        # two microphones in one stereo file, and a region plays one of them (Mono left, Mono right)
+        left, right = [0.27, 0.77, 1.27, 1.77], [0.53, 1.03, 1.53, 2.03]
+        q = [wave.open(clicks(f"{r.dir}/{n}.wav", h, 2.5)) for n, h in (("l", left), ("r", right))]
+        both = [struct.unpack(f"<{w.getnframes()}h", w.readframes(w.getnframes())) for w in q]
+        w = wave.open(r.dir + "/both.wav", "wb")
+        w.setparams((2, 2, 48000, 0, "NONE", ""))
+        w.writeframes(b"".join(struct.pack("<hh", *v) for v in zip(*both)))
+        w.close()
+        MODE = 'r.SetMediaItemTakeInfo_Value(K(1),"I_CHANMODE",%d) r.UpdateArrange()'
+        p.L(f"clear() add([[{r.dir}/both.wav]],2,2.5) {MODE % 3} done()")
+        time.sleep(1)
+        moved = lambda hits: all(p.moved(h) for h in hits)
+        rests = lambda hits: not any(any(abs(x - h) < 0.003 for _, x in p.marks()) for h in hits)
+        p.quantize()
+        T.until(
+            "a region that plays the left side: only the hits of that side",
+            lambda: moved(left) and rests(right),
+            p.marks,
+        )
+        p.L("r.Undo_DoUndo2(0) " + MODE % 4)
+        time.sleep(1)
+        p.quantize()
+        T.until(
+            "the other side is chosen while the panel is open: only its hits",
+            lambda: moved(right) and rests(left),
+            p.marks,
+        )
         # what cannot be shown or changed
         p.L(
             "clear() r.InsertTrackAtIndex(0,true) local it=r.CreateNewMIDIItemInProj(T(1),2,4,false) done()"

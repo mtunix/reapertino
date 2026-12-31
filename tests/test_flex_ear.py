@@ -168,7 +168,7 @@ class Ear:
         r.lua(
             "ear=dofile([["
             + ROOT
-            + "/scripts/reapertino_flex_ear.lua]]) function hear(src,step,from,to) local j=ear.job(src,from,to) local n=0 while not j:step(step or .05) do n=n+1 end return j,n end "
+            + "/scripts/reapertino_flex_ear.lua]]) function hear(src,step,from,to,picked) local j=ear.job(src,from,to,picked) local n=0 while not j:step(step or .05) do n=n+1 end return j,n end "
             'function text(l) local o={} for i,h in ipairs(l) do o[i]=("%.6f:%.5f"):format(h.s,h.v) end return table.concat(o," ") end return 1'
         )
 
@@ -500,6 +500,37 @@ def files_(T):
             E.hits(write(d + "/many.wav", [[v * (k + 1) / 13 for v in x] for k in range(13)])),
             dv=0.12,
         )
+        # microphones of several drums in one file, a region plays one or two of them
+        other = mix(3, [(t, S, 0.5) for t in (0.2, 1.1, 2.0)])
+        four = write(d + "/four.wav", [other, x, zero, x], scale=1)
+        same("only the second of four channels", E.hits(four, ",nil,nil,nil,{2}"))
+        same("only the last two of four", E.hits(four, ",nil,nil,nil,{3,4}"), dv=0.12)
+        exact(
+            T,
+            "only the first of four",
+            E.hits(four, ",nil,nil,nil,{1}")[50],
+            [0.2, 1.1, 2.0],
+        )
+        T.check(
+            "only a channel that is silent, or one that is not there: no hits",
+            E.hits(four, ",nil,nil,nil,{3}")["all"] == []
+            and E.hits(four, ",nil,nil,nil,{}")["all"] == [],
+        )
+        # from far away and close up; "all" is what the ear drew before
+        for a, b in ((0, 3), (0.5, 0.52)):
+            v = E.L(
+                f"local function top(p) local s=r.PCM_Source_CreateFromFile([[{four}]]) local h,l,done repeat h,l,done=ear.wave(s,{a},{b},400,p) until done local m=0 for i=1,#h do m=math.max(m,h[i],-l[i]) end r.PCM_Source_Destroy(s) return m end return top({{1}})..' '..top({{2}})..' '..top({{3}})..' '..top({{}})..' '..top()"
+            )
+            m = [float(q) for q in v.split()]
+            first = max(abs(q) for q in other[int(a * SR) : int(b * SR)])
+            second = min(1, max(abs(q) for q in x[int(a * SR) : int(b * SR)]))
+            T.check(
+                f"{a} to {b} s: the waveform of the channels that are played",
+                all(
+                    abs(p - q) < 0.02 for p, q in zip(m, (first, second, 0, 0, max(first, second)))
+                ),
+                (m, first, second),
+            )
         same("50 dB quieter", E.hits(write(d + "/quiet.wav", [x], bits=24, scale=0.0025)), dv=0.05)
         same(
             "beside zero",
