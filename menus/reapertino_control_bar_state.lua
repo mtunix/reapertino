@@ -994,6 +994,12 @@ local function show_slot_names()
   mixer_names.update()
 end
 
+local function follow_wheel_in_mixer()
+  if mixer_names then
+    mixer_names.follow_wheel()
+  end
+end
+
 -- ---------------- What runs when ----------------
 
 local next_look = 0
@@ -1046,6 +1052,7 @@ local function update()
     pcall(end_notes_of_bypassed_effects, now)
   end
   pcall(follow_skip)
+  pcall(follow_wheel_in_mixer)
   if now >= next_look then
     next_look = now + PAUSE_BETWEEN_LOOKS
     look(now)

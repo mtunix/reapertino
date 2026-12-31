@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The plug-ins in the mixer, used with the mouse.
-  python3 tests/test_mixer_slots.py move|sort|old
+  python3 tests/test_mixer_slots.py move|sort|live|old
   python3 tests/test_mixer_slots.py click|look [classic]
   python3 tests/test_mixer_slots.py look [classic] [1.5|2]
 move   the commands that move the plug-in under the mouse up and down
 sort   MIDI effects, instrument and Audio FX get their slots: order, settings, bypass, automation, Undo
 click  the names in the empty slots: a click opens our menu, a plug-in can be dropped on them
+live   the effect of Live Loops stays in front of all others
 old    what an older REAPER does
 look   the names stand only in empty slots and never on a plug-in, whatever the height and division of the lists"""
 
@@ -13,7 +14,7 @@ from common import *
 from PIL import Image, ImageChops
 
 PART = (sys.argv + ["move"])[1]
-LUA = """local MIDI={Arp="JS: MIDI Arpeggiator",Vel="JS: MIDI Velocity Control",Key="JS: MIDI Snap To Key"} for k,v in pairs({Arp="JS: MIDI Arpeggiator",Vel="JS: MIDI Velocity Control",Key="JS: MIDI Snap To Key"}) do MIDI[v]=k end
+LUA = """local MIDI={Live="JS:ReaPertino/reapertino_live_loops.jsfx",Arp="JS: MIDI Arpeggiator",Vel="JS: MIDI Velocity Control",Key="JS: MIDI Snap To Key"} for k,v in pairs({Arp="JS: MIDI Arpeggiator",Vel="JS: MIDI Velocity Control",Key="JS: MIDI Snap To Key"}) do MIDI[v]=k end
 local r=reaper local function T(i) return i==0 and r.GetMasterTrack(0) or r.GetTrack(0,i-1) end
 local function short(t,i) return (select(2,r.TrackFX_GetFXName(t,i,"")):gsub("^%w+: ",""):gsub(" .*","")) end
 local function names(i) local t,o=T(i),{} for k=0,r.TrackFX_GetCount(t)-1 do o[#o+1]=short(t,k) end return table.concat(o," ") end
@@ -517,7 +518,7 @@ CHAINS = {  # track: plug-ins, MIDI input, which names stand there when there is
     5: ("ReaEQ ReaComp", False, "", 0),
     6: ("ReaEQ ReaComp", True, "MIDI FX, Instrument", 2),
     7: ("ReaSynth ReaEQ ReaComp ReaDelay ReaGate ReaLimit ReaVerbate ReaXcomp", True, "MIDI FX", 2),
-    8: ("", False, "", 0),
+    8: ("Live ReaSynth ReaEQ", False, "MIDI FX", 3),  # the effect of Live Loops has the first row
 }
 
 
@@ -570,58 +571,83 @@ def look(m, T):
                 rows[int(row[1])] = (*place, row[2])
         return rows
 
-    def check(what, full=False):
-        """full: there is room for the names of all tracks but the long one"""
-        numbers = update()
+    lists_scrolled = set()
+
+    def look_for_names(what):
+        """({track: {rows with a name}}, [(track, row with a plug-in behind a name)]), as the numbers in the theme are now"""
         with_names = picture()
         without_names()
         plain = picture()
-        seen = {}
-        covered = []
-        for track, (_, _, names, _) in CHAINS.items():
-            rows = rows_of(track)
+        seen, covered = {}, []
+        half = int(6 * scale)
+        for track in CHAINS:
             seen[track] = set()
-            half = int(6 * scale)
-            for row, (x, y, plugin) in rows.items():
+            for row, (x, y, plugin) in rows_of(track).items():
                 box = (x - int(16 * scale), y - half, x + int(24 * scale), y + half)
-                differs = ImageChops.difference(with_names.crop(box), plain.crop(box)).getbbox()
-                if differs and os.environ.get("KEEP"):
-                    both = Image.new("RGB", (with_names.width, 700))
-                    both.paste(with_names.crop((0, 0, with_names.width, 350)), (0, 0))
-                    both.paste(plain.crop((0, 0, plain.width, 350)), (0, 350))
-                    both.save(f"{os.environ['KEEP']}/{what}-{track}.png".replace(" ", "_"))
-                if differs and plugin:
-                    covered.append((track, row))
-                if differs:
+                if ImageChops.difference(with_names.crop(box), plain.crop(box)).getbbox():
                     seen[track].add(row)
+                    if plugin:
+                        covered.append((track, row))
+            # where REAPER finds the list but no row of it is the scroll bar
+            bar = m.run(
+                f"""local _,p=r.GetSetMediaTrackInfo_String(T({track}),"P_UI_RECT:mcp.custom.slotPlace","",false) local x,y,w=p:match("(%d+) (%d+) (%d+)") if not x then return "" end
+                local o={{}} for i=x,x+w-1 do local _,t=r.GetThingFromPoint(i,y) if t=="mcp.fxlist" then o[#o+1]=math.floor(i) end end return (o[1] or "").." "..(o[#o] or "").." "..y"""
+            ).split()
+            if len(bar) == 3:
+                left, right, top = map(int, bar)
+                box = (left, top, right + 1, top + int(30 * scale))
+                if ImageChops.difference(with_names.crop(box), plain.crop(box)).getbbox():
+                    covered.append((track, "scroll bar"))
+        if covered and os.environ.get("KEEP"):
+            both = Image.new("RGB", (with_names.width, 700))
+            both.paste(with_names.crop((0, 0, with_names.width, 350)), (0, 0))
+            both.paste(plain.crop((0, 0, plain.width, 350)), (0, 350))
+            both.save(f"{os.environ['KEEP']}/{what}.png".replace(" ", "_"))
+        return seen, covered
+
+    def turn_wheel(tracks, button):
+        for track in tracks:
+            rows = rows_of(track)
+            x, y, _ = rows[max(rows)]
+            m.keys.move(x, y)
+            for _ in range(4):
+                m.keys.button(button, 1)
+                m.keys.button(button, 0)
+                time.sleep(0.05)
+        time.sleep(0.2)
+        m.keys.move(*away)
+
+    def check(what, full=False):
+        """full: there is room for the names of all tracks but the long one"""
+        numbers = update()
+        seen, covered = look_for_names(what)
         eq(f"{what}: no name on a plug-in", covered, [])
         if full:
             for track, (_, _, names, above) in CHAINS.items():
                 if track == 7:
                     continue
-                want = {0} if "MIDI" in names else set()
+                want = {1 if track == 8 else 0} if "MIDI" in names else set()
                 want |= {above - 1} if "Instrument" in names else set()
                 eq(f"{what}: names on track {track}", seen[track], want)
                 eq(f"{what}: rows above the line on track {track}", numbers[track] & 31, above)
-        # where there are names or a line the list must not scroll below them
-        update()
-        time.sleep(0.4)
-        for track in CHAINS:
-            if not (seen[track] or numbers[track]):
-                continue
-            rows = rows_of(track)
-            if not rows or not seen[track]:
-                continue
-            x, y, _ = rows[max(rows)]
-            m.keys.move(x, y)
-            for _ in range(3):
-                m.keys.button(5, 1)
-                m.keys.button(5, 0)
-                time.sleep(0.05)
-            time.sleep(0.2)
-            after = rows_of(track)
-            eq(f"{what}: the list of track {track} does not scroll", after, rows)
-        m.keys.move(*away)
+        # when a list has been scrolled its names go, and they come back with the first row
+        tracks = [t for t in CHAINS if seen[t]]
+        before = {t: rows_of(t) for t in tracks}
+        turn_wheel(tracks, 5)
+        scrolled = [t for t in tracks if rows_of(t) != before[t]]
+        eq(
+            f"{what}: the lists with a scroll bar are known",
+            [t for t in tracks if numbers[t] & 262144],
+            scrolled,
+        )
+        if scrolled:
+            lists_scrolled.add(len(scrolled))
+            update()
+            now, covered = look_for_names(what + ", scrolled")
+            eq(f"{what}, scrolled: no name on a plug-in", covered, [])
+            eq(f"{what}, scrolled: no names", [t for t in scrolled if now[t]], [])
+            turn_wheel(scrolled, 4)
+            eq(f"{what}: back again", update(), numbers)
         return seen
 
     def size(height):
@@ -654,6 +680,7 @@ def look(m, T):
             share(part)
             check(f"{name}, sends {part}")
         share(0.5)
+    ck("some lists with names could be scrolled", lists_scrolled)
 
     # every track has a number of its own in the theme, up to track 269. Every second one has a name
     m.size(int(1240 * scale), int(560 * scale))
@@ -706,6 +733,73 @@ def look(m, T):
     check("without sends", full=True)
 
 
+def live(m, T):
+    eq = lambda what, got, want: T.check(what, got == want, f"{got!r}, not {want!r}")
+    slots = lambda track: m.run(f"return slots({track})")
+    P = 'local P=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_plugins.lua") '
+
+    m.run(
+        """fill(1,"Live ReaEQ ReaComp") fill(2,"Live ReaSynth ReaEQ") fill(3,"Live Arp Vel ReaSynth ReaEQ") fill(4,"Live ReaEQ")
+        midi_input(4,true) r.Main_OnCommand(40297,0)"""
+    )
+    m.command("PLUGINS_SORT")
+    eq("an audio track", slots(1), "Live@0 ReaEQ@1 ReaComp@2")
+    eq("an instrument, the slot for MIDI FX is free", slots(2), "Live@0 ReaSynth@2 ReaEQ@3")
+    eq("with MIDI effects", slots(3), "Live@0 Arp@1 Vel@2 ReaSynth@3 ReaEQ@4")
+    eq("a MIDI input without an instrument", slots(4), "Live@0 ReaEQ@3")
+
+    def move(track, plugin, direction):
+        things = m.things(track)
+        thing = next(t for t in things if t.endswith(f" fx:{plugin}"))
+        m.keys.move(24, 300)
+        m.keys.move(*things[thing])
+        time.sleep(0.2)
+        m.command("PLUGIN_" + direction)
+        return m.run(f"return names({track})")
+
+    before = m.undo_name()
+    eq("nothing moves past it", move(1, 1, "UP"), "Live ReaEQ ReaComp")
+    eq("it does not move itself", move(1, 0, "DOWN"), "Live ReaEQ ReaComp")
+    eq("... without a step", m.undo_name(), before)
+    eq("the others move", move(1, 1, "DOWN"), "Live ReaComp ReaEQ")
+    eq("... and back", move(1, 2, "UP"), "Live ReaEQ ReaComp")
+    eq("a MIDI effect stays behind it", move(3, 2, "UP"), "Live MIDI MIDI ReaSynth ReaEQ")
+    eq("... in the first slot for MIDI FX", slots(3), "Live@0 Vel@1 Arp@2 ReaSynth@3 ReaEQ@4")
+
+    # a plug-in that is added at the first place, as by the Inspector
+    m.run(P + 'P.slots.add(T(2),"JS: MIDI Arpeggiator",0)')
+    eq("a new one goes behind it", slots(2), "Live@0 Arp@1 ReaSynth@2 ReaEQ@3")
+    m.run(P + 'P.slots.add(T(4),"JS: MIDI Arpeggiator",P.slots.places(T(4)).midi_effects)')
+    eq("... also without an instrument", slots(4), "Live@0 Arp@1 ReaEQ@3")
+    eq("the place for an instrument", m.run(P + "return P.behind_midi_effects(T(4),0)"), "2")
+    m.run('fill(1,"ReaEQ Live ReaComp") ' + P + "P.slots.settle(T(1))")
+    eq("one that was moved comes back", slots(1), "Live@0 ReaEQ@1 ReaComp@2")
+    m.run("r.TrackFX_SetOffline(T(1),0,true)")
+    eq("offline it is known too", m.run(P + "return P.slots.first_place(T(1))"), "1")
+    m.run("r.TrackFX_SetOffline(T(1),0,false)")
+
+    # channel strip settings
+    m.run(P + 'P.save(T(1),"with cells") P.load(T(4),"with cells.RfxChain","all")')
+    text = open(m.r.dir + "/FXChains/with cells.RfxChain").read()
+    eq("a setting is saved without it", ("live_loops" in text, "ReaEQ" in text), (False, True))
+    eq("it stays when a setting is loaded", m.run("return names(4)"), "Live ReaEQ ReaComp")
+    eq(
+        "it is not among the plug-ins to choose from",
+        m.run(
+            P
+            + 'for _,p in ipairs(P.all(true)) do if p.short:find("Live Loops") then return "listed" end end return "no"'
+        ),
+        "no",
+    )
+    eq(
+        "the Smart Controls have no part for it",
+        m.run(
+            'local E=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_smart_engine.lua") local o={} for _,b in ipairs(E.layout(T(1)).blocks) do o[#o+1]=b.name end return table.concat(o," ")'
+        ),
+        "ReaEQ ReaComp",
+    )
+
+
 def old(m, T):
     """any REAPER: before 7.75 there are no names, and the commands change nothing"""
     has_slots = m.run("return r.GetToggleCommandState(40147)") == "1"
@@ -742,7 +836,9 @@ def main():
     with installed(0, variant=variant, **big) as r:
         m = Mixer(r)
         m.scale, m.variant = scale or 1, variant
-        {"move": move, "sort": sort, "click": click, "look": look, "old": old}[PART](m, T)
+        {"move": move, "sort": sort, "live": live, "click": click, "look": look, "old": old}[PART](
+            m, T
+        )
     return T.end()
 
 

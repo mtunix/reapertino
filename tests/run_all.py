@@ -462,7 +462,7 @@ PARTS = [
     ("mixer classic", "test_mixer.py classic"),
     *(
         (f"mixer slots {n}", f"test_mixer_slots.py {n}")
-        for n in ("move", "sort", "click", "look", "old")
+        for n in ("move", "sort", "live", "click", "look", "old")
     ),
     ("mixer slots look classic 1.5", "test_mixer_slots.py look classic 1.5"),
     ("mixer slots look 1.25", "test_mixer_slots.py look 1.25"),

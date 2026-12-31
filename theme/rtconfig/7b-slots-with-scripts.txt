@@ -14,13 +14,16 @@
 ;	bits 1-16		how many rows stand above the line. 0 = neither line nor names
 ;	bit 32			the first row is empty: MIDI FX
 ;	bit 64			the last row above the line is empty: Instrument
-;	bits 128-65536	the height that both lists together need at 100 % so that all used rows can be seen. In a lower strip the list scrolls,
-;					and a name would stand on top of a plug-in. So line and names go
+;	bits 128-65536	the height that both lists together need at 100 %. In a lower strip line and names go. A list that has been scrolled needs so
+;					much that all used rows can be seen: else a name would stand on top of a plug-in. While its first row is on top, the
+;					rows above the line are enough
 ;	bit 131072		a click on the names opens our menus: buttons lie on top of them. Only on the strip under the mouse, and not while a plug-in
 ;					may be dragged, because one that is dropped on a button is lost
+;	bit 262144		the list has a scroll bar: the names leave room for it
+;	bit 524288		the effect of Live Loops stands in the first row, so MIDI FX is the second one
 
 macro slotParameter number
-	define_parameter lgSlots##number 'Slots of the mixer, set by a script' 0 0 262143
+	define_parameter lgSlots##number 'Slots of the mixer, set by a script' 0 0 1048575
 endmacro
 macro slotParameters tens
 	slotParameter tens##0
@@ -136,6 +139,8 @@ macro readSlots
 	readSlotBit 32768
 	readSlotBit 65536
 	readSlotBit 131072
+	readSlotBit 262144
+	readSlotBit 524288
 
 	set rowsAboveLine	+ + + + slotBit1 * 2 slotBit2 * 4 slotBit4 * 8 slotBit8 * 16 slotBit16
 	set noMidiEffect	slotBit32
@@ -144,14 +149,15 @@ macro readSlots
 	set heightForSlots	+ + + + + heightForSlots * 32 slotBit4096 * 64 slotBit8192 * 128 slotBit16384 * 256 slotBit32768 * 512 slotBit65536
 endmacro
 
-; An empty place: its name, one pixel lower in height than the row, and the button. row: counted from 0.
+; An empty place: its name, one pixel lower in height than the row, and the button. row: counted from 0. The button leaves the first pixel free: there
+; the script asks REAPER which row is on top.
 macro emptySlot element image command text shown row
 	custom element '' 0 '' 'image'
 	custom element##_button '' command 'text' 'lg_mcp_slot'
 	set slotTop			+ listsTop * * scale SLOT_ROW row
 	set slotButton		* shown slotBit131072
-	stripElement element shown stripLeft slotTop stripRow 15
-	stripElement element##_button slotButton stripLeft slotTop stripRow 15
+	stripElement element shown stripLeft slotTop slotWidth 15
+	stripElement element##_button slotButton '+ stripLeft 1' slotTop '- slotWidth 1' 15
 endmacro
 
 macro mixerSlots
@@ -160,11 +166,15 @@ macro mixerSlots
 	set showSlots		!showLists{0} 0 rowsAboveLine{0}>0 listsHeight100{0}>=heightForSlots{0} 1 0 0
 	set showMidiSlot	* showSlots noMidiEffect
 	set showInstrument	* showSlots noInstrument
+	set midiRow			slotBit524288
 	set instrumentRow	- rowsAboveLine 1
-	emptySlot mcp.custom.midiSlot lg_mcp_slot_midi _RSREAPERTINO_SLOT_MIDI 'Insert a MIDI effect' showMidiSlot 0
+	set slotWidth		- stripRow * slotBit262144 SCROLL_BAR
+	custom mcp.custom.slotPlace '' 0 ''
+	stripElement mcp.custom.slotPlace showLists stripLeft listsTop stripRow 1	; nothing to see: tells the script where the list is
+	emptySlot mcp.custom.midiSlot lg_mcp_slot_midi _RSREAPERTINO_SLOT_MIDI 'Insert a MIDI effect' showMidiSlot midiRow
 	emptySlot mcp.custom.instrumentSlot lg_mcp_slot_inst _RSREAPERTINO_SLOT_INSTRUMENT 'Insert an instrument' showInstrument instrumentRow
 
-	stripPlace stripLeft stripRow
+	stripPlace stripLeft slotWidth
 	set slotLineTop		- + listsTop * * scale SLOT_ROW rowsAboveLine 1			; one pixel on every screen: the gap is no wider at 150 %
 	box mcp.custom.slotLine '?showSlots{0} [leftEdge slotLineTop elementWidth 1] [0]' 'STRIP_SLOT_LINE'
 endmacro

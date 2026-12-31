@@ -91,6 +91,7 @@ def MIXER_BUTTON			18
 def MIXER_ROW				22
 ; a row in the lists of plug-ins and sends
 def SLOT_ROW				16
+def SCROLL_BAR				4
 def FADER_CAP_WIDTH			17
 def FADER_CAP_HEIGHT		33
 macro findCapLine									; the line on the cap, from its upper edge
