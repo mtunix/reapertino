@@ -80,7 +80,7 @@ macro measureStrip usableHeight
 	set fxTop			- inputTop * showFx rowHeight
 endmacro
 
-; For findMeterField in part 2: when the meter has this height, remember these places (seen from its upper edge).
+; For findMeterField in part 2b: when the meter has this height, remember these places (seen from its upper edge).
 macro meterField height top100 top150 top200 bottom100 bottom150 bottom200 digits100 digits150 digits200
 	set fieldTop		meter100{0}==height scale{0}==1 top100 scale{0}==2 top200 top150 .
 	set fieldBottom		meter100{0}==height scale{0}==1 bottom100 scale{0}==2 bottom200 bottom150 .

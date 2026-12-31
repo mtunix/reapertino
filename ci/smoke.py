@@ -4,8 +4,9 @@
   python3 ci/smoke.py FOLDER [variant]      FOLDER comes from ci/get_reaper.py
 
 Installs the theme into a fresh resource folder, starts the real REAPER with it, opens every panel,
-looks for errors of the scripts, takes pictures (FOLDER/shots), and uninstalls again. The tests in
-tests/ go much further, but they need Linux.
+looks for errors of the scripts, takes pictures (FOLDER/shots), and uninstalls again. Then it starts
+REAPER once more with nothing but the theme, as people have it from ReaPack. The tests in tests/ go
+much further, but they need Linux.
 
 What is different on macOS, Windows and Linux is in ci/desktop.py.
 """
@@ -25,6 +26,7 @@ import desktop
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+import install  # noqa: E402
 from installer.names import VARIANTS  # noqa: E402
 
 OUT = os.path.abspath(sys.argv[1])
@@ -316,7 +318,7 @@ def print_fonts_and_key_names(reaper):
         check("the panels know the Inter of REAPER", face == "Inter Medium", face)
 
 
-def make_demo_project(reaper):
+def make_demo_project(reaper, picture="tracks"):
     try:
         with open(ROOT + "/lab/scene.lua", encoding="utf-8") as f:
             reaper.lua(f.read(), 60)
@@ -327,7 +329,7 @@ def make_demo_project(reaper):
     time.sleep(1)
     desktop.close_notices()
     time.sleep(1)
-    shot("tracks")
+    shot(picture)
 
 
 def check_panels(reaper):
@@ -398,19 +400,36 @@ def check_keys(reaper):
     desktop.press("m", ctrl=True)
 
 
-def check_running_reaper():
+def check_everything(reaper):
+    check_start(reaper)
+    check_commands(reaper)
+    print_fonts_and_key_names(reaper)
+    make_demo_project(reaper)
+    check_panels(reaper)
+    check_playing(reaper)
+    desktop.close_notices()
+    check_keys(reaper)
+    check("still running at the end", reaper.lua("return 1") == "1")
+
+
+def check_theme_only(reaper):
+    """the theme file from ReaPack, with the settings that REAPER has by itself"""
+    path = f"{RESOURCE}/ColorThemes/{NAME}.ReaperThemeZip"
+    write(path, install.source(f"dist/ColorThemes/{NAME}.ReaperThemeZip", alone=True))
+    reaper.lua("return 1", 120, first=True)
+    reaper.lua(f"reaper.OpenColorThemeFile([[{path}]]) return 1")
+    time.sleep(2)
+    theme = reaper.lua("return reaper.GetLastColorThemeFile()")
+    check("the theme alone is loaded", NAME in theme, theme)
+    make_demo_project(reaper, "theme-only")
+
+
+def with_running_reaper(steps):
+    """steps: a function that gets the Reaper"""
     reaper = Reaper()
     reaper.start()
     try:
-        check_start(reaper)
-        check_commands(reaper)
-        print_fonts_and_key_names(reaper)
-        make_demo_project(reaper)
-        check_panels(reaper)
-        check_playing(reaper)
-        desktop.close_notices()
-        check_keys(reaper)
-        check("still running at the end", reaper.lua("return 1") == "1")
+        steps(reaper)
     except (RuntimeError, TimeoutError) as e:
         shot("error")
         check(
@@ -448,8 +467,10 @@ def main():
     print("      " + result.stdout.strip().replace("\n", "\n      ")[:2500])
     make_loops()
     desktop.enlarge_screen()
-    check_running_reaper()
+    with_running_reaper(check_everything)
     check_uninstall(before)
+    make_resource_folder()
+    with_running_reaper(check_theme_only)
     summary = f"smoke test {sys.platform} {VARIANT}: {len(passed)} ok, {len(failed)} failed"
     if failed:
         summary += ": " + ", ".join(failed)

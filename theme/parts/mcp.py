@@ -28,6 +28,8 @@ WIDE_FROM = 70  # strips from this width on have the long texts and the buttons 
 
 # Range of all meters in dB, set by install.py. The 18 dB above 0 are the place of the peak field and the space below it
 MAX_DB, MIN_DB = 18, 62
+# Without install.py the range is REAPER's own, and there is only a third of that place: see Meter.alone
+MAX_DB_ALONE = 6
 METER_HEIGHT = 140  # from the peak field to the lower end of the bars
 
 INK_ON_YELLOW = (20, 20, 20)  # S when it is on
@@ -694,10 +696,10 @@ def cut_out(pen, x0, y0, x1, y1, r):
 # ---------------- Meter: where everything is ----------------
 
 
-def peak(height):
+def peak(height, max_db=MAX_DB):
     """how many screen pixels of a meter are above 0 dB (measured), when it is `height` high without the RMS line. REAPER writes the peak
     number into the middle of this part"""
-    return int(height * (MAX_DB + 0.1) / (MAX_DB + MIN_DB + 0.1)) + 1
+    return int(height * (max_db + 0.1) / (max_db + MIN_DB + 0.1)) + 1
 
 
 class Meter:
@@ -710,17 +712,24 @@ class Meter:
     channel         width of one of its two halves, left and right
     rms             width of the RMS cells at both sides, only the master has them. As narrow as possible, nothing is shown there
     field_width, field_height, field_top     the peak field
-    bar             width of a bar"""
+    bar             width of a bar
+    alone           for the theme without install.py. REAPER's own range leaves so little room above 0 dB that the field fills all of it.
+                    That also looks right with any other range that somebody has chosen"""
 
-    def __init__(self, look, strip_width, scale, master=False):
+    def __init__(self, look, strip_width, scale, master=False, alone=False):
         self.wide = strip_width >= WIDE_FROM
         self.master = master and self.wide
         self.gap = scale(GAP)
         self.bar = scale(4)
         self.height = scale(METER_HEIGHT)
-        self.above = peak(self.height)
-        self.field_height = scale(look["button_height"])
-        self.field_top = self._field_top(scale)
+        self.alone = alone
+        self.above = peak(self.height, MAX_DB_ALONE if alone else MAX_DB)
+        if alone:
+            self.field_top = 0
+            self.field_height = self.above - 2 * int(scale.factor)
+        else:
+            self.field_height = scale(look["button_height"])
+            self.field_top = self._field_top(scale)
 
         width = MASTER_WIDTH if self.master else strip_width
         right = width - look["right"]
@@ -770,11 +779,11 @@ def bar_colour(look, position):
     return low
 
 
-def draw_meter(strip, scale, lit, master):
+def draw_meter(strip, scale, lit, master, alone):
     """The whole element in screen pixels, unlit or lit. REAPER draws meters above everything else and always opaque, so it holds the
     colour of the strip, too. That is why a selected strip keeps the normal colour there."""
     look = strip.look
-    m = Meter(look, strip.width, kit.Scale(scale), master)
+    m = Meter(look, strip.width, kit.Scale(scale), master, alone)
     image = Image.new("RGBA", (m.w, m.height), (*look["strip"], 255))
     line = int(scale)  # thickness of thin lines
     middle = m.rms + m.channel
@@ -835,7 +844,8 @@ def draw_peak_fields(strip, scale, image, m, lit):
 
 
 def draw_numbers(strip, scale, image, m, block_left):
-    """a dash for every 3 dB left of the block, and for every 6 dB a longer one with its number"""
+    """a dash for every 3 dB left of the block, and for every 6 dB a longer one with its number. When the field ends right above, the 0
+    stands below its dash instead of beside it"""
     look = strip.look
     dash_colour = (*mix(look["strip"], look["text"], 0.42), 255)
     number_colour = mix(look["strip"], look["text"], 0.68)
@@ -853,7 +863,8 @@ def draw_numbers(strip, scale, image, m, block_left):
             def draw(pen):
                 x = block_left - 2.6 * scale
                 size = look["number_size"] * scale
-                pen.text(x, y + 0.5 * line, str(db), size, number_colour, anchor="rm")
+                middle = 0.5 * line + (size * 0.4 if m.alone and db == 0 else 0)
+                pen.text(x, y + middle, str(db), size, number_colour, anchor="rm")
 
             draw_smooth(image, draw)
 
@@ -872,19 +883,21 @@ ROWS_PER_PIXEL = 4
 
 def meter(strip):
     for scale in kit.SCALES:
-        picture = meter_picture(strip, scale, master=False)
-        strip.c._put("mcp_vu.png", scale, picture, strip.folder)
-        if strip.wide:
-            picture = meter_picture(strip, scale, master=True)
-        strip.c._put("mcp_master_vu.png", scale, picture, strip.folder)
+        for alone in (False, True):
+            files = strip.c.alone_files if alone else strip.c.files
+            picture = meter_picture(strip, scale, False, alone)
+            files[kit.image_path("mcp_vu.png", scale, strip.folder)] = picture
+            if strip.wide:
+                picture = meter_picture(strip, scale, True, alone)
+            files[kit.image_path("mcp_master_vu.png", scale, strip.folder)] = picture
         meter_surroundings(strip, scale)
     for name in ("meter_clip_v", "meter_clip_v_rms", "meter_clip_v_rms2"):
         strip.empty(name + ".png", 16, 8)
     strip.empty("meter_ol_v.png", 8, 8)
 
 
-def meter_picture(strip, scale, master):
-    m = Meter(strip.look, strip.width, kit.Scale(scale), master)
+def meter_picture(strip, scale, master, alone):
+    m = Meter(strip.look, strip.width, kit.Scale(scale), master, alone)
     columns_per_pixel = 4 if m.master or scale > 1.5 else 8
     # beside a gain reduction meter the left cell loses this column: one of a dash, before the bars
     if m.wide:
@@ -894,7 +907,7 @@ def meter_picture(strip, scale, master):
 
     cells = []
     for lit in (False, True):
-        drawing = draw_meter(strip, scale, lit, master)
+        drawing = draw_meter(strip, scale, lit, master, alone)
         middle = m.rms + m.channel
         left = drawing.crop((m.rms, 0, middle, m.height))
         right = drawing.crop((middle, 0, middle + m.channel, m.height))

@@ -264,6 +264,7 @@ PARTS = [
     ("windows classic", "test_windows.py classic"),
     ("mixer dark13", "test_mixer.py dark13"),
     ("mixer classic", "test_mixer.py classic"),
+    *((f"theme only {v}", f"test_theme_only.py {v}") for v in ("classic", "dark13")),
     ("piano dark13", "test_piano.py dark13"),
     ("piano classic", "test_piano.py classic"),
     ("arrange dark13", "test_arrange.py dark13"),

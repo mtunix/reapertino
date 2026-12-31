@@ -1,0 +1,9 @@
+; The same table as in 2b-meter-classic.txt and 2b-meter-dark13.txt, for people who have only the theme. install.py lets the meters go up to
+; +18 dB, and the peak field stands above 0 dB. REAPER's own meters end at +6 dB: there is only a third of that place, so the fields are lower.
+; The number cannot be hidden in the lowest mixer, where it reaches into the scale: REAPER asks for its colour without the height of the strip.
+macro findMeterField
+	meterField 140		0 0 0		11 17 22	9 13 18
+	meterField 120		0 0 0		10 15 19	8 12 16
+	meterField 100		0 0 0		10 14 18	8 12 16
+	meterField 66		0 0 0		10 14 18	8 12 16
+endmacro
