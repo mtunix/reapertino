@@ -478,6 +478,16 @@ def test_sampler():
                 not q.startswith("nil") and not changed(A, state(p)),
                 q,
             )
+        p.lua(
+            'wipe() local t=add("Drums",0) drum(t,0,2) sel=wav(t,"sides.wav",2,4,0,"Sides") r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(sel,true) r.Main_OnCommand(40440,0) pick_all("Drums") r.Undo_BeginBlock() base()'
+        )
+        A = state(p)
+        q = p.lua(CONVERT % "")
+        T(
+            "one of two files is offline: nothing changes",
+            q == "no: A file is missing or offline" and not changed(A, state(p)),
+            q,
+        )
     return rep.end()
 
 

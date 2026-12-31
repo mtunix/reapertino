@@ -30,6 +30,11 @@ end
 
 -- ---------------- What is selected ----------------
 
+local function has_sound(take)
+  local source = r.GetMediaItemTake_Source(take)
+  return r.GetMediaSourceSampleRate(source) > 0 and r.GetMediaSourceLength(source) > 0
+end
+
 -- muted or locked, or on a lane that does not play
 local function is_out(item)
   local LOCKED = 1
@@ -46,6 +51,8 @@ function Sampler.look()
     if take and not r.TakeIsMIDI(take) then
       if is_out(item) then
         some_are_out = true
+      elseif not has_sound(take) then
+        return nil, "A file is missing or offline"
       else
         items[#items + 1] = item
       end
