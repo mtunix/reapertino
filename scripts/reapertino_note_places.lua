@@ -1,12 +1,12 @@
 -- Selects, moves and copies the notes of a take and changes their length, all in one go. Used by the
--- commands of the piano roll (reapertino_core_notes.lua). The List Editors and MIDI Transform write their notes with
--- reapertino_list_data_stream.lua: there a note ends where the next one of its pitch begins. A nudge
--- has to come back to where it was, so here it does not.
+-- commands of the piano roll (reapertino_core_notes.lua). The List Editors and MIDI Transform write
+-- their notes with reapertino_list_data_stream.lua: there a note ends where the next one of its pitch
+-- begins. A nudge has to come back to where it was, so here it does not.
 --
 -- MIDI_SetNote does it one by one. With thousands of notes that takes many seconds, even when only
--- the selection changes. And between two notes of one pitch it takes the end of the wrong
--- one as soon as they lie over each other, also on the way: notes get another length, even those
--- that nobody moved. Here each note keeps its own end. When two notes of one pitch lie over each
+-- the selection changes. And between two notes of one pitch it takes the end of the wrong one as soon
+-- as they lie over each other, also on the way: notes get another length, even those that nobody
+-- moved. Here each note keeps its own end. When two notes of one pitch lie over each
 -- other in the result, REAPER ends both at the first end; moved apart they are as before.
 local r = reaper
 
@@ -90,7 +90,14 @@ function Places.read(take)
   for _, note in ipairs(notes) do
     note.to = note.to or note.foreign_end or source_end.tick
   end
-  return { take = take, events = events, source_end = source_end, notes = notes }
+  return {
+    take = take,
+    events = events,
+    source_end = source_end,
+    notes = notes,
+    moved = {}, -- events, by Places.move
+    copies = {}, -- {note, from, to}, by Places.add_copy
+  }
 end
 
 -- ---------------- Changes: nothing is written before Places.write ----------------
@@ -113,25 +120,34 @@ local function add_event(places, tick, flags, message, order)
   return event
 end
 
+local function move_event(places, event, tick, order)
+  if event.tick ~= tick then
+    event.tick = tick
+    event.order = order
+    table.insert(places.moved, event)
+  end
+end
+
 local function end_message(note)
   return string.char(NOTE_OFF | note.channel, note.pitch, 0)
 end
 
 -- Where a note goes
 function Places.move(places, note, from, to)
-  note.last = note.last or add_event(places, to, note.first.flags, end_message(note), ENDS)
-  note.first.tick = from
-  note.last.tick = to
-  note.first.order = STARTS
-  note.last.order = to > from and ENDS or STARTS
+  if not note.last then
+    note.last = add_event(places, to, note.first.flags, end_message(note), ENDS)
+    places.has_new_ends = true
+  end
+  move_event(places, note.first, from, STARTS)
+  move_event(places, note.last, to, to > from and ENDS or STARTS)
   for _, mark in ipairs(note.marks) do
-    mark.tick = from
-    mark.order = STARTS
+    move_event(places, mark, from, STARTS)
   end
 end
 
 -- The same note once more, selected. What the score knows about it stays with the old one
 function Places.add_copy(places, note, from, to)
+  table.insert(places.copies, { note = note, from = from, to = to })
   local flags = note.first.flags | SELECTED
   add_event(places, from, flags, note.first.message, STARTS)
   add_event(places, to, flags, end_message(note), to > from and ENDS or STARTS)
@@ -139,8 +155,106 @@ end
 
 -- ---------------- Writing ----------------
 
+-- all regions with the same notes: the one of the take, and those that share them (pooled ones)
+function Places.items_with_notes_of(take)
+  local _, content = r.MIDI_GetHash(take, false, "")
+  local items = {}
+  for i = 0, r.CountMediaItems(0) - 1 do
+    local item = r.GetMediaItem(0, i)
+    for k = 0, r.CountTakes(item) - 1 do
+      local other = r.GetTake(item, k)
+      if
+        other
+        and r.TakeIsMIDI(other)
+        and select(2, r.MIDI_GetHash(other, false, "")) == content
+      then
+        items[#items + 1] = item
+        break
+      end
+    end
+  end
+  return items
+end
+
+-- After quantizing or legato REAPER remembers where the starts and ends were, for Unquantize. Only
+-- the text of the region has that: one more number behind the event. Of regions that share their
+-- notes only one has them in its text
+local function has_quantized_notes(take)
+  for _, item in ipairs(Places.items_with_notes_of(take)) do
+    local _, text = r.GetItemStateChunk(item, "", false)
+    if text:find("\n[eE]m? %d+ [89]%x %x+ %x+ %-?%d") then
+      return true
+    end
+  end
+  return false
+end
+
+local function select_one_by_one(places)
+  local take, wanted, changed = places.take, 0, {}
+  local others = 0 -- selected events that are no notes
+  for _, event in ipairs(places.events) do
+    others = others + (event.flags & SELECTED)
+  end
+  for i, note in ipairs(places.notes) do
+    local is_wanted = note.first.flags & SELECTED ~= 0
+    others = others
+      - (note.first.flags & SELECTED)
+      - (note.last and note.last.flags & SELECTED or 0)
+    wanted = wanted + (is_wanted and 1 or 0)
+    if is_wanted ~= note.selected then
+      changed[#changed + 1] = i
+    end
+  end
+  local start_from_none = others == 0 and wanted < #changed
+  if start_from_none then
+    r.MIDI_SelectAll(take, false)
+  end
+  local function set(i, is_wanted)
+    r.MIDI_SetNote(take, i - 1, is_wanted, nil, nil, nil, nil, nil, nil, true)
+  end
+  if start_from_none then
+    for i, note in ipairs(places.notes) do
+      if note.first.flags & SELECTED ~= 0 then
+        set(i, true)
+      end
+    end
+  else
+    for _, i in ipairs(changed) do
+      set(i, places.notes[i].first.flags & SELECTED ~= 0)
+    end
+  end
+end
+
+-- Slow, but what did not move can still be unquantized
+local function write_one_by_one(places)
+  local take = places.take
+  select_one_by_one(places)
+  for _, event in ipairs(places.moved) do
+    local is_selected, is_muted = event.flags & SELECTED ~= 0, event.flags & MUTED ~= 0
+    r.MIDI_SetEvt(take, event.index - 1, is_selected, is_muted, event.tick, event.message, true)
+  end
+  for _, copy in ipairs(places.copies) do
+    local note = copy.note
+    local channel, pitch, velocity = note.channel, note.pitch, note.velocity
+    r.MIDI_InsertNote(take, true, note.muted, copy.from, copy.to, channel, pitch, velocity, true)
+  end
+  r.MIDI_Sort(take)
+end
+
+-- one by one more events than these take seconds
+local MOST_MOVED_ONE_BY_ONE = 400
+
 -- Writes all events, each at its place
 function Places.write(places)
+  local moved = #places.moved + #places.copies
+  if
+    moved <= MOST_MOVED_ONE_BY_ONE
+    and not places.has_new_ends
+    and has_quantized_notes(places.take)
+  then
+    write_one_by_one(places)
+    return
+  end
   local events = places.events
   table.sort(events, function(a, b)
     if a.tick ~= b.tick then

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Keys that go between the tracks and the piano roll, pressed as a user does.
-python3 tests/test_piano_keys.py [undo] [soon] [same] [transpose] [nudge] [quick] [follow] [others]    without a name: all"""
+python3 tests/test_piano_keys.py [undo] [soon] [same] [transpose] [nudge] [quick] [unquantize] [follow] [others]    without a name: all"""
 
 from common import *
 
@@ -319,6 +319,63 @@ def quick(T):
             )
 
 
+def unquantize(T):
+    """after quantizing REAPER knows where the notes were. Our commands keep that for all notes that they do not move"""
+    with installed(2, size=(1920, 1080)) as r:
+        s = Stage(r)
+        s.lua(
+            't=r.GetActiveTake(FIND("b")) function NOTES() local o={} for i=0,select(2,r.MIDI_CountEvts(t))-1 do local _,_,_,from,to=r.MIDI_GetNote(t,i) o[#o+1]=string.format("%d-%d",from,to) end return table.concat(o," ") end return 1'
+        )
+        s.click(3)
+        s.k.press("tab")
+        played, quantized = "20-130 250-400 700-990", "0-110 240-390 720-1010"
+        for name, want in (
+            ("FIRST", played),
+            ("LAST", played),
+            ("TRANSPOSE_UP", played),
+            ("NUDGE_RIGHT", "240-350 250-400 700-990"),
+            ("REPEAT", "20-130 240-350 250-400 700-990"),
+        ):
+            s.lua(
+                't=r.GetActiveTake(FIND("b")) r.MIDI_SetAllEvts(t,string.pack("i4Bs4",3840,0,"\\xB0\\x7B\\x00")) for i,n in ipairs{{20,130},{250,400},{700,990}} do r.MIDI_InsertNote(t,true,false,n[1],n[2],0,58+2*i,90,true) end r.MIDI_Sort(t) r.MIDIEditor_OnCommand(E(),40469) return 1'
+            )
+            r.rounds(3)
+            T.check(
+                f"{name}: quantized", s.lua("return NOTES()") == quantized, s.lua("return NOTES()")
+            )
+            only_first = name in ("NUDGE_RIGHT", "REPEAT")
+            if only_first:
+                s.lua("for i=1,2 do r.MIDI_SetNote(t,i,false) end return 1")
+            s.lua(
+                f'r.MIDIEditor_OnCommand(E(),r.NamedCommandLookup("_RSREAPERTINO_MIDI_{name}_MIDI")) return 1'
+            )
+            r.rounds(3)
+            s.lua("r.MIDI_SelectAll(t,true) r.MIDIEditor_OnCommand(E(),40402) return 1")
+            r.rounds(3)
+            T.check(
+                "... and back at their old places",
+                s.lua("return NOTES()") == want,
+                s.lua("return NOTES()"),
+            )
+
+        # legato moves only the ends
+        s.lua(
+            'r.MIDI_SetAllEvts(t,string.pack("i4Bs4",3840,0,"\\xB0\\x7B\\x00")) for i=0,2 do r.MIDI_InsertNote(t,true,false,i*240,i*240+100,0,60+i,90,true) end r.MIDI_Sort(t) r.MIDIEditor_OnCommand(E(),40765) return 1'
+        )
+        r.rounds(3)
+        legato = s.lua("return NOTES()")
+        s.lua(
+            'r.MIDIEditor_OnCommand(E(),r.NamedCommandLookup("_RSREAPERTINO_MIDI_FIRST_MIDI")) r.MIDI_SelectAll(t,true) r.MIDIEditor_OnCommand(E(),40402) return 1'
+        )
+        r.rounds(3)
+        T.check(
+            "FIRST after legato: and back at their old length",
+            legato.startswith("0-240 240-480")
+            and s.lua("return NOTES()") == "0-100 240-340 480-580",
+            (legato, s.lua("return NOTES()")),
+        )
+
+
 def follow(T):
     """the piano roll shows the region that the arrow keys pick, also after a click on an empty place"""
     with installed(1, size=(1920, 1080)) as r:
@@ -445,7 +502,9 @@ def others(T):
             T.check("... no undo step", s.lua("return HISTORY()") == history)
 
 
-PARTS = {f.__name__: f for f in (undo, soon, same, transpose, nudge, quick, follow, others)}
+PARTS = {
+    f.__name__: f for f in (undo, soon, same, transpose, nudge, quick, unquantize, follow, others)
+}
 
 
 def main():

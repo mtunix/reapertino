@@ -304,20 +304,8 @@ end
 -- For the next undo step: the region of this take has other notes now. So have the regions that
 -- share its notes (pooled ones), maybe on other tracks; without them Undo would bring nothing back
 local function mark_as_changed(take)
-  local _, content = r.MIDI_GetHash(take, false, "")
-  for i = 0, r.CountMediaItems(0) - 1 do
-    local item = r.GetMediaItem(0, i)
-    for k = 0, r.CountTakes(item) - 1 do
-      local other = r.GetTake(item, k)
-      if
-        other
-        and r.TakeIsMIDI(other)
-        and select(2, r.MIDI_GetHash(other, false, "")) == content
-      then
-        r.MarkTrackItemsDirty(r.GetMediaItem_Track(item), item)
-        break
-      end
-    end
+  for _, item in ipairs(Places.items_with_notes_of(take)) do
+    r.MarkTrackItemsDirty(r.GetMediaItem_Track(item), item)
   end
 end
 
@@ -344,12 +332,17 @@ local function transposed_just_now()
   return r.Undo_CanUndo2(0) == "ReaPertino: " .. TRANSPOSE_STEP and not r.Undo_CanRedo2(0)
 end
 
--- Writes the notes of a take back as they are: then REAPER forgets where they were before the first
--- press. The refresh lets the piano roll read them again before the next
--- press; else "Correct overlapping notes while editing" does nothing
+-- Writes a note back as it is: then REAPER forgets where all of them were before the first press.
+-- (Writing all events back would forget their places before quantizing too.) The refresh lets the
+-- piano roll read them again before the next press; else "Correct overlapping notes while editing"
+-- does nothing
 local function start_anew(take)
-  r.MIDI_SetAllEvts(take, events_of(take))
-  r.MIDI_RefreshEditors(take)
+  local exists, selected = r.MIDI_GetNote(take, 0)
+  if exists then
+    r.MIDI_SetNote(take, 0, selected, nil, nil, nil, nil, nil, nil, true)
+    r.MIDI_Sort(take)
+    r.MIDI_RefreshEditors(take)
+  end
 end
 
 -- semitones: one of MIDI_ACTION_TRANSPOSE. REAPER's own actions change the notes: they play them,
