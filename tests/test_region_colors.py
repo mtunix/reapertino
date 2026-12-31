@@ -124,10 +124,17 @@ def main():
         differ = lambda a, b: sorted(
             i.split("/", 1)[-1] for i in a.keys() | b.keys() if a.get(i) != b.get(i)
         )
+        thumbs = [i for i in full if i.endswith(I.THUMB)]
         T.check(
-            '"Only the look" of the setup has the pictures and colours of the full theme',
-            differ(full, only) == ["rtconfig.txt"],
+            '"Only the look" of the setup has the pictures and colours of the full theme, but for the thumb of the volume',
+            differ(full, only) == sorted(["rtconfig.txt"] + [i.split("/", 1)[-1] for i in thumbs]),
             differ(full, only),
+        )
+        T.check(
+            "... which is the one for REAPER's own meter, in all four scales",
+            len(thumbs) == 4
+            and all(only[i] == full[i.replace(I.THUMB, I.THUMB_ACROSS)] for i in thumbs),
+            thumbs,
         )
         T.check(
             "the file for ReaPack differs from it in selected regions only",
