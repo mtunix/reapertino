@@ -6,46 +6,39 @@ local r = reaper
 
 local undo_step, without_undo_step, show_hint =
   core.undo_step, core.without_undo_step, core.show_hint
-local midi_take, read_notes = core.midi_take, core.read_notes
+local midi_take = core.midi_take
 local item_start = core.item_start
+local Places = core.load_script("reapertino_note_places.lua")
 
 local MIDI_ACTION_PASTE = 40011
 local MIDI_ACTION_SELECT_NEXT_NOTE = 40413
 local MIDI_ACTION_SELECT_PREVIOUS_NOTE = 40414
 local MIDI_ACTION_SHOW_ALL_ROWS = 40452
+local MIDI_ACTION_CORRECT_OVERLAPS = 40659
 local MIDI_ACTION_HIDE_UNUSED_ROWS = 40454
 
 -- ---------------- Helpers ----------------
 
--- changes only what is given; REAPER sorts the notes later, with MIDI_Sort
-local function set_note_selected(take, note, selected)
-  r.MIDI_SetNote(take, note.index, selected, nil, nil, nil, nil, nil, nil, true)
-end
-
-local function set_note_place(take, note, from, to)
-  r.MIDI_SetNote(take, note.index, nil, nil, from, to, nil, nil, nil, true)
-end
-
-local function insert_selected_copy(take, note, from, to)
-  r.MIDI_InsertNote(take, true, note.muted, from, to, note.channel, note.pitch, note.velocity, true)
-end
-
-local function selected_notes(take)
+-- For commands that change notes: all of the take (reapertino_note_places.lua), and the selected ones
+local function notes_to_move(take)
+  local places = Places.read(take)
   local list = {}
-  for _, note in ipairs(read_notes(take)) do
+  for _, note in ipairs(places.notes) do
     if note.selected then
       list[#list + 1] = note
     end
   end
-  return list
+  return places, list
 end
 
 local function time_to_ppq(take, time)
   return math.floor(r.MIDI_GetPPQPosFromProjTime(take, time) + 0.5)
 end
 
-local function region_start(take)
-  return item_start(r.GetMediaItemTake_Item(take))
+-- the first place where a note can be and is audible: the start of the region, or that of its source
+-- when the region begins before it
+local function first_place(take)
+  return math.max(0, time_to_ppq(take, item_start(r.GetMediaItemTake_Item(take))))
 end
 
 -- ---------------- Selecting ----------------
@@ -59,21 +52,21 @@ local function select_notes(section, choose)
   end
   -- REAPER counts a selection of notes as an undo step
   undo_step("Select notes", function()
-    local notes = read_notes(take)
-    local is_wanted = choose(notes)
+    local places = Places.read(take)
+    local is_wanted = choose(places.notes)
     if not is_wanted then
       return false
     end
     local changed = false
-    for _, note in ipairs(notes) do
+    for _, note in ipairs(places.notes) do
       local wanted = is_wanted(note)
       if wanted ~= note.selected then
-        set_note_selected(take, note, wanted)
+        Places.select(note, wanted)
         changed = true
       end
     end
     if changed then
-      r.MIDI_Sort(take)
+      Places.write(places)
     end
     return changed
   end)
@@ -260,7 +253,7 @@ function L.midi_repeat(section)
     return
   end
   undo_step("Repeat notes", function()
-    local notes = selected_notes(take)
+    local places, notes = notes_to_move(take)
     if #notes == 0 then
       return false
     end
@@ -280,19 +273,18 @@ function L.midi_repeat(section)
     local steps = math.max(1, math.ceil((length - tolerance) / step))
     local distance = math.floor(steps * step + 0.5)
     for _, note in ipairs(notes) do
-      set_note_selected(take, note, false)
+      Places.select(note, false)
+      Places.add_copy(places, note, note.from + distance, note.to + distance)
     end
-    for _, note in ipairs(notes) do
-      insert_selected_copy(take, note, note.from + distance, note.to + distance)
-    end
-    r.MIDI_Sort(take)
+    Places.write(places)
   end)
 end
 
 -- ---------------- Moving, length, splitting ----------------
 
-local HIGHEST_PITCH = 127
-local POLY_AFTERTOUCH = 0xA0 -- the kind of controller that belongs to one pitch
+local TRANSPOSE_STEP = "Transpose notes"
+-- by semitones
+local MIDI_ACTION_TRANSPOSE = { [1] = 40177, [-1] = 40178, [12] = 40179, [-12] = 40180 }
 
 -- every take that can be edited in this piano roll
 local function editable_takes(editor)
@@ -305,62 +297,89 @@ local function editable_takes(editor)
   return takes
 end
 
--- the aftertouch of these notes goes along. notes: as they were before
-local function transpose_aftertouch(take, notes, semitones)
-  local notes_at = {} -- by channel and pitch
-  for _, note in ipairs(notes) do
-    local key = note.channel << 8 | note.pitch
-    notes_at[key] = notes_at[key] or {}
-    table.insert(notes_at[key], note)
-  end
-  local _, _, controller_count = r.MIDI_CountEvts(take)
-  for i = 0, controller_count - 1 do
-    local _, _, _, place, kind, channel, pitch = r.MIDI_GetCC(take, i)
-    local notes_here = kind == POLY_AFTERTOUCH and notes_at[channel << 8 | pitch] or {}
-    for _, note in ipairs(notes_here) do
-      if place >= note.from and place <= note.to then
-        r.MIDI_SetCC(take, i, nil, nil, nil, nil, nil, pitch + semitones, nil, true)
-        break
-      end
-    end
+local function events_of(take)
+  return select(2, r.MIDI_GetAllEvts(take, ""))
+end
+
+-- For the next undo step: the region of this take has other notes now. So have the regions that
+-- share its notes (pooled ones), maybe on other tracks; without them Undo would bring nothing back
+local function mark_as_changed(take)
+  for _, item in ipairs(Places.items_with_notes_of(take)) do
+    r.MarkTrackItemsDirty(r.GetMediaItem_Track(item), item)
   end
 end
 
--- As REAPER's own actions do it (40177 to 40180): when one note would leave the range, all stay.
--- Those actions are not used because their undo step comes only 0.75 seconds later, to put quick
--- repeats into one. An Undo before that takes back the step before it too, and Redo does not bring
--- the new notes back. An undo block around the action does not help, the late step comes anyway
+-- An action of the piano roll that does not say in time what it has changed. False when it has
+-- changed nothing
+local function run_and_mark(editor, action)
+  local takes, events_before = editable_takes(editor), {}
+  for i, take in ipairs(takes) do
+    events_before[i] = events_of(take)
+  end
+  r.MIDIEditor_OnCommand(editor, action)
+  local changed = false
+  for i, take in ipairs(takes) do
+    if events_of(take) ~= events_before[i] then
+      mark_as_changed(take)
+      changed = true
+    end
+  end
+  return changed
+end
+
+-- was transposing the last thing that happened, and nobody has taken it back
+local function transposed_just_now()
+  return r.Undo_CanUndo2(0) == "ReaPertino: " .. TRANSPOSE_STEP and not r.Undo_CanRedo2(0)
+end
+
+-- Writes a note back as it is: then REAPER forgets where all of them were before the first press.
+-- (Writing all events back would forget their places before quantizing too.) The refresh lets the
+-- piano roll read them again before the next press; else "Correct overlapping notes while editing"
+-- does nothing
+local function start_anew(take)
+  local exists, selected = r.MIDI_GetNote(take, 0)
+  if exists then
+    r.MIDI_SetNote(take, 0, selected, nil, nil, nil, nil, nil, nil, true)
+    r.MIDI_Sort(take)
+    r.MIDI_RefreshEditors(take)
+  end
+end
+
+-- semitones: one of MIDI_ACTION_TRANSPOSE. REAPER's own actions change the notes: they play them,
+-- and they follow the settings of the piano roll (overlapping notes, Key snap, Collapse Mode).
+-- Two things of them are put right here:
+-- 1. They tell the undo history of it only 0.75 seconds later, to put quick repeats into one step.
+--    An Undo before that takes back the step before it too, and Redo does not bring the new notes
+--    back. When the regions are marked as changed, the step is made at once and no other one comes.
+--    (After a quick Undo it still comes in pooled regions, and before REAPER 7.40 in all: then Redo
+--    is gone. Nothing was found that stops it.)
+-- 2. They count on from the place where the notes were before the first press, so that notes which
+--    pass others do not cut them. After an Undo in the main window that is wrong in a pooled region:
+--    the next press goes two semitones.
 function L.midi_transpose(semitones, section)
   local take, editor = midi_take(section)
   if not take then
     return
   end
-  undo_step("Transpose notes", function()
-    local notes_of = {}
-    local note_count = 0
-    local takes = editable_takes(editor)
-    for i, edited in ipairs(takes) do
-      notes_of[i] = selected_notes(edited)
-      for _, note in ipairs(notes_of[i]) do
-        local new_pitch = note.pitch + semitones
-        if new_pitch < 0 or new_pitch > HIGHEST_PITCH then
-          return false
-        end
-        note_count = note_count + 1
+  local goes_on = transposed_just_now()
+  undo_step(TRANSPOSE_STEP, function()
+    if not goes_on then
+      for _, edited in ipairs(editable_takes(editor)) do
+        start_anew(edited)
       end
     end
-    if note_count == 0 then
-      return false
-    end
-    for i, edited in ipairs(takes) do
-      for _, note in ipairs(notes_of[i]) do
-        local new_pitch = note.pitch + semitones
-        r.MIDI_SetNote(edited, note.index, nil, nil, nil, nil, nil, new_pitch, nil, true)
-      end
-      transpose_aftertouch(edited, notes_of[i], semitones)
-      r.MIDI_Sort(edited)
-    end
+    return run_and_mark(editor, MIDI_ACTION_TRANSPOSE[semitones])
   end)
+end
+
+-- REAPER's own action makes no undo step at all, so an Undo took back what was done before it
+function L.midi_correct_overlaps(section)
+  local take, editor = midi_take(section)
+  if take then
+    undo_step("Correct overlapping notes", function()
+      return run_and_mark(editor, MIDI_ACTION_CORRECT_OVERLAPS)
+    end)
+  end
 end
 
 -- By the nudge value; a division is a grid step of the piano roll. All selected notes go the same
@@ -372,7 +391,7 @@ function L.midi_nudge(what, direction, section)
   end
   local moves = what == "position"
   undo_step(moves and "Nudge notes" or "Nudge length", function()
-    local notes = selected_notes(take)
+    local places, notes = notes_to_move(take)
     if #notes == 0 then
       return false
     end
@@ -384,25 +403,29 @@ function L.midi_nudge(what, direction, section)
     if distance == 0 then
       distance = direction
     end
-    -- in front of the region nothing would be audible
-    if moves and notes[1].from + distance < time_to_ppq(take, region_start(take)) then
+    if moves and distance < 0 and notes[1].from + distance < first_place(take) then
       return false
     end
     local changed = false
     for _, note in ipairs(notes) do
       if moves then
-        set_note_place(take, note, note.from + distance, note.to + distance)
+        Places.move(places, note, note.from + distance, note.to + distance)
         changed = true
       elseif note.to + distance > note.from then
-        set_note_place(take, note, note.from, note.to + distance)
+        Places.move(places, note, note.from, note.to + distance)
         changed = true
       end
     end
     if changed then
-      r.MIDI_Sort(take)
+      Places.write(places)
     end
     return changed
   end)
+end
+
+-- can the notes go to the playhead
+local function playhead_is_in_reach(take)
+  return time_to_ppq(take, core.playhead()) >= first_place(take)
 end
 
 -- the first selected note goes to the playhead, the others keep their distance
@@ -412,24 +435,18 @@ function L.midi_to_playhead(section)
     return
   end
   undo_step("Move notes to playhead", function()
-    local playhead = core.playhead()
-    -- in front of the region nothing would be audible
-    if playhead < region_start(take) - 1e-6 then
+    if not playhead_is_in_reach(take) then
       return false
     end
-    local notes = selected_notes(take)
+    local places, notes = notes_to_move(take)
     if #notes == 0 then
       return false
     end
-    local first = notes[1].from
+    local distance = time_to_ppq(take, core.playhead()) - notes[1].from
     for _, note in ipairs(notes) do
-      first = math.min(first, note.from)
+      Places.move(places, note, note.from + distance, note.to + distance)
     end
-    local distance = time_to_ppq(take, playhead) - first
-    for _, note in ipairs(notes) do
-      set_note_place(take, note, note.from + distance, note.to + distance)
-    end
-    r.MIDI_Sort(take)
+    Places.write(places)
   end)
 end
 
@@ -438,7 +455,7 @@ function L.midi_to_playhead_next(section)
   if not take then
     return
   end
-  local notes, last_selected = read_notes(take), nil
+  local notes, last_selected = Places.read(take).notes, nil
   for i, note in ipairs(notes) do
     if note.selected then
       last_selected = i
@@ -448,7 +465,7 @@ function L.midi_to_playhead_next(section)
     return
   end
   -- the notes cannot go there: the next one stays unselected too
-  if core.playhead() < region_start(take) - 1e-6 then
+  if not playhead_is_in_reach(take) then
     return
   end
   local wanted = notes[last_selected + 1]
@@ -457,9 +474,9 @@ function L.midi_to_playhead_next(section)
     if not wanted then
       return
     end
-    -- its index may be another one now
-    local new_index
-    for _, note in ipairs(read_notes(take)) do
+    local places = Places.read(take)
+    local next_note
+    for _, note in ipairs(places.notes) do
       if
         not note.selected
         and note.from == wanted.from
@@ -467,14 +484,14 @@ function L.midi_to_playhead_next(section)
         and note.pitch == wanted.pitch
         and note.channel == wanted.channel
       then
-        new_index = note.index
+        next_note = note
       end
     end
-    if new_index then
-      for _, note in ipairs(read_notes(take)) do
-        set_note_selected(take, note, note.index == new_index)
+    if next_note then
+      for _, note in ipairs(places.notes) do
+        Places.select(note, note == next_note)
       end
-      r.MIDI_Sort(take)
+      Places.write(places)
     end
   end)
 end
@@ -492,14 +509,19 @@ function L.midi_split_locators(section)
     local changed = false
     for _, time in ipairs({ left, right }) do
       local cut = time_to_ppq(take, time)
-      for _, note in ipairs(selected_notes(take)) do
+      local places, notes = notes_to_move(take)
+      local cuts = false
+      for _, note in ipairs(notes) do
         if note.from < cut and cut < note.to then
-          set_note_place(take, note, nil, cut)
-          insert_selected_copy(take, note, cut, note.to)
-          changed = true
+          Places.move(places, note, note.from, cut)
+          Places.add_copy(places, note, cut, note.to)
+          cuts = true
         end
       end
-      r.MIDI_Sort(take)
+      if cuts then
+        Places.write(places)
+        changed = true
+      end
     end
     return changed
   end)
@@ -547,19 +569,21 @@ function L.midi_quantize_half(section)
       return false
     end
     local changed = false
-    for _, note in ipairs(selected_notes(take)) do
+    local places, notes = notes_to_move(take)
+    local earliest = first_place(take)
+    for _, note in ipairs(notes) do
       local place = r.MIDI_GetProjQNFromPPQPos(take, note.from)
       local line = nearest_grid_line(place, step, swing or 0)
       local distance = half_way(r.MIDI_GetPPQPosFromProjQN(take, line) - note.from)
-      if distance ~= 0 then
-        set_note_place(take, note, note.from + distance, note.to + distance)
+      if distance ~= 0 and note.from + distance >= earliest then
+        Places.move(places, note, note.from + distance, note.to + distance)
         changed = true
       end
     end
     if not changed then
       return false
     end
-    r.MIDI_Sort(take)
+    Places.write(places)
   end)
 end
 
