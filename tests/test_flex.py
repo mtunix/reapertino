@@ -1326,6 +1326,22 @@ def sets(T):
             a == "6 1 3 true 3 3 3 true",
             a,
         )
+        # the alternative of one track is duplicated: now its region is a copy, the original is hidden
+        a = L(
+            K
+            + f"""go({{a,b,c}},Q) r.SetOnlyTrackSelected(r.GetTrack(0,0)) local core=dofile([[{ROOT}/scripts/reapertino_core.lua]]) core.alternative("duplicate") r.UpdateTimeline()
+          local seen,hidden for i=0,1 do local it=r.GetTrackMediaItem(r.GetTrack(0,0),i) if V(it,"C_LANEPLAYS")<0 then hidden=it else seen=it end end
+          local function has(s,it) for _,x in ipairs(s[1]) do if x==it then return true end end return false end local o={{}}
+          for _,it in ipairs{{b,seen}} do local s=F.sets{{it}} o[#o+1]=#s[1].." "..tostring(has(s,seen)).." "..tostring(has(s,hidden)) end
+          core.alternative("activate",1) r.UpdateTimeline() local s=F.sets{{b}} o[#o+1]=#s[1].." "..tostring(has(s,seen)).." "..tostring(has(s,hidden)) core.alternative("activate",2) r.UpdateTimeline()
+          local before=marks(r.GetActiveTake(hidden)) go(F.sets{{b}}[1],{{strength=50}}) o[4]=tostring(marks(r.GetActiveTake(seen))==marks(r.GetActiveTake(b))) o[5]=tostring(marks(r.GetActiveTake(hidden))==before)
+          r.DeleteTrack(r.GetTrack(0,0)) return table.concat(o,"|")"""
+        )
+        T.check(
+            "an alternative that is not shown: the region that is seen goes with the others",
+            a == "3 true false|3 true false|3 false true|true|true",
+            a,
+        )
         a = L(
             K
             + """go({a,b,c},Q) r.Undo_OnStateChange("x") local s=F.sets{b} local again=F.sets{b}==s local other=F.sets{a}==s s=F.sets{b} r.SetMediaItemInfo_Value(b,"D_LENGTH",3) local len=F.sets{b}==s s=F.sets{b} r.SetMediaItemInfo_Value(c,"D_POSITION",16) r.Undo_OnStateChange("y") local moved=F.sets{b}==s s=F.sets{b} local d=F.read(s[1]) d.set.strength=50 F.write(d,F.plan(d,ears(d,G))) return table.concat({tostring(again),tostring(other),tostring(len),tostring(moved),tostring(F.sets{b}==s)}," ")"""

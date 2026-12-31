@@ -7,7 +7,8 @@
 -- the others behind: the same id in the memory, the same rule. A copy has the same id too, but it
 -- is another region: the copies of a set are a set of their own. Those that were moved away from
 -- the others or have no marker of Flex left are regions of their own now. The locked ones do come
--- in, F.blocked says it then.
+-- in, F.blocked says it then. Regions of a track alternative that is not shown do not: the one that
+-- is shown may hold copies of them, and those go with the others.
 -- This only sees the regions. When their hits are known, reapertino_flex_players.lua tells the
 -- microphones of one take from other players.
 local r = reaper
@@ -91,9 +92,10 @@ end
 
 -- ---------------- Copies ----------------
 -- how surely a region is the one that was flexed, and no copy: 0 it kept its GUID and its track, 1
--- only the track, 2 only the GUID, 3 neither
+-- only the track, 2 only the GUID, 3 neither. On a lane that does not play: 4 more, there the
+-- copy that plays takes its place
 local function originality(region, text)
-  local rank = 0
+  local rank = r.GetMediaItemInfo_Value(region.item, "C_LANEPLAYS") > 0 and 0 or 4
   if region.guid ~= members.item_guid(region.item) then
     rank = rank + 1
   end
@@ -230,6 +232,7 @@ local function stamp_of(items, answer)
       stamp[#stamp + 1] = item
       stamp[#stamp + 1] = r.GetMediaItemInfo_Value(item, "D_POSITION")
       stamp[#stamp + 1] = r.GetMediaItemInfo_Value(item, "D_LENGTH")
+      stamp[#stamp + 1] = r.GetMediaItemInfo_Value(item, "C_LANEPLAYS")
       stamp[#stamp + 1] = r.GetActiveTake(item) or false
     end
   end
@@ -254,6 +257,11 @@ function sets.same_values(a, b)
     end
   end
   return true
+end
+
+-- does it belong to a track alternative that is not shown? See reapertino_hidden_regions.lua
+local function is_hidden(item)
+  return r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") < 0
 end
 
 -- The selected regions that can be flexed, and behind them those with the same ids. Second value:
@@ -285,7 +293,7 @@ local function gather(items)
       local item = r.GetMediaItem(0, i)
       if not seen[item] then
         local id = set_id(item)
-        if id and ids[id] and not members.why_not(item) then
+        if id and ids[id] and not is_hidden(item) and not members.why_not(item) then
           take(item, false)
         end
       end
