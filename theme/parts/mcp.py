@@ -742,7 +742,7 @@ class Meter:
 
     def __init__(self, look, strip_width, scale, master=False, alone=False):
         self.wide = strip_width >= WIDE_FROM
-        self.master = master and self.wide
+        self.master = master
         self.gap = scale(GAP)
         self.bar = scale(4)
         self.height = scale(METER_HEIGHT)
@@ -755,9 +755,9 @@ class Meter:
             self.field_height = scale(look["button_height"])
             self.field_top = self._field_top(scale)
 
-        width = MASTER_WIDTH if self.master else strip_width
+        width = MASTER_WIDTH if self.master and self.wide else strip_width
         right = width - look["right"]
-        if self.master:  # two fields: a peak for each channel
+        if self.master and self.wide:  # two fields: a peak for each channel
             self.field_width = scale((right - look["left"] - 2 * GAP) // 3)
             self.rms = 1
             self.channel = (2 * self.field_width + 3 * self.gap - 2) // 2
@@ -770,9 +770,9 @@ class Meter:
             self.w = 2 * self.channel + 1
             self.x = scale(right) + self.gap - (self.field_width + 2 * self.gap)
         else:  # not thinner: REAPER draws very narrow meters without their picture
-            self.rms = 0
-            self.channel = scale(7)
-            self.w = 2 * self.channel + 1
+            self.rms = 1 if self.master else 0
+            self.channel = scale(7) - self.rms
+            self.w = 2 * scale(7) + 1 - self.rms
             self.field_width = self.w - 2 * scale(2)
             self.x = scale(right + 2) - self.w
 
@@ -852,7 +852,7 @@ def draw_peak_fields(strip, scale, image, m, lit):
     if lit and not m.wide:
         colour = mix(colour, strip.p["rec"], 0.85)
     radius = look["radius"] if m.wide else 2.5
-    if m.master:
+    if m.master and m.wide:
         lefts = [m.gap, m.gap + m.field_width + m.gap]
     elif m.wide:
         lefts = [m.gap]
@@ -911,8 +911,7 @@ def meter(strip):
             files = strip.c.alone_files if alone else strip.c.files
             picture = meter_picture(strip, scale, False, alone)
             files[kit.image_path("mcp_vu.png", scale, strip.folder)] = picture
-            if strip.wide:
-                picture = meter_picture(strip, scale, True, alone)
+            picture = meter_picture(strip, scale, True, alone)
             files[kit.image_path("mcp_master_vu.png", scale, strip.folder)] = picture
         meter_surroundings(strip, scale)
     for name in ("meter_clip_v", "meter_clip_v_rms", "meter_clip_v_rms2"):
@@ -1043,16 +1042,19 @@ def backgrounds(strip):
 
 def mixer_menu(strip):
     """three lines. The master shows it as wide as its volume field"""
-    width, height = strip.half, strip.button_height
+    look = strip.look
+    normal = (look["widths"][0] - look["left"] - look["right"] - GAP) // 2
+    width, height = min(strip.half, normal), strip.button_height
     x = width // 2
     top = height // 2 - 4
 
     def draw(pen, scale, state):
         strip.plate(pen, width, height, None, state)
         for y in (top, top + 3, top + 6):
-            pen.rect(x - 7, y, x + 5, y + 1, strip.look["text"])
+            pen.rect(x - 7, y, x + 5, y + 1, look["text"])
 
-    strip.states("mixer_menu.png", width, height, draw, nine=(x + 6, 6, 6, 6))
+    right = min(6, width - x - 7)  # a narrow button has no more room beside the lines
+    strip.states("mixer_menu.png", width, height, draw, nine=(x + 6, 6, right, 6))
 
 
 # REAPER lays them over the buttons, its own theme has shadows and texts there
