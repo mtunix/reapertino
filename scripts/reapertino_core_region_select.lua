@@ -15,8 +15,6 @@ local keep_piano_roll_following = core.load_script("reapertino_piano_follow.lua"
 local time_to_quarters, quarters_to_time = core.time_to_quarters, core.quarters_to_time
 
 local ACTION_SELECT_ALL_ITEMS = 40182
-local ACTION_SELECT_ITEMS_IN_TIME_SELECTION = 40717
-local ACTION_INVERT_ITEM_SELECTION = 41115
 local MIDI_ACTION_SELECT_NOTES_IN_TIME_SELECTION = 40746
 
 -- ---------------- Helpers ----------------
@@ -192,13 +190,31 @@ function L.select_muted()
   end)
 end
 
+-- REAPER's own action selects regions on hidden tracks too
 function L.select_invert()
   without_undo_step(function()
     core.clear_marquee()
-    run_action(ACTION_INVERT_ITEM_SELECTION)
-    core.deselect_hidden_items()
+    local others = {}
+    each_visible_item(function(item)
+      if not r.IsMediaItemSelected(item) then
+        others[#others + 1] = item
+      end
+    end)
+    select_only_items(others)
     focus_arrange()
   end)
+end
+
+-- REAPER's own action makes an undo step when something in the project changed without one before:
+-- then Undo takes that back under a wrong name, and Redo is gone
+local function select_items_between(from, to)
+  local inside = {}
+  each_visible_item(function(item)
+    if item_start(item) < to - 1e-6 and item_end(item) > from + 1e-6 then
+      inside[#inside + 1] = item
+    end
+  end)
+  select_only_items(inside)
 end
 
 -- in the piano roll: the notes there
@@ -210,8 +226,7 @@ function L.select_inside(section)
         r.MIDIEditor_OnCommand(editor, MIDI_ACTION_SELECT_NOTES_IN_TIME_SELECTION)
       else
         core.clear_marquee()
-        run_action(ACTION_SELECT_ITEMS_IN_TIME_SELECTION)
-        core.deselect_hidden_items()
+        select_items_between(core.locators())
         focus_arrange()
       end
     end)

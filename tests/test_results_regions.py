@@ -2181,6 +2181,12 @@ pick(
 pick("Last: an empty track", "select_last", FT(7) + "sel()", "")
 pick("All", "select_all", "sel(I(1,1))", ALL)
 pick("Inverted", "select_invert", "sel(I(1,1),I(3,2))", "1:8 1:14 2:2 2:8 3:2 3:14 5:2 5:8 6:8 8:4")
+pick(
+    "Invert: not what is on a hidden track",
+    "select_invert",
+    HIDE % 5 + "sel(I(1,1))",
+    "1:8 1:14 2:2 2:8 3:2 3:8 3:14 6:8 8:4",
+)
 pick("Muted", "select_muted", 'S(I(1,2),"B_MUTE",1) S(I(5,1),"B_MUTE",1) sel(I(1,1))', "1:8 5:2")
 pick("Muted: none", "select_muted", "sel(I(1,1))", "")
 pick(
@@ -2215,6 +2221,14 @@ pick(
     "setloc(7,9)",
     "1:8 2:8 3:8 5:8 6:8 8:4",
     more={"range": "7 9"},
+)
+pick(
+    "Inside the locators: a region was changed without a step",
+    "select_inside",
+    "setloc(8,12) sel(I(1,1))",
+    "1:8 2:8 3:8 5:8 6:8",
+    more={"range": "8 12"},
+    also='S(I(8,1),"D_VOL",.5)',
 )
 pick(
     "Overlapped: touching is no overlap, the middle one of three counts once",
