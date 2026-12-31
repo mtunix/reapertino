@@ -166,6 +166,10 @@ PARTS = [
             "heard Six",
         )
     ),
+    ("convert drums", "test_convert.py drums"),
+    ("convert sampler", "test_convert.py sampler"),
+    ("convert windows dark13", "test_convert.py windows dark13"),
+    ("convert windows classic", "test_convert.py windows classic"),
     *(
         (f"transform {n}", f"test_transform.py {n}")
         for n in (

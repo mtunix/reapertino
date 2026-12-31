@@ -402,6 +402,31 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 - In the mixer they appear above the pan knob when it is about 450 pixels high or more, see Mixer.
 - The words are in `scripts/reapertino_track_names.lua`. Install again after changing them.
 
+## Convert to New Sampler Track
+
+[Picture](docs/sampler-track.png)
+
+`Super+E` (Logic's `Control-E`), or Convert > Convert to New Sampler Track... in the right-click menu of an audio region. The selected audio regions become the sounds of a sampler on a new instrument track, and a MIDI region plays them where they were. So you can play and rearrange a recording by notes. The old regions are muted.
+
+- **Create Zones From Regions**: each region gets a note, in the order of time. **Transient Markers**: each hit gets one, found as in [Flex](#flex). What lies before the first hit is a zone too, so nothing gets lost.
+- **Trigger Note Range**: the first zone gets the lowest note. When there are more zones than notes the window says so, and OK stays grey.
+- Each zone is one ReaSamplOmatic5000, REAPER's own sampler. It plays the part of your file that the region shows, no new file is written. Regions with another speed or pitch, a loop, long fades, stretch markers, effects or automation of their own are written into a new file first. The new track sounds as the regions did, with the fader and pan of their track, but without its plug-ins.
+- All notes play equally loud, whatever their velocity. To change that, open a sampler and raise or lower its volume for the lowest velocity.
+
+## Replace or Double Drum Track
+
+[Picture](docs/drum-replacement.png)
+
+`Super+D` (Logic's `Control-D`), or Replace or Double Drum Track... in the right-click menu of a track. It listens to the audio regions of the selected track and writes a note for each hit onto a new instrument track below. Then the Library opens for the sound.
+
+- The picture shows the region at the playhead, with a blue line at each hit that counts.
+- **Mode**: Replacement mutes the audio regions, Doubling lets them sound along.
+- **Relative Threshold**: hits that are softer than the loudest one by more than this are left out. Raise it when the microphone also heard the other drums.
+- **Trigger Note**: Auto takes C1 for a kick, D1 for a snare, A1 for a tom and C3 for other sounds.
+- **Timing Offset**: moves all notes, for a sound that comes in early or late.
+- Louder hits give higher velocities. Muted and locked regions are left out.
+- In Logic the window has a Preview button and the new track a drum sound at once. Here you choose the sound after OK.
+
 ## Good to know
 
 - **Larger screens:** track headers, mixer, control bar and toolbars have pictures of their own for 100, 125, 150 and 200 %. REAPER chooses by the scale of the screen: 125 % from 112 % on, 150 % from 134 % and 200 % from 174 %. To choose one yourself, run the action `View: Show screensets/layouts window`, open the tab Layouts and double-click the value of Track Panel, Mixer Panel, Master Mixer Panel, Envelope Panel or Transport. `125%`, `Narrow 125%` and `Wide 125%` are in the list, and the empty entry at the top goes back to REAPER's own choice. At 125 % the panels of ReaPertino, such as the inspector, and REAPER's own windows stay as large as at 100 %.

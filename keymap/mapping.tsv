@@ -209,6 +209,8 @@ both	main	Regions: edit	Main Windows Tracks and Various Editors	Set Optimal Regi
 both	main	Regions: edit	Main Window Tracks	Trim Region End to Next Region	Shift-Backslash (\)	shift+backslash	@trim_to_next	ReaPertino: Trim region end to next region	same	
 both	main	Regions: edit	Main Window Tracks	Crop Regions/Cells outside Locators/Playable Range or Marquee Selection	Command-Backslash (\)	cmd+backslash	@crop	ReaPertino: Crop regions outside locators or marquee	same	
 both	main	Regions: edit	Main Window Tracks	Bounce Regions/Cells in Place	Control-B	ctrl+b	@bounce_regions	ReaPertino: Bounce regions in place	same	
+both	main	Regions: edit	Main Window Tracks	Convert Regions to New Sampler Track	Control-E	ctrl+e	@sampler_track	ReaPertino: Convert regions to new sampler track	close	each zone is one ReaSamplOmatic5000; from regions or from their hits
+both	main	Regions: edit	Main Window Tracks	Drum Replacement/Doubling	Control-D	ctrl+d	@drum_replace	ReaPertino: Replace or double drum track	close	no preview, and the sound has to be chosen in the Library
 both	main	Regions: edit	Main Window Tracks	Normalize Region/Cell Gain	Control-Option-G	ctrl+alt+g	42460	Item properties: Normalize items (peak/RMS/LUFS)...	same	
 both	main	Regions: edit	Main Window Tracks	Apply Normalize Region/Cell Gain Again	Control-G	ctrl+g	42461	Item properties: Normalize items using most recent settings	same	
 both	main	Regions: edit	Windows Showing Audio Files	Remove Silence from Audio Region	Control-X	ctrl+x	40315	Item: Auto trim/split items (remove silence)...	same	

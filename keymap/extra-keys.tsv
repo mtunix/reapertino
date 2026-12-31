@@ -10,6 +10,8 @@ ctrl+a	ctrl+alt+a
 ctrl+f	ctrl+alt+shift+f
 ctrl+s	ctrl+alt+shift+s
 ctrl+shift+t	ctrl+alt+shift+cmd+t
+ctrl+d	ctrl+alt+shift+d
+ctrl+e	ctrl+alt+e
 ctrl+shift+1	ctrl+alt+shift+1
 ctrl+shift+2	ctrl+alt+shift+2
 ctrl+shift+3	ctrl+alt+shift+3

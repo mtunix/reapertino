@@ -185,6 +185,8 @@ lists_marker	lists("marker")	Open marker list
 loops	loops()	Show/hide loops
 new_tracks	panel("newtracks")	New tracks
 bounce_regions	panel("bounce")	Bounce regions in place
+sampler_track	panel("sampler")	Convert regions to new sampler track
+drum_replace	panel("drums")	Replace or double drum track
 transform	panel("transform")	Show/hide MIDI Transform
 midi_transform	midi_transform()	MIDI Transform for the notes of the piano roll
 marker_list	window(40326)	Show/hide marker list

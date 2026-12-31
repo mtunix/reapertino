@@ -91,6 +91,7 @@ REGION = """
     @join/40362                   Convert to New Audio File
     @loops_to_regions/-           Convert Loops to Regions
     @convert_pattern/-            Convert to MIDI Region
+    @sampler_track/-              Convert to New Sampler Track...
 <
 >MIDI
     40920                         Separate by Note Pitch
@@ -216,6 +217,7 @@ TRACK = """
     @freeze_off/41644          Unfreeze Track
 <
 40405                      Bounce Track in Place
+@drum_replace/-            Replace or Double Drum Track...
 -
 _S&M_COPYFXCHAIN5          Copy Channel Strip Setting
 _S&M_COPYFXCHAIN7          Paste Channel Strip Setting

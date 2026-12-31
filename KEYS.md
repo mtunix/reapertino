@@ -240,6 +240,8 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Shift+\ | Trim Region End to Next Region |  |
 | Ctrl+\ | Crop regions to locators or marquee |  |
 | Super+B | Bounce Regions in Place |  |
+| Super+Alt+E | Convert Regions to New Sampler Track | ≈ each zone is one ReaSamplOmatic5000; from regions or from their hits |
+| Super+Alt+Shift+D | Drum Replacement/Doubling | ≈ no preview, and the sound has to be chosen in the Library |
 | Super+Alt+G | Normalize Region Gain |  |
 | Super+G | Apply Normalize Region Gain Again |  |
 | Super+Alt+Shift+X | Remove Silence from Audio Region |  |
@@ -543,6 +545,8 @@ i3 uses Super+letter for itself, so some of Logic's Control keys never reach REA
 | Super+F | Super+Alt+Shift+F | Flex On/Off *(Dark 13)*, Flex/Follow Tempo On/Off *(Classic)* |
 | Super+S | Super+Alt+Shift+S | Engage Solo Tracks (Channel Strips) of Selected Regions |
 | Super+Shift+T | Ctrl+Super+Alt+Shift+T | Move Selected Regions to Focused Track |
+| Super+D | Super+Alt+Shift+D | Drum Replacement/Doubling |
+| Super+E | Super+Alt+E | Convert Regions to New Sampler Track |
 | Super+Shift+1 | Super+Alt+Shift+1 | Toggle Hide Group 1 |
 | Super+Shift+2 | Super+Alt+Shift+2 | Toggle Hide Group 2 |
 | Super+Shift+3 | Super+Alt+Shift+3 | Toggle Hide Group 3 |

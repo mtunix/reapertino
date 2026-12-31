@@ -186,6 +186,7 @@ CASES = {
             "Region Settings...": (win("Media Item Properties"),),
         },
         "audio region": {
+            "Convert>Convert to New Sampler Track...": (win("Convert to New Sampler Track"),),
             "Processing>Normalize Region Gain...": (win("ormaliz"),),
             "Processing>Normalize Again": (undo("ormaliz"),),
             "Processing>Reverse On/Off": (undo("everse"),),
@@ -242,6 +243,7 @@ CASES = {
                 "Freeze>Freeze Track": (undo("reeze"),),
                 "Freeze>Unfreeze Track": (undo("nfreeze"), tr(2) + do(41223)),
                 "Bounce Track in Place": (num("tracks", 1),),
+                "Replace or Double Drum Track...": (win("Replace or Double Drum Track"), tr(11)),
                 "Copy Channel Strip Setting": (
                     lambda b, a, w: a["track"] == "Massive 808 Bass" and a["fx"] == b["fx"],
                     "",
