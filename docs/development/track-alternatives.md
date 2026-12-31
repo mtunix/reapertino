@@ -41,8 +41,8 @@ settings of the lanes were before. With one alternative left the track is a norm
 2. **The active one is in the uppermost lane**, the others follow in a circle: A B C with B active is B C A. REAPER puts new, pasted and
    recorded regions into the uppermost lane, whatever plays.
 3. **Only one plays.** When somebody has let REAPER play others, the first one that plays counts as active. The next command makes it one again.
-4. **A hidden region is not there for our commands** (`core.item_hidden`). It is taken out of the selection when a command begins: REAPER's
-   Select All selects it, and REAPER's Join would bring it into the active alternative.
+4. **A hidden region is not there for our commands and panels** (`reapertino_hidden_regions.lua`). It is taken out of the
+   selection when a command begins: REAPER's Select All selects it, and REAPER's Join would bring it into the active alternative.
 5. **A region that a script makes** goes into the lowest lane at first. `put_into_active` in `reapertino_alternatives.lua` puts it where it is heard.
 6. **Copies are regions of their own**: new identities, so that notes do not change in both, and groups among themselves, so that moving a
    copy does not move a hidden original.
@@ -50,10 +50,14 @@ settings of the lanes were before. With one alternative left the track is a norm
    areas in the lanes, because these name the lanes by number. Alternatives with locked regions are not deleted.
 
 8. **Join takes one alternative of a track.** REAPER would join the regions of all lanes that are selected into one.
+9. **Show Other Regions shows the active alternative only.** REAPER would show the others too; its option "Avoid setting MIDI items on non-playing
+   track lanes visible" (40903, 0x4000 of `midieditor`) keeps them out.
 
 ## What REAPER still does with hidden regions
 
 - A region that is grouped with a hidden one moves it along.
+- The piano roll goes on showing the region it was opened with after another alternative became the active one. MIDI Transform leaves it alone
+  then; what is drawn by hand goes into the inactive alternative.
 - Its own Split, when no region is selected, cuts all tracks and lanes at the playhead. Ours does nothing then.
 - Its own "Select all" and then Join puts the regions of all alternatives into one, also hidden ones. Ours joins the active one only.
 
@@ -62,6 +66,7 @@ settings of the lanes were before. With one alternative left the track is a norm
 | File | What |
 |---|---|
 | `scripts/reapertino_alternatives.lua` | reads and changes the lanes. No window, no undo steps |
+| `scripts/reapertino_hidden_regions.lua` | which regions are hidden, and the selection without them |
 | `scripts/reapertino_core_alternatives.lua` | the commands, the menu, the texts |
 | `scripts/reapertino_track_icons.lua`, `theme/rtconfig/8b-with-scripts.txt` | the letter in the track header: A to F, dots for any other name |
 | `tests/test_alternatives.py` | the tests; `random` takes a thousand random steps against a model and compares every region |

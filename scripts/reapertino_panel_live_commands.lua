@@ -33,7 +33,7 @@ local function put(track, scene, cell, why)
 end
 
 function commands.add_region(track, scene)
-  local item = r.GetSelectedMediaItem(0, 0)
+  local item = ui.hidden_regions.selected(1)[1]
   if not item then
     ui.say("Select an audio region first.", true)
     return
@@ -136,7 +136,7 @@ end
 function commands.open_cell_menu(track, scene)
   local cell, state = grid.cells(track)[scene], engine.cell_state(track, scene)
   local why = grid.why_not(track)
-  local has_region = r.CountSelectedMediaItems(0) > 0
+  local has_region = #ui.hidden_regions.selected(1) > 0
   local menu = {}
   if cell then
     menu[1] = {

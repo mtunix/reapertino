@@ -22,8 +22,8 @@ local work
 -- The selected regions that can become loops, how many cannot, and why the first of those cannot.
 local function selected_regions()
   local regions, left, why = {}, 0, nil
-  for i = 0, r.CountSelectedMediaItems(0) - 1 do
-    local region, why_not = Loops.describe(r.GetSelectedMediaItem(0, i))
+  for _, item in ipairs(ui.hidden_regions.selected()) do
+    local region, why_not = Loops.describe(item)
     if region then
       regions[#regions + 1] = region
     else

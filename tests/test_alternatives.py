@@ -4,6 +4,7 @@
   python3 tests/test_alternatives.py random [seed]   a thousand random steps, also with REAPER's own actions, against a model in Python
   python3 tests/test_alternatives.py safe            saving, other projects, frozen and locked tracks, stacks, groups, no undo history
   python3 tests/test_alternatives.py act             keys, menus, the button in the track header, recording, and the other commands
+  python3 tests/test_alternatives.py together        with MIDI Transform, Show Other Regions, Live Loops, Bounce in Place, Flex, lists, loops
   python3 tests/test_alternatives.py look [classic|dark13] [folder for pictures]
 
 The regions are read from REAPER itself (lane by lane, with their whole text), never through the engine."""
@@ -1063,12 +1064,265 @@ def test_act(t):
     check("no script has failed", not t.reaper.faults(), t.reaper.faults())
 
 
+# ---------------- Together with the other parts ----------------
+
+
+def tell_what_panels_show(reaper):
+    """the installed Flex panel also writes down the names of the regions it is for"""
+    names = """
+    do local o = {} for i, item in ipairs(items) do o[i] = r.GetTakeName(r.GetActiveTake(item)) end
+    r.SetExtState("AlternativesTest", "%s", table.concat(o, " "), false) end
+"""
+    for file, line, key in (
+        ("flex_panel_regions", "    local sets, why = F.sets(items)\n", "time"),
+        ("pitch_region_find", "  if #items == 0 and has_midi then\n", "pitch"),
+    ):
+        path = f"{reaper.dir}/{SCR_DIR}/reapertino_{file}.lua"
+        with open(path) as f:
+            text = f.read()
+        assert text.count(line) == 1
+        text = text.replace(line, names % key + line)
+        if key == "pitch":  # the region at the playhead is found later
+            line = '  if #items == 0 then\n    return items, "Select a recording'
+            assert text.count(line) == 1
+            text = text.replace(line, names % key + line)
+        with open(path, "w") as f:
+            f.write(text)
+    path = f"{reaper.dir}/{SCR_DIR}/reapertino_list_panel_rows.lua"
+    with open(path) as f:
+        text = f.read()
+    line = "      panel.rows = Data.regions(panel.selected_tracks_only)\n"
+    assert text.count(line) == 1
+    tell = """      do local o = {} for i, row in ipairs(panel.rows) do o[i] = Data.region_name(row) end
+      reaper.SetExtState("AlternativesTest", "list", table.concat(o, " "), false) end\n"""
+    with open(path, "w") as f:
+        f.write(text.replace(line, line + tell))
+
+
+def test_together(t):
+    """MIDI Transform, Show Other Regions, Live Loops, Bounce in Place, Flex, List Editors, loops, arrow keys, Undo and Redo"""
+    check, press, lua = t.check, t.keys.press, t.lua
+    wav = t.reaper.dir + "/tone.wav"
+    write_wav(wav)
+    audio = f"""local function audio(name, from)
+          local item = r.AddMediaItemToTrack(T(1))
+          local take = r.AddTakeToMediaItem(item)
+          r.SetMediaItemTake_Source(take, r.PCM_Source_CreateFromFile([[{wav}]]))
+          r.SetMediaItemInfo_Value(item, "D_POSITION", from) r.SetMediaItemInfo_Value(item, "D_LENGTH", 1)
+          r.GetSetMediaItemTakeInfo_String(take, "P_NAME", name, true)
+          return item
+        end """
+    every = "for i = 0, r.CountMediaItems(0) - 1 do r.SetMediaItemSelected(r.GetMediaItem(0, i), true) end "
+
+    def scene():
+        lua(
+            audio
+            + """new_tracks(2) add(1, "a1", 0, 2) add(1, "a2", 2.5, 3.5) audio("wa", 4)
+            A.new(T(1))
+            A.put_into_active(add(1, "b1", 0, 2)) A.put_into_active(add(1, "b2", 2.5, 3.5)) A.put_into_active(audio("wb", 4))
+            r.SetOnlyTrackSelected(T(1)) r.SelectAllMediaItems(0, false) r.SetEditCurPos(0, false, false)
+            r.Undo_OnStateChangeEx("scene", -1, -1)"""
+        )
+        return t.world()
+
+    before = scene()
+    hidden = before.lanes[1]
+    check("the scene", hidden.names() == ["a1", "a2", "wa"], before)
+    t.keys.numlock()
+
+    def untouched(what):
+        world = t.world()
+        check(
+            f"{what}: nothing changed in the inactive one",
+            world.lanes[1].regions == hidden.regions,
+            world,
+        )
+
+    # commands that change nothing, while REAPER has selected hidden regions
+    lua('step(function() r.SetMediaTrackInfo_Value(T(2), "D_VOL", 0.5) end, "volume")')
+    t.undo()
+    steps = lambda: lua(
+        "return tostring(r.Undo_CanUndo2(0)) .. '/' .. tostring(r.Undo_CanRedo2(0))"
+    )
+    was = steps()
+    check("there is something for Redo", was == "scene/volume", was)
+    for name in ("ZOOM_SAVE_1", "GO_START", "MARKER_LIST", "MARKER_LIST", "INSPECTOR", "INSPECTOR"):
+        if lua(f'return r.NamedCommandLookup("_RSREAPERTINO_{name}")') == "0":
+            continue
+        lua(every)
+        t.command(name)
+        time.sleep(0.3)
+        t.reaper.rounds(6)
+        check(f"{name}: no undo step, Redo stays", steps() == was, steps())
+        left = lua(
+            "local n = 0 for i = 0, r.CountSelectedMediaItems(0) - 1 do if r.GetMediaItemInfo_Value(r.GetSelectedMediaItem(0, i), 'C_LANEPLAYS') < 0 then n = n + 1 end end return n"
+        )
+        check(f"{name}: no hidden region stays selected", left == "0", left)
+    lua("r.SetOnlyTrackSelected(T(2))")
+    press(NEXT)
+    time.sleep(0.4)
+    check(
+        "Next on a track without: no undo step, Redo stays",
+        steps().split("/")[1] == "volume",
+        steps(),
+    )
+
+    # arrow keys
+    hidden = scene().lanes[1]
+    lua("r.SetCursorContext(1) r.SetMediaItemSelected(item_named('b1'), true)")
+    selected = "local o = {} for i = 0, r.CountSelectedMediaItems(0) - 1 do o[#o + 1] = r.GetTakeName(r.GetActiveTake(r.GetSelectedMediaItem(0, i))) end return table.concat(o, ' ')"
+    for key, name in (("right", "b2"), ("right", "wb"), ("left", "b2"), ("left", "b1")):
+        press(key)
+        time.sleep(0.2)
+        check(f"arrow key {key}: {name}", lua(selected) == name, lua(selected))
+
+    # List Editors and loops
+    engine = lambda name: f"dofile([[{ROOT}/scripts/reapertino_{name}.lua]])"
+    rows = lua(
+        f"local o = {{}} for i, row in ipairs({engine('list_data')}.regions(false)) do o[i] = r.GetTakeName(row.take) end return table.concat(o, ' ')"
+    )
+    check("List Editors: only what is seen", rows == "b1 b2 wb", rows)
+    lua('r.SetExtState("ReaPertinoLive", "ListsPage", "region", false)')
+    t.command("LISTS")
+    seen = lambda key: lua(f'return r.GetExtState("AlternativesTest", "{key}")')
+    check("the panel List Editors", wait(lambda: seen("list") == "b1 b2 wb", 8), seen("list"))
+    t.command("LISTS")
+    answer = lua(f"""local L = {engine("loop_browser")}
+        local shown, no = L.describe(item_named("wa"))
+        return tostring(shown) .. "|" .. tostring(no) .. "|" .. tostring(L.describe(item_named("wb")) ~= nil) .. "|"
+          .. tostring(L.is_there(T(1), {{ name = "wa" }}, 4)) .. "|" .. tostring(L.is_there(T(1), {{ name = "wb" }}, 4))""")
+    check(
+        "loops: a hidden region is none, and does not lie there",
+        answer == "nil|This region lies in a lane that is not heard.|true|false|true",
+        answer,
+    )
+
+    # Live Loops reads its sounds from a region on the first track, for a moment
+    was = t.world()
+    answer = lua(f"""local S = {engine("live_sound")}
+        local path, no = S.make({{ path = [[{wav}]], start = 0, sound = 99, length = 1, speed = 1, beats = 2, semitones = 0, gain = 1 }}, 120, 48000)
+        return tostring(path or "!" .. tostring(no))""")
+    check("Live Loops: makes a sound", answer[:1] != "!", answer)
+    if answer[:1] != "!":
+        with open(answer, "rb") as f:
+            data = f.read()
+        check("Live Loops: it can be heard", any(data[200:]), len(data))
+    check("Live Loops: the track is as before", t.world() == was, t.world())
+
+    # Flex, both pages
+    lua(
+        "r.SelectAllMediaItems(0, false) r.SetEditCurPos(4.5, false, false) r.SetOnlyTrackSelected(T(1))"
+    )
+    t.command("FLEX")
+    check("Flex: the region at the playhead", wait(lambda: seen("time") == "wb", 8), seen("time"))
+    lua(every)
+    check(
+        "Flex: of all selected ones those that are seen",
+        wait(lambda: seen("time") == "b1 b2 wb", 5),
+        seen("time"),
+    )
+    found = lua(f"""local E = {engine("pitch_engine")} local F = {engine("flex_engine")}
+        local R = {engine("pitch_region")}(E, F) return type(R)""")
+    check("Flex Pitch loads", found == "table", found)
+    answer = lua(f"""local E = {engine("pitch_engine")} local R = {engine("pitch_region")}(E, {engine("flex_engine")})
+        local o = {{}} for i, item in ipairs((R.pick(4.5))) do o[#o + 1] = r.GetTakeName(r.GetActiveTake(item)) end
+        r.SelectAllMediaItems(0, false)
+        for i, item in ipairs((R.pick(4.5))) do o[#o + 1] = r.GetTakeName(r.GetActiveTake(item)) end return table.concat(o, " ")""")
+    check("Flex Pitch: selected and at the playhead", answer == "wb wb", answer)
+    t.command("FLEX")
+    untouched("Flex")
+
+    # the piano roll: other regions, and MIDI Transform
+    scene_world = scene()
+    hidden = scene_world.lanes[1]
+    lua("r.SetCursorContext(1) r.SetMediaItemSelected(item_named('b1'), true) run(40153)")
+    check(
+        "the piano roll opens",
+        wait(lambda: lua("return tostring(r.MIDIEditor_GetActive() ~= nil)") == "true", 6),
+    )
+    time.sleep(1)
+    lua(
+        'r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(), r.NamedCommandLookup("_RSREAPERTINO_MIDI_OTHER_REGIONS_MIDI"))'
+    )
+    shown = lambda: (
+        lua("""local o, i = {}, 0 while true do local take = r.MIDIEditor_EnumTakes(r.MIDIEditor_GetActive(), i, false)
+        if not take then break end o[#o + 1] = r.GetTakeName(take) i = i + 1 end table.sort(o) return table.concat(o, " ")""")
+    )
+    check(
+        "Show Other Regions: those of the active one", wait(lambda: shown() == "b1 b2", 5), shown()
+    )
+    transform = f"local E = {engine('transform_engine')} "
+    names = lambda scope: lua(
+        transform
+        + f"local takes, scope = E.takes('{scope}') local o = {{ scope }} for _, take in ipairs(takes) do o[#o + 1] = r.GetTakeName(take) end return table.concat(o, ' ')"
+    )
+    lua(every)
+    check(
+        "MIDI Transform: of all selected ones those that are seen",
+        names("regions") == "regions b1 b2",
+        names("regions"),
+    )
+    check("MIDI Transform: in the piano roll", names("editor") == "editor b1", names("editor"))
+    lua(
+        transform
+        + 'step(function() E.apply("regions", E.Sets.from_text("o.pitch=add,1;"), "both", 1) end)'
+    )
+    world = t.world()
+    check(
+        "MIDI Transform: the notes changed", world.lanes[0].regions != scene_world.lanes[0].regions
+    )
+    untouched("MIDI Transform")
+    # the piano roll still has b1 when its alternative goes away
+    lua("r.SelectAllMediaItems(0, false)")
+    before_switch = t.world().lanes[0].regions
+    press(NEXT)
+    wait(lambda: t.world().lanes[0].names() == ["a1", "a2", "wa"], 4)
+    time.sleep(0.5)
+    check(
+        "MIDI Transform: not the region of the inactive one in the piano roll",
+        "b1" not in names("editor"),
+        names("editor"),
+    )
+    check(
+        "switching did not touch the notes", t.world().lanes[1].regions == before_switch, t.world()
+    )
+    lua("if r.MIDIEditor_GetActive() then r.MIDIEditor_OnCommand(r.MIDIEditor_GetActive(), 2) end")
+
+    # Bounce Regions in Place, with the window as it opens
+    hidden = scene().lanes[1]
+    lua("r.SetCursorContext(1) r.SetMediaItemSelected(item_named('wb'), true)")
+    regions = int(lua("return r.CountMediaItems(0)"))
+    t.command("BOUNCE_REGIONS")
+    check(
+        "the window for Bounce in Place",
+        wait(lambda: "Bounce Regions in Place" in str(t.reaper.windows()), 6),
+        t.reaper.windows(),
+    )
+    time.sleep(0.6)
+    press("enter", seen=False)
+    check(
+        "a region was written",
+        wait(
+            lambda: (
+                int(lua("return r.CountMediaItems(0)")) != regions
+                or "Bounce" in lua("return tostring(r.Undo_CanUndo2(0))")
+            ),
+            15,
+        ),
+    )
+    time.sleep(0.5)
+    untouched("Bounce in Place")
+
+    check("no script has failed", not t.reaper.faults(), t.reaper.faults())
+
+
 # ---------------- What is seen ----------------
 
 
-def test_look(t, look, folder):
+def test_look(t, report, look, folder):
     """the letter is there at every size, and over nothing else. Found by comparing pictures with and without it"""
     from PIL import Image, ImageChops
+    from test_header_slots import WIDTH_FOR_BOTH, WIDTH_FOR_COLUMN, Scale
 
     check, reaper = t.check, t.reaper
     t.lua("if r.GetToggleCommandState(40078) == 1 then run(40078) end")
@@ -1085,10 +1339,10 @@ def test_look(t, look, folder):
     def places():
         """rectangles of the elements of REAPER in this header, and the header"""
         text = t.lua("""local found, out = {}, {}
-            for y = 0, 900 do for x = 0, 1700 do
+            for y = 0, 900 do for x = 0, 1800 do
               local track, what = r.GetThingFromPoint(x, y)
               if track == T(1) and what:find("^tcp") then
-                for _, name in ipairs { what, "header" } do
+                for _, name in ipairs { what:match("^%S+"), "header" } do
                   local f = found[name] or { x, y, x, y }
                   found[name] = { math.min(f[1], x), math.min(f[2], y), math.max(f[3], x), math.max(f[4], y) }
                 end
@@ -1099,8 +1353,10 @@ def test_look(t, look, folder):
         rows = [line.split() for line in text.split("\n")]
         return {row[0]: tuple(int(x) for x in row[1:]) for row in rows}
 
-    for scale_height in (30, 38, 48, 72, 150):
-        height = scale_height * reaper.scale_for_test
+    scale = reaper.scale_for_test
+
+    def check_header(name, scale_height):
+        height = scale_height * scale
         t.lua(
             f"""new_tracks(1) r.GetSetMediaTrackInfo_String(T(1), "P_NAME", "Vox", true)
             r.SetMediaTrackInfo_Value(T(1), "I_HEIGHTOVERRIDE", {int(height)}) r.TrackList_AdjustWindows(false)"""
@@ -1119,15 +1375,14 @@ def test_look(t, look, folder):
             ImageChops.difference(without, with_letter).convert("L").point(lambda v: 255 * (v > 12))
         )
         box = difference.crop((left, top, right + 1, bottom + 1)).getbbox()
-        name = f"{look}, {scale_height} px high"
         if not check(f"{name}: there is a letter", box):
-            continue
+            return
         box = (box[0] + left, box[1] + top, box[2] + left - 1, box[3] + top - 1)
         size = (box[2] - box[0] + 1, box[3] - box[1] + 1)
-        expected = (18 * reaper.scale_for_test, 17 * reaper.scale_for_test)
+        expected = (18 * scale, 17 * scale)
         check(
             f"{name}: as big as the other buttons",
-            all(abs(a - b) <= 2 * reaper.scale_for_test for a, b in zip(size, expected)),
+            all(abs(a - b) <= 2 * scale for a, b in zip(size, expected)),
             (size, expected),
         )
         for element, other in where.items():
@@ -1135,6 +1390,30 @@ def test_look(t, look, folder):
                 continue
             apart = other[2] < box[0] or other[0] > box[2] or other[3] < box[1] or other[1] > box[3]
             check(f"{name}: not over {element}", apart, (box, other))
+
+    heights = (30, 38, 48, 72, 150)
+    for height in heights:
+        check_header(f"{look}, {scale:g}x, {height} px high", height)
+    # with the columns of the plug-ins and the sends right of the letter
+    t.lua(f'new_tracks(1) r.SetMediaTrackInfo_Value(T(1), "I_HEIGHTOVERRIDE", {int(600 * scale)})')
+    t.lua("r.TrackList_AdjustWindows(false)")
+    columns = Scale(reaper, report, scale)
+    # REAPER takes this much of the header for its arrow, on each track with lanes
+    lane_arrow = 20
+    for number, width in enumerate((WIDTH_FOR_COLUMN, WIDTH_FOR_BOTH), 1):
+        width += lane_arrow + 4
+        t.lua(f'r.SetMediaTrackInfo_Value(T(1), "I_HEIGHTOVERRIDE", {int(600 * scale)})')
+        t.lua("r.TrackList_AdjustWindows(false)")
+        time.sleep(0.3)
+        columns.show("both", width)
+        for height in heights:
+            check_header(f"{look}, {scale:g}x, {width} px wide, {height} px high", height)
+        # empty lists are no elements for REAPER
+        t.lua('r.TrackFX_AddByName(T(1), "ReaEQ", false, -1)')
+        t.lua("r.InsertTrackAtIndex(1, false) r.CreateTrackSend(T(1), T(2))")
+        time.sleep(0.4)
+        found = {name for name in places() if name in ("tcp.fxlist", "tcp.sendlist")}
+        check(f"{look}, {scale:g}x, {width} px wide: {number} columns", len(found) == number, found)
 
 
 def main():
@@ -1155,20 +1434,25 @@ def main():
                 reaper.close_about()
                 test_without_undo(Tester(reaper, report))
         return report.end()
-    if PART == "act":
-        report = Report("alternatives act")
-        with installed() as reaper:
+    if PART in ("act", "together"):
+        report = Report("alternatives " + PART)
+        reaper = installed()
+        if PART == "together":
+            tell_what_panels_show(reaper)
+        with reaper:
             reaper.close_about()
-            test_act(User(reaper, report))
+            (test_act if PART == "act" else test_together)(User(reaper, report))
         return report.end()
     if PART == "look":
         look = ARGUMENTS[1] or "dark13"
         report = Report(f"alternatives look {look}")
-        for scale in (1, 2):
-            with installed(variant=look, **({"scale": scale} if scale > 1 else {})) as reaper:
+        for scale in (1, 1.25, 1.5, 2):
+            with installed(
+                variant=look, size=(2400, 1500), **({"scale": scale} if scale > 1 else {})
+            ) as reaper:
                 reaper.close_about()
                 reaper.scale_for_test = scale
-                test_look(User(reaper, report), look, ARGUMENTS[2])
+                test_look(User(reaper, report), report, look, ARGUMENTS[2])
         return report.end()
 
 

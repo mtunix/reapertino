@@ -15,6 +15,7 @@
 local engine = ...
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local Hidden = dofile(HERE .. "reapertino_hidden_regions.lua")
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local TICKS_PER_QUARTER = engine.TICKS_PER_QUARTER
 
@@ -789,11 +790,6 @@ end
 
 -- ---------------- A new region ----------------
 
--- in an inactive track alternative
-local function is_hidden(item)
-  return r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") < 0
-end
-
 -- A new region with this pattern, one pattern long. It begins with the bar of the time, or behind
 -- the region in that bar, and ends before the next region. -> region, or nil and why
 function engine.create_region(track, time, pattern, name)
@@ -804,7 +800,7 @@ function engine.create_region(track, time, pattern, name)
     local item = r.GetTrackMediaItem(track, i)
     local item_start = r.GetMediaItemInfo_Value(item, "D_POSITION")
     local item_stop = item_start + r.GetMediaItemInfo_Value(item, "D_LENGTH")
-    if not is_hidden(item) then
+    if not Hidden.is_hidden(item) then
       if item_start <= time and item_stop > time then
         return nil, "There is already a region here"
       end
@@ -819,7 +815,7 @@ function engine.create_region(track, time, pattern, name)
   for i = 0, r.CountTrackMediaItems(track) - 1 do
     local item = r.GetTrackMediaItem(track, i)
     local item_start = r.GetMediaItemInfo_Value(item, "D_POSITION")
-    if item_start > start + 1e-7 and not is_hidden(item) then
+    if item_start > start + 1e-7 and not Hidden.is_hidden(item) then
       stop = min(stop, item_start)
     end
   end

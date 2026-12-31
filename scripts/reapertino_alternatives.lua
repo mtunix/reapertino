@@ -26,8 +26,6 @@ local ALL_LANES_SHOWN, OTHER_LANES_HIDDEN = 0, 2
 local LANE_SETTINGS = 8
 -- C_LANEPLAYS of a track
 local PLAYS_ALONE = 1
--- C_LANEPLAYS of an item in a lane that is hidden
-local IN_HIDDEN_LANE = -1
 
 -- ---------------- Reading ----------------
 
@@ -137,11 +135,6 @@ function M.active_name(track)
   end
   local all = M.read(track)
   return all and all.names[all.active]
-end
-
--- is this region in an inactive alternative, and not to be seen?
-function M.is_hidden(item)
-  return r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") == IN_HIDDEN_LANE
 end
 
 -- the regions of one alternative

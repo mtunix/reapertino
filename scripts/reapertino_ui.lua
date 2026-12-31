@@ -113,6 +113,8 @@ local C = U.c
 local Shortcuts = dofile(HERE .. "reapertino_ui_shortcuts.lua")
 local Focus = dofile(HERE .. "reapertino_ui_focus.lua")
 local menu_text = dofile(HERE .. "reapertino_menu_text.lua")
+-- track alternatives that are not shown: a panel asks this for the selected regions
+U.hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 
 -- ---------------- Sizes, boxes and pictures ----------------
 

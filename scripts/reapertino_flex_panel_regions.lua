@@ -80,10 +80,7 @@ return function(panel)
       return panel.sets
     end
     last_count, last_change, last_time = count, change, time
-    local items = {}
-    for i = 0, count - 1 do
-      items[#items + 1] = r.GetSelectedMediaItem(0, i)
-    end
+    local items = panel.ui.hidden_regions.selected()
     if #items == 0 then
       items[1] = region_at_playhead()
     end

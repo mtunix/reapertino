@@ -222,29 +222,11 @@ local function item_locked(item)
 end
 core.item_locked = item_locked
 
--- Is it in an inactive track alternative that is not shown? Then it is not there for any command.
--- REAPER sees it the same way in most of its own, but "Select all" selects it
-local function item_hidden(item)
-  return r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") < 0
-end
+-- regions in track alternatives that are not shown are not there for any command
+local hidden_regions = core.load_script("reapertino_hidden_regions.lua")
+local item_hidden = hidden_regions.is_hidden
 core.item_hidden = item_hidden
-
--- A hidden item can be selected by REAPER's "Select all", or by a click on a partner in its group.
--- REAPER's Join would then bring it back into the alternative that is heard
-function core.deselect_hidden_items()
-  local LANES_HIDDEN = 2
-  for i = 0, r.CountTracks(0) - 1 do
-    local track = r.GetTrack(0, i)
-    if r.GetMediaTrackInfo_Value(track, "C_LANESCOLLAPSED") == LANES_HIDDEN then
-      for k = 0, r.CountTrackMediaItems(track) - 1 do
-        local item = r.GetTrackMediaItem(track, k)
-        if r.IsMediaItemSelected(item) and item_hidden(item) then
-          r.SetMediaItemSelected(item, false)
-        end
-      end
-    end
-  end
-end
+core.deselect_hidden_items = hidden_regions.deselect
 
 -- by track when there are many, because GetSelectedMediaItem gets slow with thousands
 local function selected_items()

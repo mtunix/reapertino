@@ -3,6 +3,8 @@
 local part = ... -- gives another part, see reapertino_pitch_region.lua
 local effect, sources = part("effect"), part("region_source")
 local r = reaper
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 local find = {}
 local floor, max = math.floor, math.max
 
@@ -87,9 +89,8 @@ end
 -- are none: a sentence
 function find.pick(time)
   local items, has_midi = {}, false
-  local count = r.CountSelectedMediaItems(0)
-  for i = 0, count - 1 do
-    local item = r.GetSelectedMediaItem(0, i)
+  local selected = hidden_regions.selected()
+  for _, item in ipairs(selected) do
     local take = r.GetActiveTake(item)
     if is_audio(take) and r.GetMediaItemTake_Source(take) then
       items[#items + 1] = item
@@ -100,7 +101,7 @@ function find.pick(time)
   if #items == 0 and has_midi then
     return items, "This is a MIDI region. Flex Pitch works with audio regions."
   end
-  if count == 0 then
+  if #selected == 0 then
     items[1] = region_at(time)
   end
   if #items == 0 then

@@ -714,6 +714,7 @@ return function(inspector)
       end)
       settings.check("region_reverse", "Reverse", reversed, function()
         U.change("Reverse regions", function()
+          U.hidden_regions.deselect()
           r.Main_OnCommand(ACTION_REVERSE_TAKES, 0)
           for i = 0, r.CountSelectedMediaItems(0) - 1 do
             pitch_envelopes.mirror(r.GetSelectedMediaItem(0, i))
