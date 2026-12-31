@@ -6,17 +6,21 @@ theme is unpacked. So nobody sees them who only builds and installs the theme. T
 joined rtconfig.txt: first the layout, then each macro on the way to the mistake."""
 
 from common import *
-import subprocess, zipfile
+import io, subprocess, zipfile
+
+sys.path.insert(0, ROOT)
+import install
 
 CONSOLE = "ReaScript console output"
 NAMES = {"classic": "ReaPertinoClassic", "dark13": "ReaPertinoDark13"}
 
 
-def unpack(reaper, name):
-    """returns the path of the .ReaperTheme file"""
+def unpack(reaper, name, alone=False):
+    """returns the path of the .ReaperTheme file. alone: the theme for people without the installer"""
     folder = reaper.lua("return reaper.GetResourcePath()") + "/ColorThemes"
     os.makedirs(folder, exist_ok=True)
-    with zipfile.ZipFile(f"{ROOT}/dist/ColorThemes/{name}.ReaperThemeZip") as z:
+    theme = install.source(f"dist/ColorThemes/{name}.ReaperThemeZip", alone=alone)
+    with zipfile.ZipFile(io.BytesIO(theme)) as z:
         z.extractall(folder)
     return f"{folder}/{name}.ReaperTheme"
 
@@ -36,13 +40,14 @@ def main(look):
     report = Report("layout warnings " + look)
     with lab() as reaper:
         reaper.close_about()
-        theme = unpack(reaper, NAMES[look])
-        open_theme = f"reaper.OpenColorThemeFile([[{theme}]])"
-
-        reaper.lua(open_theme)
-        time.sleep(2)
-        warnings = console_text(reaper)
-        report.check("REAPER has no warning", warnings is None, "\n".join(warnings or [])[:6000])
+        for alone in (True, False):
+            theme = unpack(reaper, NAMES[look], alone)
+            open_theme = f"reaper.OpenColorThemeFile([[{theme}]])"
+            reaper.lua(open_theme)
+            time.sleep(2)
+            warnings = console_text(reaper)
+            what = "REAPER has no warning" + (" about the theme alone" if alone else "")
+            report.check(what, warnings is None, "\n".join(warnings or [])[:6000])
 
         # Without this nobody would notice when REAPER stops to show warnings here
         layout = os.path.splitext(theme)[0] + "/rtconfig.txt"

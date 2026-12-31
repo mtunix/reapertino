@@ -144,9 +144,9 @@ def check_parameters(look, text):
 
 
 for variant, name in build.LOOKS.items():
-    for scripts in (True, False):
-        look = name if scripts else name + " without scripts"
-        text = build.rtconfig(kit.Ctx(variant), scripts)
+    for scripts, alone in ((True, False), (False, False), (False, True)):
+        look = name + (" alone" if alone else "" if scripts else " without scripts")
+        text = build.rtconfig(kit.Ctx(variant), scripts, alone)
         check_names(look, text)
         check_macros(look, text)
         check_arguments(look, text)

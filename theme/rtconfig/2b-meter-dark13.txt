@@ -1,0 +1,9 @@
+; REAPER draws a meter above everything else and always opaque. So the number field is a part of its picture (theme/parts/mcp.py),
+; and these places, in pixels of the screen, must be those of the picture.
+; meterField: for a meter of this height, the upper and lower edge of the field and the lower edge of the digits, each for 100, 150 and 200 %.
+macro findMeterField
+	meterField 140		6 10 13		24 37 49	18 28 37
+	meterField 120		5 9 11		21 32 42	16 24 33
+	meterField 100		4 7 9		17 26 35	14 21 28
+	meterField 66		3 5 7		11 18 23	10 15 20
+endmacro

@@ -292,9 +292,9 @@ def theme_without_scripts(rel, theme, alone):
             new_files = {name: z.read(name) for name in z.namelist()}
 
     def changed(name, content):
-        if name.endswith("rtconfig.txt"):
-            return layout
-        return new_files.get(name) or content
+        if name in new_files:
+            return new_files[name]
+        return layout if name.endswith("rtconfig.txt") else content
 
     return with_changed_files(theme, changed)
 

@@ -35,10 +35,11 @@ LOOKS = {"classic": "Classic", "dark13": "Dark 13"}
 PARTS = ["arrange", "tcp", "envcp", "mcp", "transport", "toolbar", "rest"]
 
 
-def layout_files(variant, scripts=True):
+def layout_files(variant, scripts=True, alone=False):
     """the files of theme/rtconfig in the order of their numbers, without those of the other look. scripts: whether our scripts are
-    installed, or only the theme"""
+    installed, or only the theme. alone: see Ctx.alone_files"""
     others = [f"-{v}.txt" for v in NAMES if v != variant]
+    others.append(f"-meter-{variant}.txt" if alone else "-alone.txt")
     others.append("-without-scripts.txt" if scripts else "-with-scripts.txt")
     files = sorted(glob.glob(f"{HERE}/rtconfig/*.txt"))
     return [f for f in files if not f.endswith(tuple(others))]
@@ -55,10 +56,10 @@ def layout_values(c):
     return values
 
 
-def rtconfig(c, scripts=True):
+def rtconfig(c, scripts=True, alone=False):
     """the layout: joins the files and fills in the @names"""
     texts = []
-    for path in layout_files(c.variant, scripts):
+    for path in layout_files(c.variant, scripts, alone):
         with open(path, encoding="utf-8") as f:
             texts.append(f.read())
     values = layout_values(c)
@@ -105,7 +106,10 @@ def build(variant, out=None, name=None, own_colours=None):
     with open(f"{folder}/{name}.look.txt", "w", encoding="utf-8", newline="\n") as f:
         f.write(rtconfig(c, scripts=False))
     # what differs in the theme for ReaPack, whose people keep REAPER's own settings
-    alone = {f"{name}.ReaperTheme": reaper_theme(c, name, alone=True)}
+    alone = {
+        f"{name}.ReaperTheme": reaper_theme(c, name, alone=True),
+        f"{name}/rtconfig.txt": rtconfig(c, scripts=False, alone=True),
+    }
     write_zip(f"{folder}/{name}.alone.zip", alone | in_folder(name, c.alone_files))
     print(f"{path}: {len(pictures)} images")
     return path
