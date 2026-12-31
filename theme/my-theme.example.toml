@@ -16,7 +16,7 @@ tb_on       = "#C2571A"     # a button that is on, in the toolbars and below the
 header_sel  = "#5A4A40"     # a selected track
 
 [track]
-thumb       = "#8A7A70"     # the round thumb of the volume
+thumb       = "#8A7A70"     # the round thumb in automation lanes
 
 [mixer]
 fx          = "#B35A1E"     # plug-ins

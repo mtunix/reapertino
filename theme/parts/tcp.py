@@ -8,10 +8,12 @@ Stacks: Logic 13 paints the header of a stack and a band beside its tracks in th
 its own to tell them apart. Logic 11 has a line beside them.
 
 Volume and level: in Logic the level runs through the middle of the volume groove, behind the round thumb. Here a script tells the
-level, and the layout draws it (theme/rtconfig/8b-with-scripts.txt). Without that REAPER's own meter stands there. REAPER draws it after
-everything else and always opaque, also where there is no level: whatever its pictures and colours are, it fills its place with
-col_vuintcol first. So then the part without a level is a rail through the groove, and the rows of the thumb behind it have the colour of the
-rail. The thumb looks whole where there is no level, and where there is one it runs through the middle of the thumb.
+level, the layout draws it (theme/rtconfig/8b-with-scripts.txt), and the thumb is clear glass, so that it can be seen through it.
+
+Without that script REAPER's own meter stands there. REAPER draws a meter after everything else and always opaque, also where there is no
+level: whatever its pictures and colours are, it fills its place with col_vuintcol first. So the part without a level is a rail through the
+groove, and there is a second thumb for it that has the colour of the rail in these rows. It looks whole where there is no level, and where
+there is one it runs through the middle of the thumb.
 
 envcp.py (automation lanes) uses the buttons, the thumb and the knob from here."""
 
@@ -22,10 +24,12 @@ from parts import symbols
 from PIL import Image
 
 BUTTON_HEIGHT = 17  # also the height of the volume groove
-THUMB = 11  # the round thumb of a slider without a level
+THUMB = 11  # the round thumb in automation lanes
 VOLUME_THUMB = 15  # that of the volume
-GLASS = (255, 255, 255, 89)  # 35 %
-# rows of the level in pixels of the screen, for each scale. The same as levelHeight in theme/rtconfig/5-tracks.txt
+GLASS = (255, 255, 255, 89)  # clear glass: white with 35 %
+# Where the colours of the level change, as a part of its whole length. The first two are also in theme/rtconfig/8b-with-scripts.txt
+GREEN_ENDS_AT, ZERO_DB_AT, YELLOW_ENDS_AT = 0.66, 0.78, 0.92
+# rows of REAPER's own meter in pixels of the screen, for each scale. The same as levelHeight in theme/rtconfig/5-tracks.txt
 LEVEL_ROWS = {1: 6, 1.25: 7, 1.5: 9, 2: 12}
 KNOB = 22  # the pan knob
 SMALL_KNOB = 18  # in a slot
@@ -65,7 +69,8 @@ def build(c):
     phase(c)  # track_phase_*
     mono(c)  # track_mono, track_stereo
     # volume, level, pan
-    volume(c)  # tcp_volthumb, reapertino_pill
+    volume(c)  # tcp_volthumb, reapertino_thumb_across, reapertino_pill
+    level_bars(c)  # reapertino_level_*
     level_meter(c)  # meter_strip_h*, meter_*_h, meter_*_tcp
     pan_and_width(c)  # tcp_pan_knob_*, tcp_wid_knob_*
     # stacks
@@ -336,7 +341,7 @@ def mono(c):
 def volume(c):
     """the groove is a picture of the layout, REAPER only moves the thumb"""
     c.img("tcp_volthumb.png", VOLUME_THUMB, BUTTON_HEIGHT, volume_thumb)
-    # install.py puts this one in its place when REAPER's own meter goes across the thumb
+    # with --no-level install.py puts this one in its place
     c.img(
         "reapertino_thumb_across.png",
         VOLUME_THUMB,
@@ -404,9 +409,32 @@ def volume_thumb_across(c, pen, scale):
         pen.rect(radius - half, top, radius + half, top + row, colour)
 
 
+def level_bars(c):
+    """For the level behind the thumb: the green part with its round start, and the change from green to yellow. The layout makes them as
+    long as the level is, the part above 0 dB has one colour and needs no picture."""
+    colours = look(c)
+    low, middle = colours["meter_low"], colours["meter_mid"]
+    height = 5
+    width = 32
+    # the picture ends at ZERO_DB_AT. What is left of GREEN_ENDS_AT lies behind the green part
+    first_yellow = 27
+
+    def draw_low(pen, scale):
+        pen.rect(0, 0, 12, pixels(height, scale) / scale, low, r=2.2, corners=ROUND_LEFT)
+
+    def draw_rise(pen, scale):
+        for x in range(width):
+            colour = mix(low, middle, max(0, (x - first_yellow) / (width - first_yellow)))
+            # each column goes on to the end, the next ones cover the rest: no gaps at 125 %
+            pen.rect(x, 0, width, 8, colour)
+
+    c.img("reapertino_level_low.png", 12, height, draw_low, nine=(4, 2, 4, 2))
+    c.img("reapertino_level_rise.png", width, 8, draw_rise)
+
+
 def level_meter(c):
-    """REAPER takes the level from a strip of eight bands, 4 px high each: unlit and lit, the same in a second colour, for an armed
-    track, and clipped. Unlit is clear, because the rail is below it."""
+    """REAPER's own meter. It takes the level from a strip of eight bands, 4 px high each: unlit and lit, the same in a second colour, for
+    an armed track, and clipped. Unlit is clear, because the rail is below it."""
     colours = look(c)
     low, middle, high = colours["meter_low"], colours["meter_mid"], colours["meter_high"]
     rail = colours["rail"]
@@ -414,11 +442,11 @@ def level_meter(c):
 
     def colour_at(position):
         """position: 0 is the left end of the meter, 1 the right one"""
-        if position < 0.66:
+        if position < GREEN_ENDS_AT:
             return low
-        if position < 0.78:
-            return mix(low, middle, (position - 0.66) / 0.12)
-        if position < 0.92:
+        if position < ZERO_DB_AT:
+            return mix(low, middle, (position - GREEN_ENDS_AT) / (ZERO_DB_AT - GREEN_ENDS_AT))
+        if position < YELLOW_ENDS_AT:
             return middle
         return high
 
@@ -430,25 +458,6 @@ def level_meter(c):
             for band in (1, 3, 5, 7):
                 pen.rect(x, band * 4, right, band * 4 + 4, colour)
 
-    # When a script tells the level: the green part with its round start, and the change from the first to the second colour
-    c.img(
-        "reapertino_level_low.png",
-        12,
-        5,
-        lambda pen, scale: pen.rect(
-            0, 0, 12, pixels(5, scale) / scale, low, r=2.2, corners=ROUND_LEFT
-        ),
-        nine=(4, 2, 4, 2),
-    )
-    c.img(
-        "reapertino_level_rise.png",
-        32,
-        8,
-        # each column goes on to the end, the next ones cover the rest: no gaps at 125 %
-        lambda pen, scale: [
-            pen.rect(x, 0, 32, 8, mix(low, middle, max(0, (x - 27) / 5))) for x in range(32)
-        ],
-    )
     c.img("meter_strip_h.png", length, 32, draw)
     c.img("meter_strip_h_rms.png", length, 32, draw)
     # gain reduction: only in the mixer, as in Logic

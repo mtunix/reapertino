@@ -22,7 +22,7 @@ endmacro
 macro freezeButton
 endmacro
 
-; 0: REAPER's own meter shows the level
+; Nobody tells the levels, so REAPER's own meter shows them.
 macro readTrackLevel
 	set levelValue	0
 endmacro

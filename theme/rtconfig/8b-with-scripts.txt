@@ -114,9 +114,13 @@ macro alternativeButton
 endmacro
 
 ; The level in the volume slider, behind the thumb as in Logic. REAPER draws its own meter above everything else, so it is hidden here, and
-; scripts/reapertino_header_level.lua tells the levels about 30 times a second. Three tracks share a parameter, 8 bits each: 1 is no level,
-; 255 a full one, and 0 says that nobody tells it: then REAPER's meter stands there. There is room for 96 tracks, from lgLevelFrom on: those that
-; can be seen. lgPeak is the same for the highest level of the last seconds. These parameters stay the last ones, there are nearly 500 before them.
+; scripts/reapertino_header_level.lua tells the levels about 30 times a second:
+;   lgLevelFrom		the first track they are about, normally the first one that can be seen
+;   lgLevel0 to 31	the levels of 96 tracks from there on, three tracks in each parameter, 8 bits for a track
+;   lgPeak0 to 31	the same for the highest level of the last seconds
+;   ...Master		those of the master track
+; 1 is no level and 255 a full one. 0 says that nobody tells it: then REAPER's meter stands there, also on tracks that are not among the 96.
+; These parameters stay the last ones: menus/reapertino_control_bar_state.lua looks for its own among the first 500 only.
 macro levelParameters kind text a b c d e f g i
 	define_parameter kind##a 'text' 0 0 16777215
 	define_parameter kind##b 'text' 0 0 16777215
@@ -194,8 +198,12 @@ macro readMasterLevel
 	set peakValue	+ lgPeakMaster 0
 endmacro
 
-; Three bars that begin at the left, each lies on the longer one before it: the end above 0 dB, the change from green to yellow, and the green
-; part. 0.78 of the length is 0 dB.
+; Where the colours change, as a part of the whole length. With the range that install.py sets (-62 to 18 dB) 0 dB is at 0.78. The pictures of
+; REAPER's meter in theme/parts/tcp.py have the same places.
+def GREEN_ENDS_AT		0.66
+def ZERO_DB_AT			0.78
+
+; Three bars, each lies on the longer one before it: the end above 0 dB, the change from green to yellow, and the green part.
 ; start: the longer ones begin a bit later, so that they do not fill the round corners of the green part.
 macro levelBar element start length
 	show element 'levelValue{0}<2 [0] !volumePlace{2} [0] length{0}<1 [0] + + [volumePlace{0} volumePlace{1}] * scale [7] [start barTop length barHeight]'
@@ -209,9 +217,10 @@ macro peakLine element
 	set peakGap			- peakLeft levelLength
 	custom element '' 0 ''
 	show element '!levelValue{0} [0] !volumePlace{2} [0] peakGap{0}<1 [0] + + [volumePlace{0} volumePlace{1}] * scale [7] [peakLeft barTop peakWidth barHeight]'
-	set element##.color	peakPart{0}>0.78 [0 0 0 0 LEVEL_HIGH] peakPart{0}>0.66 [0 0 0 0 LEVEL_MIDDLE] [0 0 0 0 LEVEL_LOW]
+	set element##.color	peakPart{0}>ZERO_DB_AT [0 0 0 0 LEVEL_HIGH] peakPart{0}>GREEN_ENDS_AT [0 0 0 0 LEVEL_MIDDLE] [0 0 0 0 LEVEL_LOW]
 endmacro
 
+; loud, rise, low: the three bars. peak: the line.
 macro levelBehindThumb loud rise low peak
 	setPerScale barHeight 5 7 8 10
 	setPixels grooveHeight 17
@@ -219,18 +228,17 @@ macro levelBehindThumb loud rise low peak
 	set levelPart		/ - levelValue 1 254
 	set levelRoom		- volumePlace{2} * scale 14
 	set levelLength		* levelRoom levelPart
-	set loudLength		levelPart{0}>0.78 - levelLength * scale 6 0
-	set riseLength		levelPart{0}>0.66 - ?loudLength{0} * levelRoom 0.78 levelLength * scale 6 0
 	set laterStart		* scale 6
-	set noStart			0
-	set lowLength		levelPart{0}>0.66 * levelRoom 0.66 levelLength
+	set loudLength		levelPart{0}>ZERO_DB_AT - levelLength laterStart 0
+	set riseLength		levelPart{0}>GREEN_ENDS_AT - ?loudLength{0} * levelRoom ZERO_DB_AT levelLength laterStart 0
+	set lowLength		levelPart{0}>GREEN_ENDS_AT * levelRoom GREEN_ENDS_AT levelLength
 	custom loud '' 0 ''
 	levelBar loud laterStart loudLength
 	set loud##.color		[0 0 0 0 LEVEL_HIGH]
 	custom rise '' 0 '' 'reapertino_level_rise'
 	levelBar rise laterStart riseLength
 	custom low '' 0 '' 'reapertino_level_low'
-	levelBar low noStart lowLength
+	levelBar low 0 lowLength
 	peakLine peak
 endmacro
 

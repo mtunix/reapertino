@@ -167,15 +167,15 @@ macro nameFade element image when
 	picture element image '?tooLow{0} [0] nameWidth{0}<32 [0] when + [nameRight namePlace{1}] * scale [-10 0 10 16] [0]'
 endmacro
 
-; Before it: readTrackLevel or readMasterLevel, part 8b. loud, rise, low, peak: the bars of the level behind the thumb.
+; Before it: readTrackLevel or readMasterLevel. loud, rise, low and peak are the elements of levelBehindThumb. All three macros are in part 8b.
 macro volumeAndPan groove loud rise low peak levelMeter volumeSlider panKnob widthKnob
 	set volumePlace		?tooLow{0} [0] !volumeWidth{0} [0] + [volumeLeft buttonsTop volumeWidth] * scale [0 0 0 17]
 	picture groove reapertino_pill volumePlace
 	levelBehindThumb loud rise low peak
 
-	; REAPER's own meter, when no script tells the level. REAPER draws a meter above everything else, and the part without a level is not
-	; transparent either. That part is the rail, and the thumb has the same colour in these rows, see volume_thumb in theme/parts/tcp.py.
-	; It has the same numbers in LEVEL_ROWS.
+	; REAPER's own meter, when no script tells the level (levelValue is 0). REAPER draws a meter above everything else, and the part without
+	; a level is not transparent either. That part is the rail. With --no-level install.py takes a thumb that has the colour of the rail in
+	; these rows: volume_thumb_across in theme/parts/tcp.py, where LEVEL_ROWS has the same numbers as levelHeight.
 	; Both channels get the same whole number of rows, one that is left over shows the rail. With a compressor REAPER takes a third for the
 	; gain reduction, whose picture has the colour of the rail, too (measured, vu.div does not change it). So these are 4, 4, 6 and 8 rows
 	; for the level then, and 6, 6, 8 and 12 without a compressor.
