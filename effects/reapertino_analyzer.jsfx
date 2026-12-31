@@ -1,0 +1,92 @@
+desc:ReaPertino Analyzer (behind a ReaEQ, for the Smart Controls)
+//tags: analysis spectrum
+//author: ReaPertino
+// scripts/reapertino_analyzer.lua knows this effect by its file and by the first words of the line above, so both must stay.
+// Listens behind a ReaEQ, so that the Smart Controls can draw the sound behind its curve. It changes nothing: no sample is written, no latency.
+// The panel and this effect talk through shared memory (gmem). scripts/reapertino_analyzer_ear.lua is the other end and has the same numbers.
+//   1. each effect that is loaded, also a copy, takes a ticket: a number that no other one has. The hidden slider only shows it to the panel
+//   2. the panel asks: it writes the ticket into the place of this effect and counts up, again and again
+//   3. while somebody counts, the spectrum is written there 30 times a second. A second later this sleeps again and costs next to nothing
+// GPL-3.0, part of ReaPertino.
+
+options:gmem=ReaPertinoAnalyzer
+slider1:0<0,2000000000,1>-Ticket (set by the effect itself)
+
+in_pin:left input
+in_pin:right input
+// Without an output REAPER leaves the sound alone. With outputs it mixes "wet" and "dry", and the last bit of a sample may change, though nothing is written here
+out_pin:none
+
+@init
+ext_noinit = 1;                               // the transport starts: nothing changes, the ticket stays
+ext_tail_size = -2;                           // silence in, silence out
+// The shared memory: the last ticket, then the places. Tickets that are 100 apart have the same place, and the panel asks only one at a time
+FIRST = 16; PLACES = 100; PLACE_SIZE = 4096;
+ASKED = 0; COUNTER = 1; WRITER = 2; NEWEST = 3; FRAMES_AT = 8;               // in a place
+FRAMES = 32; BANDS = 121; FRAME_SIZE = 1 + BANDS;                            // a frame: when it sounds in the project, then the bands in dB
+LOWEST_HZ = 20; RANGE = 1000;                 // 20 Hz to 20 kHz
+QUIET = 0.000000000000001;                    // -150 dB
+NEVER = -1000000000;
+
+// The first number depends on the clock: a project brings the tickets of an old session along, and an effect that is offline keeps it
+ticket == 0 ? (atomic_setifequal(gmem[0], 0, (time() % 900000)*1000); ticket = atomic_add(gmem[0], 1));
+slider1 = ticket;
+place = FIRST + (ticket % PLACES)*PLACE_SIZE;
+
+SIZE = 8192; while(SIZE < srate*.12 && SIZE < 32768 ? (SIZE *= 2; 1) : 0);   // of the FFT
+EVERY = floor(srate/30);
+FFT = 0; SOUND = 65536; WINDOW = SOUND + 2*SIZE; BELOW = WINDOW + SIZE;        // an FFT may not cross a page of 65536
+i = 0; loop(SIZE, WINDOW[i] = .5 - .5*cos(2*$pi*i/SIZE); i += 1);            // Hann
+// So that a sine of 0 dB on both sides reads 0 dB: that is what write_frame adds up for it, 3/8 being the power of the window
+SCALE = 1/(SIZE*SIZE*3/8);
+WIDER = 2^(1/12);                             // half a band: each has a sixth of an octave, so pink noise is a level line
+LEAST_BINS = 2;                               // but no less than the window smears a tone
+counted = gmem[place + COUNTER]; awake = 0; write_at = 0; hop = 0; into = 0;
+
+// the power of all bins below this one, which may lie between two
+function power_below(bin) local(i) ( i = floor(bin); BELOW[i] + (BELOW[i + 1] - BELOW[i])*(bin - i) );
+
+function write_frame() local(i, k, a, b, half, sum, bin, wide, frame, number) (
+  // left and right in one go, as the real and the imaginary part: |Z(k)|^2 + |Z(-k)|^2 = 2*(|L(k)|^2 + |R(k)|^2)
+  i = 0; k = write_at;
+  loop(SIZE, FFT[2*i] = SOUND[2*k]*WINDOW[i]; FFT[2*i + 1] = SOUND[2*k + 1]*WINDOW[i]; i += 1; k = (k + 1) & (SIZE - 1));
+  fft(FFT, SIZE); fft_permute(FFT, SIZE);
+  half = SIZE/2; BELOW[0] = BELOW[1] = sum = 0; i = 1;
+  loop(half - 1, a = FFT + 2*i; b = FFT + 2*(SIZE - i);
+    sum += a[0]*a[0] + a[1]*a[1] + b[0]*b[0] + b[1]*b[1]; i += 1; BELOW[i] = sum);
+  // REAPER calculates ahead of what is heard. So the last frames stay, each with its time, and the panel takes the one that is heard now
+  number = gmem[place + NEWEST] + 1;
+  frame = place + FRAMES_AT + (number % FRAMES)*FRAME_SIZE;
+  gmem[frame] = play_position + (into - SIZE/2)/srate;
+  i = 0;
+  loop(BANDS, bin = LOWEST_HZ*RANGE^(i/(BANDS - 1))*SIZE/srate; wide = max(LEAST_BINS, bin*(WIDER - 1));
+    a = power_below(min(half - 1, max(0, bin + .5 - wide))); b = power_below(min(half - 1, bin + .5 + wide));
+    gmem[frame + 1 + i] = 10*log10(max(QUIET, (b - a)*SCALE)); i += 1);
+  gmem[place + NEWEST] = number;              // last: now it may be read
+);
+
+// what was heard before belongs to another time, or to another effect with the same place
+function wake() local(i) (
+  memset(SOUND, 0, 2*SIZE); write_at = 0; hop = EVERY;
+  i = 0; loop(FRAMES, gmem[place + FRAMES_AT + i*FRAME_SIZE] = NEVER; i += 1);
+  gmem[place + WRITER] = ticket;
+);
+
+@slider
+slider1 = ticket;                             // a copy brings that of the first one, Undo an old one
+
+@block
+into = 0;
+gmem[place + ASKED] != ticket ? awake = 0 : gmem[place + COUNTER] != counted ? (
+  counted = gmem[place + COUNTER];
+  awake <= 0 ? wake();
+  awake = srate;
+);
+
+@sample
+awake > 0 ? (
+  awake -= 1; into += 1;
+  SOUND[2*write_at] = spl0; SOUND[2*write_at + 1] = spl1;
+  write_at = (write_at + 1) & (SIZE - 1);
+  (hop -= 1) <= 0 ? (hop = EVERY; write_frame());
+);

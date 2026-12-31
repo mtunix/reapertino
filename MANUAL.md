@@ -182,6 +182,11 @@ The most important knobs of the selected track without opening a plug-in: `Y` (`
 - **For all projects:** click the name of the plug-in and choose `Save as Standard`. The files are in `~/.config/REAPER/Data/ReaPertinoSmartControls` and stay after an uninstall.
 - **Compare** switches between the sound before you turned the first knob here and the sound with your changes.
 - **EQ** shows ReaEQ as a curve. Drag the points; the wheel over a point changes its width. Right-click a point to turn its band on or off. With several ReaEQs on a strip, the button beside `EQ` chooses one.
+- **Analyzer** shows the sound behind that curve while the project plays ([picture](docs/equalizer.png)): low notes at the left, high ones at the right, the louder the higher. It hears what comes out of the ReaEQ, and goes on when the ReaEQ is bypassed. Each ReaEQ has its own, off at first and kept with the project. In a narrow window the switch is in the menu beside `EQ`.
+  - It is a small effect of ReaPertino right behind the ReaEQ. It does not change the sound, adds no delay, and calculates only while you look at it. The inspector and saved settings leave it out; the mixer and the FX chain window show it as `Analyzer`. The commands that move a plug-in in the mixer pass over it, and on its row they move its ReaEQ.
+  - It follows when you move, copy or delete the ReaEQ. In the inspector at once; after a move in REAPER's own windows as soon as the project stands still and the track has faded out (5 seconds at most), so that nothing is cut off. Until then its switch is off, and a click brings it back at once. Only when you copy a ReaEQ by itself in REAPER's own windows, the copy starts with the Analyzer off.
+  - It is not there on frozen tracks, for a ReaEQ inside an FX container, or when the next plug-in runs in parallel.
+  - Without ReaPertino a project sounds the same. REAPER then says when it opens the project that `reapertino_analyzer.jsfx` is missing.
 - **Automation:** in Touch or Latch a drag is written while the project plays. In Read and Trim a line decides, so its knob does not turn. A small sign beside the value marks a control with an automation line, right-click shows or hides the line.
 - The two buttons at the right open the window of the plug-in and the FX chain.
 

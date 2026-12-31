@@ -8,6 +8,8 @@
 -- notes, and off again. The helper reapertino_control_bar_state.lua calls this file about 30 times a
 -- second.
 local r = reaper
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local Analyzer = dofile(HERE .. "reapertino_analyzer.lua")
 
 -- as in effects/reapertino_midi_notes.jsfx-inc
 local MEMORY = "ReaPertinoMidi"
@@ -32,7 +34,9 @@ local function is_bypassed_effect_of_ours(track, index)
     return false
   end
   local ok, ident = r.TrackFX_GetNamedConfigParm(track, index, "fx_ident")
-  return ok and ident:lower():find("reapertino[/\\]reapertino_") ~= nil
+  return ok
+    and ident:lower():find("reapertino[/\\]reapertino_") ~= nil
+    and not Analyzer.is_analyzer(ident)
 end
 
 local function bypassed_effects()

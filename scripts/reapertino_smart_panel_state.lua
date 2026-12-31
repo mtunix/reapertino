@@ -229,6 +229,7 @@ return function(Panel)
     local block = Panel.equalizers()
     if block and E.there(Panel.strip, block) then
       marks[#marks + 1] = block.guid
+      marks[#marks + 1] = tostring(Panel.has_analyzer())
       for param = 0, block.count - 1 do
         local value = r.TrackFX_GetParamNormalized(Panel.strip, block.fx, param)
         marks[#marks + 1] = ("%.5f"):format(value)

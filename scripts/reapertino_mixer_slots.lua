@@ -57,14 +57,10 @@ return function(plugins)
   end
 
   -- The plug-ins of a track that count as neighbours, from first to last: their indexes. Every
-  -- question "which one is next?" is asked here. An effect of our own that belongs to the plug-in in
-  -- front of it, and that the user never sees as one, has to be left out here
+  -- question "which one is next?" is asked here. An Analyzer belongs to the ReaEQ in front of it and
+  -- does not count
   function slots.that_count(track)
-    local list = {}
-    for index = 0, r.TrackFX_GetCount(track) - 1 do
-      list[#list + 1] = index
-    end
-    return list
+    return plugins.analyzer.plugins_of_user(track)
   end
 
   -- Where a plug-in goes when it is moved past its neighbour. direction: -1 up, 1 down. Returns its
@@ -126,9 +122,10 @@ return function(plugins)
   end
 
   -- Every change of the plug-ins of a track by ReaPertino ends here, still inside of its undo step:
-  -- after adding, moving, copying and deleting. What has to follow a plug-in is put right here,
-  -- before the slots are sorted
+  -- after adding, moving, copying and deleting. First each Analyzer goes behind its ReaEQ again. It
+  -- has a slot too, because REAPER shows it like any other plug-in
   function slots.settle(track)
+    plugins.analyzer.settle()
     slots.sort(track)
   end
 
