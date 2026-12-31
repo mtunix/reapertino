@@ -111,7 +111,7 @@ A scale is the job of the Transposer behind it.
 - **Single:** one chord follows the key. It comes from a list or is learned. **Multi:** each key has its own learned chord; a key in the range
   without one is silent, as in Logic.
 - **Learn:** the first key is the trigger, the keys after it are the chord. When all of them are released the chord is kept, and the next key is
-  the next trigger. Or click both on the two keyboards.
+  the next trigger. Learn switched off while they are held keeps it too. Or click both on the two keyboards.
 - Keys outside the range go through. **Transpose** moves the chords.
 
 ## Transposer
