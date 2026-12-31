@@ -83,7 +83,7 @@ end
 -- them. An empty list deselects all
 local function select_and_show(items)
   if #items > 0 then
-    keep_piano_roll_following()
+    keep_piano_roll_following(items[1])
   end
   select_only_items(items)
 end
@@ -111,7 +111,7 @@ function L.select_item(direction, add)
     if not item then
       return false
     end
-    keep_piano_roll_following()
+    keep_piano_roll_following(item)
     if not add then
       r.SelectAllMediaItems(0, false)
     end

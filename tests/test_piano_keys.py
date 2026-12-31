@@ -266,6 +266,33 @@ def follow(T):
         s.k.press("right")
         T.until("Right again: the next one", lambda: state() == "b|b", state)
 
+        # The region of the piano roll lies on a track that is hidden now: it stays unselected
+        s.lua(
+            'local item=r.CreateNewMIDIItemInProj(T(1),0,2) r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(item),"P_NAME","hidden",true) return 1'
+        )
+        for what, start, want in (
+            ("Right", lambda: s.k.press("right"), "c"),
+            (
+                "Select First",
+                lambda: s.lua(
+                    'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_SELECT_FIRST"),0)'
+                ),
+                "a",
+            ),
+        ):
+            s.lua(
+                f'r.SetMediaTrackInfo_Value(T(1),"B_SHOWINTCP",1) r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(FIND("hidden"),true) r.Main_OnCommand({OPEN},0) return 1'
+            )
+            T.until("the piano roll is on track 2", lambda: state() == "hidden|hidden", state)
+            s.click(20)
+            s.lua(
+                'r.SetMediaTrackInfo_Value(T(1),"B_SHOWINTCP",0) r.TrackList_AdjustWindows(false) r.SetEditCurPos(4.5,false,false) return 1'
+            )
+            r.rounds(6)
+            T.check("... and hidden", state() == "|hidden", state())
+            start()
+            T.until(f"{what}: only {want}", lambda: state() == f"{want}|{want}", state)
+
 
 # the List Editors at the right side of the screen: the first region there, and from one to the next
 ROW_X, FIRST_ROW, ROW_HEIGHT = 1720, 280, 20

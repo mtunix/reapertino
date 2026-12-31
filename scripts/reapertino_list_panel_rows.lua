@@ -359,8 +359,9 @@ return function(panel)
 
   local function select_regions(wanted)
     r.PreventUIRefresh(1)
-    if next(wanted) then
-      panel.keep_piano_roll_following()
+    local first = next(wanted)
+    if first and is_item(first.it) then
+      panel.keep_piano_roll_following(first.it)
     end
     r.SelectAllMediaItems(0, false)
     for row in pairs(wanted) do
