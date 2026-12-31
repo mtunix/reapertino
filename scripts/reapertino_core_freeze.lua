@@ -16,6 +16,9 @@ local alternatives = core.load_script("reapertino_alternatives.lua")
 local ACTION_FREEZE_TO_STEREO = 41223
 local ACTION_UNFREEZE = 41644
 
+-- I_FREEMODE of a track with lanes, as one with alternatives
+local FIXED_LANES = 2
+
 -- at a track that was muted because its stack was frozen
 local MUTED_KEY = "P_EXT:reapertino_freeze_mute"
 
@@ -85,11 +88,6 @@ local function is_muted(track)
   return r.GetMediaTrackInfo_Value(track, "B_MUTE") ~= 0
 end
 
-local function is_muted_by_us(track)
-  local _, mark = r.GetSetMediaTrackInfo_String(track, MUTED_KEY, "", false)
-  return mark ~= ""
-end
-
 local function direct_children(stack)
   local children = {}
   for _, track in ipairs(tracks_inside(stack)) do
@@ -98,6 +96,32 @@ local function direct_children(stack)
     end
   end
   return children
+end
+
+-- Would a region of the track, or of a track in it, be in the frozen file? Without one REAPER shows a
+-- window "Nothing to render!"
+local function has_something_to_play(track)
+  if is_muted(track) then
+    return false
+  end
+  local has_lanes = r.GetMediaTrackInfo_Value(track, "I_FREEMODE") == FIXED_LANES
+  for _, item in ipairs(core.items_on_track(track)) do
+    local plays = not has_lanes or r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0
+    if plays and r.GetMediaItemInfo_Value(item, "B_MUTE") == 0 then
+      return true
+    end
+  end
+  for _, child in ipairs(direct_children(track)) do
+    if has_something_to_play(child) then
+      return true
+    end
+  end
+  return false
+end
+
+local function is_muted_by_us(track)
+  local _, mark = r.GetSetMediaTrackInfo_String(track, MUTED_KEY, "", false)
+  return mark ~= ""
 end
 
 -- ---------------- Freezing and unfreezing ----------------
@@ -163,7 +187,7 @@ local function unfreeze_track(track)
 end
 
 -- those of the tracks where there is something to do; also: was one left out because it has no
--- regions?
+-- regions, or because none is heard?
 local function tracks_to_change(tracks, unfreeze)
   local chosen = {}
   for _, track in ipairs(tracks) do
@@ -180,7 +204,7 @@ local function tracks_to_change(tracks, unfreeze)
     return false
   end
 
-  local list, any_empty = {}, false
+  local list, any_empty, any_silent = {}, false, false
   for _, track in ipairs(tracks) do
     local is_frozen = freeze_count(track) > 0
     if unfreeze then
@@ -189,14 +213,16 @@ local function tracks_to_change(tracks, unfreeze)
       end
     -- the stack around it freezes it as well
     elseif not is_frozen and not is_inside_chosen_stack(track) then
-      if has_items(track) then
+      if has_something_to_play(track) then
         list[#list + 1] = track
+      elseif has_items(track) then
+        any_silent = true
       else
         any_empty = true
       end
     end
   end
-  return list, any_empty
+  return list, any_empty, any_silent
 end
 
 -- unfreeze: false freezes the selected tracks, true unfreezes them. nil is the button in the track
@@ -230,9 +256,11 @@ function L.freeze(unfreeze)
     unfreeze = freeze_count(clicked) > 0
   end
 
-  local to_change, any_empty = tracks_to_change(tracks, unfreeze)
+  local to_change, any_empty, any_silent = tracks_to_change(tracks, unfreeze)
   if #to_change == 0 then
-    if any_empty then
+    if any_silent then
+      show_hint("There is nothing to freeze: the track or its regions are muted")
+    elseif any_empty then
       show_hint("There are no regions to freeze")
     elseif unfreeze then
       show_hint("This track is not frozen")

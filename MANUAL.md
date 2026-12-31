@@ -407,7 +407,7 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 - A click on one of several selected tracks freezes or unfreezes all of them.
 - **A stack** becomes one audio file. The tracks in it are muted meanwhile, because they would still use processing power, and get their old state back afterwards. A track that also feeds a track outside the stack, such as a reverb, is not muted.
 - The click also selects the track, REAPER does that for all buttons of a theme.
-- A track without regions cannot be frozen, and nothing is frozen while you record.
+- A track without regions, or with only muted ones, cannot be frozen, and nothing is frozen while you record.
 - A track list narrower than 300 pixels has no room for the button. Right-click the track and choose Freeze there.
 
 ## Track alternatives

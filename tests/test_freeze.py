@@ -130,6 +130,21 @@ def act(r, ck, run, button):
         state() == S0 and undo() in (u, "Change track selection"),
         (state(), undo()),
     )
+    # nothing to hear: REAPER would show a window "Nothing to render!"
+    for what, code in (
+        ("only muted regions", 'r.SetMediaItemInfo_Value(r.GetTrackMediaItem(T(1),0),"B_MUTE",%d)'),
+        ("a muted track", 'r.SetMediaTrackInfo_Value(T(1),"B_MUTE",%d)'),
+    ):
+        run(code % 1 + ' r.Undo_OnStateChangeEx("muted",-1,-1)')
+        select(1)
+        run('r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_FREEZE_ON"),0)', timeout=20)
+        r.rounds(8)
+        ck(
+            f"{what}: nothing happens, no step",
+            state()[0] == "0" and undo() == "muted",
+            (state(), undo()),
+        )
+        run("r.Undo_DoUndo2(0)")
     # several
     select(1, 7)
     click(7)
