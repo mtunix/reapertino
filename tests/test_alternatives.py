@@ -646,6 +646,12 @@ def test_safe(t):
     )
     locked = t.lua("return tostring(A.has_locked_region(T(1), {true}))")
     check("the engine tells that there are locked regions", locked == "true", locked)
+    regions = t.lua(
+        """local all=A.read(T(1)) local o={} for place,lane in ipairs(all.lanes) do local n=0 for i=0,r.CountTrackMediaItems(T(1))-1 do
+          if r.GetMediaItemInfo_Value(r.GetTrackMediaItem(T(1),i),"I_FIXEDLANE")==lane then n=n+1 end end
+          for _,item in ipairs(A.items(T(1),place)) do if r.GetMediaItemInfo_Value(item,"I_FIXEDLANE")~=lane then o[#o+1]="wrong" end end o[#o+1]=n-#A.items(T(1),place) end return table.concat(o," ")"""
+    )
+    check("the engine gives the regions of each alternative", regions == "0 0 0 0", regions)
     t.step("A.delete(T(1), {false, true, true, true})")
     check(
         "back to the normal track from before",

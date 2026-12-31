@@ -292,9 +292,18 @@ def check_many_tracks(report, reaper):
           r.TrackFX_SetParam(track, 0, 0, 0)
         end""")
     time.sleep(1)
-    # on a second, higher screen it could be seen, and a script does not know how high the window is
-    told = reaper.lua(TOLD_LEVEL.replace("NUMBER", str(below_the_window)))
-    report.check("a track below the window has its level", int(told or 0) > 100, told)
+    # each level that is told costs time, see test_speed.py
+    told = lambda: int(reaper.lua(TOLD_LEVEL.replace("NUMBER", str(below_the_window))) or 0)
+    report.check("the level of a track below the window is not told", told() == 1, told())
+    # as on a second, higher screen: what counts is the window and not the first screen
+    reaper.lua("""local r = reaper
+        window_rect = r.BR_Win32_GetWindowRect
+        r.BR_Win32_GetWindowRect = function(window)
+          local ok, left, top, right, bottom = window_rect(window)
+          return ok, left, top, right, bottom + 20000
+        end""")
+    report.until("... but it is in a higher window", lambda: told() > 100, told)
+    reaper.lua("reaper.BR_Win32_GetWindowRect = window_rect")
     scroll_to(reaper, MANY)
     time.sleep(2)
     picture = take_picture(reaper, "many")

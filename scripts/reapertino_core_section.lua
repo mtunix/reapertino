@@ -254,30 +254,40 @@ local function split_exactly(item, time)
 end
 
 -- Reads the part of a region between the two times into the table copied. The region stays as it is:
--- a copy of it is cut
-local function read_part(copied, track, item, left, right)
-  local copy = r.AddMediaItemToTrack(track)
-  r.SetItemStateChunk(copy, state_of(item), false)
+-- a copy of it is cut, on a track of its own. REAPER would note the change on any other track, and the
+-- next command that changes nothing would get an undo step for it. New ids, else the region would
+-- become an alias of the copy.
+-- copies: {ids = see alternatives.with_new_identities, track = made with the first copy}
+local function read_part(copied, item, left, right, copies)
+  if not copies.track then
+    local count = r.CountTracks(0)
+    r.InsertTrackAtIndex(count, false)
+    copies.track = r.GetTrack(0, count)
+  end
+  local spare = copies.track
+  local copy = r.AddMediaItemToTrack(spare)
+  r.SetItemStateChunk(copy, alternatives.with_new_identities(state_of(item), copies.ids), false)
   if item_start(copy) < left - SAME then
     local part = split_exactly(copy, left)
     if part then
-      r.DeleteTrackMediaItem(track, copy)
+      r.DeleteTrackMediaItem(spare, copy)
       copy = part
     end
   end
   if item_end(copy) > right + SAME then
     local rest = split_exactly(copy, right)
     if rest then
-      r.DeleteTrackMediaItem(track, rest)
+      r.DeleteTrackMediaItem(spare, rest)
     end
   end
   copied.at, copied.state, copied.midi_starts = item_start(copy), state_of(copy), midi_starts(copy)
-  r.DeleteTrackMediaItem(track, copy)
+  r.DeleteTrackMediaItem(spare, copy)
 end
 
 -- The regions of all lanes, also of track alternatives that are hidden: cutting takes them all.
+-- copies: see read_part.
 -- -> {{at, state, midi_starts = see there, lane = of a track with lanes, is_heard}, ...}
-local function read_items(track, left, right)
+local function read_items(track, left, right, copies)
   local items = {}
   local has_lanes = r.GetMediaTrackInfo_Value(track, "I_FREEMODE") == FIXED_LANES
   local originals = {}
@@ -290,9 +300,10 @@ local function read_items(track, left, right)
       local copied = { lane = has_lanes and r.GetMediaItemInfo_Value(item, "I_FIXEDLANE") or nil }
       copied.is_heard = not has_lanes or r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0
       if from < left - SAME or to > right + SAME then
-        read_part(copied, track, item, left, right)
+        read_part(copied, item, left, right, copies)
       else
-        copied.at, copied.state, copied.midi_starts = from, state_of(item), midi_starts(item)
+        copied.at, copied.midi_starts = from, midi_starts(item)
+        copied.state = alternatives.with_new_identities(state_of(item), copies.ids)
       end
       copied.at = copied.at - left
       items[#items + 1] = copied
@@ -449,7 +460,8 @@ local function read_envelope(envelope, left, right)
   }
 end
 
-local function read_track(track, left, right)
+-- copies: see read_part, the same for all tracks
+local function read_track(track, left, right, copies)
   local envelopes, tempo_envelope = {}, tempo_map()
   for i = 0, r.CountTrackEnvelopes(track) - 1 do
     local envelope = r.GetTrackEnvelope(track, i)
@@ -461,7 +473,7 @@ local function read_track(track, left, right)
   local all = alternatives.read(track)
   return {
     guid = r.GetTrackGUID(track),
-    items = read_items(track, left, right),
+    items = read_items(track, left, right, copies),
     envelopes = envelopes,
     alternatives = all and { names = all.names, lanes = all.lanes } or nil,
   }
@@ -490,9 +502,14 @@ local function read_section(left, right)
       changes[#changes + 1] = line
     end
   end
-  local tracks = { read_track(r.GetMasterTrack(0), left, right) }
-  for _, track in ipairs(core.all_tracks()) do
-    tracks[#tracks + 1] = read_track(track, left, right)
+  local copies = { ids = {} }
+  local all = core.all_tracks()
+  local tracks = { read_track(r.GetMasterTrack(0), left, right, copies) }
+  for _, track in ipairs(all) do
+    tracks[#tracks + 1] = read_track(track, left, right, copies)
+  end
+  if copies.track then
+    r.DeleteTrack(copies.track)
   end
   return {
     seconds = right - left,
@@ -999,6 +1016,9 @@ function L.cut_section()
     -- in the same step: reading cuts copies of regions
     undo_step("Cut section between locators", function()
       remember(read_section(left, right))
+      if not core.project_goes_on(left) then
+        return false
+      end
       core.with_cycle_as_time_selection(function()
         run_action(ACTION_CUT_SECTION)
       end)

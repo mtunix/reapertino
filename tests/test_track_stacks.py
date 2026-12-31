@@ -142,6 +142,10 @@ def clicks(rep):
         s.shows("our command closes several", "A21 B00 C21")
         s.L('run("STACK_OPEN")')
         s.shows("our command opens several", OPEN_ALL)
+        ini = open(r.dir + "/reaper-extstate.ini").read()
+        rep.check(
+            "... and nothing of it stays for the next start", "StacksByCommand" not in ini, ini
+        )
         s.L('list("C",1)')
         s.stays("REAPER's middle state is open", "A00 B00 C10")
         s.L('select_only("C") ' + MIXER_ACTION)

@@ -332,6 +332,10 @@ def test_drums():
             'local o=D.normal() o.instrument="tom" o.threshold=-12 o.offset=-3 o.mode="double" o.note=50 D.write(o) local n=D.read() local s=("%s %s %d %d %d"):format(n.instrument,n.mode,n.threshold,n.note,n.offset) r.SetExtState("ReaPertino","drums","rubbish",false) local m=D.read() return s.." "..m.instrument..m.threshold'
         )
         T("the choices are remembered, rubbish is not", x == "tom double -12 50 -3 kick-24", x)
+        x = p.lua(
+            'r.SetExtState("ReaPertino","drums","cowbell double -12 50 -3",false) return D.read().instrument'
+        )
+        T("an instrument that does not exist counts as rubbish", x == "kick", x)
     return rep.end()
 
 
@@ -495,6 +499,17 @@ def test_sampler():
         )
         after = p.mix()
         T("from hits: it sounds the same", differ(before, after)[0] < 0.01, differ(before, after))
+        # a muted region, with a fade so that a new file is written
+        p.lua(
+            'wipe() local t=add("Drums",0) local x=drum(t,0,5) iset(x,"D_FADEINLEN",2) iset(x,"B_MUTE",1) again() r.Undo_BeginBlock() pick_all("Drums") base()'
+        )
+        q = p.lua(CONVERT % "")
+        after = p.mix()
+        T(
+            "a muted region is heard from the sampler",
+            q == "nil 1" and loud(after) > 0.05,
+            (q, loud(after)),
+        )
         # what cannot be done
         for what, song, options in (
             ("more zones than notes", "drum(t,0,1) drum(t,1,2) drum(t,2,3)", "o.low=60 o.high=61"),

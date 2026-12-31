@@ -1,6 +1,6 @@
 -- The levels in the track headers. In Logic they run behind the round thumb of the volume, but
 -- REAPER draws its meters above everything else. So the theme draws them as a part of the header,
--- and this script tells it how long they are, about 30 times a second. Without this file, or when
+-- and this script tells it how long they are, up to 30 times a second. Without this file, or when
 -- the helper does not run, the theme shows REAPER's own meters.
 --
 -- Used by menus/reapertino_control_bar_state.lua. The other half is in
@@ -17,6 +17,10 @@ local NOBODY_TELLS, SILENT, FULL = 0, 1, 255
 
 local LOOK_AGAIN_AFTER = 0.15 -- seconds between two looks at the settings and the scroll position
 local PEAK_STAYS = 2 -- seconds that the line at the highest level stands still
+-- REAPER draws the whole track list anew for each change, and the more tracks the project has the
+-- longer that takes: 0.4 ms with 10, 6 ms with 300. Large projects get fewer pictures in a second,
+-- so that this never takes more than a tenth of the time that everything else needs too
+local MOST_OF_THE_TIME = 0.1
 local METER_IS_OFF = 1 -- bit of I_VUMODE
 
 -- the theme that was looked at, and the indices of its parameters: first_track, go_on,
@@ -26,9 +30,11 @@ local told = {} -- [index of a parameter] = its value
 
 -- the settings of REAPER's meters: the range in dB, and how many dB a bar falls in a second
 local range_bottom, range_top, fall
-local first_track = 0 -- the first visible one, from 0
+local first_track, last_track = 0, -1 -- the visible ones, from 0
 local go_on, skip = 0, 0 -- from this track on so many are left out before it, from 0
+local master_is_visible = false
 local next_look, last_update = 0, nil
+local has_to_draw, next_drawing = false, 0
 
 local bar_of = {} -- [track] = the level in dB that is shown
 local peak_of = {} -- [track] = { level = in dB, time = when it was there }
@@ -103,28 +109,49 @@ local function read_meter_settings()
   fall = number_setting("vudecay", 120)
 end
 
--- Those after the first one are told whether they can be seen or not: a script does not know how
--- high the window is, and reading the levels of 96 tracks takes only 0.1 ms.
--- When they do not reach, the largest number of tracks that nobody sees is left out: between a
--- pinned track and those that the list was scrolled to, or in a large stack that is closed
+-- without SWS a script does not know how high the window is
+local function window_height()
+  if not r.BR_Win32_GetWindowRect then
+    return math.huge
+  end
+  local ok, _, top, _, bottom = r.BR_Win32_GetWindowRect(r.GetMainHwnd())
+  -- macOS counts from below
+  return ok and math.abs(bottom - top) or math.huge
+end
+
+-- A track that nobody sees is not told: each change has its price, see MOST_OF_THE_TIME.
+-- When the levels do not reach from the first visible track to the last one, the largest number of
+-- tracks that nobody sees is left out: between a pinned track and those that the list was scrolled
+-- to, or in a large stack that is closed
 local function find_visible_tracks()
-  local first, before
+  local lower_edge = window_height()
+  local function is_visible(track)
+    local top = r.GetMediaTrackInfo_Value(track, "I_TCPY")
+    local height = r.GetMediaTrackInfo_Value(track, "I_TCPH") -- 0 when it is hidden
+    return height > 0 and top + height > 0 and top < lower_edge
+  end
+
+  local SHOWN_IN_LIST = 1 -- without it the place of the master track is an old one
+  master_is_visible = r.GetMasterTrackVisibility() & SHOWN_IN_LIST ~= 0
+    and is_visible(r.GetMasterTrack(0))
+
+  -- all tracks, also behind the first one below the window: a pinned one can stand anywhere
+  local first, last
   local widest, behind_it = 0, 0
   for i = 0, r.CountTracks(0) - 1 do
-    local track = r.GetTrack(0, i)
-    local height = r.GetMediaTrackInfo_Value(track, "I_TCPH") -- 0 when it is hidden
-    if height > 0 and r.GetMediaTrackInfo_Value(track, "I_TCPY") + height > 0 then
+    if is_visible(r.GetTrack(0, i)) then
       first = first or i
-      local unseen = before and i - before - 1 or 0
+      local unseen = last and i - last - 1 or 0
       if i - first - math.max(widest, unseen) >= MOST_TRACKS then
         break
       elseif unseen > widest then
         widest, behind_it = unseen, i
       end
-      before = i
+      last = i
     end
   end
-  return first or 0, behind_it, widest
+  first_track, last_track = first or 0, last or -1
+  go_on, skip = behind_it, widest
 end
 
 local function forget_deleted_tracks()
@@ -167,7 +194,10 @@ local function bar_and_line(track, now, seconds)
 end
 
 local function tell_master_track(now, seconds)
-  local bar, line = bar_and_line(r.GetMasterTrack(0), now, seconds)
+  local bar, line = SILENT, SILENT
+  if master_is_visible then
+    bar, line = bar_and_line(r.GetMasterTrack(0), now, seconds)
+  end
   local bar_changed = tell(parameters.master_level, bar)
   local line_changed = tell(parameters.master_peak, line)
   return bar_changed or line_changed
@@ -177,7 +207,7 @@ local function tell_tracks(now, seconds)
   local changed = tell(parameters.first_track, first_track + 1)
   changed = tell(parameters.go_on, go_on + 1) or changed
   changed = tell(parameters.skip, skip) or changed
-  local count = r.CountTracks(0)
+  local count = math.min(r.CountTracks(0), last_track + 1)
   for number = 0, MOST_TRACKS // TRACKS_PER_PARAMETER - 1 do
     local bars, lines = 0, 0
     for i = 0, TRACKS_PER_PARAMETER - 1 do
@@ -210,13 +240,17 @@ function M.update(now)
   if now >= next_look then
     next_look = now + LOOK_AGAIN_AFTER
     read_meter_settings()
-    first_track, go_on, skip = find_visible_tracks()
+    find_visible_tracks()
     forget_deleted_tracks()
   end
   local master_changed = tell_master_track(now, seconds)
   local tracks_changed = tell_tracks(now, seconds)
-  if master_changed or tracks_changed then
+  has_to_draw = has_to_draw or master_changed or tracks_changed
+  if has_to_draw and now >= next_drawing then
+    has_to_draw = false
+    local begin = r.time_precise()
     r.TrackList_AdjustWindows(true)
+    next_drawing = now + (r.time_precise() - begin) / MOST_OF_THE_TIME
   end
 end
 

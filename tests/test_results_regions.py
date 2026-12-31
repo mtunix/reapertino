@@ -2743,6 +2743,15 @@ case(
 )
 case(
     RO,
+    "Rotate Right: also in a region that would repeat, but is shorter than its notes",
+    "rotate_right",
+    BEAT + 'S(I(1,2),"B_LOOPSRC",1) S(I(1,2),"D_LENGTH",2) sel(I(1,2))',
+    {"Keys": J(m(2), "*8+2 loop n[8.5-9:60 9.5-10:62]", m(14))},
+    "Rotate",
+    check='S(I(1,2),"D_LENGTH",4) local s=region(I(1,2),"Keys") S(I(1,2),"D_LENGTH",2) return s=="*8+4 loop n[8.5-9:60 9.5-10:62 10-10.5:64 11-11.5:65]" and "" or s',
+)
+case(
+    RO,
     "Rotate Right: a looped region rotates what it repeats",
     "loop_region rotate_right",
     BEAT + "r.DeleteTrackMediaItem(T(1),I(1,3)) sel(I(1,2))",

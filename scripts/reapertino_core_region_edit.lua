@@ -596,15 +596,19 @@ end
 
 -- the first selected region of each track gives the name
 local function name_tracks_by_item()
-  local has_name = {}
+  local has_name, changed = {}, false
   for _, item in ipairs(selected_items()) do
     local track, take = r.GetMediaItem_Track(item), r.GetActiveTake(item)
     if take and not has_name[track] then
-      r.GetSetMediaTrackInfo_String(track, "P_NAME", r.GetTakeName(take), true)
       has_name[track] = true
+      local name = r.GetTakeName(take)
+      if name ~= select(2, r.GetSetMediaTrackInfo_String(track, "P_NAME", "", false)) then
+        r.GetSetMediaTrackInfo_String(track, "P_NAME", name, true)
+        changed = true
+      end
     end
   end
-  return next(has_name) ~= nil
+  return changed
 end
 
 -- what gets a name: "items" (by their track) or "tracks" (by their region)
@@ -628,11 +632,19 @@ end
 
 function L.color_tracks()
   undo_step("Color tracks by region color", function()
-    local changed = false
+    -- the last region of a track counts
+    local colour_of = {}
     for _, item in ipairs(selected_items()) do
       local colour = r.GetDisplayedMediaItemColor(item)
       if colour ~= 0 then
-        r.SetTrackColor(r.GetMediaItem_Track(item), colour & 0xFFFFFF)
+        colour_of[r.GetMediaItem_Track(item)] = colour & 0xFFFFFF
+      end
+    end
+    local changed = false
+    for track, colour in pairs(colour_of) do
+      local HAS_COLOUR = 0x1000000
+      if r.GetTrackColor(track) ~= colour | HAS_COLOUR then
+        r.SetTrackColor(track, colour)
         changed = true
       end
     end
