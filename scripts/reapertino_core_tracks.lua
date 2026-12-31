@@ -489,6 +489,62 @@ local function toggle_marked_tracks()
   return #marked > 0
 end
 
+-- what a track can share with its group, as leader or follower. The inspector uses the first three,
+-- the others come from REAPER's window for groups
+local GROUPED = {
+  "VOLUME",
+  "MUTE",
+  "SOLO",
+  "PAN",
+  "WIDTH",
+  "RECARM",
+  "POLARITY",
+  "AUTOMODE",
+  "VOLUME_VCA",
+  "MEDIA_EDIT",
+}
+
+local function tracks_of_group(group)
+  local bit = 1 << (group - 1)
+  local members = {}
+  for _, track in ipairs(all_tracks()) do
+    local bits = 0
+    for _, property in ipairs(GROUPED) do
+      bits = bits
+        | r.GetSetTrackGroupMembership(track, property .. "_LEAD", 0, 0)
+        | r.GetSetTrackGroupMembership(track, property .. "_FOLLOW", 0, 0)
+    end
+    if bits & bit ~= 0 then
+      members[#members + 1] = track
+    end
+  end
+  return members
+end
+
+-- marks and hides all tracks of a group; when all of them are marked already they lose the marks
+-- and are shown
+local function toggle_group(group)
+  local members = tracks_of_group(group)
+  local marks = read_hidden_marks()
+  local visible = 1
+  for _, track in ipairs(members) do
+    if not marks:find(r.GetTrackGUID(track), 1, true) then
+      visible = 0
+    end
+  end
+  for _, track in ipairs(members) do
+    -- the braces of a GUID and its hyphens mean something in a pattern
+    local guid = r.GetTrackGUID(track)
+    marks = marks:gsub(guid:gsub("%p", "%%%0"), "")
+    if visible == 0 then
+      marks = marks .. guid
+    end
+    set_track_visible(track, visible)
+  end
+  r.SetProjExtState(0, SAVED, "hidden", marks)
+  return #members > 0
+end
+
 -- a hidden track must not stay selected, and no region on it: the next command would change it
 -- unseen
 local function deselect_what_is_hidden()
@@ -509,7 +565,7 @@ local function deselect_what_is_hidden()
   end
 end
 
--- what: "selected", "toggle" or "all_off"
+-- what: "selected", "toggle", "all_off", or the number of a group
 function L.hide(what)
   -- An undo step for the toggle, too: REAPER notes the change in any case, and would give it to the
   -- next command
@@ -519,6 +575,11 @@ function L.hide(what)
       changed = mark_and_hide_selected()
     elseif what == "all_off" then
       changed = show_all_and_forget_marks()
+    elseif type(what) == "number" then
+      changed = toggle_group(what)
+      if not changed then
+        core.show_hint("No track is in group " .. what)
+      end
     else
       changed = toggle_marked_tracks()
     end

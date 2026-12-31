@@ -37,6 +37,8 @@ local PARTS = {
   "region_edit", -- delete, cut, paste, split, join, takes, names, colours
   "region_loop", -- the key L
   "region_place", -- nudge, shuffle, quantize, trim, stretch, transpose, reverse
+  "region_rotate",
+  "section", -- cut, copy and insert what lies between the locators
   "views", -- zoom and scrolling
   "windows", -- panels, menus, tools, export, presets
   "notes", -- the piano roll

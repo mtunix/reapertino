@@ -631,3 +631,24 @@ function L.color_tracks()
     return changed
   end)
 end
+
+-- ---------------- Pattern regions ----------------
+
+-- The selected pattern regions of the Step Sequencer become plain MIDI regions with the same notes
+function L.convert_pattern()
+  local engine = core.load_script("reapertino_pattern.lua")
+  undo_step_keeping_marquee("Convert to MIDI region", function()
+    local changed = false
+    for _, item in ipairs(unlocked_selected_items()) do
+      local take = r.GetActiveTake(item)
+      if take and engine.text(take) ~= "" then
+        engine.free(take)
+        changed = true
+      end
+    end
+    if not changed then
+      show_hint("Select a pattern region of the Step Sequencer")
+    end
+    return changed
+  end)
+end

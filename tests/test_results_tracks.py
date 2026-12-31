@@ -64,6 +64,21 @@ local function cur_to(t) r.SetEditCurPos2(0,t,false,false) end
 local function screen_y(i) local y=tv(i,"I_TCPSCREENY") if y>0 then return y end local _,_,top=r.BR_Win32_GetWindowRect(r.BR_Win32_FindWindowEx(r.BR_Win32_HwndToString(r.GetMainHwnd()),"0","REAPERTrackListWindow","",true,false)) return top+tv(i,"I_TCPY") end          -- unknown before 7.54
 local function at_mouse(t,tr) local x=0 while x<1919 and r.GetSet_ArrangeView2(0,false,x,x+1,0,0)<t do x=x+1 end r.SetExtState("ReaPertinoLive","Mouse",x.." "..(tr and math.floor(screen_y(tr)+20) or 160),false) end
 """
+# group 1: tracks 3 and 5. Group 2: 2 leads the volume, 3 follows its mute, 11 shares the pan
+GROUPED = (
+    'local function join(t,what,n) r.GetSetTrackGroupMembership(T(t),what,1<<(n-1),1<<(n-1)) end join(3,"VOLUME_LEAD",1) join(5,"VOLUME_FOLLOW",1)'
+    ' join(2,"VOLUME_LEAD",2) join(3,"MUTE_FOLLOW",2) join(11,"PAN_LEAD",2) '
+)
+# has(t): the file of the setting on a track and how many audio effects it has
+NO_SETTINGS = """local at=r.GetResourcePath().."/FXChains" for _,n in ipairs{"/A","/C","/Deep/B"} do os.remove(at..n..".RfxChain") end
+  has=function(t) return select(2,r.GetSetMediaTrackInfo_String(T(t),"P_EXT:reapertino_setting_file","",false))..":"..r.TrackFX_GetCount(T(t)) end """
+SETTINGS = (
+    NO_SETTINGS
+    + """r.RecursiveCreateDirectory(at.."/Deep",0) local P=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_plugins.lua") local x=T(11)
+  for i=r.TrackFX_GetCount(x)-1,0,-1 do r.TrackFX_Delete(x,i) end
+  for _,n in ipairs{"A","Deep/B","C"} do r.TrackFX_AddByName(x,"JS: utility/volume",false,-1) assert(P.save(x,n:match("%w$"))) if #n>1 then os.rename(at.."/B.RfxChain",at.."/Deep/B.RfxChain") end end
+  for i=r.TrackFX_GetCount(T(3))-1,0,-1 do r.TrackFX_Delete(T(3),i) end """
+)
 CASES = {}
 CASES["cut"] = [
     (
@@ -1149,6 +1164,126 @@ CASES["tracks"] = [
         "",
     ),
     ("Unhide all with nothing hidden", "one", "", "UNHIDE_ALL", "", "", ""),
+    (
+        "Hide group 2: its leaders and followers, whatever they share, the others stay",
+        "one",
+        GROUPED + "touch(2)",
+        "HIDE_GROUP_2",
+        'eq(hid(),"2 3 11") eq(trk(),"4")',
+        "Hide tracks",
+        "",
+    ),
+    (
+        "... once more shows them",
+        "one",
+        GROUPED + 'run"HIDE_GROUP_2"',
+        "HIDE_GROUP_2",
+        'eq(hid(),"")',
+        "Hide tracks",
+        "",
+    ),
+    (
+        "... a part of the group is hidden already: first all of them go",
+        "one",
+        GROUPED + 'touch(3) run"HIDE_TRACKS"',
+        "HIDE_GROUP_2",
+        'eq(hid(),"2 3 11")',
+        "Hide tracks",
+        "",
+    ),
+    (
+        "Two hidden groups: showing one leaves the other hidden, a track of both appears",
+        "one",
+        GROUPED + 'run"HIDE_GROUP_2" run"HIDE_GROUP_1"',
+        "HIDE_GROUP_1",
+        'eq(hid(),"2 11")',
+        "Hide tracks",
+        "",
+    ),
+    (
+        "H shows a hidden group",
+        "one",
+        GROUPED + 'run"HIDE_GROUP_2"',
+        "HIDE_VIEW",
+        'eq(hid(),"")',
+        "Hide tracks",
+        "",
+    ),
+    ("Hide a group without tracks", "one", GROUPED, "HIDE_GROUP_9", 'eq(hid(),"")', "", ""),
+    # three settings: Deep/B, A, C. Menus have folders first
+    (
+        "Next channel strip setting: without one the first of the menu",
+        "one",
+        SETTINGS + "touch(3)",
+        "SETTING_NEXT",
+        'eq(has(3),"Deep/B.RfxChain:2")',
+        "Channel strip setting B",
+        "3",
+    ),
+    (
+        "... the next one",
+        "one",
+        SETTINGS + 'touch(3) run"SETTING_NEXT"',
+        "SETTING_NEXT",
+        'eq(has(3),"A.RfxChain:1")',
+        "Channel strip setting A",
+        "3",
+    ),
+    (
+        "... behind the last one comes the first",
+        "one",
+        SETTINGS + 'touch(3) run"SETTING_PREV"',
+        "SETTING_NEXT",
+        'eq(has(3),"Deep/B.RfxChain:2")',
+        "Channel strip setting B",
+        "3",
+    ),
+    (
+        "Previous channel strip setting: without one the last",
+        "one",
+        SETTINGS + "touch(3)",
+        "SETTING_PREV",
+        'eq(has(3),"C.RfxChain:3")',
+        "Channel strip setting C",
+        "3",
+    ),
+    (
+        "Previous channel strip setting: volume and sends stay, the instrument too",
+        "one",
+        SETTINGS
+        + 'touch(3) r.TrackFX_AddByName(T(3),"ReaSynth",false,-1) r.SetMediaTrackInfo_Value(T(3),"D_VOL",.5)',
+        "SETTING_PREV",
+        'eq(tv(3,"D_VOL"),.5) eq(r.TrackFX_GetInstrument(T(3)),0) eq(r.TrackFX_GetCount(T(3)),4)',
+        "Channel strip setting C",
+        "3",
+    ),
+    (
+        "Next channel strip setting: a frozen track stays",
+        "one",
+        SETTINGS + "touch(12) r.Main_OnCommand(41223,0)",
+        "SETTING_NEXT",
+        "",
+        "",
+        "",
+    ),
+    (
+        "Next channel strip setting: no track",
+        "one",
+        SETTINGS + "tsel()",
+        "SETTING_NEXT",
+        "",
+        "",
+        "",
+    ),
+    (
+        "Next channel strip setting: there are none",
+        "one",
+        NO_SETTINGS + "touch(3)",
+        "SETTING_NEXT",
+        "",
+        "",
+        "",
+    ),
     (
         "Track zoom: only the selected tracks, twice as high",
         "one",

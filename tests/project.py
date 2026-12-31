@@ -79,8 +79,8 @@ function snap()
     local _,z=r.GetSetMediaTrackInfo_String(t,"P_RAZOREDITS","",false); if z~="" then se[#se+1]="marquee "..(i+1).." "..z end end
   chunk("master",r.GetMasterTrack(0))
   for i=0,r.CountProjectMarkers(0)-1 do local _,g,p,e,n,id,col=r.EnumProjectMarkers3(0,i); pr[#pr+1]=string.format("marker %s %.9f %.9f %s %d %d",tostring(g),p,e,n,id,col) end
-  pr[#pr+1]="tempo "..string.format("%.9f %d/%d",r.Master_GetTempo(),r.TimeMap_GetTimeSigAtTime(0,0))          -- without a tempo marker it is a setting of the project
-  for i=0,r.CountTempoTimeSigMarkers(0)-1 do pr[#pr+1]="tempo "..table.concat({select(2,r.GetTempoTimeSigMarker(0,i))}," ",1,3) end
+  pr[#pr+1]="tempo "..string.format("%.9f %d/%d",r.CountTempoTimeSigMarkers(0)>0 and 0 or r.Master_GetTempo(),r.TimeMap_GetTimeSigAtTime(0,0))          -- without a tempo marker it is a setting of the project
+  for i=0,r.CountTempoTimeSigMarkers(0)-1 do local _,at,bar,beat=r.GetTempoTimeSigMarker(0,i) pr[#pr+1]=string.format("tempo %.9f %d %.9f",at,bar,beat) end
   local a,b=r.GetSet_LoopTimeRange2(0,false,true,0,0,false); pr[#pr+1]=string.format("cycle %.9f %.9f %d",a,b,r.GetSetRepeatEx(0,-1))
   a,b=r.GetSet_LoopTimeRange2(0,false,false,0,0,false); se[#se+1]=string.format("range %.9f %.9f",a,b)
   se[#se+1]="envelope "..tostring(r.GetSelectedEnvelope(0)~=nil)

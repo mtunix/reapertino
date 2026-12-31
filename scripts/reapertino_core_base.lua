@@ -179,6 +179,13 @@ function core.focused_track()
   return r.GetSelectedTrack(0, 0) or r.GetTrack(0, 0)
 end
 
+-- the focused track when it is selected, else the first selected one or nil. For commands that change
+-- the track: nobody expects that of one that is not selected
+function core.focused_selected_track()
+  local track = core.focused_track()
+  return track and r.IsTrackSelected(track) and track or r.GetSelectedTrack(0, 0)
+end
+
 -- a track in a closed stack is not hidden, as in Select All
 function core.track_not_hidden(track)
   return r.GetMediaTrackInfo_Value(track, "B_SHOWINTCP") > 0

@@ -305,6 +305,7 @@ return function(inspector)
     { "VOLUME_LEAD", "VOLUME_FOLLOW", "MUTE_LEAD", "MUTE_FOLLOW", "SOLO_LEAD", "SOLO_FOLLOW" }
   local ALL_GROUPS = 0xFFFFFFFF
   local GROUPS, GROUPS_IN_MENU = 32, 16
+  local GROUPS_WITH_HIDE_COMMAND = 9
 
   local function group_bit(group)
     return 1 << (group - 1)
@@ -326,6 +327,24 @@ return function(inspector)
       return "Group " .. group
     end
     return prefix .. group .. ": " .. name
+  end
+
+  -- the groups of the track can be hidden, those that have a command for it
+  local function add_hide_entries(menu, bits)
+    local is_first = true
+    for group = 1, GROUPS_WITH_HIDE_COMMAND do
+      local command = r.NamedCommandLookup("_RSREAPERTINO_HIDE_GROUP_" .. group)
+      if bits & group_bit(group) ~= 0 and command ~= 0 then
+        if is_first then
+          menu[#menu + 1] = { "-" }
+          is_first = false
+        end
+        local function hide()
+          r.Main_OnCommand(command, 0)
+        end
+        menu[#menu + 1] = { "Hide/Show " .. group_label(group, "Group "), hide }
+      end
+    end
   end
 
   local function open_group_menu(track, bits, x, y)
@@ -356,6 +375,7 @@ return function(inspector)
       end
       menu[#menu + 1] = { group_label(group, "Group "), change, on = is_member }
     end
+    add_hide_entries(menu, bits)
     menu[#menu + 1] = { "-" }
     menu[#menu + 1] = {
       "Group Settings…",

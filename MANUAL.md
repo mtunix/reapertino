@@ -218,7 +218,7 @@ A pattern is a normal MIDI region: the panel writes its notes, and the piano rol
 - When the notes were changed elsewhere, the panel says so and overwrites nothing. You choose: take over the changes, or use the pattern again. Taking over changes only the steps in question, so swing, chance and muted rows stay; when that is not possible, it asks first.
 - Live record puts each note on the nearest step and goes on in the next region of the track. What you type, drag or play belongs to the region where you began.
 - After a click in the panel the keys for deleting work on steps and rows only: Delete clears the selected steps, Ctrl+Backspace deletes the selected rows.
-- Edit > Convert to Pattern Region turns a MIDI region into a pattern and says before what does not fit. The other way gives a plain region.
+- Edit > Convert to Pattern Region turns a MIDI region into a pattern and says before what does not fit. The other way, also with `Ctrl+Super+Alt+M` for all selected regions, gives a plain region.
 
 Not as in Logic: rows for plug-in parameters are missing, and so are rows that follow the chord track. A pattern region can be edited in the piano roll as well.
 
@@ -417,6 +417,10 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 - **Clicking an empty spot no longer moves the playhead**, as in Logic. Click in the ruler.
 - **A click on the cycle strip** switches Cycle on or off. A cycle without a range gets the first four bars.
 - **A click on a marquee splits the regions** at its borders. Esc takes the marquee away.
+- **Sections:** `Ctrl+Super+X` cuts what lies between the locators out of the whole song, and `Ctrl+Super+V` inserts it at the playhead: the regions and automation of all tracks, tempo and markers. Copy Section is in the right-click menu of the ruler, under Section Between Locators. What was cut or copied stays until you close REAPER, so you can insert it several times. Regions at the playhead are divided.
+- **Rotate:** `Ctrl+Super+Alt+Left` and `Right` move the content of a region by the nudge value. What leaves it at one end comes back at the other. An audio region stays one region and repeats its file for that. Regions with stretch markers or automation of their own are left as they are.
+- **Hide a group:** `Super+Shift+1` to `9` hide the tracks of a group and show them again, and so does the menu of the Group slot. `H` and `Super+Shift+H` work with them too.
+- **Try channel strip settings:** `Shift+]` and `Shift+[` load the next and the previous one, in the order of the menu.
 - **Right-click menus** have Logic's names and order. The last entry, REAPER, holds the complete original menu. If you already have menus of your own, yours stay and these are left out.
 - **The piano roll follows the selected region** and only edits that one. The yellow link button switches this off.
 - **The other regions of the track in the piano roll:** View > Show Other Regions shows them faded. They are only there to look at: clicks, frames, Select All and Delete change the notes of the active region alone. Double-click a faded note to make its region the active one. Only one region can be edited at a time, also when several are selected. In the score and the event list you see one region.

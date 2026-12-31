@@ -41,6 +41,8 @@ PART_OF_FILE = {
     "region_edit": "regions",
     "region_loop": "regions",
     "region_place": "regions",
+    "region_rotate": "regions",
+    "section": "regions",
     "views": "views",
     "windows": "views",
     "notes": "notes",
@@ -223,6 +225,11 @@ PREP = {
     "select_muted": 'r.SetMediaItemInfo_Value(I(5,2),"B_MUTE",1) r.SetMediaItemInfo_Value(I(9,2),"B_MUTE",1)',
     "hide_view": 'local a=trk() tsel(8) run"HIDE_TRACKS"',
     "unhide_all": 'tsel(8) run"HIDE_TRACKS"',
+    **{
+        f"hide_group_{n}": f'r.GetSetTrackGroupMembership(T(8),"VOLUME_LEAD",{1 << n - 1},{1 << n - 1})'
+        for n in range(1, 10)
+    },
+    "insert_section": 'run"COPY_SECTION"',
     **{f"zoom_recall_{i}": f'run"ZOOM_SAVE_{i}" r.adjustZoom(90,1,true,-1)' for i in (1, 2, 3)},
     **{
         n: "tsel(4)"
@@ -810,6 +817,9 @@ MARQUEE_FIRST = "delete cut copy split_locators crop".split()
 EVERYWHERE = "automation_off_all automation_read_all automation_touch_all automation_latch_all automation_view solo_recall solo_selected".split()
 # everything from the left locator on
 FROM_CYCLE = "cut_section insert_silence repeat_section".split()
+# everything from the playhead on
+FROM_PLAYHEAD = ["insert_section"]
+HIDE_GROUPS = " ".join(f"hide_group_{n}" for n in range(1, 10))
 STACKS = "delete_tracks create_stack flatten_stack duplicate_track".split()
 
 
@@ -820,6 +830,8 @@ def work_on(c, p, note):
     if c in FROM_CYCLE:
         a = float(p.x["cycle"].split()[1])
         return {g for g, (t, x, y) in p.at.items() if y > a + 1e-9} | set(p.tracks)
+    if c in FROM_PLAYHEAD or c.startswith("hide_group"):
+        return None
     marquee = c in MARQUEE_FIRST and any(p.razor.values()) and not note
     r = p.under() if marquee else p.groups(p.isel)
     t = {p.at[g][0] for g in r} | (set() if marquee else p.tsel)
@@ -913,6 +925,7 @@ RIGHT = [
         "newly selected: \\[\\]",
         "the new region is selected, so that the next key works on it",
     ),
+    ("insert_section", "regions", "", "", "the regions of the section are selected, as with Paste"),
     (
         "new_audio new_inst new_midi duplicate_track create_stack",
         "tracks",
@@ -928,7 +941,7 @@ RIGHT = [
         "a neighbour is selected when no selected track is left (comment in the code)",
     ),
     (
-        "hide_tracks hide_view",
+        "hide_tracks hide_view " + HIDE_GROUPS,
         "regions",
         "",
         "newly selected: \\[\\]",
@@ -943,7 +956,7 @@ RIGHT = [
     ),
     ("unlock", "locked", "", "LOCK", "this is what it is for"),
     (
-        " ".join(FROM_CYCLE),
+        " ".join(FROM_CYCLE + FROM_PLAYHEAD),
         "locked",
         "",
         "",
@@ -967,7 +980,7 @@ RIGHT = [
     ),
     ("freeze_off", "others", "", "gone", "the audio file, see above"),
     (
-        "hide_tracks hide_view unhide_all",
+        "hide_tracks hide_view unhide_all " + HIDE_GROUPS,
         "redo",
         "",
         'makes a step "ReaPertino: Hide tracks"',
@@ -981,7 +994,13 @@ RIGHT = [
         'decided: REAPER notes that a line was switched in any case, without a step of ours the next command gets "(Unknown action)"',
     ),
     ("delete_tracks", "locked", "", "gone", "the track goes with everything on it"),
-    (" ".join(FROM_CYCLE), "hidden", "", "", "a section of the song has all its tracks"),
+    (
+        " ".join(FROM_CYCLE + FROM_PLAYHEAD),
+        "hidden",
+        "",
+        "",
+        "a section of the song has all its tracks",
+    ),
     (
         "automation_read_all automation_touch_all automation_latch_all",
         "hidden",
@@ -1000,7 +1019,13 @@ RIGHT = [
         "",
         "the curves move along with their section",
     ),
-    ("cut_section insert_silence", "marquee", "marquee", "", "the marquee stays on its content"),
+    (
+        "cut_section insert_silence insert_section",
+        "marquee",
+        "marquee",
+        "",
+        "the marquee stays on its content",
+    ),
     (
         "copy cut delete crop split_locators",
         "regions",
@@ -1141,7 +1166,7 @@ RIGHT = [
 ]
 # mistakes in the product: (number in FINDINGS.md, commands, rule, states, what the message
 # contains). For the user to decide: R1 and T1 for the closed stack, R4
-UNSEEN = "loop_region loops_to_regions quantize shuffle_right lock trim_to_next delete to_focused_track nudge_left nudge_right nudge_longer nudge_shorter slip_left slip_right to_playhead_next"
+UNSEEN = "loop_region loops_to_regions quantize shuffle_right lock trim_to_next delete to_focused_track nudge_left nudge_right nudge_longer nudge_shorter slip_left slip_right rotate_left rotate_right to_playhead_next"
 KNOWN = [
     ("R1", UNSEEN + " join flatten_merge rename_regions", "hidden", "hidden", "^selected region"),
     (

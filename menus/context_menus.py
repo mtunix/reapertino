@@ -70,6 +70,9 @@ REGION = """
     @to_focused_track/-           To Focused Track
     @shuffle_left/-               Shuffle Left
     @shuffle_right/-              Shuffle Right
+    -
+    @rotate_left/-                Rotate Left
+    @rotate_right/-               Rotate Right
 <
 >Trim
     @start_to_playhead/41305      Region Start to Playhead
@@ -87,6 +90,7 @@ REGION = """
 >Convert
     @join/40362                   Convert to New Audio File
     @loops_to_regions/-           Convert Loops to Regions
+    @convert_pattern/-            Convert to MIDI Region
 <
 >MIDI
     40920                         Separate by Note Pitch
@@ -148,6 +152,8 @@ RULER = """
 -
 >Section Between Locators
     @cut_section/40201         Cut Section
+    @copy_section/-            Copy Section
+    @insert_section/-          Insert Section at Playhead
     @insert_silence/40200      Insert Silence
     @repeat_section/-          Repeat Section
     @split_locators/40061      Split Regions at Locators

@@ -519,6 +519,26 @@ return function(inspector)
     return entries
   end
 
+  -- Next and Previous are commands: they work on the selected track and are there only with our keys
+  local function add_step_entries(menu, track)
+    local next_setting = r.NamedCommandLookup("_RSREAPERTINO_SETTING_NEXT")
+    local previous_setting = r.NamedCommandLookup("_RSREAPERTINO_SETTING_PREV")
+    if next_setting == 0 or previous_setting == 0 or not r.IsTrackSelected(track) then
+      return
+    end
+    local function add(text, command)
+      menu[#menu + 1] = {
+        text,
+        function()
+          r.Main_OnCommand(command, 0)
+        end,
+      }
+    end
+    menu[#menu + 1] = { "-" }
+    add("Next Channel Strip Setting", next_setting)
+    add("Previous Channel Strip Setting", previous_setting)
+  end
+
   function slots.open_setting_menu(track, x, y)
     local settings = plugins.settings()
     local menu = setting_entries(track, settings)
@@ -528,6 +548,7 @@ return function(inspector)
       menu[#menu + 1] = { "-" }
       menu[#menu + 1] = { "Load Audio FX Only", sub = setting_entries(track, settings, "effects") }
       menu[#menu + 1] = { "Replace Everything", sub = setting_entries(track, settings, "all") }
+      add_step_entries(menu, track)
     end
     menu[#menu + 1] = { "-" }
     menu[#menu + 1] = {

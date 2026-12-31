@@ -133,6 +133,8 @@ CASES = {
             "Move>To Focused Track": (undo("focused track"), tr(5)),
             "Move>Shuffle Left": (undo(""),),
             "Move>Shuffle Right": (undo(""),),
+            "Move>Rotate Left": (undo("Rotate"),),
+            "Move>Rotate Right": (undo("Rotate"),),
             "Trim>Region Start to Playhead": (both(field(POS), field(LEN)), at(16)),
             "Trim>Region End to Playhead": (field(LEN), at(16)),
             "Trim>Region End to Next Region": (field(LEN),),
@@ -151,6 +153,10 @@ CASES = {
             "Convert>Convert Loops to Regions": (
                 num("items", 1),
                 'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_LOOP_REGION"),0) ',
+            ),
+            "Convert>Convert to MIDI Region": (
+                undo("Convert to MIDI region"),
+                """local E=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_pattern.lua") local q=E.new_pattern(16) E.add_row(q,"note",60).steps={[1]={on=true}} E.write(r.GetActiveTake(r.GetSelectedMediaItem(0,0)),q) """,
             ),
             "MIDI>Separate by Note Pitch": (more("items", 3),),
             "MIDI>Separate by MIDI Channel": (
@@ -280,6 +286,13 @@ CASES = {
             "Set Locators by Selection and Enable Cycle": (val("loc", "14.000 20.000"),),
             "Zoom to Locators": (ch("view"),),
             "Section Between Locators>Cut Section": (less("len"),),
+            "Section Between Locators>Copy Section": (
+                lambda b, a, w: a["len"] == b["len"] and a["items"] == b["items"],
+            ),
+            "Section Between Locators>Insert Section at Playhead": (
+                undo("Insert section"),
+                'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_COPY_SECTION"),0) ',
+            ),
             "Section Between Locators>Insert Silence": (more("len", 0),),
             "Section Between Locators>Repeat Section": (more("len", 0),),
             "Section Between Locators>Split Regions at Locators": (more("items", 0), do(40182)),

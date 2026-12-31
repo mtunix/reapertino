@@ -43,6 +43,15 @@ follow_stacks	follow_stacks()	Follow track stacks (on/off)
 hide_tracks	hide("selected")	Hide selected tracks
 hide_view	hide("toggle")	Toggle hide view
 unhide_all	hide("all_off")	Unhide all tracks
+hide_group_1	hide(1)	Hide/show the tracks of group 1
+hide_group_2	hide(2)	Hide/show the tracks of group 2
+hide_group_3	hide(3)	Hide/show the tracks of group 3
+hide_group_4	hide(4)	Hide/show the tracks of group 4
+hide_group_5	hide(5)	Hide/show the tracks of group 5
+hide_group_6	hide(6)	Hide/show the tracks of group 6
+hide_group_7	hide(7)	Hide/show the tracks of group 7
+hide_group_8	hide(8)	Hide/show the tracks of group 8
+hide_group_9	hide(9)	Hide/show the tracks of group 9
 track_zoom_focus	track_zoom("focus")	Toggle zoom of the focused track
 track_zoom_toggle	track_zoom("selected")	Toggle individual track zoom
 track_zoom_reset	track_zoom("reset")	Reset individual track zoom
@@ -56,6 +65,8 @@ icons_choose	icons("choose")	Choose icon of selected tracks
 name_regions	name("items")	Name regions by track name
 preset_next	preset(1)	Next plug-in setting
 preset_prev	preset(-1)	Previous plug-in setting
+setting_next	step_setting(1)	Next channel strip setting
+setting_prev	step_setting(-1)	Previous channel strip setting
 plugin_up	move_plugin(-1)	Move plug-in up (the one under the mouse)
 plugin_down	move_plugin(1)	Move plug-in down (the one under the mouse)
 plugins_sort	sort_plugins()	Sort plug-ins into MIDI FX, instrument and Audio FX
@@ -81,7 +92,9 @@ split_locators	cycle_command(40061, "Split at locators", true)	Split regions at 
 crop	cycle_command(40508, "Crop regions", true)	Crop regions outside locators or marquee
 repeat_region	repeat_items()	Repeat regions
 take_delete	delete_take()	Delete take
-cut_section	cycle_command(40201, "Cut section between locators")	Cut section between locators
+cut_section	cut_section()	Cut section between locators
+copy_section	copy_section()	Copy section between locators
+insert_section	insert_section()	Insert section at playhead
 insert_silence	cycle_command(40200, "Insert silence between locators")	Insert silence between locators
 stretch_to_locators	cycle_command(41206, "Time stretch regions to locators")	Time stretch region length to locators
 zoom_locators	cycle_command(40031)	Zoom to fit locators
@@ -90,6 +103,8 @@ nudge_right	nudge("position", 1)	Nudge region right by nudge value
 nudge_left	nudge("position", -1)	Nudge region left by nudge value
 nudge_longer	nudge("length", 1)	Nudge region length right by nudge value
 nudge_shorter	nudge("length", -1)	Nudge region length left by nudge value
+rotate_right	rotate(1)	Rotate right by nudge value
+rotate_left	rotate(-1)	Rotate left by nudge value
 slip_right	nudge("slip", 1)	Slip right by nudge value
 slip_left	nudge("slip", -1)	Slip left by nudge value
 nudge_bar	set_nudge("bar")	Set nudge value to bar
@@ -228,6 +243,7 @@ start_to_playhead	edge_to_playhead("start")	Region start to playhead
 end_to_playhead	edge_to_playhead("end")	Region end to playhead
 to_playhead	to_playhead()	Move region to playhead
 loops_to_regions	loops_to_regions()	Convert loops to regions
+convert_pattern	convert_pattern()	Convert to MIDI region
 remove_overlaps	remove_overlaps()	Remove overlaps
 fill_locators	fill_locators()	Fill within locators
 optimal_length	optimal_length()	Optimal region length by bar

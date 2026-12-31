@@ -361,6 +361,8 @@ PARTS = [
             "move",
             "repeat",
             "select",
+            "rotate",
+            "section",
             "rest",
             "held",
         )

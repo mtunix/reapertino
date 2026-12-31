@@ -551,10 +551,7 @@ local function find_track_plugin(focus, track_number, item_index, plugin)
     end
     return r.GetTrack(0, track_number - 1), plugin
   end
-  local track = core.focused_track()
-  if track and not r.IsTrackSelected(track) then
-    track = r.GetSelectedTrack(0, 0)
-  end
+  local track = core.focused_selected_track()
   return track, track and math.max(0, r.TrackFX_GetInstrument(track))
 end
 
