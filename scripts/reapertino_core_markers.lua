@@ -82,6 +82,7 @@ function L.marker_locators(direction, move_playhead, cycle_on)
       r.SetEditCurPos2(0, section.from, true, true)
     end
     if cycle_on then
+      core.unswap_locators()
       r.GetSetRepeatEx(0, 1)
     end
   end)

@@ -12,6 +12,7 @@ PARTS = [
     ("mapping", "check_mapping.py"),
     ("layout", "check_layout.py"),
     *((f"layout 125 {v}", f"test_layout_125.py {v}") for v in ("classic", "dark13")),
+    *((f"strip icons {v}", f"test_strip_icons.py {v}") for v in ("classic", "dark13")),
     ("theme files", "test_theme.py"),
     *((f"layout warnings {v}", f"test_layout_warnings.py {v}") for v in ("classic", "dark13")),
     ("tools", "test_tools.py"),
@@ -55,6 +56,10 @@ PARTS = [
     *(
         (f"plug-in categories {n}", f"test_plugin_categories.py {n}")
         for n in ("rules", "browse", "library")
+    ),
+    *(
+        (f"skip cycle {n}", f"test_skip_cycle.py {n}")
+        for n in ("sound", "ways", "project", "signs", "signs classic")
     ),
     *((f"freeze {n}", f"test_freeze.py {n}") for n in ("act", "look", "look classic")),
     *(

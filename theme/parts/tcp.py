@@ -497,7 +497,7 @@ def track_icons(c):
     ("_m_") are made for these three only.
 
     Narrow and wide strips have their own folders. What is missing there REAPER takes from the pictures for 100 % and makes it larger. So
-    at 125 % the icons of the mixer are in these folders, too."""
+    from 125 % on the icons of the mixer are in these folders, too."""
     backgrounds = grounds(c)
     if "icon_strip" in c.p:
         backgrounds.append(("_strip", c.p["icon_strip"]))
@@ -509,7 +509,7 @@ def track_icons(c):
 
     for ending, background in backgrounds:
         for scale in c.scales:
-            folders = ("", "narrow", "wide") if scale == 1.25 and ending in in_mixer else ("",)
+            folders = ("", "narrow", "wide") if scale > 1 and ending in in_mixer else ("",)
             for name in symbols.ART:
                 picture = symbols.picture(name, background, scale)
                 put(f"reapertino_sym{ending}_{name}.png", scale, picture, folders)

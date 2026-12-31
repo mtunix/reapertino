@@ -66,6 +66,7 @@ It looks crowded, because REAPER needs one file for each command. Only a few nam
 
 - **`reapertino_track_stacks.lua`** opens and closes track stacks in the mixer together with the track list. `menus/reapertino_control_bar_state.lua`,
   which runs in the background, calls it.
+- **Skip Cycle** is `reapertino_core_skip.lua`; what REAPER can do there, with numbers: [skip-cycle.md](docs/development/skip-cycle.md).
 - **`reapertino_ui.lua`** is the toolkit that all panels draw with: window, mouse, keys, menus, buttons.
 - **`reapertino_compat.lua`** adds what older versions of REAPER 7 lack.
 - **`reapertino_files.lua`** writes the files of the user (favourites, patterns, settings), each one whole or not at all.
