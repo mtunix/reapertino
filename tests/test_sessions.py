@@ -1132,7 +1132,12 @@ KNOWN = [
     ("undo", "", '"(Record|Create) \\w+ envelope.*next: Create', "O7"),
     ("empty step", "", "is Record \\w+ envelope", "O7"),
     ("empty step", "", "is Split at razor edit edges", "O1"),
-    ("empty step", "", "is (Razor edit|Select razor edit area|Clear razor edits)\\|nil", "O1"),
+    (
+        "empty step",
+        "",
+        "is (Razor edit|(Select|Edit) razor edit area|Clear razor edits)\\|nil",
+        "O1",
+    ),
     # REAPER's own commands on keys, the second name of the marker lanes is that of older ones
     (
         "empty step",
