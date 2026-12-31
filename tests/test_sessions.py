@@ -2,7 +2,8 @@
 """Whole sessions with real keys and a real mouse in a real installation (Dark 13).
 
   test_sessions.py song|takes|regions|piano|mix|library|newtracks        a written session, about 40 steps, then save, restart, open again, compare, undo everything, compare
-  test_sessions.py random [--seed N] [--steps 200] [--count K] steps drawn from all keys, clicks and drags. A failure is shortened to the steps that matter
+  test_sessions.py random [--seed N] [--steps 200] [--count K] [--look classic]  steps drawn from all keys, clicks and drags, the panels and the commands
+                                                                without a key. A failure is shortened to the steps that matter
   test_sessions.py regression                                   the short lists of steps that failed once
   test_sessions.py all                                          the seven written sessions and the regression list
   test_sessions.py replay '<steps>' [--every N]                a list that random printed, or a file with one; all rules run
@@ -43,7 +44,7 @@ function geo()                         -- where things are on the screen, one pe
   local o={} local function put(...) o[#o+1]=table.concat({...}," ") end local main=r.GetMainHwnd() local arr,rul={}
   kids(main,function(c) local id=r.BR_Win32_GetWindowLong(c,-12) if id==1000 then arr[#arr+1]=area(c) elseif id==1005 then rul=rul or area(c) end end) put("ruler",rul)
   for _,a in ipairs(arr) do if a:match("^%S+ (%S+)")==rul:match("%S+$") or #arr==1 then put("arrange",a) break end end          -- another window may have the same number; the arrange window begins where the ruler ends
-  for n,h in pairs{mixer=r.BR_Win32_GetMixerHwnd(),inspector=find"Inspector" or false,library=find"Library" or false,editor=r.MIDIEditor_GetActive() or false} do if h and seen(h) then put(n,area(h)) end end
+  for n,h in pairs{mixer=r.BR_Win32_GetMixerHwnd(),inspector=find"Inspector" or false,library=find"Library" or false,editor=r.MIDIEditor_GetActive() or false,smart=find"Smart Controls" or false,steps=find"Step Sequencer" or false,lists=find"List Editors" or false,flex=find"Flex" or false,live=find"Live Loops" or false,transform=find"MIDI Transform" or false} do if h and seen(h) then put(n,area(h)) end end
   local ed=r.MIDIEditor_GetActive() if ed and seen(ed) then kids(ed,function(c) if r.BR_Win32_GetWindowLong(c,-12)==1001 and seen(c) then put("notes",area(c)) end end) end
   local a,b=r.GetSet_ArrangeView2(0,false,0,0,0,0) local z=r.GetHZoomLevel() put("view",a,z)
   for i=1,r.CountTracks(0) do local t=T(i) local y,h=tv(i,"I_TCPY"),tv(i,"I_TCPH")
@@ -328,7 +329,8 @@ class Hands(Keys):
 
 
 # ---- random sessions ----
-ROWS = [x for x in B.load("mapping.tsv") if "dark13" in B.KEY_MAPS_OF[x["variant"]]]
+LOOK_TO_TEST = "classic" if "classic" in sys.argv else "dark13"
+ROWS = [x for x in B.load("mapping.tsv") if LOOK_TO_TEST in B.KEY_MAPS_OF[x["variant"]]]
 # keys that a random session does not press, and why
 NEVER = {
     **{
@@ -404,6 +406,29 @@ KEYS = [*KEYS, ("ctrl+left", 0), ("escape", 4)]
 ACTION = {}
 for r_ in ROWS:
     ACTION.setdefault(r_["chord"], []).append(r_["action"])
+# the panels that random sessions open and click into: name of the command, and of the place
+PANELS = {
+    "FLEX": "flex",
+    "LIVE_LOOPS": "live",
+    "SMART": "smart",
+    "STEPS": "steps",
+    "LISTS": "lists",
+    "TRANSFORM": "transform",
+}
+# commands that have no key, only an entry in a menu
+COMMANDS = (
+    "COPY_SECTION",
+    "INSERT_SECTION",
+    "ALTERNATIVE_DELETE",
+    "ALTERNATIVE_RENAME_BY_REGION",
+    "FOLLOW_STACKS",
+    "MIDI_OTHER_REGIONS",
+    "PLUGINS_SORT",
+    "FLEX_POWER",
+    "SKIP_CYCLE",
+)
+# windows that do something with the regions when they are closed with Enter
+DIALOGS = ("BOUNCE_REGIONS", "SAMPLER_TRACK", "DRUM_REPLACE")
 BAR = {
     "rewind": 571,
     "forward": 606,
@@ -662,7 +687,7 @@ class Walk:
             return round(
                 m[0] + v[1] + (20 if a[1] in ("fader", "mute") else 48 if a[1] == "arm" else 38)
             ), round(m[1] + STRIP[a[1]])
-        if kind in ("inspector", "library", "notes"):
+        if kind in ("inspector", "library", "notes", *PANELS.values()):
             if kind not in g:
                 return None
             v = g[kind]
@@ -676,6 +701,31 @@ class Walk:
         raise ValueError(p)
 
     # ---- one step ----
+    def command(s, name):
+        """runs one of our commands as an entry of a menu does"""
+        try:
+            s.lua(f'r.Main_OnCommand(ids"{name}",0)', 8)
+        except TimeoutError:  # it waits for an answer
+            s.k.press("escape")
+
+    def dialog(s, name, x, y):
+        """opens a window of ours, clicks at one place of it and presses Enter. False: it did not open"""
+        before = set(s.k.others())
+        s.command(name)
+        titles = wait(lambda: [t for t in s.k.others() if t not in before], 2, 0.1)
+        if not titles:
+            return False
+        area = s.lua(
+            f'local h=r.BR_Win32_FindWindowEx("0","0","",{json.dumps(titles[0])},false,true) return h and area(h) or ""'
+        ).split()
+        if area:
+            left, top, right, bottom = map(int, area)
+            s.k.click(round(left + (right - left) * x), round(top + (bottom - top) * y))
+            s.sync()
+        s.k.press("enter")
+        wait(lambda: not set(s.k.others()) - before, 20, 0.1)
+        return True
+
     def do(s, st):
         """takes the step. False: there was nothing at that place"""
         k = s.k
@@ -690,6 +740,14 @@ class Walk:
             return True
         if what == "keys":
             k.press(st[1], 0.9) if st[2] == "held" else k.fast(st[1], st[2])
+            return True
+        if what == "command":
+            s.command(st[1])
+            return True
+        if what == "dialog":
+            return s.dialog(*st[1:])
+        if what == "locators":  # in seconds, for places that lie outside of the window
+            s.lua(f"r.GetSet_LoopTimeRange2(0,true,true,{st[1]},{st[2]},false)")
             return True
         a = s.place(st[1])
         if not a:
@@ -974,7 +1032,7 @@ class Walk:
                 return len(steps), rule, text
 
 
-TOGGLES = """IDS={40364,1157,40036,41186,40078,41297,41157,40326,40041,1156,40310,40311,41117,50124,40605,40377,41589,40251,40768,40906,40271,50125,40072,41046,40145,40651,1155,40070,42618,42616,41077,40075,42323,43485,43487,40076,41819,ids"INSPECTOR",ids"LIBRARY",r.NamedCommandLookup"_S&M_SHOW_NOTES_VIEW",r.NamedCommandLookup"_SWS_AWCOUNTRECTOG"}
+TOGGLES = """IDS={40364,1157,40036,41186,40078,41297,41157,40326,40041,1156,40310,40311,41117,50124,40605,40377,41589,40251,40768,40906,40271,50125,40072,41046,40145,40651,1155,40070,42618,42616,41077,40075,42323,43485,43487,40076,41819,ids"INSPECTOR",ids"LIBRARY",ids"FLEX",ids"LIVE_LOOPS",ids"SMART",ids"STEPS",ids"LISTS",ids"TRANSFORM",ids"MIDI_OTHER_REGIONS",ids"FOLLOW_STACKS",r.NamedCommandLookup"_S&M_SHOW_NOTES_VIEW",r.NamedCommandLookup"_SWS_AWCOUNTRECTOG"}
 function state() local o={} for i,c in ipairs(IDS) do o[i]=ts(c) end return table.concat(o," ") end
 function back(s) local i=0 for v in s:gmatch("%S+") do i=i+1 v=math.floor(tonumber(v)) if v>=0 and ts(IDS[i])>=0 and ts(IDS[i])~=v then r.Main_OnCommand(IDS[i],0) end end
   for _,k in ipairs{"zoom","zoomed","nudge","solo"} do r.SetExtState("ReaPertino",k,"",false) end end
@@ -1013,13 +1071,25 @@ def draw(seed, n):
                 lambda: ["line", q.randrange(6), f(), f()],
                 lambda: ["bar", q.choice(list(BAR))],
                 lambda: ["row", q.choice(list(ROW))],
+                lambda: [q.choice(list(PANELS.values())), f(), f()],
             ],
-            [10, 4, 6, 3, 4, 4, 2, 5, 4, 3, 2],
+            [10, 4, 6, 3, 4, 4, 2, 5, 4, 3, 2, 12],
         )[0]()
 
     for _ in range(n):
         u = q.random()
-        if u < 0.62:
+        if q.random() < 0.09:
+            o.append(
+                q.choices(
+                    [
+                        ["command", q.choice(list(PANELS))],
+                        ["command", q.choice(COMMANDS)],
+                        ["dialog", q.choice(DIALOGS), f(), f()],
+                    ],
+                    [4, 4, 1],
+                )[0]
+            )
+        elif u < 0.62:
             ch = q.choices(names, weights)[0]
             t = [SAY[a] for a in ACTION.get(ch, []) if a in SAY]
             o.append(
@@ -1056,6 +1126,8 @@ def told(st):
         if st[0] in ("key", "keys") and r_["chord"] == st[1]
         for x in [r_["action_name"]]
     ]
+    if st[0] in ("command", "dialog", "locators"):
+        return " ".join(map(str, st))
     if st[0] == "keys":
         return f"{B.linux(st[1])} {'held' if st[2] == 'held' else str(st[2]) + ' times, fast'} ({act[0] if act else ''})"
     return (
@@ -1305,6 +1377,18 @@ REGRESSION = [
             ["key", "alt+cmd+a"],
             ["click", ["head", 4, "number"], []],
             ["key", "ctrl+shift+cmd+backspace"],
+        ],
+    ),
+    (
+        "cut a section and insert silence behind the end of the project",
+        "",
+        [
+            ["key", "alt+cmd+a"],
+            ["locators", 200, 210],
+            ["click", ["head", 1, "number"], []],
+            ["key", "ctrl+cmd+x"],
+            ["click", ["head", 2, "number"], []],
+            ["key", "ctrl+cmd+i"],
         ],
     ),
     (
@@ -2537,7 +2621,9 @@ def lab(n, sounds=False):
         os.environ["PATH"] = stub + ":" + path
         for again in (1, 1, 0):
             # sounds that need no foreign plug-in
-            l = installed(n + int(os.environ.get("SESSION_OFFSET", "0")), ini=INI)
+            l = installed(
+                n + int(os.environ.get("SESSION_OFFSET", "0")), variant=LOOK_TO_TEST, ini=INI
+            )
             sounds and presets(l)
             try:
                 r = l.__enter__()
@@ -2678,6 +2764,7 @@ def main():
     a.add_argument("steps_", nargs="?")
     a.add_argument("--seed", type=int)
     a.add_argument("--steps", type=int, default=200)
+    a.add_argument("--look", choices=("dark13", "classic"), default="dark13")
     a.add_argument("--count", type=int, default=1)
     a.add_argument("--every", type=int, default=20)
     a.add_argument("--whole", action="store_true", help="do not shorten")

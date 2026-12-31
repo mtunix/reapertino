@@ -24,6 +24,7 @@ local ACTION_RECORDING_TRIMS_ITEMS = 41186 -- "tape mode"
 local ACTION_RECORDING_ADDS_TAKES = 41330
 local ACTION_LINK_LOOP_TO_TIME_SELECTION = 40621
 local ACTION_STRETCH_TO_TIME_SELECTION = 41206
+local ACTION_INSERT_SILENCE = 40200
 
 -- ---------------- Playing ----------------
 
@@ -408,6 +409,41 @@ local function places_of_all_items()
   return table.concat(places, ",")
 end
 
+local function envelope_goes_on(envelope, time)
+  local _, last_point = r.GetEnvelopePoint(envelope, r.CountEnvelopePoints(envelope) - 1)
+  if last_point and last_point > time then
+    return true
+  end
+  for i = 0, r.CountAutomationItems(envelope) - 1 do
+    local first = r.GetSetAutomationItemInfo(envelope, i, "D_POSITION", 0, false)
+    if first + r.GetSetAutomationItemInfo(envelope, i, "D_LENGTH", 0, false) > time then
+      return true
+    end
+  end
+  return false
+end
+
+-- Is there anything behind this place: regions, markers, tempo or automation? Else nothing changes
+-- when time is cut out or put in there
+function core.project_goes_on(time)
+  if r.GetProjectLength(0) > time then
+    return true
+  end
+  local _, last_tempo = r.GetTempoTimeSigMarker(0, r.CountTempoTimeSigMarkers(0) - 1)
+  if last_tempo and last_tempo > time then
+    return true
+  end
+  for i = -1, r.CountTracks(0) - 1 do
+    local track = i < 0 and r.GetMasterTrack(0) or r.GetTrack(0, i)
+    for k = 0, r.CountTrackEnvelopes(track) - 1 do
+      if envelope_goes_on(r.GetTrackEnvelope(track, k), time) then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 -- Runs one of REAPER's actions for the time selection on the cycle range. step: name of the undo
 -- step; without it there is none. marquee_first: a marquee counts more than the cycle, and without
 -- one there must be selected regions, else REAPER would cut the regions of all tracks
@@ -419,6 +455,9 @@ function L.cycle_command(action, step, marquee_first)
   -- the others may also change only automation or markers
   local changes_places = marquee_first or action == ACTION_STRETCH_TO_TIME_SELECTION
   local function run()
+    if action == ACTION_INSERT_SILENCE and not core.project_goes_on((core.locators())) then
+      return false
+    end
     local before = changes_places and places_of_all_items()
     if marquee_first and marquee_range() then
       if not marquee_cuts_something() then

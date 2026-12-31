@@ -581,6 +581,9 @@ function L.cut_section()
     -- in the same step: reading cuts copies of regions
     undo_step("Cut section between locators", function()
       remember(read_section(left, right))
+      if not core.project_goes_on(left) then
+        return false
+      end
       core.with_cycle_as_time_selection(function()
         run_action(ACTION_CUT_SECTION)
       end)
