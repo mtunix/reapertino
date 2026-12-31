@@ -52,12 +52,13 @@ settings of the lanes were before. With one alternative left the track is a norm
 8. **Join takes one alternative of a track.** REAPER would join the regions of all lanes that are selected into one.
 9. **Show Other Regions shows the active alternative only.** REAPER would show the others too; its option "Avoid setting MIDI items on non-playing
    track lanes visible" (40903, 0x4000 of `midieditor`) keeps them out.
+10. **The piano roll never stays on a hidden region** (`leave_hidden` in `reapertino_other_regions.lua`, called by the helper in every round, so
+    after Undo and Redo too). REAPER would keep it, and notes would go where nobody hears them. It shows the MIDI region of the active
+    alternative at the same place, else the nearest one of the track. When there is none, it closes. While the inactive ones are shown it stays.
 
 ## What REAPER still does with hidden regions
 
 - A region that is grouped with a hidden one moves it along.
-- The piano roll goes on showing the region it was opened with after another alternative became the active one. MIDI Transform leaves it alone
-  then; what is drawn by hand goes into the inactive alternative.
 - Its own Split, when no region is selected, cuts all tracks and lanes at the playhead. Ours does nothing then.
 - Its own "Select all" and then Join puts the regions of all alternatives into one, also hidden ones. Ours joins the active one only.
 

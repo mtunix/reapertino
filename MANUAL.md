@@ -427,6 +427,7 @@ A track can have several sets of regions, for example three versions of a solo. 
 - **The letter in the track header** shows which one is active: A to F, or three dots for any other name. Click it for a menu with all of them. Tracks without alternatives have no letter. Right-click any track and choose Track Alternatives to begin.
 - The commands work on all selected tracks, so the microphones of a drum kit change together. The setting for this in Logic's groups is missing.
 - **Shown, the inactive ones** are below the active one and can be edited. The small button beside a name plays that one instead. The arrow at the right of the track header is REAPER's own and shows them too.
+- **An open piano roll goes along:** it shows the region of the new active one at the same place, else the nearest on the track. It closes when there is no MIDI region, so that you never write into something you do not hear.
 - Every step can be undone. Only the active one is recorded into, and nothing is switched while you record or while the track is frozen.
 - A track where you use REAPER's lanes for comping, or free positioning, cannot have alternatives. Alternatives with locked regions are not deleted.
 - **Without ReaPertino** your project plays the active one. The others are REAPER's own fixed lanes, hidden: right-click the track, or click the arrow in its header, to see them.

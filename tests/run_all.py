@@ -59,7 +59,7 @@ PARTS = [
     ),
     *(
         (f"skip cycle {n}", f"test_skip_cycle.py {n}")
-        for n in ("sound", "ways", "project", "signs", "signs classic")
+        for n in ("sound", "ways", "project", "alternatives", "signs", "signs classic")
     ),
     *(
         (f"alternatives {n}", f"test_alternatives.py {n}")
@@ -71,6 +71,7 @@ PARTS = [
             "safe",
             "act",
             "together",
+            "piano",
             "look dark13",
             "look classic",
         )
@@ -135,6 +136,7 @@ PARTS = [
             "numbers",
             "missing",
             "doubts",
+            "alternatives",
             "window",
         )
     ),

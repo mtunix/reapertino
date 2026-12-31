@@ -12,6 +12,8 @@
 -- The settings are changed in memory only, reaper.ini keeps those of the user: so an uninstallation
 -- finds them there. The helper sets ours at each start of REAPER.
 local r = reaper
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local is_hidden = dofile(HERE .. "reapertino_hidden_regions.lua").is_hidden
 
 local Other = {}
 
@@ -37,6 +39,7 @@ local OPACITY_40_PERCENT = 2 << 24
 
 local ACTION_OPEN_IN_MIDI_EDITOR = 40153
 local SECTION_MIDI_EDITOR = 32060
+local EDITOR_CLOSE = 2
 local EDITOR_PIANO_ROLL_MODE = 40042
 local EDITOR_DRUM_MODE = 40043
 local EDITOR_TIED_TO_ARRANGE = 40640
@@ -405,6 +408,104 @@ function Other.refresh()
     show_one(editor, take)
   end
 end
+
+-- ---------------- Track alternatives ----------------
+
+-- how far apart two regions are, in seconds. Below 0: so long they are heard together
+local function distance(a, b)
+  local a_from, b_from =
+    r.GetMediaItemInfo_Value(a, "D_POSITION"), r.GetMediaItemInfo_Value(b, "D_POSITION")
+  local a_to = a_from + r.GetMediaItemInfo_Value(a, "D_LENGTH")
+  local b_to = b_from + r.GetMediaItemInfo_Value(b, "D_LENGTH")
+  return math.max(a_from, b_from) - math.min(a_to, b_to), math.abs(a_from - b_from)
+end
+
+-- the MIDI region that is at the place of this hidden one now, else the nearest on its track. Also
+-- whether they overlap
+local function region_instead_of(item)
+  local track = r.GetMediaItem_Track(item)
+  local nearest, least, least_shift
+  for i = 0, r.CountTrackMediaItems(track) - 1 do
+    local other = r.GetTrackMediaItem(track, i)
+    local take = r.GetActiveTake(other)
+    if take and r.TakeIsMIDI(take) and is_heard_lane(track, other) then
+      local apart, shift = distance(item, other)
+      if not least or apart < least - 1e-6 or apart < least + 1e-6 and shift < least_shift then
+        nearest, least, least_shift = other, apart, shift
+      end
+    end
+  end
+  return nearest, nearest and least < 0
+end
+
+-- the keys go to the arrange window when they were in the piano roll
+local function close(editor)
+  local window = r.BR_Win32_GetFocus and r.BR_Win32_GetFocus()
+  while window and window ~= editor do
+    window = r.BR_Win32_GetParent(window)
+  end
+  r.MIDIEditor_OnCommand(editor, EDITOR_CLOSE)
+  if window then
+    r.SetCursorContext(1, nil)
+  end
+end
+
+local function open_instead(editor, take, item, overlaps)
+  local new_take = r.GetActiveTake(item)
+  local is_tied = r.GetToggleCommandStateEx(SECTION_MIDI_EDITOR, EDITOR_TIED_TO_ARRANGE) == 1
+  local view = overlaps and not is_tied and Other.editor_view(take)
+  if view then
+    local left = r.MIDI_GetProjTimeFromPPQPos(take, view.left)
+    view.left = r.MIDI_GetPPQPosFromProjTime(new_take, left)
+  end
+  local arrange_from, arrange_to = r.GetSet_ArrangeView2(0, false, 0, 0, 0, 0)
+
+  r.PreventUIRefresh(1)
+  local restore_focus = hold_focus()
+  local restore_selection = select_alone(item)
+  r.Main_OnCommand(ACTION_OPEN_IN_MIDI_EDITOR, 0)
+  restore_selection()
+  if view then
+    restore_view(editor, new_take, view)
+  end
+  r.GetSet_ArrangeView2(0, true, 0, 0, arrange_from, arrange_to)
+  restore_focus()
+  r.PreventUIRefresh(-1)
+end
+
+local function is_take_hidden(take)
+  return r.ValidatePtr2(0, take, "MediaItem_Take*") and is_hidden(r.GetMediaItemTake_Item(take))
+end
+
+-- The piano roll never stays on a region of a track alternative that is hidden: notes would go into
+-- it, and nobody would hear or see them. It shows what the active alternative has there, and closes
+-- when that has no MIDI region. No matter who switched, the helper calls this in every round. No
+-- undo step
+function Other.leave_hidden()
+  local editor = r.MIDIEditor_GetActive()
+  local take = editor and r.MIDIEditor_GetTake(editor)
+  if not take or not is_take_hidden(take) or a_mouse_button_is_down() or is_recording() then
+    return
+  end
+  local item, overlaps = region_instead_of(r.GetMediaItemTake_Item(take))
+  if item then
+    open_instead(editor, take, item, overlaps)
+    editor = r.MIDIEditor_GetActive()
+    take = editor and r.MIDIEditor_GetTake(editor)
+    -- when several regions were open, REAPER keeps them beside the new one
+    for other in pairs(take and shown_takes(editor, false) or {}) do
+      if is_take_hidden(other) then
+        show_one(editor, take)
+        break
+      end
+    end
+  end
+  if editor and take and is_take_hidden(take) then
+    close(editor)
+  end
+end
+
+-- ---------------- For the helper, and the command ----------------
 
 -- Refreshes, for the helper, which calls this in every round. It waits the longer the more regions
 -- there are: asking for each of 1000 regions 30 times a second takes 15 % of a processor core.

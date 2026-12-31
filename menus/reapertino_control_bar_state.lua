@@ -8,10 +8,11 @@
 -- 2. It ticks our own entries in the menus and lights our buttons: REAPER knows no state for
 --    scripts, somebody has to tell it.
 -- 3. It helps where REAPER behaves in another way than Logic: the piano roll shows all notes when
---    it opens, keeps the keys and can show the other regions of the track, a range drawn in the
---    ruler switches the cycle on, playing jumps over the cycle area while Skip Cycle is on, new
---    tracks get a name, a recording goes on when another track is selected, track stacks open and
---    close together in the track list and the mixer (reapertino_track_stacks.lua).
+--    it opens, keeps the keys, leaves a track alternative that is hidden and can show the other
+--    regions of the track, a range drawn in the ruler switches the cycle on, playing jumps over
+--    the cycle area while Skip Cycle is on, new tracks get a name, a recording goes on when another
+--    track is selected, track stacks open and close together in the track list and the mixer
+--    (reapertino_track_stacks.lua).
 -- 4. It notes the place of the mouse and of the playhead for the commands (reapertino_core_*.lua).
 -- 5. It keeps every Analyzer right behind its ReaEQ, also when REAPER itself moves plug-ins.
 -- 6. At the start it opens the panels that were open when REAPER was closed, and starts
@@ -575,6 +576,7 @@ end
 -- ---------------- Piano roll: the other regions of the track ----------------
 
 local function keep_other_regions()
+  other_regions.leave_hidden()
   if other_regions.is_on() then
     other_regions.look()
   end

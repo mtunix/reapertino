@@ -5,11 +5,13 @@
   python3 tests/test_alternatives.py safe            saving, other projects, frozen and locked tracks, stacks, groups, no undo history
   python3 tests/test_alternatives.py act             keys, menus, the button in the track header, recording, and the other commands
   python3 tests/test_alternatives.py together        with MIDI Transform, Show Other Regions, Live Loops, Bounce in Place, Flex, lists, loops
+  python3 tests/test_alternatives.py piano           the piano roll leaves a region that is hidden now
   python3 tests/test_alternatives.py look [classic|dark13] [folder for pictures]
 
 The regions are read from REAPER itself (lane by lane, with their whole text), never through the engine."""
 
 import random
+import re
 
 from common import *
 
@@ -1316,6 +1318,184 @@ def test_together(t):
     check("no script has failed", not t.reaper.faults(), t.reaper.faults())
 
 
+# ---------------- The piano roll ----------------
+
+ROLL = """
+local function E() return r.MIDIEditor_GetActive() end
+local function active()
+  local take = E() and r.MIDIEditor_GetTake(E())
+  return take and r.ValidatePtr2(0, take, "MediaItem_Take*") and r.GetTakeName(take) or "none"
+end
+local function in_roll(editable)
+  local names, i = {}, 0
+  while E() do
+    local take = r.MIDIEditor_EnumTakes(E(), i, editable)
+    if not take then break end
+    names[#names + 1] = r.GetTakeName(take)
+    i = i + 1
+  end
+  table.sort(names)
+  return table.concat(names, " ")
+end
+local function focus()
+  local window = r.BR_Win32_GetFocus()
+  local first = window
+  while window do
+    if window == E() then return "piano roll" end
+    window = r.BR_Win32_GetParent(window)
+  end
+  return tostring(first)
+end
+local function left_edge()
+  local take = r.MIDIEditor_GetTake(E())
+  local _, state = r.GetItemStateChunk(r.GetMediaItemTake_Item(take), "", false)
+  return r.MIDI_GetProjTimeFromPPQPos(take, tonumber(state:match("CFGEDITVIEW (%S+)")))
+end
+"""
+
+
+def test_piano(t):
+    """the piano roll goes along when its region is hidden: with keys, menu, Undo and Redo"""
+    check, press = t.check, t.keys.press
+    lua = lambda code: t.lua(ROLL + code)
+    t.keys.numlock()
+    active = lambda: lua("return active()")
+    history = lambda: lua(
+        "return tostring(r.Undo_CanUndo2(0)) .. '/' .. tostring(r.Undo_CanRedo2(0))"
+    )
+
+    def all_notes():
+        """{alternative: the events of its regions}. The view of the piano roll is in a region, too"""
+        return {
+            lane.name: [re.findall(r"^E .*|^IGUID .*", text, re.M) for text in lane.regions]
+            for lane in t.world().lanes
+        }
+
+    def goes_to(what, name):
+        check(f"{what}: the piano roll shows {name}", wait(lambda: active() == name, 5), active())
+        t.reaper.rounds(10)
+        now = lua("return active() .. '|' .. in_roll(true)")
+        check("... it stays, and nothing else can be edited", now == f"{name}|{name}", now)
+
+    def scene(open_region="a2"):
+        """A: a1 a2 far. B: b1 b2, a little later than those of A. C: no MIDI region"""
+        lua("if E() then r.MIDIEditor_OnCommand(E(), 2) end")
+        t.lua(f"""new_tracks(2) add(1, "a1", 0, 2) add(1, "a2", 4, 6) add(1, "far", 20, 22) add(2, "other", 4, 6)
+            A.new(T(1)) A.put_into_active(add(1, "b1", 0.5, 2)) A.put_into_active(add(1, "b2", 4.5, 6))
+            A.new(T(1)) A.activate(T(1), 1)
+            r.SetOnlyTrackSelected(T(1)) r.SelectAllMediaItems(0, false)
+            r.SetMediaItemSelected(item_named("{open_region}"), true) run(40153)
+            r.SelectAllMediaItems(0, false) r.SetCursorContext(0)
+            r.Undo_OnStateChangeEx("scene", -1, -1)""")
+        wait(lambda: active() == open_region, 6)
+        time.sleep(1)
+
+    scene()
+    check("the scene", active() == "a2", active())
+    notes = all_notes()
+    before, edge = lua("return focus()"), float(lua("return left_edge()"))
+    press(NEXT)
+    goes_to("Next", "b2")
+    check("... the keyboard focus stays", lua("return focus()") == before, lua("return focus()"))
+    now = float(lua("return left_edge()"))
+    check("... the view stays", abs(now - edge) < 0.02, (edge, now))
+    check(
+        "... no undo step but the switch",
+        history() == "ReaPertino: Switch track alternative/nil",
+        history(),
+    )
+    selected = lua("return r.CountSelectedMediaItems(0)")
+    check("... nothing is selected", selected == "0", selected)
+    press("cmd+z")
+    goes_to("Undo", "a2")
+    check("... Redo stays", history() == "scene/ReaPertino: Switch track alternative", history())
+    press("cmd+shift+z")
+    goes_to("Redo", "b2")
+    check("... and Undo", history() == "ReaPertino: Switch track alternative/nil", history())
+    now = all_notes()
+    check("no notes have changed", now == notes, (notes, now))
+
+    # typed and drawn notes go into what is heard
+    lua(
+        "r.MIDIEditor_OnCommand(E(), 40006) r.MIDIEditor_OnCommand(E(), 40667)"
+    )  # all notes, delete
+    lanes = all_notes()
+    check(
+        "an edit changes the active one only", lanes["A"] == notes["A"] and lanes["B"] != notes["B"]
+    )
+
+    # the menu of the letter
+    scene()
+    t.lua("if r.GetToggleCommandState(40078) == 1 then run(40078) end")
+    t.menu(*["down"] * 6, "enter")
+    t.until("the menu", "B*=b1+b2 C= A=a1+a2+far")
+    goes_to("the menu", "b2")
+
+    # no region at this place
+    scene("far")
+    press(NEXT)
+    goes_to("nothing at this place, the nearest one", "b2")
+
+    # none at all
+    scene()
+    press(PREVIOUS)
+    t.until("an alternative without regions", "C*= A=a1+a2+far B=b1+b2")
+    check("... the piano roll closes", wait(lambda: active() == "none", 5), active())
+    check(
+        "... no undo step but the switch",
+        history() == "ReaPertino: Switch track alternative/nil",
+        history(),
+    )
+    press(NEXT)
+    t.until("... the keys work", "A*=a1+a2+far B=b1+b2 C=")
+    # from the piano roll, so that the keys were there
+    scene()
+    lua("r.BR_Win32_SetFocus(r.MIDIEditor_GetActive())")
+    press(PREVIOUS)
+    check("closed with the keys in it", wait(lambda: active() == "none", 5), active())
+    t.until("... the switch", "C*= A=a1+a2+far B=b1+b2")
+    press(NEXT)
+    t.until("... the keys go to the arrange window", "A*=a1+a2+far B=b1+b2 C=")
+
+    # the keys in the piano roll
+    scene()
+    lua("r.BR_Win32_SetFocus(r.MIDIEditor_GetActive())")
+    check("the piano roll has the keys", lua("return focus()") == "piano roll")
+    press(NEXT)
+    goes_to("Next in the piano roll", "b2")
+    check("... it keeps the keys", lua("return focus()") == "piano roll", lua("return focus()"))
+
+    # shown lanes: the choice of the user
+    scene()
+    press(SHOW)
+    wait(lambda: t.world().collapsed == 0, 3)
+    press(NEXT)
+    t.until("Next while all are shown", "B*=b1+b2 C= A=a1+a2+far")
+    t.reaper.rounds(15)
+    check("... the piano roll stays", active() == "a2", active())
+    press(SHOW)
+    goes_to("hidden again", "b2")
+
+    # another track, and Show Other Regions
+    scene("other")
+    press(NEXT)
+    t.until("another track is in the piano roll", "B*=b1+b2 C= A=a1+a2+far")
+    t.reaper.rounds(10)
+    check("... it stays there", active() == "other", active())
+    scene()
+    lua(
+        'r.MIDIEditor_OnCommand(E(), r.NamedCommandLookup("_RSREAPERTINO_MIDI_OTHER_REGIONS_MIDI"))'
+    )
+    wait(lambda: lua("return in_roll(false)") == "a1 a2 far", 4)
+    press(NEXT)
+    seen = lambda: lua("return active() .. '|' .. in_roll(false) .. '|' .. in_roll(true)")
+    check("with Show Other Regions", wait(lambda: seen() == "b2|b1 b2|b2", 5), seen())
+    lua(
+        'r.MIDIEditor_OnCommand(E(), r.NamedCommandLookup("_RSREAPERTINO_MIDI_OTHER_REGIONS_MIDI"))'
+    )
+    check("no script has failed", not t.reaper.faults(), t.reaper.faults())
+
+
 # ---------------- What is seen ----------------
 
 
@@ -1434,14 +1614,16 @@ def main():
                 reaper.close_about()
                 test_without_undo(Tester(reaper, report))
         return report.end()
-    if PART in ("act", "together"):
+    if PART in ("act", "together", "piano"):
         report = Report("alternatives " + PART)
         reaper = installed()
         if PART == "together":
             tell_what_panels_show(reaper)
         with reaper:
             reaper.close_about()
-            (test_act if PART == "act" else test_together)(User(reaper, report))
+            {"act": test_act, "together": test_together, "piano": test_piano}[PART](
+                User(reaper, report)
+            )
         return report.end()
     if PART == "look":
         look = ARGUMENTS[1] or "dark13"
