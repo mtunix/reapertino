@@ -49,23 +49,37 @@ def volume_slider(behind):
     """(layers, width, height) for drawing(): the volume slider of a track header in twice its size,
     with the level behind the thumb or across it"""
     WIDTH, HEIGHT, MIDDLE = 250, 58, 29
-    THUMB_X, THUMB_RADIUS = 150, 15
+    THUMB_X = 150
     header = (box(0, 0, WIDTH, HEIGHT, 6), "#262626", 1)
     groove = (box(14, MIDDLE - 17, WIDTH - 14, MIDDLE + 17, 17), "#1a1a1a", 1)
-    line = lambda left, right, colour: (box(left, MIDDLE - 7, right, MIDDLE + 7, 0), colour, 1)
-    level = [line(28, 172, "#4bd964"), line(172, 180, "#9ed74a"), line(180, 188, "#f0d430")]
-    disc = box(
-        THUMB_X - THUMB_RADIUS,
-        MIDDLE - THUMB_RADIUS,
-        THUMB_X + THUMB_RADIUS,
-        MIDDLE + THUMB_RADIUS,
-        THUMB_RADIUS,
+    disc = lambda radius: box(
+        THUMB_X - radius, MIDDLE - radius, THUMB_X + radius, MIDDLE + radius, radius
     )
-    # darker towards the middle
-    thumb = [(disc, "#8c8c8d", 1)]
-    for half, colour in ((11, "#7a7a7b"), (9, "#676768"), (7, "#545455")):
-        band = box(0, MIDDLE - half, WIDTH, MIDDLE + half, 0)
-        thumb.append((both(disc, band), colour, 1))
+    if behind:
+        height, start = 5, both(box(28, MIDDLE - 5, 400, MIDDLE + 5, 5), box(0, 0, 100, HEIGHT, 0))
+        thumb = [
+            (disc(15), "#000000", 0.35),
+            (disc(14), "#a0a0a0", 0.4),
+            (disc(13), "#ffffff", 0.3),
+        ]
+    else:
+        height, start = 7, box(28, MIDDLE - 7, 100, MIDDLE + 7, 0)
+        # darker towards the middle
+        thumb = [(disc(15), "#8c8c8d", 1)]
+        for half, colour in ((11, "#7a7a7b"), (9, "#676768"), (7, "#545455")):
+            band = box(0, MIDDLE - half, WIDTH, MIDDLE + half, 0)
+            thumb.append((both(disc(15), band), colour, 1))
+    line = lambda left, right, colour: (
+        box(left, MIDDLE - height, right, MIDDLE + height, 0),
+        colour,
+        1,
+    )
+    level = [
+        (start, "#4bd964", 1),
+        line(98, 172, "#4bd964"),
+        line(172, 180, "#9ed74a"),
+        line(180, 188, "#f0d430"),
+    ]
     if behind:
         layers = [header, groove, *level, *thumb]
     else:

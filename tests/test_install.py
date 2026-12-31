@@ -1622,12 +1622,29 @@ def test_parts(share="1/1"):
             run(d, "install", "--panels", "--no-level")
             script = os.path.join(d, I.SCRIPTS, I.LEVEL_SCRIPT)
             q = I.options(I.active(d))
+            pictures = lambda: zipfile.ZipFile(io.BytesIO(rd(d, theme_file()))).read
+            theme_file = lambda: (
+                "ColorThemes/"
+                + next(
+                    n for n in os.listdir(os.path.join(d, "ColorThemes")) if n.endswith("ThemeZip")
+                )
+            )
+            names = lambda: [
+                n
+                for n in zipfile.ZipFile(io.BytesIO(rd(d, theme_file()))).namelist()
+                if n.endswith(I.THUMB)
+            ]
+            same = lambda: {
+                pictures()(n) == pictures()(n.replace(I.THUMB, I.THUMB_ACROSS)) for n in names()
+            }
+            T("--no-level: the thumb for a meter on top of it, at every scale", same() == {True})
             T("--no-level: REAPER's meters stay", not q["level"] and not os.path.exists(script), q)
             run(d, "install")
             q = I.options(I.active(d))
             T("... also after installing again", not q["level"] and not os.path.exists(script), q)
             run(d, "install", "--level")
             q = I.options(I.active(d))
+            T("--level: the thumb of glass", len(names()) > 2 and same() == {False}, names())
             T("--level draws them behind the thumb", q["level"] and os.path.exists(script), q)
             c, o = run(d, "install", "--no-panels", "--keys")
             T("both at once: it says why not", c == 2 and "needs the scripts" in o, o)

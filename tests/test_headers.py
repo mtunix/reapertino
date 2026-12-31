@@ -306,7 +306,7 @@ def main():
             ck(
                 f"level of a track {'with' if i else 'without'} a compressor",
                 len(g) > 8
-                and {z - by for _, z in g} == set(range(5, 12))
+                and {z - by for _, z in g} == set(range(6, 11))
                 and min(x for x, _ in g) >= pl + 7,
                 (len(g), {z - by for _, z in g}),
             )

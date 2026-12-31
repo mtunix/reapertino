@@ -7,9 +7,10 @@ input. Below them come the slots for plug-ins, sends and parameters. Everything 
 Stacks: Logic 13 paints the header of a stack and a band beside its tracks in the colour of the selection, which here has a colour of
 its own to tell them apart. Logic 11 has a line beside them.
 
-Volume and level: in Logic the level runs through the middle of the volume groove, behind the round thumb. REAPER draws a meter after
+Volume and level: in Logic the level runs through the middle of the volume groove, behind the round thumb. Here a script tells the
+level, and the layout draws it (theme/rtconfig/8b-with-scripts.txt). Without that REAPER's own meter stands there. REAPER draws it after
 everything else and always opaque, also where there is no level: whatever its pictures and colours are, it fills its place with
-col_vuintcol first. So the part without a level is a rail through the groove, and the rows of the thumb behind it have the colour of the
+col_vuintcol first. So then the part without a level is a rail through the groove, and the rows of the thumb behind it have the colour of the
 rail. The thumb looks whole where there is no level, and where there is one it runs through the middle of the thumb.
 
 envcp.py (automation lanes) uses the buttons, the thumb and the knob from here."""
@@ -23,6 +24,7 @@ from PIL import Image
 BUTTON_HEIGHT = 17  # also the height of the volume groove
 THUMB = 11  # the round thumb of a slider without a level
 VOLUME_THUMB = 15  # that of the volume
+GLASS = (255, 255, 255, 89)  # 35 %
 # rows of the level in pixels of the screen, for each scale. The same as levelHeight in theme/rtconfig/5-tracks.txt
 LEVEL_ROWS = {1: 6, 1.25: 7, 1.5: 9, 2: 12}
 KNOB = 22  # the pan knob
@@ -333,11 +335,13 @@ def mono(c):
 
 def volume(c):
     """the groove is a picture of the layout, REAPER only moves the thumb"""
+    c.img("tcp_volthumb.png", VOLUME_THUMB, BUTTON_HEIGHT, volume_thumb)
+    # install.py puts this one in its place when REAPER's own meter goes across the thumb
     c.img(
-        "tcp_volthumb.png",
+        "reapertino_thumb_across.png",
         VOLUME_THUMB,
         BUTTON_HEIGHT,
-        lambda pen, scale: volume_thumb(c, pen, scale),
+        lambda pen, scale: volume_thumb_across(c, pen, scale),
     )
     c.empty("tcp_volbg.png", 24, BUTTON_HEIGHT)
     groove(c, "reapertino_pill.png")
@@ -366,7 +370,18 @@ def thumb(c, pen, scale):
     pen.oval(1.1, top + 1.3, size - 1.1, top + size - 1, colour)
 
 
-def volume_thumb(c, pen, scale):
+def volume_thumb(pen, scale):
+    """As in Logic: a disc of clear glass, so that the level behind it can be seen, with a bright rim. The colours are measured in the
+    picture of Apple's guide, "Set track volume levels"."""
+    radius = pixels(VOLUME_THUMB, scale) / scale / 2
+    middle = pixels(BUTTON_HEIGHT, scale) / scale / 2
+    for inset, colour in ((0, (0, 0, 0, 90)), (0.5, (255, 255, 255, 110)), (1, GLASS)):
+        pen.oval(
+            inset, middle - radius + inset, 2 * radius - inset, middle + radius - inset, colour
+        )
+
+
+def volume_thumb_across(c, pen, scale):
     """Round, and bright at the top and at the bottom. The rows in the middle, where REAPER draws the level over it, have the colour of
     the rail, so that the rail does not cut it."""
     rail, edge = look(c)["rail"], look(c)["thumb_edge"]
@@ -415,7 +430,16 @@ def level_meter(c):
             for band in (1, 3, 5, 7):
                 pen.rect(x, band * 4, right, band * 4 + 4, colour)
 
-    # the change from the first to the second colour, when a script tells the level
+    # When a script tells the level: the green part with its round start, and the change from the first to the second colour
+    c.img(
+        "reapertino_level_low.png",
+        12,
+        5,
+        lambda pen, scale: pen.rect(
+            0, 0, 12, pixels(5, scale) / scale, low, r=2.2, corners=ROUND_LEFT
+        ),
+        nine=(4, 2, 4, 2),
+    )
     c.img(
         "reapertino_level_rise.png",
         32,

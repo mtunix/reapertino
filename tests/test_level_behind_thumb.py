@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The level in the track headers behind the thumb of the volume, as in Logic: drawn by the theme, told by
-scripts/reapertino_header_level.lua. The thumb stays whole, the bar has the right length and colours, and nothing else is
+"""The level in the track headers behind the glass thumb of the volume, as in Logic: drawn by the theme, told by
+scripts/reapertino_header_level.lua. The disc is the same all over, the bar has the right length and colours, and nothing else is
 disturbed while it moves: dragging, typing a name, the undo history. Also with more tracks than the theme has parameters for, and
 when the helper ends.
   python3 tests/test_level_behind_thumb.py [classic|dark13] [1|1.25|1.5|2] [folder for pictures]"""
@@ -9,7 +9,7 @@ import math
 
 from common import *
 from PIL import Image
-from test_header_level import RAIL, Slider
+from test_header_level import RAIL, WELL, Slider, near, tcp
 
 LOOK = (sys.argv + ["dark13"])[1]
 SCALE = float(sys.argv[2]) if len(sys.argv) > 2 else 1
@@ -74,8 +74,8 @@ def bar(slider):
 
 
 def thumb_pixels(slider, x, rows):
-    """the disc without its soft edge"""
-    middle, radius = (rows[0] + rows[-1]) / 2, len(rows) / 2 - 1.5
+    """the disc without its rim"""
+    middle, radius = (rows[0] + rows[-1]) / 2, len(rows) / 2 - 1 - SCALE
     inside = lambda dx, y: dx**2 + (y - middle) ** 2 <= radius**2
     half = range(-int(radius), int(radius) + 1)
     return [slider.pixels[x + dx, y] for y in rows for dx in half if inside(dx, y)]
@@ -99,8 +99,14 @@ def check_bars(report, reaper, silent, loud, x, rows):
         if not found:
             report.check(f"{name}: it has a bar", False)
             continue
-        peak = reaper.lua(f"return reaper.Track_GetPeakInfo(reaper.GetTrack(0, {number - 1}), 0)")
-        level = 20 * math.log10(float(peak))
+        peaks = []
+        for _ in range(8):  # a single one can be too low, the helper reads them too
+            peak = reaper.lua(
+                f"return reaper.Track_GetPeakInfo(reaper.GetTrack(0, {number - 1}), 0)"
+            )
+            peaks.append(float(peak))
+            time.sleep(0.05)
+        level = 20 * math.log10(max(peaks))
         start, length = room(loud[number])
         end = start + length * (level - lowest) / (highest - lowest)
         good = abs(found[0] - start) <= 1.5 and abs(found[1] - end) <= 3
@@ -111,12 +117,26 @@ def check_bars(report, reaper, silent, loud, x, rows):
     high = bar(loud[NEARLY_FULL])[3]
     report.check("just below that yellow", high[0] > 170 and high[1] > 180, high)
     report.check("the master track has a bar", bar(loud[MASTER]) is not None)
-    before = thumb_pixels(silent[LOUD], x, rows_in(silent[LOUD], silent[SILENT], rows))
-    after = thumb_pixels(loud[LOUD], x, rows_in(loud[LOUD], silent[SILENT], rows))
+    behind_glass = lambda colour: tuple(
+        round(low + (high - low) * tcp.GLASS[3] / 255) for low, high in zip(colour, tcp.GLASS)
+    )
+    disc = set(thumb_pixels(silent[SILENT], x, rows))
+    even = all(near(colour, behind_glass(WELL), 8) for colour in disc)
+    report.check("the disc has no line in it, only glass before the groove", even, sorted(disc)[:4])
+    # the left half of it stands before the green part
+    slider = loud[LOUD]
+    middle = (slider.top + slider.bottom) // 2
+    seen = slider.pixels[x - round(5 * SCALE), middle]
+    glass = near(seen, behind_glass(slider.pixels[slider.left + round(30 * SCALE), middle]), 12)
+    report.check("the green can be seen through it", glass, seen)
+    beside = [
+        y for y in rows_in(slider, silent[SILENT], rows)[2:-2] if abs(y - middle) > 7 * SCALE / 2
+    ]
+    apart = {slider.pixels[x, y] for y in beside}
+    even = all(near(colour, behind_glass(WELL), 8) for colour in apart)
+    report.check("above and below the level it is as before", even, sorted(apart))
     covered = bar(loud[LOUD])[1] > x + len(rows) / 2
     report.check("the bar goes on behind the whole thumb", covered, (bar(loud[LOUD]), x))
-    apart = max(max(abs(a - b) for a, b in zip(p, q)) for p, q in zip(before, after))
-    report.check("nothing of it shines through the thumb", apart <= 6, apart)
 
 
 def rows_in(slider, other, rows):

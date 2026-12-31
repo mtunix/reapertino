@@ -172,6 +172,7 @@ OPTIONS = {
 SCRIPTED = ("keys", "mouse", "menus", "level", "startup")
 # the theme shows REAPER's own meters when this script is missing
 LEVEL_SCRIPT = "reapertino_header_level.lua"
+THUMB, THUMB_ACROSS = "tcp_volthumb.png", "reapertino_thumb_across.png"
 
 
 class Stop(Exception):
@@ -282,13 +283,16 @@ def chosen_parts(args):
     return sentence
 
 
-def source(rel, look=False, alone=False):
+def source(rel, look=False, alone=False, across=False):
     """a file of this project as this system needs it, None when it does not exist.
     look: the theme for a REAPER without our scripts. alone: also without our preferences, as
-    ReaPack installs it"""
+    ReaPack installs it. across: the theme for REAPER's own meters in the track headers, which go
+    across the thumb of the volume"""
     content = read_file(os.path.join(HERE, rel))
     if content is not None and (look or alone):
         content = theme_without_scripts(rel, content, alone)
+    if content is not None and (look or alone or across):
+        content = theme_with_meter_across(content)
     return None if content is None else fitted(rel, content)
 
 
@@ -310,6 +314,17 @@ def theme_without_scripts(rel, theme, alone):
         return new_files.get(name) or content
 
     return with_changed_files(theme, changed)
+
+
+def theme_with_meter_across(theme):
+    """the thumb that fits to a meter on top of it, from the same folder of the theme"""
+    with zipfile.ZipFile(io.BytesIO(theme)) as z:
+        thumbs = {
+            name.replace(THUMB_ACROSS, THUMB): z.read(name)
+            for name in z.namelist()
+            if name.endswith(THUMB_ACROSS)
+        }
+    return with_changed_files(theme, lambda name, content: thumbs.get(name) or content)
 
 
 def with_changed_files(archive, changed):
@@ -437,7 +452,9 @@ def wanted(args, resource):
 
     # stops here when the project folder is not complete
     mouse()
-    has_theme = parts.copy("dist/" + theme, theme, look=not args.panels) is not None
+    has_theme = (
+        parts.copy("dist/" + theme, theme, look=not args.panels, across=not args.level) is not None
+    )
     # the colours of REAPER's own windows; on macOS and Windows the system draws them
     if sys.platform not in DIGITS:
         parts.copy(f"dist/libSwell-{args.variant}.colortheme", "libSwell-user.colortheme")

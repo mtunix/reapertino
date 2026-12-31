@@ -184,28 +184,30 @@ endmacro
 
 ; Three bars that begin at the left, each lies on the longer one before it: the end above 0 dB, the change from green to yellow, and the green
 ; part. 0.78 of the length is 0 dB.
-macro levelBar element length
-	show element 'levelValue{0}<2 [0] !volumePlace{2} [0] length{0}<1 [0] + + [volumePlace{0} volumePlace{1}] * scale [7] [0 barTop length barHeight]'
+; start: the longer ones begin a bit later, so that they do not fill the round corners of the green part.
+macro levelBar element start length
+	show element 'levelValue{0}<2 [0] !volumePlace{2} [0] length{0}<1 [0] + + [volumePlace{0} volumePlace{1}] * scale [7] [start barTop length barHeight]'
 endmacro
 
 macro levelBehindThumb loud rise low
-	setPerScale barHeight 7 9 10 14
+	setPerScale barHeight 5 7 8 10
 	setPixels grooveHeight 17
 	setHalf barTop '- grooveHeight barHeight'
 	set levelPart		/ - levelValue 1 254
 	set levelRoom		- volumePlace{2} * scale 14
 	set levelLength		* levelRoom levelPart
-	set loudLength		levelPart{0}>0.78 levelLength 0
-	set riseLength		levelPart{0}>0.66 ?loudLength{0} * levelRoom 0.78 levelLength 0
+	set loudLength		levelPart{0}>0.78 - levelLength * scale 6 0
+	set riseLength		levelPart{0}>0.66 - ?loudLength{0} * levelRoom 0.78 levelLength * scale 6 0
+	set laterStart		* scale 6
+	set noStart			0
 	set lowLength		levelPart{0}>0.66 * levelRoom 0.66 levelLength
 	custom loud '' 0 ''
-	levelBar loud loudLength
+	levelBar loud laterStart loudLength
 	set loud##.color		[0 0 0 0 LEVEL_HIGH]
 	custom rise '' 0 '' 'reapertino_level_rise'
-	levelBar rise riseLength
-	custom low '' 0 ''
-	levelBar low lowLength
-	set low##.color		[0 0 0 0 LEVEL_LOW]
+	levelBar rise laterStart riseLength
+	custom low '' 0 '' 'reapertino_level_low'
+	levelBar low noStart lowLength
 endmacro
 
 ; ---- Control bar
