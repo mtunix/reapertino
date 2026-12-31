@@ -91,11 +91,12 @@ with four REAPERs (`-j 4`). Useful parts:
 | `headers`, `mixer`, `bars`, `windows` | the look: tracks, mixer, control bar, other windows |
 | `results` | the exact result of each command |
 | `sweep` | every command in ten situations, 15 minutes |
+| `right-click` | every entry of the right-click menus, with the mouse |
 | `sessions` | whole working sessions, 6 minutes |
 | `inspector`, `library`, `loops`, `smart`, `steps`, `flex`, `pitch`, `bounce`, `lists`, `transform`, `new tracks` | one panel each |
 | `installer`, `setup` | installing, updating and removing |
 
-`tests/test_sessions.py random --seed 1` works at random, `tests/test_context_menus.py dark13` clicks every right-click entry,
+`tests/test_sessions.py random --seed 1` works at random,
 `tests/coverage.py` shows the lines that no test runs, and `tests/mutate.py` puts small mistakes into a copy and shows which ones no
 test notices. For the look, `python3 ci/same.py OLD_DIST dist` compares two builds picture by picture.
 

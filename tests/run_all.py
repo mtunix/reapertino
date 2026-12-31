@@ -403,6 +403,16 @@ PARTS = [
         for n in ("song", "takes", "regions", "piano", "mix", "library", "newtracks", "regression")
     ),
     *((f"region colours {v}", f"test_region_colors.py {v}") for v in ("classic", "dark13")),
+    *(
+        (f"right-click {n} {v}", f"test_context_menus.py {v} {menus}")
+        for v in ("dark13", "classic")
+        for n, menus in (
+            ("regions", "Media"),
+            ("tracks", "Track|TCP|Mixer"),
+            ("arrange", "Ruler|Envelope"),
+            ("notes", "MIDI"),
+        )
+    ),
     ("windows dark13", "test_windows.py dark13"),
     ("windows classic", "test_windows.py classic"),
     ("mixer dark13", "test_mixer.py dark13"),

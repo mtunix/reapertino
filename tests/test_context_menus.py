@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The right-click menus: opens each with the mouse, clicks every entry once and looks at what it did.  test_context_menus.py [classic|dark13] [menu, e.g. Media] [entry]
+"""The right-click menus: opens each with the mouse, clicks every entry once and looks at what it did.  test_context_menus.py [classic|dark13] [menus, e.g. "Media|Mixer"] [entry]
 REAPERTINO_MENU_OUT: folder with reaper-menu.ini, if not dist/. REAPERTINO_MENU_PICTURES: folder for a picture of each open menu"""
 
 from common import *
@@ -27,6 +27,8 @@ local x,y=r.GetSet_LoopTimeRange(false,true,0,0,false) p("loc",string.format("%.
 local e=r.GetTrackEnvelopeByName(r.GetTrack(0,11) or r.GetTrack(0,r.CountTracks(0)-1),"Volume") if e then local c=r.CountEnvelopePoints(e) local q={} local s=0 for i=0,c-1 do local _,tm,vl,sh,_,se=r.GetEnvelopePoint(e,i) if se then s=s+1 end q[#q+1]=string.format("%.2f/%.2f/%d",tm,r.ScaleFromEnvelopeMode(r.GetEnvelopeScalingMode(e),vl),sh) end p("points",c) p("psel",s) p("curve",table.concat(q," ")) local _,ch=r.GetEnvelopeStateChunk(e,"",false) p("vis",ch:match("\nVIS (%d %d)")) p("act",ch:match("\nACT (%d)")) else p("points",-1) end
 for _,k in ipairs{41209,40389,40549,40557,40903,40078,40083,40075,42323,43485,43487,41046,41916,40367,43204,40365,40370,40369,42398} do p(k,r.GetToggleCommandState(k)) end
 local ed=r.MIDIEditor_GetActive() for _,k in ipairs{40042,40954,40056} do p("ed"..k,ed and r.GetToggleCommandStateEx(32060,k)==1 or ed and r.GetToggleCommandStateEx(32061,k)==1 or false) end
+-- our panels in a docker have no title of their own: is this one open, and with which list?
+p("lists",r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LISTS")).." "..r.GetExtState("ReaPertino","lists_page")) p("follow",r.GetExtState("ReaPertino","follow_stacks"))
 p("undo",r.Undo_CanUndo2(0) or "") return table.concat(o,"\n")"""
 
 
@@ -290,7 +292,7 @@ CASES = {
             "Create Marker for Selection": (ch("markers"),),
             "Rename Marker...": (win("arker"), at(8)),
             "Delete Marker": (ch("markers"), at(8)),
-            "Marker List...": (win("List Editors"),),
+            "Marker List...": (val("lists", "1 marker"),),
             "Tempo or Signature Change...": (win("empo"),),
             "Global Tracks>Show All": (shown("42323"),),
             "Global Tracks>Marker Track": (shown("43485"),),
@@ -327,6 +329,7 @@ CASES = {
             "Show Plug-ins": (ch("40549"),),
             "Show Sends": (ch("40557"),),
             "Show Track Icons": (ch("40903"),),
+            "Follow Track Stacks": (val("follow", 0),),
             "Toggle Hide View": (
                 num("visible", 1),
                 tr(8) + 'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_HIDE_TRACKS"),0) ',
@@ -645,7 +648,7 @@ def main(v, only="", entry=""):
             }[w]
 
         for name, where in CASES.items():
-            if only not in name:
+            if not re.search(only, name):
                 continue
             # what an older REAPER does not know is left out, tests/check_menus.py lab looks at that
             t = tree(menu[name])
