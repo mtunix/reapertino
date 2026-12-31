@@ -373,6 +373,21 @@ def test_library(T):
             % ROOT
         )
         T.check("in front of the instrument: by name, and what the user calls MIDI", x == "2", x)
+        x = r.lua(
+            """local r=reaper local P=dofile("%s/scripts/reapertino_plugins.lua") local t=r.GetTrack(0,0)
+            local function clear() while r.TrackFX_GetCount(t)>0 do r.TrackFX_Delete(t,0) end end
+            clear() r.TrackFX_AddByName(t,"JS:ReaPertino/reapertino_transposer.jsfx",false,-1) r.TrackFX_SetNamedConfigParm(t,0,"renamed_name","Magic")
+            P.save(t,"Renamed") clear() r.TrackFX_AddByName(t,"ReaSynth",false,-1) r.TrackFX_AddByName(t,"ReaComp",false,-1) P.load(t,"Renamed.RfxChain")
+            local o={} for i=0,r.TrackFX_GetCount(t)-1 do o[#o+1]=select(2,r.TrackFX_GetFXName(t,i,"")) end
+            clear() for _,n in ipairs{"JS:midi/midi_choke","ReaVerbate","ReaComp","ReaSynth"} do r.TrackFX_AddByName(t,n,false,-1) end
+            return table.concat(o," / ")"""
+            % ROOT
+        )
+        T.check(
+            "a setting with a MIDI effect that the user has renamed: it goes in front of the instrument",
+            x == "Magic / VSTi: ReaSynth (Cockos)",
+            x,
+        )
         # the Library, its page Effects: what the user has put there is inserted
         r.lua(
             """local r=reaper local t=r.GetTrack(0,0) for i=2,0,-1 do r.TrackFX_Delete(t,i) end r.SetOnlyTrackSelected(t)
