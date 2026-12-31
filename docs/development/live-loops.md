@@ -98,6 +98,10 @@ area the count goes on: a loop of four bars is heard as a whole in a cycle of tw
   moves the playhead exactly there while cells play, they are gone for about 0.2 seconds. Our own commands announce themselves (`Link.without_cells`).
 - Many effects start at the same time in several threads. Counting in the shared memory needs `atomic_add`, or two tracks could get the same number and
   play each other's cells (`tests/test_live.py numbers`).
+- REAPER asks the effects of a muted track for nothing, so they do not see that the project stops. The script tells them, else the cell would be heard
+  when the track is.
+- Adding or removing an effect is an undo step too, whatever the script does. So the effect goes in the step that takes the last cell away, and when that
+  cell plays, the script waits some 0.3 seconds until its fade is heard: without the effect the track jumps out of the middle of the sound.
 - Switching an effect online is an undo step in REAPER, also when it is online already.
 - The names of variables in JSFX do not differ by capital letters, and `&&` and `||` have the same rank.
 - An undo step brings the parameters of effects back. The number by which script and effect find each other therefore belongs to the effect, which writes

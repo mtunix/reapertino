@@ -133,6 +133,7 @@ PARTS = [
             "moves",
             "tempo",
             "times",
+            "taken",
             "grid",
             "render",
             "numbers",

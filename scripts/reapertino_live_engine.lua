@@ -29,6 +29,7 @@ local Engine = {
   -- where cells begin, see QUANTIZE
   quantize = "1 Bar",
   NO_EFFECT = "The effect that plays the cells is missing. Install ReaPertino again.",
+  PLUGINS_OFF = "The plug-ins of this track are switched off, and with them its cells.",
   -- what went wrong last, for the window. It takes it away
   problem = nil,
 }
@@ -60,6 +61,8 @@ local STILL_TIME = 0.5
 -- made sounds that are kept, in values of 4 bytes: about 250 MB
 local MOST_KEPT = 64000000
 local NEARLY = 0.0001 -- beats
+-- seconds that taking away the effect of a cell may wait for its end
+local LONGEST_FADE = 0.5
 local MOST_REGIONS = 200 -- whose places the effects are told
 
 local project -- the one that the lines belong to
@@ -69,6 +72,8 @@ local project -- the one that the lines belong to
 --   sound_of  id of a sound -> the sound
 --   failed    the cell that was put in the place of the one that plays, asked for once
 --   alive, alive_since  the last sign of life of its effect, and when it came
+--   ended_at  its sign of life when the project was stopped: until the next one the effect does not know
+--   misfit    {sound, tempo}: this sound cannot be made for this tempo
 local voices = {}
 -- What was asked for together: {wishes, target = the beat, once it is known}
 local groups = {}
@@ -298,6 +303,9 @@ end
 -- nil: nothing), and all it tells
 local function doing(voice)
   local state = voice.line.state()
+  if state.alive == voice.ended_at then
+    return nil, nil, state
+  end
   local waiting
   if state.next then
     waiting = voice.scene_of[state.next] or false
@@ -329,7 +337,10 @@ local function ask(list)
     local track, scene = entry[1], entry[2]
     local cell = scene and Grid.cells(track)[scene]
     local voice, why = known_voice(track), nil
-    if cell then
+    if cell and r.GetMediaTrackInfo_Value(track, "I_FXEN") == 0 then
+      -- nobody would play it, it would wait for ever
+      voice, why = nil, Engine.PLUGINS_OFF
+    elseif cell then
       voice, why = voice_of(track)
     end
     if why then
@@ -618,6 +629,24 @@ end
 
 -- ---------------- In each round ----------------
 
+-- Fades a cell out at once and waits until that is heard: REAPER works ahead. Without its effect the
+-- track would jump out of the middle of the sound. It cannot be taken away later: REAPER makes an
+-- undo step of that
+local function silence(voice)
+  if not voice or not is_playing() or not runs(voice) or voice.line.state().now == 0 then
+    return
+  end
+  voice.line.stop()
+  local deadline = r.time_precise() + LONGEST_FADE
+  while voice.line.state().now ~= 0 and r.time_precise() < deadline do
+  end
+  -- REAPER does not move the play position while a script runs, so the clock has to tell when
+  local ahead = r.TimeMap2_QNToTime(0, voice.line.state().beat or 0) - r.GetPlayPosition()
+  local heard_at = min(deadline, r.time_precise() + max(0, ahead))
+  while r.time_precise() < heard_at do
+  end
+end
+
 -- Puts a cell into the grid (nil empties the place), and the effect that plays it onto the track. The
 -- caller makes the undo step
 function Engine.put(track, scene, cell)
@@ -625,6 +654,7 @@ function Engine.put(track, scene, cell)
   if cell then
     Link.add(track)
   elseif Grid.is_empty(track) then
+    silence(known_voice(track))
     Link.remove(track)
   end
 end
@@ -641,9 +671,11 @@ end
 local function forget_wishes()
   for _, voice in pairs(voices) do
     voice.wish = nil
-    -- a muted track would find it later, and begin to play by itself
-    if not voice.line.has_order() then
+    -- the effect of a muted track does not see the stop. Later it would go on, or begin to play by itself
+    local state = voice.line.state()
+    if state.now ~= 0 or state.next or not voice.line.has_order() then
       voice.line.stop()
+      voice.ended_at = state.alive
     end
   end
   groups = {}
@@ -667,27 +699,47 @@ local function watch_transport()
   playing_since = is_playing() and (playing_since or r.time_precise()) or nil
 end
 
--- Tracks and effects that are gone, and cells that were taken away or replaced while they play
+-- The cell in this place of the grid is not the one that the sound was made for
+local function is_replaced(voice, scene, cell)
+  local cell_now = Grid.cells(voice.track)[scene]
+  return cell_now ~= cell and cell_now ~= voice.failed and describe(cell_now) ~= describe(cell)
+end
+
+-- Cells that were taken away or replaced while they wait or play
+local function watch_cells(voice)
+  local playing, waiting, state = doing(voice)
+  local cells, wish = Grid.cells(voice.track), voice.wish
+  local scene, cell = waiting, nil
+  if wish then
+    scene, cell = wish.scene, wish.cell
+  elseif waiting then
+    cell = voice.sound_of[state.next].cell
+  elseif waiting == nil and playing then
+    scene, cell = playing, voice.sound_of[state.now].cell
+  end
+  if not scene then
+    return
+  end
+  if not cells[scene] then
+    if scene == playing and not wish and waiting == nil then
+      Engine.stop(voice.track)
+    else
+      Engine.take_back(voice.track)
+    end
+  elseif is_replaced(voice, scene, cell) then
+    voice.failed = cells[scene] -- when it cannot be played, the old one goes on
+    Engine.start(voice.track, scene)
+  end
+end
+
+-- Tracks and effects that are gone
 local function watch_voices()
   for guid, voice in pairs(voices) do
     if not voice.line.is_open() then
       drop_wish(voice)
       voices[guid] = nil
     else
-      local playing, waiting, state = doing(voice)
-      if playing and not voice.wish and waiting == nil then
-        local cell, sound = Grid.cells(voice.track)[playing], voice.sound_of[state.now]
-        if not cell then
-          Engine.stop(voice.track)
-        elseif
-          cell ~= sound.cell
-          and cell ~= voice.failed
-          and describe(cell) ~= describe(sound.cell)
-        then
-          voice.failed = cell -- when it cannot be played, the old one goes on
-          Engine.start(voice.track, playing)
-        end
-      end
+      watch_cells(voice)
     end
   end
 end
@@ -728,20 +780,21 @@ local function watch_tempo()
   end
   for _, voice in pairs(voices) do
     local playing, waiting, state = doing(voice)
-    local sound = playing and voice.sound_of[state.now]
+    local sound, misfit = playing and voice.sound_of[state.now], voice.misfit
     if
       sound
       and runs(voice)
       and waiting == nil
       and not voice.wish
       and abs(sound.tempo - tempo) > 0.0005
+      and not (misfit and misfit.sound == sound and abs(misfit.tempo - tempo) <= 0.0005)
     then
       local swap = voice.swap
       if not swap or swap.from ~= sound then
         local new_sound, why = sound_for(sound.cell, playing, tempo)
         if not new_sound then
           Engine.problem = why
-          sound.tempo = tempo -- not again and again
+          voice.misfit = { sound = sound, tempo = tempo } -- not again and again
         elseif voice.line.loaded() ~= nil then
           voice.line.load(new_sound.id, new_sound.path, new_sound.beats)
           voice.swap = { from = sound, to = new_sound }

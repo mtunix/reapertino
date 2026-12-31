@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Live Loops: test_live.py sound (the round of a cell: length, beats, seam, pitch, volume), engine (what is heard, sample by sample: start, change, stop,
 scenes, cycle, a moved playhead, pause, tempo), grid (cells in the project, undo, saving, what becomes a cell),
-moves and tempo (more of the engine), times (bars, cycles, time signatures), window (the panel with the mouse).
+moves and tempo (more of the engine), times (bars, cycles, time signatures), taken (cells that go away), window (the panel with the mouse).
 
 The tracks are recorded while the project plays. Cells in which every sample says where it comes from (lab/live_loops.py) show which one is heard and at which place."""
 
@@ -1610,6 +1610,110 @@ def test_times(T):
         C("nothing went wrong", problem == "nil", problem)
 
 
+def test_taken(T):
+    """cells that are taken away, replaced, muted or cannot be played, while they wait or play"""
+    C = T.check
+    with listening_lab() as r:
+        s = Listener(r, 2)
+        L = s.L
+        L("PUT(1,1,1) PUT(1,2,2) PUT(2,1,3) PUT(2,2,4)")
+        play = "r.SetEditCurPos(0,false,false) r.OnPlayButton()"
+        cells = lambda track=1: [cell for _, cell, _, _ in s.cells_heard(track)]
+
+        # REAPER asks the effects of a muted track for nothing, so they do not see that the project stops
+        L("r.SetEditCurPos(0,false,false) E.start_scene(1)")
+        wait(lambda: s.states(2)[0] == "playing", 8)
+        L("r.SetMediaTrackInfo_Value(TRACK[2],'B_MUTE',1)")
+        time.sleep(1.2)
+        s.stop_playing()
+        C(
+            "muted while it plays, then stopped: it does not play",
+            s.states(2) == ["-"] * 8,
+            s.states(2),
+        )
+        L(play)
+        time.sleep(0.5)
+        s.listen("r.SetMediaTrackInfo_Value(TRACK[2],'B_MUTE',0)")
+        time.sleep(1.5)
+        C("... and is not heard later, when the track is", cells(2) == [], s.heard(2))
+        s.stop_playing()
+
+        # taken away or replaced before it begins
+        s.listen(play)
+        time.sleep(0.3)
+        L("E.start(TRACK[1],1)")
+        time.sleep(0.4)
+        C("it waits", s.states()[0] == "waiting", s.states())
+        L("E.put(TRACK[1],1,nil)")
+        time.sleep(2.5)
+        C("a cell that is deleted while it waits is never heard", cells() == [], s.heard())
+        s.stop_playing()
+        L("PUT(1,1,1)")
+        s.listen(play)
+        time.sleep(0.3)
+        L("E.start(TRACK[1],1)")
+        time.sleep(0.4)
+        L("PUT(1,1,5)")
+        time.sleep(3)
+        C("... replaced while it waits: only the new one", set(cells()) == {5}, s.heard())
+        s.stop_playing()
+
+        # the last cell of a track takes the effect with it
+        L("PUT(1,1,1) E.put(TRACK[1],2,nil)")
+        s.listen("r.SetEditCurPos(0,false,false) E.start(TRACK[1],1)")
+        wait(lambda: s.states()[0] == "playing", 8)
+        time.sleep(1)
+        L("r.Undo_BeginBlock() E.put(TRACK[1],1,nil) r.Undo_EndBlock('Delete',-1)")
+        time.sleep(1)
+        # what follows the cell: samples of a fade, or silence at once
+        lines = s.heard(least=1)
+        last = max(i for i, line in enumerate(lines) if line[1] == 1)
+        fade = [line for line in lines[last:] if line[1] == -2]
+        C(
+            "the last cell is deleted while it plays: it fades, no click",
+            sum(line[3] for line in fade) >= 100,
+            lines[last:][:6],
+        )
+        state = L("return r.TrackFX_GetCount(TRACK[1])..' '..r.Undo_CanUndo2(0)")
+        C("... the effect is gone, in the same undo step", state == "0 Delete", state)
+        s.stop_playing()
+
+        # a tempo at which the sound is too long, and back
+        L(
+            f'E.grid.set(TRACK[1],1,{{name="long",path="{r.dir}/cells/7.wav",start=0,sound=4,length=64,speed=1,beats=128,semitones=0,gain=1}}) r.SetEditCurPos(0,false,false) E.start(TRACK[1],1)'
+        )
+        wait(lambda: s.states()[0] == "playing", 15)
+        L("r.SetCurrentBPM(0,60,false)")
+        said = lambda: L("return tostring(E.problem)")
+        T.until(
+            "too long at this tempo: a word",
+            lambda: said() == "This loop is too long for a cell.",
+            said,
+            6,
+        )
+        L("E.problem=nil r.SetCurrentBPM(0,120,false)")
+        time.sleep(1.5)
+        orders = lambda: L(
+            "return r.gmem_read(512+math.floor(r.TrackFX_GetParam(TRACK[1],0,0)+.5)*512)"
+        )
+        before = orders()
+        time.sleep(1)
+        C("... back again: it plays on and gets no more orders", orders() == before, orders())
+        s.stop_playing()
+
+        # nobody would play it
+        L(
+            "E.problem=nil PUT(1,1,1) r.SetMediaTrackInfo_Value(TRACK[1],'I_FXEN',0) E.start(TRACK[1],1)"
+        )
+        time.sleep(0.3)
+        C(
+            "the plug-ins of the track are off: a word instead of waiting for ever",
+            said().startswith("The plug-ins of this track are switched off")
+            and s.states() == ["-"] * 8,
+            (said(), s.states()),
+        )
+
+
 PARTS = {
     "alternatives": test_alternatives,
     "doubts": test_doubts,
@@ -1619,6 +1723,7 @@ PARTS = {
     "sound": test_sound,
     "engine": test_engine,
     "moves": test_moves,
+    "taken": test_taken,
     "tempo": test_tempo,
     "times": test_times,
     "gone": test_gone,

@@ -140,7 +140,7 @@ local function draw_cell(track, scene, cell, state, x, y, w, h, is_over)
       ui.rect(side[1], side[2], side[3], side[4], WHITE, 0.85)
     end
   elseif not r.file_exists(cell.path) then
-    ui.text("missing", x, wave_y, w, wave_h, 10, C.latch, "c")
+    ui.text("missing", x, wave_y, w, wave_h, 10, mix(C.latch, WHITE, 0.45), "c")
   end
 end
 
