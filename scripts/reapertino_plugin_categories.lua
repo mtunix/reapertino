@@ -109,13 +109,17 @@ local function each_line(text, section, fn)
   end
 end
 
--- Lines that are damaged are left out.
+-- Lines that are damaged are left out. The user may have a category with "=" in its name, and the ident
+-- of a plug-in may have one too: a line does not tell where the ident ends. So it is taken once up to
+-- the first and once up to the last "=". One that no plug-in has does no harm
 local function read_categories(text)
   local names = {}
   each_line(text, "category", function(line)
-    local key, value = line:match("^(.+)=([^=]*)$")
-    if key then
-      names[key:lower()] = value
+    for _, pattern in ipairs({ "^([^=]+)=(.*)$", "^(.+)=([^=]*)$" }) do
+      local key, value = line:match(pattern)
+      if key then
+        names[key:lower()] = value
+      end
     end
   end)
   return names
