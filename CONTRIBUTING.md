@@ -14,6 +14,7 @@ Everything is built from the sources below into `dist/`, and `install.py` copies
 | a colour | `theme/palettes/dark13.toml` or `classic.toml` |
 | where something stands on tracks, in the mixer or in the control bar | `theme/rtconfig/`, one file for each part |
 | a button in the control bar or in the row below it | `theme/rtconfig/8b-with-scripts.txt`. `8b-without-scripts.txt` is for people who install only the look |
+| the level in the track headers | its bars and the parameters: `theme/rtconfig/8b-with-scripts.txt`, who writes them: `scripts/reapertino_header_level.lua`, the thumb and REAPER's own meter: `theme/parts/tcp.py`. `tests/check_layout.py` compares the numbers they share |
 | how a button, fader or icon looks | `theme/parts/`, one file for each part |
 | a key | `keymap/mapping.tsv`, one line for each command. Its column `variant` says which looks and versions of Logic it is for (`KEY_MAPS_OF` in `keymap/build.py`). If other keys than now differ between Logic 11.2 and 12.3, the sentences about them in `install.py`, `setup/choices.py` and `MANUAL.md` change too |
 | what a command does | `scripts/`, see below |
@@ -70,10 +71,10 @@ It looks crowded, because REAPER needs one file for each command. Only a few nam
 Track alternatives have no panel: `core_alternatives` holds the commands, `alternatives` what is behind them, explained in
 [track-alternatives.md](docs/development/track-alternatives.md). A script that looks for regions has to leave out those in hidden lanes.
 
-- **`reapertino_header_level.lua`** tells the theme the levels in the track headers, so that they run behind the thumb of the volume. Called by the same
-  helper. The setup can leave it out, then the theme shows REAPER's own meters.
 - **`reapertino_track_stacks.lua`** opens and closes track stacks in the mixer together with the track list. `menus/reapertino_control_bar_state.lua`,
   which runs in the background, calls it.
+- **`reapertino_header_level.lua`** tells the theme the levels in the track headers, so that they run behind the thumb of the volume.
+  The same helper calls it. The setup can leave it out, then the theme shows REAPER's own meters.
 - **Skip Cycle** is `reapertino_core_skip.lua`; what REAPER can do there, with numbers: [skip-cycle.md](docs/development/skip-cycle.md).
 - **`reapertino_ui.lua`** is the toolkit that all panels draw with: window, mouse, keys, menus, buttons.
 - **`reapertino_compat.lua`** adds what older versions of REAPER 7 lack.
