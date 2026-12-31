@@ -1233,6 +1233,9 @@ KNOWN = [
         r"^Undo and Redo of [^:]*(: [^:]*)?: (track \d+: [-+] FADE(IN|OUT) [-\d. ]+( / |$))+$",
         "fades",
     ),
+    ("empty step", "Item: Set to default color", "", "O9"),
+    # the step comes when REAPER's note about it is closed
+    ("no step", "Normalize items using most recent settings", "VOLPAN", "O9"),
     ("empty step", "Explode takes", "", "O5"),
     # a click with modifiers on a fader or a pan that stands there already
     ("undo", "", "next: Change active take", "O6"),
@@ -1398,6 +1401,18 @@ REGRESSION = [
             ["key", "ctrl+cmd+x"],
             ["click", ["head", 2, "number"], []],
             ["key", "ctrl+cmd+i"],
+        ],
+    ),
+    (
+        "a track gets the name of its region, a second time changes nothing",
+        "",
+        [
+            ["key", "alt+cmd+a"],
+            ["click", ["region", 0, 0.5, 0.5], []],
+            ["key", "alt+shift+cmd+n"],
+            ["click", ["head", 1, "number"], []],
+            ["click", ["region", 0, 0.5, 0.5], []],
+            ["key", "alt+shift+cmd+n"],
         ],
     ),
     (

@@ -591,15 +591,19 @@ end
 
 -- the first selected region of each track gives the name
 local function name_tracks_by_item()
-  local has_name = {}
+  local has_name, changed = {}, false
   for _, item in ipairs(selected_items()) do
     local track, take = r.GetMediaItem_Track(item), r.GetActiveTake(item)
     if take and not has_name[track] then
-      r.GetSetMediaTrackInfo_String(track, "P_NAME", r.GetTakeName(take), true)
       has_name[track] = true
+      local name = r.GetTakeName(take)
+      if name ~= select(2, r.GetSetMediaTrackInfo_String(track, "P_NAME", "", false)) then
+        r.GetSetMediaTrackInfo_String(track, "P_NAME", name, true)
+        changed = true
+      end
     end
   end
-  return next(has_name) ~= nil
+  return changed
 end
 
 -- what gets a name: "items" (by their track) or "tracks" (by their region)
