@@ -200,7 +200,7 @@ function L.select_invert()
         others[#others + 1] = item
       end
     end)
-    select_only_items(others)
+    select_and_show(others)
     focus_arrange()
   end)
 end
@@ -214,7 +214,7 @@ local function select_items_between(from, to)
       inside[#inside + 1] = item
     end
   end)
-  select_only_items(inside)
+  select_and_show(inside)
 end
 
 -- in the piano roll: the notes there

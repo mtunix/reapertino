@@ -444,9 +444,10 @@ def follow(T):
                 state,
             )
             T.check("... no undo step", s.lua("return HISTORY()") == history)
-        for command, want in (("SELECT_LAST", "c"), ("SELECT_FIRST", "a")):
+        for command, want in (("SELECT_INSIDE", "c"), ("SELECT_LAST", "c"), ("SELECT_FIRST", "a")):
             s.click(3)
             s.click(20)
+            s.lua("r.GetSet_LoopTimeRange2(0,true,true,4.5,5.5,false) return 1")
             s.lua(f'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_{command}"),0)')
             T.until(f"{command}: selected and shown", lambda: state() == f"{want}|{want}", state)
         # one after the other, without an empty moment
