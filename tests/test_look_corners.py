@@ -177,7 +177,7 @@ def check_alternatives(stage):
     for track, colour in ((3, "a dark"), (4, "no")):
         stage.run(ALTERNATIVES.replace("NUMBER", str(track)))
         time.sleep(1)
-        at = stage.places(track, "tcp.size")
+        at = stage.places(track, "tcp.size", "tcp.pan", "tcp.custom.letter_do")
         _, top, _, bottom = at["tcp.size"]
         # the region begins in the middle of the tracks area
         before_region, x = list_right + (WINDOW[0] - list_right) // 4, WINDOW[0] - 60
@@ -187,6 +187,8 @@ def check_alternatives(stage):
         clear = contrast(image.getpixel((x, y)), image.getpixel((before_region, y)))
         what = f"an inactive alternative on a track with {colour} colour"
         stage.report.check(f"{what} can be seen", y > 0 and clear >= 1.6, (y, round(clear, 2)))
+        above = at["tcp.custom.letter_do"][3] < at["tcp.pan"][1]
+        stage.report.check("... its letter does not touch the knob", above, at)
 
 
 def check_mixer(stage):
