@@ -189,6 +189,37 @@ local function has_quantized_notes(take)
   return false
 end
 
+-- Do some of these notes of one pitch and channel lie over each other? spans: {{voice, from, to}, ...}
+local function any_overlap(spans)
+  table.sort(spans, function(a, b)
+    return a.from < b.from
+  end)
+  local sounds_until = {}
+  for _, span in ipairs(spans) do
+    if span.from < (sounds_until[span.voice] or 0) then
+      return true
+    end
+    sounds_until[span.voice] = span.to
+  end
+  return false
+end
+
+-- Before or after the change. Then REAPER would take the end of the wrong note, see above
+local function has_notes_over_others(places)
+  local before, after = {}, {}
+  local function add(spans, note, from, to)
+    spans[#spans + 1] = { voice = note.channel << 7 | note.pitch, from = from, to = to }
+  end
+  for _, note in ipairs(places.notes) do
+    add(before, note, note.from, note.to)
+    add(after, note, note.first.tick, note.last and note.last.tick or note.to)
+  end
+  for _, copy in ipairs(places.copies) do
+    add(after, copy.note, copy.from, copy.to)
+  end
+  return any_overlap(before) or any_overlap(after)
+end
+
 local function select_one_by_one(places)
   local take, wanted, changed = places.take, 0, {}
   local others = 0 -- selected events that are no notes
@@ -251,6 +282,7 @@ function Places.write(places)
     moved <= MOST_MOVED_ONE_BY_ONE
     and not places.has_new_ends
     and has_quantized_notes(places.take)
+    and not has_notes_over_others(places)
   then
     write_one_by_one(places)
     return

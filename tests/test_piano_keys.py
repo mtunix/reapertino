@@ -358,6 +358,23 @@ def unquantize(T):
                 s.lua("return NOTES()"),
             )
 
+        # over another one of its pitch and back: all have their length again, as in a region without quantized notes
+        s.lua(
+            't=r.GetActiveTake(FIND("b")) r.MIDI_SetAllEvts(t,string.pack("i4Bs4",3840,0,"\\xB0\\x7B\\x00")) for i,n in ipairs{{20,400},{490,700}} do r.MIDI_InsertNote(t,true,false,n[1],n[2],0,60,90,true) end r.MIDI_Sort(t) r.MIDIEditor_OnCommand(E(),40469) r.MIDI_SetNote(t,1,false) return 1'
+        )
+        r.rounds(3)
+        quantized = s.lua("return NOTES()")
+        for name in ("RIGHT", "RIGHT", "LEFT", "LEFT"):
+            s.lua(
+                f'r.MIDIEditor_OnCommand(E(),r.NamedCommandLookup("_RSREAPERTINO_MIDI_NUDGE_{name}_MIDI")) return 1'
+            )
+            r.rounds(3)
+        T.check(
+            "a quantized note nudged over another one and back",
+            s.lua("return NOTES()") == quantized and quantized.startswith("0-"),
+            (quantized, s.lua("return NOTES()")),
+        )
+
         # legato moves only the ends
         s.lua(
             'r.MIDI_SetAllEvts(t,string.pack("i4Bs4",3840,0,"\\xB0\\x7B\\x00")) for i=0,2 do r.MIDI_InsertNote(t,true,false,i*240,i*240+100,0,60+i,90,true) end r.MIDI_Sort(t) r.MIDIEditor_OnCommand(E(),40765) return 1'
