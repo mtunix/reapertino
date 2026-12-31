@@ -108,7 +108,11 @@ def look_at(T, name, strip):
         T.check(what + "... on one line with the volume", same_line, (peak, volume))
     # the numbers are as light as the peak field is dark, so they are looked for from the volume field on
     numbers = strip.scale_numbers(volume_field[0])
-    T.check(name + ": the scale begins below the fields", numbers[0][0] >= volume_field[1] - strip.slack, numbers)
+    T.check(
+        name + ": the scale begins below the fields",
+        numbers[0][0] >= volume_field[1] - strip.slack,
+        numbers,
+    )
     zero, six = (end - first for first, end in numbers[:2])
     T.check(name + ": the 0 of the scale is not cut off", abs(zero - six) <= 1, numbers[:2])
 
