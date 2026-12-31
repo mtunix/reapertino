@@ -5,8 +5,8 @@ local r = reaper
 
 local run_action, show_hint, focus_arrange = core.run_action, core.show_hint, core.focus_arrange
 local undo_step, undo_step_keeping_marquee = core.undo_step, core.undo_step_keeping_marquee
-local all_tracks, selected_tracks, items_on_track =
-  core.all_tracks, core.selected_tracks, core.items_on_track
+local alternatives = core.load_script("reapertino_alternatives.lua")
+local all_tracks, selected_tracks = core.all_tracks, core.selected_tracks
 local selected_items, unlocked_selected_items = core.selected_items, core.unlocked_selected_items
 local select_only_items, item_locked = core.select_only_items, core.item_locked
 local item_start, item_end = core.item_start, core.item_end
@@ -52,7 +52,7 @@ function L.region_here()
     local bar, start = core.bar_at(time)
     local stop = core.bar_start(bar + 1)
     -- only the free part of the bar
-    for _, item in ipairs(items_on_track(track)) do
+    for _, item in ipairs(core.items_heard(track)) do
       local from, to = item_start(item), item_end(item)
       if from <= time and time < to then
         show_hint("There is already a region here")
@@ -68,7 +68,7 @@ function L.region_here()
     if not item then
       return false
     end
-    core.load_script("reapertino_alternatives.lua").put_into_active(item)
+    alternatives.put_into_active(item)
     select_only_items({ item })
     r.SetOnlyTrackSelected(track)
     focus_arrange()
@@ -256,10 +256,12 @@ local function paste_replace_notes(take, editor)
   end)
 end
 
--- removes what lies on this track between the two times, except the items in the set keep and
--- locked ones
-local function clear_track_range(track, from, to, keep)
-  for _, item in ipairs(items_on_track(track)) do
+-- removes what lies at the same time as this item on its track and in its lane, except the items in
+-- the set keep and locked ones
+local function clear_beside(pasted, keep)
+  local track = r.GetMediaItem_Track(pasted)
+  local from, to = item_start(pasted), item_end(pasted)
+  for _, item in ipairs(core.items_in_lane_of(pasted)) do
     local overlaps = item_start(item) < to - 1e-6 and item_end(item) > from + 1e-6
     if not keep[item] and not item_locked(item) and overlaps then
       if item_start(item) < from - 1e-6 then
@@ -301,8 +303,10 @@ local function paste_replace_items()
   end
   for _, item in ipairs(pasted) do
     local track = r.GetMediaItem_Track(item)
-    if r.GetMediaTrackInfo_Value(track, "I_FREEMODE") == FREEMODE_OFF then
-      clear_track_range(track, item_start(item), item_end(item), is_pasted)
+    if
+      r.GetMediaTrackInfo_Value(track, "I_FREEMODE") == FREEMODE_OFF or alternatives.read(track)
+    then
+      clear_beside(item, is_pasted)
     end
   end
   select_only_items(pasted)
@@ -475,8 +479,9 @@ function L.flatten_merge()
   end)
 end
 
-local function has_fixed_lanes(track)
+local function has_takes_in_lanes(track)
   return r.GetMediaTrackInfo_Value(track, "I_FREEMODE") == FREEMODE_FIXED_LANES
+    and not alternatives.read(track)
 end
 
 -- the first selected item, and its track; without one the first selected track
@@ -492,7 +497,7 @@ function L.take(direction)
   if not track then
     return
   end
-  if has_fixed_lanes(track) then
+  if has_takes_in_lanes(track) then
     local selection = selected_tracks()
     r.SetOnlyTrackSelected(track)
     run_action(direction > 0 and ACTION_NEXT_LANE or ACTION_PREVIOUS_LANE)
@@ -507,7 +512,7 @@ end
 
 function L.toggle_take_folder()
   local _, track = item_or_track()
-  if track and has_fixed_lanes(track) then
+  if track and has_takes_in_lanes(track) then
     undo_step("Un/disclose take folder", function()
       local is_collapsed = r.GetMediaTrackInfo_Value(track, "C_LANESCOLLAPSED") > 0
       r.SetMediaTrackInfo_Value(track, "C_LANESCOLLAPSED", is_collapsed and 0 or 1)

@@ -101,7 +101,7 @@ function L.select_item(direction, add)
     if not track then
       return false
     end
-    local items = items_on_track(track)
+    local items = from and core.items_in_lane_of(from) or core.items_heard(track)
     local item
     if from then
       item = next_in_list(items, from, direction)
@@ -133,7 +133,7 @@ function L.select_end(direction)
   without_undo_step(function()
     local item = selected_items()[1]
     local track = item and r.GetMediaItem_Track(item) or focused_track()
-    local items = track and items_on_track(track) or {}
+    local items = item and core.items_in_lane_of(item) or track and core.items_heard(track) or {}
     if #items == 0 then
       return false
     end
@@ -218,7 +218,7 @@ function L.select_inside(section)
   end)
 end
 
--- where regions on one track overlap: all of them
+-- where regions on one track overlap, in the same lane: all of them
 function L.select_overlapped()
   without_undo_step(function()
     local overlapped = {}
@@ -229,8 +229,10 @@ function L.select_overlapped()
           if item_start(items[k]) >= item_end(item) - 1e-9 then
             break
           end
-          overlapped[#overlapped + 1] = item
-          overlapped[#overlapped + 1] = items[k]
+          if core.is_in_lane_of(item, items[k]) then
+            overlapped[#overlapped + 1] = item
+            overlapped[#overlapped + 1] = items[k]
+          end
         end
       end
     end

@@ -5,6 +5,7 @@
   python3 tests/test_alternatives.py safe            saving, other projects, frozen and locked tracks, stacks, groups, no undo history
   python3 tests/test_alternatives.py act             keys, menus, the button in the track header, recording, and the other commands
   python3 tests/test_alternatives.py together        with MIDI Transform, Show Other Regions, Live Loops, Bounce in Place, Flex, lists, loops
+  python3 tests/test_alternatives.py regions         commands for regions do the same as on a track without alternatives; sections with all alternatives
   python3 tests/test_alternatives.py piano           the piano roll leaves a region that is hidden now
   python3 tests/test_alternatives.py look [classic|dark13] [folder for pictures]
 
@@ -1354,6 +1355,136 @@ end
 """
 
 
+# ---------------- Commands for regions ----------------
+
+# the alternative that is heard. b1 b2 and b4 b5 overlap, b4 has two takes
+HEARD = """add(1, "b1", 1, 6) add(1, "b2", 5, 8) add(1, "b3", 10, 12) add(1, "b4", 14, 17) add(1, "b5", 16, 19)
+    local other = r.AddTakeToMediaItem(item_named("b4")) r.GetSetMediaItemTakeInfo_String(other, "P_NAME", "b4x", true)
+    r.SetMediaItemTake_Source(other, r.PCM_Source_CreateFromType("MIDI")) r.SetActiveTake(r.GetTake(item_named("b4"), 0)) """
+# the other one. Its regions begin and end between those
+INACTIVE = 'add(1, "a1", 0, 4) add(1, "a2", 6, 9.5) add(1, "a3", 11, 16) '
+# regions, selection, places and lengths of the first track, by the letter of their name
+REGIONS = """local function regions(letter)
+      local o = {}
+      for i = 0, r.CountTrackMediaItems(T(1)) - 1 do
+        local item = r.GetTrackMediaItem(T(1), i)
+        local get = function(key) return r.GetMediaItemInfo_Value(item, key) end
+        local name = r.GetTakeName(r.GetActiveTake(item))
+        if name:sub(1, 1) == letter then
+          o[#o + 1] = ("%s%s@%.4f+%.4f %s"):format(name, item and r.IsMediaItemSelected(item) and "*" or "", get("D_POSITION"), get("D_LENGTH"),
+            letter == "a" and ("%d %d"):format(get("I_FIXEDLANE"), get("C_LANEPLAYS")) or "")
+        end
+      end
+      table.sort(o)
+      return table.concat(o, " | ")
+    end """
+# command, selected regions, what it needs. Those that look for the next region, or for what lies there
+COMMANDS = (
+    ("PASTE_REPLACE", "b1", "run(40698) r.SetEditCurPos(11, false, false)"),
+    ("REMOVE_OVERLAPS", "b1", ""),
+    ("REMOVE_OVERLAPS", "b5", ""),
+    ("TAKE_NEXT", "b4", ""),
+    ("TAKE_PREV", "b4", ""),
+    ("TAKE_FOLDER", "b4", ""),
+    ("TRIM_TO_NEXT", "b2", ""),
+    ("FILL_LOCATORS", "b2", ""),
+    ("SHUFFLE_LEFT", "b3", ""),
+    ("SHUFFLE_RIGHT", "b2", ""),
+    ("SELECT_NEXT", "b2", ""),
+    ("SELECT_PREV", "b3", ""),
+    ("SELECT_FIRST", "b3", ""),
+    ("SELECT_LAST", "b2", ""),
+    ("SELECT_OVERLAPPED", "b3", ""),
+    ("TO_PLAYHEAD_NEXT", "b2", ""),
+)
+
+
+def test_regions(t):
+    """each command gives the alternative that is heard what it gives a normal track, and leaves the other one alone"""
+
+    def result(name, region, before, state):
+        make = {"normal": "", "hidden": INACTIVE + "A.new(T(1)) "}
+        make["shown"] = make["hidden"] + "A.show(T(1), true) "
+        t.lua(
+            f"""new_tracks(2) {make[state]} {HEARD}
+            for i = 0, r.CountTrackMediaItems(T(1)) - 1 do
+              local item = r.GetTrackMediaItem(T(1), i)
+              if r.GetTakeName(r.GetActiveTake(item)):sub(1, 1) == "b" then A.put_into_active(item) end
+            end
+            r.SetEditCurPos(6.5, false, false) r.GetSet_LoopTimeRange2(0, true, true, 4, 11, false) r.GetSet_LoopTimeRange2(0, true, false, 4, 11, false)
+            r.SetCursorContext(1) only("{region}") {before} r.Undo_OnStateChangeEx("scene", -1, -1)"""
+        )
+        inactive = t.lua(REGIONS + 'return regions("a")')
+        lanes = "return value(T(1), 'I_NUMFIXEDLANES') .. ' ' .. value(T(1), 'C_LANESCOLLAPSED')"
+        was = t.lua(lanes)
+        t.command(name)
+        active = t.lua(REGIONS + 'return regions("b")')
+        same = t.lua(REGIONS + 'return regions("a")') == inactive and t.lua(lanes) == was
+        return active, same
+
+    for name, region, before in COMMANDS:
+        normal, _ = result(name, region, before, "normal")
+        for state in ("hidden", "shown"):
+            found, same = result(name, region, before, state)
+            t.check(
+                f"{name} with {region}, the other alternative is {state}: as on a normal track",
+                found == normal,
+                f"{found}, expected {normal}",
+            )
+            t.check(f"{name}, {state}: the other alternative stays", same)
+
+    # out of an alternative that is shown onto a track where the inactive ones are hidden
+    t.lua(
+        """new_tracks(2) add(1, "a1", 0, 4) A.new(T(1)) A.show(T(1), true) add(2, "c1", 5, 6) A.new(T(2))
+        only("a1") r.SetOnlyTrackSelected(T(2)) r.Undo_OnStateChangeEx("scene", -1, -1)"""
+    )
+    t.command("TO_FOCUSED_TRACK")
+    t.expect("Move to Focused Track: into the alternative that is heard", "B*=a1 A=c1", 2)
+
+
+def test_sections(t):
+    """what is cut comes back into the same alternative, wherever that is by now"""
+    song = """new_tracks(2) add(1, "a1", 0, 4) add(1, "a2", 6, 10) add(2, "z", 0, 10) A.new(T(1))
+        A.put_into_active(add(1, "b1", 0, 8)) r.SetEditCurPos(2, false, false)
+        r.GetSet_LoopTimeRange2(0, true, true, 2, 7, false) r.Undo_OnStateChangeEx("scene", -1, -1) """
+    places = """local o = {} for i = 0, r.CountTrackMediaItems(T(1)) - 1 do local item = r.GetTrackMediaItem(T(1), i)
+          o[#o + 1] = ("%s %g+%g"):format(r.GetTakeName(r.GetActiveTake(item)), r.GetMediaItemInfo_Value(item, "D_POSITION"), r.GetMediaItemInfo_Value(item, "D_LENGTH")) end
+        table.sort(o) return table.concat(o, ", ")"""
+
+    def check_places(what, expected):
+        found = t.lua(places)
+        t.check(what, found == expected, f"{found}, expected {expected}")
+
+    t.lua(song)
+    before = t.world()
+    t.command("CUT_SECTION")
+    cut = t.world()
+    t.expect("Cut Section takes it from all alternatives", "B*=b1+b1 A=a1+a2")
+    t.command("INSERT_SECTION")
+    t.expect("Insert Section brings all of it back", "B*=b1+b1+b1 A=a1+a1+a2+a2")
+    check_places("... to its old place", "a1 0+2, a1 2+2, a2 6+1, a2 7+3, b1 0+2, b1 2+5, b1 7+1")
+    after = t.world()
+    t.undo()
+    t.check("... Undo", t.world() == cut, t.world())
+    t.undo()
+    t.check("... Undo of the cut", t.world() == before, t.world())
+    t.redo(2)
+    t.check("... Redo of both", t.world() == after, t.world())
+
+    t.lua(song)
+    t.command("CUT_SECTION")
+    t.command("ALTERNATIVE_NEXT")
+    t.expect("the other alternative is chosen", "A*=a1+a2 B=b1+b1")
+    t.command("INSERT_SECTION")
+    t.expect("Insert Section: each region into its own alternative", "A*=a1+a1+a2+a2 B=b1+b1+b1")
+
+    t.lua(song)
+    t.command("COPY_SECTION")
+    t.lua("A.new(T(1)) A.delete(T(1), {[1] = true, [2] = true}) r.SetEditCurPos(12, false, false)")
+    t.command("INSERT_SECTION")
+    t.expect("Insert Section: only what was heard, when the alternatives are gone", "*=b1")
+
+
 def test_piano(t):
     """the piano roll goes along when its region is hidden: with keys, menu, Undo and Redo"""
     check, press = t.check, t.keys.press
@@ -1614,16 +1745,20 @@ def main():
                 reaper.close_about()
                 test_without_undo(Tester(reaper, report))
         return report.end()
-    if PART in ("act", "together", "piano"):
+    if PART in ("act", "together", "regions", "piano"):
         report = Report("alternatives " + PART)
         reaper = installed()
         if PART == "together":
             tell_what_panels_show(reaper)
         with reaper:
             reaper.close_about()
-            {"act": test_act, "together": test_together, "piano": test_piano}[PART](
-                User(reaper, report)
-            )
+            for test in {
+                "act": (test_act,),
+                "together": (test_together,),
+                "regions": (test_regions, test_sections),
+                "piano": (test_piano,),
+            }[PART]:
+                test(User(reaper, report))
         return report.end()
     if PART == "look":
         look = ARGUMENTS[1] or "dark13"
