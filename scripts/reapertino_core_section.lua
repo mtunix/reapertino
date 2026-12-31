@@ -1,7 +1,6 @@
 -- Sections: what all tracks hold between the locators. Cut and copy remember it, Insert Section at
--- Playhead makes room and puts it there.
--- Part of reapertino_core.lua. Inserting silence and repeating a section need no memory: they are in
--- reapertino_core_transport.lua and reapertino_core_region_edit.lua.
+-- Playhead makes room and puts it there, Insert Silence only makes room.
+-- Part of reapertino_core.lua. Repeating a section is in reapertino_core_region_edit.lua.
 --
 -- Why not REAPER's clipboard: it leaves out the automation of tracks in closed stacks, tempo and
 -- markers, and any later copy would replace it. So the section is a text of our own that stays until
@@ -552,7 +551,7 @@ local function is_gradual_at_end(lines)
   return false
 end
 
--- this line at this time. Without its signature when that one applies in front of it already
+-- this tempo as a line at this time. Without its signature when that one applies in front of it already
 local function border_line(time, tempo, before)
   local is_same = before.numerator == tempo.numerator and before.denominator == tempo.denominator
   return {
@@ -563,65 +562,85 @@ local function border_line(time, tempo, before)
   }
 end
 
--- The tempo map with the section in the room.
---   lines    the map as it was before there was room
---   before   what applied in front of this time, nil at the beginning of the project
---   around   what applied from there on
-local function map_with_section(section, time, lines, before, around)
-  local new = {}
-  local function add(line)
-    new[#new + 1] = line
-  end
-  -- a gradual change that a border cuts goes on to the tempo that it had there
-  local function hold(at, bpm)
-    add({ time = at - INSIDE, bpm = bpm, shape = SHAPE_SQUARE, signature = "" })
-  end
+-- a gradual change that a border cuts goes on to the tempo that it had there
+local function hold_tempo(map, time, bpm)
+  map[#map + 1] = { time = time - INSIDE, bpm = bpm, shape = SHAPE_SQUARE, signature = "" }
+end
 
+-- What applies right in front of this time, nil at the beginning of the project
+local function tempo_in_front(time, lines)
+  return time > INSIDE and tempo_at(time - INSIDE, lines) or nil
+end
+
+-- The beginning of a new tempo map: everything in front of this time.
+-- before: see tempo_in_front
+local function map_in_front(time, lines, before)
+  local map = {}
   if before and not (lines[1] and lines[1].time < SAME) then
-    add(tempo_at(0, lines))
+    map[1] = tempo_at(0, lines)
   end
-  local later = {}
   for _, line in ipairs(lines) do
     if line.time < time - SAME then
-      add(line)
-    else
-      later[#later + 1] = line
+      map[#map + 1] = line
     end
   end
-  if before and is_gradual_at_end(new) then
-    hold(time, before.bpm)
+  if before and is_gradual_at_end(map) then
+    hold_tempo(map, time, before.bpm)
   end
-  -- the first line of a map always has a signature
-  local nothing = {}
-  add(border_line(time, section.tempo, before or nothing))
+  return map
+end
+
+-- Adds all changes behind this time to the map, later by these seconds
+local function add_what_follows(map, time, lines, seconds)
+  for _, line in ipairs(lines) do
+    if line.time > time + SAME then
+      map[#map + 1] = {
+        time = line.time + seconds,
+        bpm = line.bpm,
+        shape = line.shape,
+        signature = may_cut_a_bar(line.signature),
+      }
+    end
+  end
+end
+
+-- the first line of a map always has a signature
+local NOTHING_IN_FRONT = {}
+
+-- The tempo map with the section in the room.
+--   lines    the map as it was before there was room
+--   before   see tempo_in_front
+--   around   what applied from there on
+local function map_with_section(section, time, lines, before, around)
+  local map = map_in_front(time, lines, before)
+  map[#map + 1] = border_line(time, section.tempo, before or NOTHING_IN_FRONT)
   local last, signature = section.tempo, section.tempo
   for _, change in ipairs(section.changes) do
-    add({
+    map[#map + 1] = {
       time = time + change.time,
       bpm = change.bpm,
       shape = change.shape,
       signature = may_cut_a_bar(change.signature),
-    })
+    }
     last = has_tempo(change) and change or last
     signature = change.numerator and change or signature
   end
   local stop = time + section.seconds
   if last.shape == SHAPE_LINEAR then
-    hold(stop, section.last_bpm)
+    hold_tempo(map, stop, section.last_bpm)
   end
-  add(border_line(stop, around, signature))
-  for _, line in ipairs(later) do
-    -- the one right at this time is in "around"
-    if line.time > time + SAME then
-      add({
-        time = line.time + section.seconds,
-        bpm = line.bpm,
-        shape = line.shape,
-        signature = may_cut_a_bar(line.signature),
-      })
-    end
-  end
-  return new
+  map[#map + 1] = border_line(stop, around, signature)
+  add_what_follows(map, time, lines, section.seconds)
+  return map
+end
+
+-- the tempo map when all between the two times is cut out
+local function map_without_section(left, right, lines)
+  local before = tempo_in_front(left, lines)
+  local map = map_in_front(left, lines, before)
+  map[#map + 1] = border_line(left, tempo_at(right, lines), before or NOTHING_IN_FRONT)
+  add_what_follows(map, right, lines, left - right)
+  return map
 end
 
 -- Runs fn() while regions and the automation of tracks stay at their seconds, whatever the tempo does
@@ -712,25 +731,18 @@ local function divide_regions_at(time)
   end
 end
 
--- Makes room at this time for the section, with its tempo. What follows keeps its own tempo
-local function make_room(section, time)
-  local lines = read_tempo_map()
-  local around = tempo_at(time, lines)
-  -- space that is inserted at a tempo marker gets the tempo in front of it
-  local before = time > INSIDE and tempo_at(time - INSIDE, lines) or nil
-  local in_front = before or around
-  -- With tempo markers behind it REAPER would leave some of them in the room
-  local stays_the_same = #section.changes == 0
-    and (not lines[1] or lines[#lines].time < time - SAME and not is_gradual_at_end(lines))
-    and same_tempo(section.tempo, in_front)
-  if stays_the_same then
-    insert_space(time, section.seconds)
-    return
+-- Runs change(), which moves what follows this time. The MIDI regions there play the same notes
+-- afterwards, see midi_starts
+local function with_the_same_notes(time, change)
+  local regions = midi_regions_from(time)
+  change()
+  for _, region in ipairs(regions) do
+    restore_midi_starts(region.item, region.starts)
   end
-  local map = map_with_section(section, time, lines, before, around)
-  divide_regions_at(time)
-  local midi_regions = midi_regions_from(time)
-  insert_space(time, section.seconds)
+end
+
+-- Gives the project this tempo map. Everything stays at its seconds
+local function change_tempo_map(map)
   local marker_places = read_marker_places()
   local from, to = r.GetSet_LoopTimeRange2(0, false, false, 0, 0, false)
   local left, right = core.locators()
@@ -739,13 +751,55 @@ local function make_room(section, time)
     write_tempo_map(map)
   end)
   restore_marker_places(marker_places)
-  for _, region in ipairs(midi_regions) do
-    restore_midi_starts(region.item, region.starts)
-  end
   -- Undo does not know these, so they must not have moved with the beats
   core.set_locators(left, right)
   core.set_time_selection(from, to)
   r.SetEditCurPos2(0, cursor, false, false)
+end
+
+-- Makes room at this time for the section, with its tempo. What follows keeps its own tempo
+local function make_room(section, time)
+  local lines = read_tempo_map()
+  local around = tempo_at(time, lines)
+  -- space that is inserted at a tempo marker gets the tempo in front of it
+  local before = tempo_in_front(time, lines)
+  -- With tempo markers behind it REAPER would leave some of them in the room
+  local stays_the_same = #section.changes == 0
+    and (not lines[1] or lines[#lines].time < time - SAME and not is_gradual_at_end(lines))
+    and same_tempo(section.tempo, before or around)
+  local map = not stays_the_same and map_with_section(section, time, lines, before, around)
+  divide_regions_at(time)
+  with_the_same_notes(time, function()
+    insert_space(time, section.seconds)
+    if map then
+      change_tempo_map(map)
+    end
+  end)
+end
+
+-- the tempo of silence at this time: that in front of it
+local function tempo_of_silence(time)
+  local lines = read_tempo_map()
+  local tempo = tempo_in_front(time, lines) or tempo_at(time, lines)
+  tempo.shape = SHAPE_SQUARE
+  return tempo
+end
+
+local function cut_out(left, right)
+  local lines = read_tempo_map()
+  -- REAPER would lose or move some of the changes behind the left locator
+  local stays_the_same = not lines[1] or lines[#lines].time < left - SAME
+  local map = not stays_the_same and map_without_section(left, right, lines)
+  divide_regions_at(left)
+  divide_regions_at(right)
+  with_the_same_notes(right, function()
+    core.with_cycle_as_time_selection(function()
+      run_action(ACTION_CUT_SECTION)
+    end)
+    if map then
+      change_tempo_map(map)
+    end
+  end)
 end
 
 local function highest_group()
@@ -1019,9 +1073,7 @@ function L.cut_section()
       if not core.project_goes_on(left) then
         return false
       end
-      core.with_cycle_as_time_selection(function()
-        run_action(ACTION_CUT_SECTION)
-      end)
+      cut_out(left, right)
     end)
   end
 end
@@ -1034,6 +1086,23 @@ function L.copy_section()
   end
   core.without_undo_step(function()
     remember(read_section(left, right))
+  end)
+end
+
+-- between the locators: regions at the left one are divided, and what follows moves on, on all tracks
+function L.insert_silence()
+  local left, right = core.locators()
+  if right <= left then
+    return
+  end
+  undo_step("Insert silence between locators", function()
+    if not core.project_goes_on(left) then
+      return false
+    end
+    local tempo = tempo_of_silence(left)
+    local silence = { seconds = right - left, tempo = tempo, last_bpm = tempo.bpm, changes = {} }
+    make_room(silence, left)
+    core.renew_skip()
   end)
 end
 

@@ -207,6 +207,8 @@ def parts(t):
     d["project"] = re.sub(r"(?m)^\s*LANEREC -1 -1 -1 0\n", "", d["project"])
     d["project"] = re.sub(r"(?m)^(\s*FADE(?:IN|OUT) \S+ \S+) -1 ", r"\1 0 ", d["project"])
     d["project"] = re.sub(r"\S+e-1\d\b", "0", d["project"])
+    # the colour of aliases: older versions choose a new one after Undo
+    d["project"] = re.sub(r"(?m)^\s*POOLCOLOR .*\n", "", d["project"])
     return d
 
 
@@ -3011,6 +3013,47 @@ for kind, tempo in TEMPO_CHANGES.items():
             check="""local stop=AT+3.5 local far=stop+(AT==3 and 17 or 7.5) local a=same_tempo(IN_TEMPO,tempo_of(AT,stop)) or same_notes(IN_NOTES,notes_of(1,AT,stop)) if a then return "inside "..a end
               a=same_tempo(OLD_TEMPO,tempo_of(stop,far)) or same_notes(OLD_NOTES,notes_of(1,stop,far)) return a and "behind "..a or "" """,
         )
+# What follows keeps its tempo, its bars and its notes. from: the first time of the old song that is
+# looked at, to: where it is now
+STAYS_BEHIND = (
+    "sel() setloc({left},{right}) OLD_TEMPO,OLD_NOTES=tempo_of({start},20),notes_of(1,{start},20) ",
+    """local from,to={now},{now}+20-{start} local bad=same_tempo(OLD_TEMPO,tempo_of(from,to)) or same_notes(OLD_NOTES,notes_of(1,from,to)) return bad and "behind "..bad or "" """,
+)
+for kind, tempo in TEMPO_CHANGES.items():
+    for where, left, right in (
+        ("from the start of the project", 0, 9.3),
+        ("inside of a MIDI region", 8.5, 9.7),
+        ("over several changes", 5.5, 12.5),
+    ):
+        for command, name in (("cut_section", "Cut Section"), ("insert_silence", "Insert Silence")):
+            is_cut = command == "cut_section"
+            place = dict(left=left, right=right)
+            place.update(start=right if is_cut else left, now=left if is_cut else right)
+            case(
+                SE,
+                f"{name} {where}, a song {kind}: what follows keeps tempo, bars and notes",
+                command,
+                tempo + "r.UpdateTimeline() " + TEMPO_READER + STAYS_BEHIND[0].format(**place),
+                {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "tempo")},
+                "Cut section between locators" if is_cut else "Insert silence between locators",
+                check=STAYS_BEHIND[1].format(**place),
+            )
+# REAPER counts the start of the content in seconds. Here it reaches back over the change of tempo
+for command, name, undo, place, now in (
+    ("cut_section", "Cut Section", "Cut section between locators", 9.2, 8.15),
+    ("insert_silence", "Insert Silence", "Insert silence between locators", 7.95, 9),
+):
+    case(
+        SE,
+        f"{name} right behind the last change of tempo: a looped region that begins later in its content plays the same notes",
+        command,
+        TEMPO_READER
+        + f"""r.SetTempoTimeSigMarker(0,-1,7.9,-1,-1,75,0,0,false) r.UpdateTimeline() local it=I(1,2) S(it,"C_BEATATTACHMODE",0) S(it,"B_LOOPSRC",1) S(it,"D_POSITION",{place}) K(it,"D_STARTOFFS",1.2) S(it,"D_LENGTH",4)
+          sel() setloc(7.95,9) OLD_NOTES=notes_of(1,{place},{place}+4)""",
+        {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr")},
+        undo,
+        check=f"""return #OLD_NOTES<2 and "no notes" or same_notes(OLD_NOTES,notes_of(1,{now},{now}+4)) or "" """,
+    )
 case(
     SE,
     "Insert Section: markers and the locators stay at their place when the tempo changes",
