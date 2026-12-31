@@ -68,6 +68,7 @@ ALWAYS = {
     # panels
     "automation_view",
     "flex",
+    "live_loops",
     "inspector",
     "library",
     "lists",

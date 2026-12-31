@@ -76,6 +76,7 @@ PANELS = {
     "smart": "_RSREAPERTINO_SMART",
     "steps": "_RSREAPERTINO_STEPS",
     "flex": "_RSREAPERTINO_FLEX",
+    "live": "_RSREAPERTINO_LIVE_LOOPS",
     "lists": "_RSREAPERTINO_LISTS",
     "newtracks": "_RSREAPERTINO_NEW_TRACKS",
 }

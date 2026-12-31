@@ -174,6 +174,7 @@ LATE = (
     "steps",
     "flex",
     "flex_power",
+    "live_loops",
 )
 # three times the limit: a panel reads its files first, REAPER writes an audio file
 LONG = LATE + ("join", "flatten_merge", "freeze_on", "freeze_off")
@@ -206,6 +207,7 @@ CLEAN.update(
         'if r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_TRANSFORM"))==1 then run"TRANSFORM" end',
     )
 )
+CLEAN["live_loops"] = 'run"LIVE_LOOPS"'
 CLEAN["smart"] = 'run"SMART"'
 CLEAN.update(dict.fromkeys(("steps",), 'run"STEPS"'))
 CLEAN.update(dict.fromkeys(("lists", "lists_tempo", "lists_marker"), 'run"LISTS"'))
@@ -472,7 +474,7 @@ class Sweep:
             wait(
                 lambda: (
                     s.L(
-                        f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c == "inspector" else "LISTS" if c[:5] == "lists" else "STEPS" if c == "steps" else "NEW_TRACKS" if c == "new_tracks" else "BOUNCE_REGIONS" if c == "bounce_regions" else "TRANSFORM" if c.endswith("transform") else "LIBRARY"}"))'
+                        f'return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_{"INSPECTOR" if c == "inspector" else "LISTS" if c[:5] == "lists" else "STEPS" if c == "steps" else "LIVE_LOOPS" if c == "live_loops" else "NEW_TRACKS" if c == "new_tracks" else "BOUNCE_REGIONS" if c == "bounce_regions" else "TRANSFORM" if c.endswith("transform") else "LIBRARY"}"))'
                     )
                     == "1"
                 ),
@@ -1108,6 +1110,7 @@ RIGHT = [
     ),
     ("smart", "options", "", "docker", "Smart Controls open in a docker"),
     ("steps", "options", "", "docker", "the panel opens in a docker"),
+    ("live_loops", "options", "", "docker", "the panel opens in a docker"),
     (
         "flex flex_power",
         "options",

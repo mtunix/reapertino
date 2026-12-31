@@ -498,6 +498,54 @@ def loops(path):
         studio.shot(path + ".png")
 
 
+# track, its colour, and in which scene which loop of LOOPS stands
+LIVE_TRACKS = (
+    ("Drums", 0xE8941E, {1: 0, 2: 1, 3: 2, 4: 0, 6: 1}),
+    ("Percussion", 0xC8B428, {2: 3, 3: 4, 4: 3}),
+    ("Bass", 0x3FA64E, {1: 6, 2: 7, 3: 8, 5: 6}),
+    ("Synth", 0x2F78D4, {2: 9, 3: 10, 5: 11, 6: 12}),
+    ("Vocals", 0x8A55D0, {3: 15, 4: 16, 5: 15}),
+)
+
+
+def live(path):
+    """Live Loops while the second scene plays and the third waits"""
+    names = [f"{folder}/{name}" for folder, loops in LOOPS.items() for name in loops]
+    with Studio("dark13", dock=LOW_DOCK, prepare=make_loops) as studio:
+        studio.lua(
+            "r.Main_OnCommand(40296,0) r.Main_OnCommand(40005,0) r.SetCurrentBPM(0,110,false)"
+        )
+        for i, (name, color, cells) in enumerate(LIVE_TRACKS):
+            puts = "".join(
+                f'E.put(t,{scene},(E.grid.from_file("{studio.lab.dir}/home/Loops/{names[n]}.wav"))) '
+                for scene, n in cells.items()
+            )
+            red, green, blue = color >> 16, color >> 8 & 255, color & 255
+            studio.lua(
+                f"""local E=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_live_engine.lua")
+                r.InsertTrackAtIndex({i},true) local t=r.GetTrack(0,{i}) r.GetSetMediaTrackInfo_String(t,"P_NAME","{name}",true)
+                r.SetTrackColor(t,r.ColorToNative({red},{green},{blue})|0x1000000)
+                r.SetMediaTrackInfo_Value(t,"D_VOL",0.3) {puts}"""
+            )
+        studio.open_panel("LIVE_LOOPS")
+        time.sleep(6)
+        place = studio.lua('return r.GetExtState("ReaPertinoLive","window")').split()
+        left, _, right, bottom = map(int, place)
+        head = 150 * SCALE
+        cell = (right - left - head) // 8
+
+        def scene(number):
+            studio.user.click(left + head + (number - 0.5) * cell, bottom - 15 * SCALE)
+            studio.hide_mouse()
+
+        scene(2)
+        time.sleep(4.5)
+        scene(3)
+        time.sleep(0.3)
+        studio.lab.shot(path + ".png", WITHOUT_MENU_BAR)
+        studio.stop()
+
+
 def lists(path):
     with Studio("dark13", dock=LOW_DOCK) as studio:
         studio.show_bars(1, 31)
@@ -805,6 +853,7 @@ PICTURES = {
     "piano": piano,
     "library": library,
     "loops": loops,
+    "live-loops": live,
     "lists": lists,
     "newtracks": newtracks,
     "bounce": bounce,

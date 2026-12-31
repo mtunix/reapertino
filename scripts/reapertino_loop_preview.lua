@@ -715,10 +715,10 @@ end
 
 -- ---------------- The picture of the sound ----------------
 -- For each column its highest and lowest value: {hi = {}, lo = {}}, 0 to 1 and 0 to -1. Of a MIDI
--- loop its notes: {notes = {start, length, pitch}, beats}.
+-- loop its notes: {notes = {start, length, pitch}, beats}. length: seconds of the file.
 
 local COLUMNS = 400
-local MAX_PICTURES = 40
+local MAX_PICTURES = 120 -- Live Loops shows many at once
 -- bytes; on Windows a larger file is not copied
 local MAX_COPIED_SIZE = 60000000
 
@@ -792,7 +792,7 @@ local function make_link(path)
 end
 
 local function read_columns(source, length)
-  local picture = { hi = {}, lo = {} }
+  local picture = { hi = {}, lo = {}, length = length }
   if length <= 0 then
     return picture
   end
