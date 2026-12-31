@@ -26,6 +26,13 @@ local function add_times(doc)
   function doc.fold(source_time)
     return doc.loop and source_time % doc.size or source_time
   end
+  -- from where to where a note is heard. The file of a loop may go on beside it, and its notes too
+  function doc.heard(note)
+    if doc.loop then
+      return math.max(0, note.a), math.min(doc.size, note.b)
+    end
+    return note.a, note.b
+  end
   doc.from, doc.to = doc.place(doc.pos), doc.place(doc.pos + doc.len)
   if doc.to < doc.from then
     doc.from, doc.to = doc.to, doc.from

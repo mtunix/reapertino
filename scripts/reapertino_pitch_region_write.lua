@@ -87,7 +87,6 @@ local function points_of(doc, curve, track, control)
   local line = E.points(values, first, last, control.beside)
 
   local points = {}
-  local from, to = doc.from - BESIDE, doc.to + BESIDE
   local function add(source_time, value)
     local place, before = place_of(doc, source_time), points[#points]
     if not before or place > before[1] + ONE_PLACE then
@@ -95,6 +94,11 @@ local function points_of(doc, curve, track, control)
     end
   end
   for _, round in ipairs(doc.rounds) do
+    local from, to = doc.from - BESIDE, doc.to + BESIDE
+    if doc.loop then
+      -- what the file has beside the loop belongs to no round
+      from, to = max(from, round), min(to, round + doc.size - 2 * ONE_PLACE)
+    end
     local time_before, value_before
     for _, point in ipairs(line) do
       local time, value = track.t0 + (point[1] - 1) * track.dt + round, point[2]
@@ -132,7 +136,8 @@ local function way_back(doc, curve)
       local last_place = points[#points] and points[#points][1] or -huge
       local start = time_of(first)
       if
-        start > doc.from - BESIDE
+        (not doc.loop or round <= start and start < round + doc.size)
+        and start > doc.from - BESIDE
         and start < doc.to + BESIDE
         and from > before + ONE_PLACE
         and to > from + ONE_PLACE
@@ -238,11 +243,15 @@ local function place_to_ask(doc, curve, note, round, size)
   local function on_frame(time)
     return curve.t0 + floor((time - curve.t0) / curve.dt + 0.5) * curve.dt
   end
-  local time = on_frame((note.a + note.b) / 2)
+  local first, last = doc.heard(note)
+  if last <= first then
+    return
+  end
+  local time = on_frame((first + last) / 2)
   local place = place_of(doc, time + round)
   if place < 0 or place > size then
-    local from = max(0, place_of(doc, note.a + round))
-    local to = min(size, place_of(doc, note.b + round))
+    local from = max(0, place_of(doc, first + round))
+    local to = min(size, place_of(doc, last + round))
     if to - from > SEEN then
       time = on_frame(F.source_at(doc.now, doc.start, (from + to) / 2) - round)
       place = place_of(doc, time + round)

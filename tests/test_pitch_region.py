@@ -3,6 +3,7 @@
 effect must still get the right shift.
   python3 tests/test_pitch_region.py write     what is written, undone, removed; locked, frozen, MIDI, several rounds of a loop, transposed, faster
   python3 tests/test_pitch_region.py turned    reversed, transposed, glued, another file
+  python3 tests/test_pitch_region.py looped    looped with the key L while the panel is closed
   python3 tests/test_pitch_region.py sound     rendered and heard again: every note at its new pitch and time, untouched ones as they were
   python3 tests/test_pitch_region.py later     cut, trimmed and split afterwards, saved and opened again; Flex Time before and after it; notes as MIDI"""
 
@@ -515,6 +516,57 @@ def sound(T, r):
     )
 
 
+def looped(T, r):
+    """the region is looped with the key L while the panel is closed, whole or a part of it: each round sounds as corrected. Off again, and longer: what stood behind it is there still"""
+    want = [57, 60, 61, 66, 62, 58]
+    part = 'r.SetEditCurPos2(0,3.3,false,false) L.edge_to_playhead("end") r.SetEditCurPos2(0,1.85,false,false) L.edge_to_playhead("start") '
+    longer = 'r.SetMediaItemInfo_Value(I(r.CountMediaItems(0)),"D_LENGTH",3.3) '
+
+    def g(code):
+        select = 'local L=dofile(S.."reapertino_core.lua") r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(I(1),true) r.SetOnlyTrackSelected(r.GetTrack(0,0)) '
+        return r.lua(LUA + select + code, 60)
+
+    def corrected():
+        new(r)
+        g("local d=load(1) d.set.correct=100 d.notes[4].to=66 write(d)")
+
+    def sounds(name, sec, pitches):
+        notes, _ = render(r, "", sec)
+        T.check(
+            name,
+            len(notes) == len(pitches) and all(abs(a[2] - b) < 0.1 for a, b in zip(notes, pitches)),
+            notes,
+        )
+
+    def is_same(name):
+        v = g(
+            "local d=load(r.CountMediaItems(0)) return tostring(R.same(d,E.curve(d.track,d.notes,d.set),d.track))"
+        )
+        T.check(name + ": nobody drew in the envelopes", v == "true", v)
+
+    corrected()
+    g("L.toggle_loop()")
+    sounds("the whole file looped", 8.4, want * 2)
+    corrected()
+    g(part + "L.toggle_loop()")
+    sounds("a part looped", 6, [60, 61, 66] * 2)
+    is_same("a part looped")
+    g("local d=load(1) write(d)")
+    notes, _ = render(r, "", 6)
+    T.check(
+        "written by the panel: the last note keeps its pitch to the end of the round",
+        len(notes) == 6 and abs(notes[2][1] - 2.3) < 0.02,
+        notes,
+    )
+    corrected()
+    g(part + "L.toggle_loop() L.transpose(-2) L.toggle_loop() " + longer)
+    sounds("transposed in the loop, off again, longer", 6, [58, 59, 64, 60, 56])
+    is_same("off again")
+    corrected()
+    g(part + "L.toggle_loop() L.loops_to_regions() " + longer)
+    sounds("loops made into regions, the last one longer", 7, [60, 61, 66] + want[1:])
+
+
 def turned(T, r):
     """the region gets another sound under its notes: reversed, transposed, glued, another file, a piece of a long note"""
     g = lambda c: r.lua(LUA + c, 60)
@@ -617,5 +669,7 @@ def turned(T, r):
 if __name__ == "__main__":
     T = Report("pitch region " + PART)
     with installed() as r:
-        {"write": write, "later": later, "sound": sound, "turned": turned}[PART](T, r)
+        {"write": write, "later": later, "sound": sound, "looped": looped, "turned": turned}[PART](
+            T, r
+        )
     sys.exit(T.end())

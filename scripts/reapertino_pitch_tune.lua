@@ -1,15 +1,27 @@
 -- When a region with Flex Pitch is changed without its panel, the envelopes of the effect must go
--- along. Both functions work within the undo step of the caller:
+-- along. All functions work within the undo step of the caller:
 --
 --   tune.to(take, semitones)   transposes the take, as REAPER does it. The effect stands behind that and
 --                              has to know which pitch reaches it: "pitch sung" goes along
 --   tune.mirror(item)          after the region was reversed: REAPER turns the sound around, but not the
 --                              envelopes
+--   tune.loop(item, one_round) after the region was looped: REAPER repeats the sound, but not the
+--                              envelopes
+--   tune.unloop(item)          after that was taken back
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local effect = dofile(HERE .. "reapertino_pitch_effect.lua")
 local min, max, abs = math.min, math.max, math.abs
 local tune = {}
+
+local LINEAR = 0
+-- all of an envelope, seconds
+local ENDLESS = 1e9
+-- seconds: two points so close to each other are a jump, less than one sample
+local JUMP = 1e-5
+-- what the envelopes do behind a region while it is looped: "transposed=<semitones>",
+-- then "<number of the control>:<place>:<value>" for each point
+local BEHIND_LOOP = "P_EXT:reapertino_pitch_behind"
 
 -- notes the effect knows
 local LOWEST, HIGHEST = 1, 127
@@ -113,6 +125,132 @@ function tune.mirror(item)
     r.SetEnvelopePoint(envelope, 0, 0, 0, 0, 0, false, false)
     r.Envelope_SortPoints(envelope)
   end
+  r.GetSetMediaItemTakeInfo_String(take, BEHIND_LOOP, "", true) -- that is in front now
+  r.UpdateItemInProject(item)
+end
+
+-- ---------------- Looping ----------------
+-- Writes what the envelope does in the first round into all others. times: see tune.loop
+local function repeat_envelope(envelope, times)
+  local points, round = {}, {}
+  for _, point in ipairs(effect.read_points(envelope)) do
+    local time = times.source_of(point[1])
+    if time < times.from then
+      points[#points + 1] = point
+    elseif time > times.from + JUMP and time < times.from + times.size - JUMP then
+      round[#round + 1] = { time, point[2] }
+    end
+  end
+  local function value_at(time)
+    local _, value = r.Envelope_Evaluate(envelope, times.place_of(time), 0, 0)
+    return value
+  end
+  local first, last = value_at(times.from), value_at(times.from + times.size - JUMP)
+  table.insert(round, 1, { times.from, first })
+  round[#round + 1] = { times.from + times.size - JUMP, last }
+
+  local beside = 0
+  while times.from + beside < times.to do
+    for _, point in ipairs(round) do
+      points[#points + 1] = { times.place_of(point[1] + beside), point[2] }
+    end
+    beside = beside + times.size
+  end
+  effect.write_points(envelope, points, first)
+end
+
+local function each_envelope(take, fx, change)
+  for i, control in ipairs(effect.CONTROLS) do
+    local envelope = effect.envelope(take, fx, i)
+    if envelope then
+      change(envelope, control, i)
+    end
+  end
+end
+
+-- the audio take of a region, the number of the effect in it, and how long the region is in the time
+-- of the envelopes. nil: no Flex Pitch here
+local function find_voice(item)
+  local take = r.GetActiveTake(item)
+  local fx = take and not r.TakeIsMIDI(take) and effect.find(take)
+  if fx then
+    local rate = r.GetMediaItemTakeInfo_Value(take, "D_PLAYRATE")
+    return take, fx, r.GetMediaItemInfo_Value(item, "D_LENGTH") * rate
+  end
+end
+
+-- one_round: how long the region was before, seconds
+function tune.loop(item, one_round)
+  local take, fx, length = find_voice(item)
+  if not take then
+    return
+  end
+  -- the envelopes know nothing about stretch markers, and those of Flex Time are in the first round
+  local flex = dofile(HERE .. "reapertino_flex_engine.lua")
+  local markers = flex.markers(take, length)
+  local start = r.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS")
+  local times = { size = r.GetMediaSourceLength(r.GetMediaItemTake_Source(take)) }
+  function times.source_of(place)
+    return flex.source_at(markers, start, place)
+  end
+  function times.place_of(time)
+    return flex.place_of(markers, start, time)
+  end
+  times.from, times.to = times.source_of(0), times.source_of(length)
+  if times.size <= 2 * JUMP then
+    return
+  end
+  local behind = one_round * r.GetMediaItemTakeInfo_Value(take, "D_PLAYRATE")
+  local words = { ("transposed=%.6f"):format(r.GetMediaItemTakeInfo_Value(take, "D_PITCH")) }
+  each_envelope(take, fx, function(envelope, _, i)
+    local _, value = r.Envelope_Evaluate(envelope, behind, 0, 0)
+    words[#words + 1] = ("%d:%.6f:%.6f"):format(i, behind, value)
+    for _, point in ipairs(effect.read_points(envelope)) do
+      if point[1] > behind then
+        words[#words + 1] = ("%d:%.6f:%.6f"):format(i, point[1], point[2])
+      end
+    end
+    repeat_envelope(envelope, times)
+  end)
+  r.GetSetMediaItemTakeInfo_String(take, BEHIND_LOOP, table.concat(words, " "), true)
+  r.UpdateItemInProject(item)
+end
+
+-- behind the region stands again what stood there: its end may be dragged to the right
+function tune.unloop(item)
+  local take, fx, length = find_voice(item)
+  if not take then
+    return
+  end
+  local _, text = r.GetSetMediaItemTakeInfo_String(take, BEHIND_LOOP, "", false)
+  local transposed_then = tonumber(text:match("^transposed=(%S+)")) or 0
+  local semitones = r.GetMediaItemTakeInfo_Value(take, "D_PITCH") - transposed_then
+  local behind = {}
+  for i, time, value in text:gmatch("(%d+):(%S+):(%S+)") do
+    i = tonumber(i)
+    behind[i] = behind[i] or {}
+    table.insert(behind[i], { tonumber(time), tonumber(value) })
+    -- the end of the round. The last one of a loop may be shorter: there the rest is right already
+    length = behind[i][1][1]
+  end
+  each_envelope(take, fx, function(envelope, control, i)
+    local _, last = r.Envelope_Evaluate(envelope, length - JUMP, 0, 0)
+    local function add(time, value)
+      r.InsertEnvelopePoint(envelope, time, value, LINEAR, 0, false, true)
+    end
+    r.DeleteEnvelopePointRange(envelope, length - JUMP, ENDLESS)
+    add(length - JUMP, last)
+    -- an envelope that was made while the region was looped has nothing there
+    for _, point in ipairs(behind[i] or { { length, control.rest } }) do
+      local value = point[2]
+      if i == effect.PITCH and value > 0 then
+        value = max(LOWEST, min(HIGHEST, value + semitones)) -- transposed in the loop, see tune.to
+      end
+      add(point[1], value)
+    end
+    r.Envelope_SortPoints(envelope)
+  end)
+  r.GetSetMediaItemTakeInfo_String(take, BEHIND_LOOP, "", true)
   r.UpdateItemInProject(item)
 end
 

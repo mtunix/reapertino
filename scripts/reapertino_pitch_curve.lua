@@ -264,16 +264,24 @@ function curves.make(track, list, set)
   if not set.on then
     return curve
   end
+  -- of a file that is cut into a loop only a part is heard: the notes beside it have no frames
+  local stop = track.t0 + (track.n - 1) * track.dt
+  local function is_heard(note)
+    return note.b > track.t0 and note.a < stop
+  end
   -- the glide from a note to the next one begins and ends at these frames
   local from, to = {}, {}
   for x, note in ipairs(list) do
     local next_note = list[x + 1]
-    if next_note and next_note.a - note.b < LEGATO then
+    local touches = next_note and next_note.a - note.b < LEGATO
+    if touches and is_heard(note) and is_heard(next_note) then
       from[x], to[x] = glide(track, note, next_note)
     end
   end
   for x, note in ipairs(list) do
-    add_note(curve, track, set, note, x, to[x - 1], from[x])
+    if is_heard(note) then
+      add_note(curve, track, set, note, x, to[x - 1], from[x])
+    end
   end
   for x in pairs(from) do
     add_glide(curve, list[x], list[x + 1], x, from[x], to[x])

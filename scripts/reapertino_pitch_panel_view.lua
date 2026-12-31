@@ -45,8 +45,9 @@ return function(panel)
     local stop = doc.pos + doc.len
     for _, round in ipairs(doc.rounds) do
       for i, note in ipairs(panel.current.notes) do
-        local from = max(doc.pos, doc.time(note.a + round))
-        local to = min(stop, doc.time(note.b + round))
+        local first, last = doc.heard(note)
+        local from = max(doc.pos, doc.time(first + round))
+        local to = min(stop, doc.time(last + round))
         if to > from then
           local left, right = x_of(from), x_of(to)
           if right > 0 and left < size.w then
