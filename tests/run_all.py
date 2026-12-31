@@ -438,6 +438,7 @@ PARTS = [
             "tabs",
             "pooled",
             "at_random",
+            "many",
             "look",
             "mouse classic",
             "look classic",

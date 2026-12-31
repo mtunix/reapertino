@@ -541,7 +541,7 @@ end
 
 local function keep_other_regions()
   if other_regions.is_on() then
-    other_regions.refresh()
+    other_regions.look()
   end
 end
 

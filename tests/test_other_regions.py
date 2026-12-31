@@ -964,9 +964,41 @@ def look(T):
         s.shows("a click on it switches it off", "0.1", "")
 
 
+def many(T):
+    """1000 regions on the track: the helper must not ask for all of them in every round, it once took 15 % of a processor core"""
+    with start(T) as r:
+        s = Roll(r, T)
+        s.lua(
+            'for i=3,999 do local it=r.CreateNewMIDIItemInProj(T(0),i*2,i*2+2) r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(it),"P_NAME","0."..i,true) end SELECT("0.1")'
+        )
+        s.open()
+        s.switch(True)
+        count = "local n=0 while r.MIDIEditor_EnumTakes(E(),n,false) do n=n+1 end return n"
+        T.until("all are visible", lambda: s.lua(count) == "1000", lambda: s.lua(count))
+        s.lua(
+            "Asked=0 local ask=r.MIDIEditor_EnumTakes r.MIDIEditor_EnumTakes=function(...) Asked=Asked+1 return ask(...) end Since=r.time_precise()"
+        )
+        time.sleep(4)
+        asked = float(s.lua("return Asked/(r.time_precise()-Since)"))
+        T.check("it asks for less than 6000 regions in a second", asked < 6000, asked)
+        s.lua('REGION(0,"0.new",2000,2,60)')
+        T.until("a new region comes", lambda: s.lua(count) == "1001", lambda: s.lua(count), 2)
+        s.lua('SELECT("0.7")')
+        editable = 'return ACTIVE().."|"..SHOWN(true)'
+        T.until(
+            "another region can be edited, and only this one",
+            lambda: s.lua(editable) == "0.7|0.7",
+            lambda: s.lua(editable),
+            2,
+        )
+
+
 PARTS = {
     f.__name__: f
-    for f in (switch, restarted, mouse, commands, tracks, views, tabs, pooled, at_random, look)
+    for f in (
+        *(switch, restarted, mouse, commands, tracks),
+        *(views, tabs, pooled, at_random, many, look),
+    )
 }
 
 

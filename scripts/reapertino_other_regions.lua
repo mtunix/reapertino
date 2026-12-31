@@ -383,6 +383,25 @@ function Other.refresh()
   end
 end
 
+-- Refreshes, for the helper, which calls this in every round. It waits the longer the more regions
+-- there are: asking for each of 1000 regions 30 times a second takes 15 % of a processor core.
+-- Never when another region has become the active one, then the others have to be locked at once
+local PAUSE_FOR_EACH_REGION, LONGEST_PAUSE = 0.0005, 0.5 -- seconds
+local next_look, looked_at_take = 0, nil
+
+function Other.look()
+  local editor = r.MIDIEditor_GetActive()
+  local take = editor and r.MIDIEditor_GetTake(editor)
+  local now = r.time_precise()
+  if take == looked_at_take and now < next_look then
+    return
+  end
+  looked_at_take = take
+  Other.refresh()
+  local count = found.active_take == take and found.count or 0
+  next_look = now + math.min(LONGEST_PAUSE, count * PAUSE_FOR_EACH_REGION)
+end
+
 -- The command: on or off. false when this REAPER lets no script change its settings
 function Other.switch()
   if Other.is_on() then
