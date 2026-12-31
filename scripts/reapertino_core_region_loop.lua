@@ -50,6 +50,11 @@ local function hidden_notes()
   return core.load_script("reapertino_loop_notes.lua")
 end
 
+-- the corrections of Flex Pitch are repeated as well
+local function pitch_envelopes()
+  return core.load_script("reapertino_pitch_tune.lua")
+end
+
 -- "loop section of audio item source" on or off. The selection changes
 local function toggle_section(item)
   select_only_items({ item })
@@ -63,6 +68,9 @@ local function stop_looping(item, old_length, is_cut, old_loop_source)
   end
   hidden_notes().restore(item)
   r.SetMediaItemInfo_Value(item, "B_LOOPSRC", old_loop_source)
+  if is_cut == "1" then
+    pitch_envelopes().unloop(item)
+  end
   set_loop_text(item, "")
 end
 
@@ -106,6 +114,7 @@ local function start_looping(item, project_end)
   local old_loop_source = r.GetMediaItemInfo_Value(item, "B_LOOPSRC")
   r.SetMediaItemInfo_Value(item, "B_LOOPSRC", 1)
   r.SetMediaItemInfo_Value(item, "D_LENGTH", looped_length)
+  pitch_envelopes().loop(item, old_length)
   local offset = take and r.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS") or 0
   set_loop_text(
     item,
@@ -168,6 +177,7 @@ local function split_into_passes(item, take, passes)
     -- gets longer
     if is_cut == "1" then
       toggle_section(item)
+      pitch_envelopes().unloop(item)
     end
     r.SetMediaItemInfo_Value(item, "B_LOOPSRC", old_loop_source)
     passes[#passes + 1] = item

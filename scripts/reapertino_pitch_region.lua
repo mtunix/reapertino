@@ -18,6 +18,7 @@
 --   now               its stretch markers as a map (F.markers)
 --   from, to          what it plays of the source
 --   loop              true when it really goes round. rounds: seconds to add for each round
+--   heard(note)       from where to where a note is heard, seconds in the source: a loop may cut it
 --   place(time)       project time -> seconds in the source, behind its end in a loop
 --   time(place)       and back
 --   fold(place)       the same place in the first round

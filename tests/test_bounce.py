@@ -870,6 +870,27 @@ def marquee():
                 f == "true|nil" and l[1] == w and not q,
                 (f, l[1], q),
             )
+        # a shifted sound begins anew behind a cut, and the two waves do not fit
+        only = 'for i=0,r.CountTracks(0)-1 do if r.GetTrack(0,i)~=tr"Guitar" then r.SetMediaTrackInfo_Value(r.GetTrack(0,i),"B_MUTE",1) end end r.SetMediaTrackInfo_Value(tr"Stack","B_MUTE",0) '
+        shifted = 'r.SetMediaItemTakeInfo_Value(r.GetActiveTake(r.GetTrackMediaItem(tr"Guitar",0)),"D_PITCH",3) '
+
+        def roughness(x, at):
+            """the sharpest bend of the wave around this second"""
+            i = int(at * 48000)
+            v = x[0][i - 500 : i + 500]
+            return max(abs(a - 2 * b + c) for a, b, c in zip(v, v[1:], v[2:]))
+
+        p.fresh(FLAT + DRY + only + shifted)
+        x = p.mix()
+        p.lua("r.SelectAllMediaItems(0,false) " + RZ % '{"Guitar",1.6031,2.4}')
+        f = p.lua("return go({})", 60)
+        y = p.mix()
+        v = [(roughness(x, t), roughness(y, t)) for t in (1.6031, 2.4)]
+        ck(
+            "cut within a transposed region: no click",
+            f == "true|nil" and all(b < 10 * a for a, b in v),
+            (f, v),
+        )
         p.fresh()
         p.lua('pick({"Last",1}) ' + RZ % '{"Guitar",0,2}')
         p.lua("return go{tail=false}", 60)
@@ -1161,7 +1182,7 @@ def files_():
             ("CON", "Bounce CON.wav"),
             ("  ", "Riff_bip.wav"),
             ("ä" * 200, "ä" * 60 + ".wav"),
-            ("x.wav", "x.wav.wav"),
+            ("x.wav", "x.wav"),
         ):
             shutil.rmtree(d, ignore_errors=True)
             f = p.lua(
@@ -1173,6 +1194,56 @@ def files_():
             'return select(2,r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(r.GetSelectedMediaItem(0,0)),"P_NAME","",false)).."|"..select(2,r.GetTrackName(r.GetSelectedTrack(0,0)))'
         )
         ck("region and track have the name as it was typed", t == "x.wav|x.wav", t)
+        # REAPER writes "Vocal.wav" for the name "Vocal.wav" and would ask whether to replace the old one
+        MINE = b"somebody else's"
+        LINK = "/nonexistent/on another drive.wav"
+        for o in ("{tail=false}", "{}"):
+            for n in ("Vocal.wav", "Vocal.WAV"):
+                p.fresh()
+                os.makedirs(d, exist_ok=True)
+                with open(d + "/Vocal.wav", "wb") as f_:
+                    f_.write(MINE)
+                f = p.lua(f'pick({{"Guitar",1}}) return go({o},"{n}")', 60)
+                ck(
+                    f"typed with its ending, {n} {o}: the old file stays",
+                    f == "true|nil"
+                    and p.files() == ["Vocal.wav", "Vocal_2.wav"]
+                    and open(d + "/Vocal.wav", "rb").read() == MINE,
+                    (f, p.files()),
+                )
+            p.fresh()
+            os.makedirs(d, exist_ok=True)
+            os.symlink(LINK, d + "/Take.wav")
+            f = p.lua(f'pick({{"Guitar",1}}) return go({o},"Take")', 60)
+            ck(
+                f"a link to a drive that is away, {o}: it stays",
+                f == "true|nil"
+                and os.path.islink(d + "/Take.wav")
+                and os.path.exists(d + "/Take_2.wav"),
+                (f, p.files()),
+            )
+        p.fresh(DRY)  # with the echo it would render twice and look for a name again
+        f = p.lua(
+            f"""local RUN=r.Main_OnCommand r.Main_OnCommand=function(i,f) RUN(i,f) if i==42230 then local h=io.open("{d}/Late.wav","wb") h:write("{MINE.decode()}") h:close() end end
+            pick({{"Guitar",1}}) local a=go({{}},"Late") r.Main_OnCommand=RUN return a""",
+            60,
+        )
+        ck(
+            "another program writes a file of this name while REAPER renders: it stays",
+            f == "true|nil" and open(d + "/Late.wav", "rb").read() == MINE,
+            (f, p.files()),
+        )
+        p.fresh('r.GetSetProjectInfo(0,"PROJECT_SRATE_USE",0,true)')
+        f = p.lua(
+            'local _,rate=r.GetAudioDeviceInfo("SRATE","") pick({"Guitar",1},{"Guitar",2},{"Guitar",3}) return go({files="region"},"Rate").." "..rate',
+            60,
+        )
+        rates = [sound(d + "/" + x)[4] for x in p.files()]
+        ck(
+            "a project without a sample rate: all files have that of the device",
+            f == "true|nil 48000" and rates == [48000] * 3,
+            (f, rates),
+        )
         for n, w in (
             ("Riff.wav", "Riff_bip"),
             ("Take 3.5", "Take 3.5_bip"),
@@ -1348,6 +1419,32 @@ def safe():
             and p.files() == [],
             (f, diff(a, b), p.files()),
         )
+        L("AM=r.AddMediaItemToTrack")
+        L('r.AddMediaItemToTrack=function() error("bang") end')
+        p.fresh()
+        L(
+            G
+            + ' r.Undo_BeginBlock2(0) r.AddProjectMarker2(0,false,99,0,"mine",77,0) r.Undo_EndBlock2(0,"mine",8)'
+        )
+        a = p.snap()
+        f = L('return go{dest="sel"}', 90)
+        L("r.AddMediaItemToTrack=AM")
+        b = p.snap()
+        ck(
+            "an error before anything was changed: what the user did before is not undone",
+            f.startswith("false|") and not diff(a, b) and not diff(a, b, "undo"),
+            (f, diff(a, b), b["undo"]),
+        )
+        closed = p.r.dir + "/closed"
+        os.makedirs(closed, exist_ok=True)
+        os.chmod(closed, 0o555)
+        for what, path in (("not writable", closed), ("cannot be made", closed + "/deeper")):
+            refuse(
+                f"the folder for the file is {what}",
+                G,
+                "No file can be written into the recording folder of the project. Nothing was changed.",
+                extra=f'r.GetSetProjectInfo_String(0,"RECORD_PATH","{path}",true)',
+            )
         # while it plays, another speed
         p.fresh()
         L(G)

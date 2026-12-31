@@ -67,7 +67,9 @@ end
 local function set_render_options(journal, folder, normalize)
   local old_settings = floor(r.GetSetProjectInfo(0, "RENDER_SETTINGS", 0, false))
   for name, value in pairs({
-    RENDER_SRATE = 0,
+    -- not 0, "as the project": when the project has no rate of its own that is 44100, also when the
+    -- audio device runs at 48000
+    RENDER_SRATE = Helpers.sample_rate(),
     RENDER_CHANNELS = 2,
     RENDER_ADDTOPROJ = 0,
     RENDER_BOUNDSFLAG = BOUNDS_TIME_SELECTION,
@@ -156,7 +158,6 @@ local function render_with_tail(journal, folder, name, length, made)
   -- seconds: what is kept behind the last sound, and what is no tail yet
   local MARGIN, SHORTEST_TAIL = 0.05, 0.001
   for i, tail in ipairs(TAILS) do
-    local final_name = Files.unused_name(folder, name)
     local long_name = Files.unused_name(folder, name .. " with tail")
     local path, file_length, sound_end = render_once(journal, folder, long_name, length, tail, made)
     if not path then
@@ -165,7 +166,8 @@ local function render_with_tail(journal, folder, name, length, made)
     end
     if i == #TAILS or sound_end < file_length - SILENT_REST then
       local wanted_length = max(length, min(file_length, sound_end + MARGIN))
-      local final_path = Files.path(folder, final_name .. ".wav")
+      -- only now: while REAPER was rendering, another program may have written a file of this name
+      local final_path = Files.path(folder, Files.unused_name(folder, name) .. ".wav")
       made[#made + 1] = final_path
       return {
         path = finish_file(path, final_path, file_length, wanted_length),
@@ -428,11 +430,27 @@ local function group_by_region(pieces)
   return groups
 end
 
+-- Does the sound of a take begin anew behind a cut, not with the next sample? What stretches or shifts
+-- it, and its plug-ins, know nothing about the piece in front.
+local function begins_anew(take)
+  if not take or r.TakeIsMIDI(take) then
+    return false
+  end
+  return r.TakeFX_GetCount(take) > 0
+    or r.GetTakeNumStretchMarkers(take) > 0
+    or r.GetMediaItemTakeInfo_Value(take, "D_PITCH") ~= 0
+    or r.GetMediaItemTakeInfo_Value(take, "D_PLAYRATE") ~= 1
+end
+
 local function cut_region(journal, track, item, pieces)
   local _, old_text = r.GetItemStateChunk(item, "", false)
   local was_selected = r.IsMediaItemSelected(item)
   -- what is cut off, and the part that is still to be cut
   local new_items, rest = {}, item
+  -- seconds
+  local SHORT_FADE = 0.005
+  -- without fades the bounce goes on with the next sample, but two waves that do not fit would click
+  local fade = begins_anew(r.GetActiveTake(item)) and SHORT_FADE or 0
 
   -- Returns the part behind the cut.
   local function split_rest(time)
@@ -449,10 +467,9 @@ local function cut_region(journal, track, item, pieces)
         r.SetMediaItemSelected(item, was_selected)
       end)
     end
-    -- no fades at the cuts, the bounce goes on with the next sample
-    r.SetMediaItemInfo_Value(rest, "D_FADEOUTLEN", 0)
+    r.SetMediaItemInfo_Value(rest, "D_FADEOUTLEN", fade)
     r.SetMediaItemInfo_Value(rest, "D_FADEOUTLEN_AUTO", 0)
-    r.SetMediaItemInfo_Value(right, "D_FADEINLEN", 0)
+    r.SetMediaItemInfo_Value(right, "D_FADEINLEN", fade)
     r.SetMediaItemInfo_Value(right, "D_FADEINLEN_AUTO", 0)
     new_items[#new_items + 1] = right
     return right

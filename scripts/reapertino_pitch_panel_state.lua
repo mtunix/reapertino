@@ -55,6 +55,7 @@ return function(U, shared)
   --   is_changed  fn has changed something
   --   is_update   writes the entries anew that somebody else has changed
   --   nudged, by, time   for the arrow keys: by how much, and when the last key came
+  --   is_fine     they move by cents, not by steps of the scale
   panel.work = nil
 
   -- What the mouse drags, or nil: {kind = ...}

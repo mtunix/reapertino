@@ -221,11 +221,14 @@ return function(panel)
       return
     end
     local name = plural(count, "Move note", "Move notes")
+    if panel.work and panel.work.nudged and panel.work.is_fine ~= is_fine then
+      changes.commit() -- cents and steps of the scale cannot be added
+    end
     if not (panel.work and panel.work.nudged) then
       if not changes.begin(name) then
         return
       end
-      panel.work.nudged, panel.work.by = true, 0
+      panel.work.nudged, panel.work.by, panel.work.is_fine = true, 0, is_fine
     end
     local work = panel.work
     work.by = work.by + by

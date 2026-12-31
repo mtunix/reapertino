@@ -42,8 +42,9 @@ function midi.make(doc, notes, track)
   end
   for _, round in ipairs(doc.rounds) do
     for _, note in ipairs(notes) do
-      local from = max(doc.pos, doc.time(note.a + round))
-      local to = min(doc.pos + doc.len, doc.time(note.b + round))
+      local first, last = doc.heard(note)
+      local from = max(doc.pos, doc.time(first + round))
+      local to = min(doc.pos + doc.len, doc.time(last + round))
       if to - from > SHORTEST then
         local level = loudest(track, frame(note.a), frame(note.b)) + (note.gain or 0)
         local velocity = floor(LOUDEST_VELOCITY + (level - top) * VELOCITY_IN_A_DB)

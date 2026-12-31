@@ -196,6 +196,22 @@ def keys(T, r):
     T.check("one undo step", p.undo() == "ReaPertino: Move note", p.undo())
     k.press("cmd+z", 0.2)
     T.until("one Undo for both", lambda: p.info()[2] == "", p.info)
+    # cents and semitones one right after the other, before the first is written
+    for first, then, want in (
+        ("shift+up", "up", 61),
+        ("up", "shift+up", 61.1),
+    ):
+        k.press(first, seen=False)
+        k.press(then, seen=False)
+        T.until(
+            f"{first}, then {then}: each does its own",
+            lambda: p.notes() and close(p.notes()[1]["to"], want, 0.002),
+            p.notes,
+        )
+        for _ in range(2):
+            k.press("cmd+z", 0.2)
+        T.until("two steps, two Undos", lambda: p.info()[1:] == (0, ""), p.info)
+        k.click(x, y)
     k.press("right")
     k.press("alt+up", 0.15)
     k.press("alt+up", 0.15)

@@ -67,12 +67,23 @@ end
 -- ---------------- Time ----------------
 
 -- The sample rate of the project, else that of the audio device.
-function Helpers.sample_rate()
+local function find_sample_rate()
   if r.GetSetProjectInfo(0, "PROJECT_SRATE_USE", 0, false) > 0 then
     return r.GetSetProjectInfo(0, "PROJECT_SRATE", 0, false)
   end
   local _, device_rate = r.GetAudioDeviceInfo("SRATE", "")
   return tonumber(device_rate) or 44100
+end
+
+-- Asked once for each bounce: after a render REAPER may name another rate of the device, and the
+-- files that come next would differ from the first one.
+local sample_rate
+function Helpers.look_up_sample_rate()
+  sample_rate = find_sample_rate()
+end
+
+function Helpers.sample_rate()
+  return sample_rate or find_sample_rate()
 end
 
 -- The playback offset of a track in seconds.
