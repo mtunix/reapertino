@@ -623,11 +623,19 @@ end
 
 function L.color_tracks()
   undo_step("Color tracks by region color", function()
-    local changed = false
+    -- the last region of a track counts
+    local colour_of = {}
     for _, item in ipairs(selected_items()) do
       local colour = r.GetDisplayedMediaItemColor(item)
       if colour ~= 0 then
-        r.SetTrackColor(r.GetMediaItem_Track(item), colour & 0xFFFFFF)
+        colour_of[r.GetMediaItem_Track(item)] = colour & 0xFFFFFF
+      end
+    end
+    local changed = false
+    for track, colour in pairs(colour_of) do
+      local HAS_COLOUR = 0x1000000
+      if r.GetTrackColor(track) ~= colour | HAS_COLOUR then
+        r.SetTrackColor(track, colour)
         changed = true
       end
     end

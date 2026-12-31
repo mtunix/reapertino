@@ -1400,6 +1400,18 @@ REGRESSION = [
         ],
     ),
     (
+        "a track gets the colour of its region, a second time changes nothing",
+        "",
+        [
+            ["key", "alt+cmd+a"],
+            ["click", ["region", 0, 0.5, 0.5], []],
+            ["key", "alt+shift+cmd+c"],
+            ["click", ["head", 1, "number"], []],
+            ["click", ["region", 0, 0.5, 0.5], []],
+            ["key", "alt+shift+cmd+c"],
+        ],
+    ),
+    (
         "time stretch and crop without a region",
         "",
         [
