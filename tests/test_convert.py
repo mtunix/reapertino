@@ -442,6 +442,13 @@ def test_sampler():
             new_file=True,
             limit=0.01,
         )
+        go(
+            "12 dB louder into an effect that ends at 0 dB",
+            f'local x=drum(t,0,3) iset(x,"D_VOL",4) r.TakeFX_AddByName(r.GetActiveTake(x),"JS: utility/volume",1) {FADER}',
+            1,
+            new_file=True,
+            limit=0.01,
+        )
         SIDES = 'wav(t,"sides.wav",0,3,0,"Sides")'
         for what, name, value in (
             ("the phase", "B_PHASE", 1),

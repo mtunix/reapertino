@@ -189,13 +189,27 @@ local function copy_to(track, item)
   return copy
 end
 
--- Takes the gain of a region away and tells how much it was. In a file, more than 0 dB is cut off
+local function has_effects(item)
+  for i = 0, r.CountTakes(item) - 1 do
+    local take = r.GetTake(item, i)
+    if take and r.TakeFX_GetCount(take) > 0 then
+      return true
+    end
+  end
+  return false
+end
+
+-- Takes the gain of a region away and tells how much it was. In a file, more than 0 dB is cut off.
+-- Before effects it stays: they would sound different without it
 local function remove_gain(item)
+  if has_effects(item) then
+    return 1
+  end
   local gain = r.GetMediaItemInfo_Value(item, "D_VOL")
   r.SetMediaItemInfo_Value(item, "D_VOL", 1)
-  -- the effects of a take would sound different, and other takes have a gain of their own
-  local take = r.GetActiveTake(item)
-  if r.TakeFX_GetCount(take) == 0 and not plays_all_takes(item) then
+  -- other takes have a gain of their own
+  if not plays_all_takes(item) then
+    local take = r.GetActiveTake(item)
     local take_gain = r.GetMediaItemTakeInfo_Value(take, "D_VOL")
     gain = gain * math.abs(take_gain)
     r.SetMediaItemTakeInfo_Value(take, "D_VOL", take_gain < 0 and -1 or 1)
