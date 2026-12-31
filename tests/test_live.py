@@ -660,12 +660,13 @@ def test_grid(T):
         for what, more in (
             ("Flex Time", "r.SetTakeStretchMarker(tk,-1,.5)"),
             ("a plug-in", 'r.TakeFX_AddByName(tk,"ReaEQ",-1)'),
+            ("a pan of its own", 'K("D_PAN",-.5)'),
         ):
             q = R(more)
             C(
                 f"{what}: a word",
                 q
-                == "!This region has Flex, plug-ins, envelopes or is reversed. Bounce it in place first.",
+                == "!This region has Flex, plug-ins, envelopes, a pan or is reversed. Bounce it in place first.",
                 q,
             )
 
