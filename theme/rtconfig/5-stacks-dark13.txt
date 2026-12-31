@@ -8,6 +8,10 @@ macro numberColumn stripe edge
 	boxSelectable edge '+ [0 0 0 h] * scale [NUMBER_COLUMN 0 1 0]' track_selected 'TRACK_EDGE_SELECTED' 'TRACK_EDGE_NORMAL'
 endmacro
 
+; Here the number stands beside the track colour, so it always has the same.
+macro numberColour
+endmacro
+
 macro trackStacks
 	stackBands tcp.custom.stackBands tcp.custom.stackLine level
 	box tcp.custom.stackHeader 'folderstate!=1 [0] ?track_selected [0] - [bandsRight 0 w h] [0 0 bandsRight]' 'STACK_BACKGROUND'

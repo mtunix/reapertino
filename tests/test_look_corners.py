@@ -98,6 +98,25 @@ def check_two_knobs(stage):
             stage.report.check(f"{what}: the name ends before the knobs", clear, at)
 
 
+def light(colour):
+    """as the eye sees it, from 0 to 1 (WCAG)"""
+    parts = [v / 255 / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in colour]
+    return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+
+def check_numbers(stage):
+    """the number of a track can be read on every track colour"""
+    stage.track_heights(44)
+    image = stage.picture()
+    for track, (colour, _) in enumerate(TRACKS, 1):
+        left, top, right, bottom = stage.places(track, "tcp.trackidx")["tcp.trackidx"]
+        field = image.crop((left, top, right, bottom))
+        ground = light(field.getpixel((field.width - 2, 1)))
+        ink = [light(c) for _, c in field.getcolors(10000)]
+        contrast = max((max(v, ground) + 0.05) / (min(v, ground) + 0.05) for v in ink)
+        stage.report.check(f"the number on the colour {colour}", contrast >= 4, round(contrast, 1))
+
+
 def main():
     report = Report(f"look corners {LOOK} {SCALE:g}")
     scaled = {"scale": SCALE} if SCALE != 1 else {}
@@ -108,6 +127,7 @@ def main():
         stage.run(MAKE.replace("ROWS", rows).replace("MIXER", str(ACTION_SHOW_MIXER)))
         time.sleep(1)
         check_two_knobs(stage)
+        check_numbers(stage)
     return report.end()
 
 

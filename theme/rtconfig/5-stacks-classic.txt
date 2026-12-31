@@ -7,6 +7,12 @@ macro numberColumn stripe edge
 	colourStripe stripe
 endmacro
 
+; The number stands on the track colour, so it is dark on a bright one, as the name in the mixer.
+macro numberColour
+	set numberBrightness	+ + * 0.3 trackcolor_r * 0.59 trackcolor_g * 0.11 trackcolor_b
+	set tcp.trackidx.color	?trackcolor_valid numberBrightness{0}>150 [18 18 18 255] . .
+endmacro
+
 ; Lines beside the tracks of a stack, one for each level, four at most. At the last track of the stack the line ends with a hook to its icon.
 macro trackStacks
 	set showFirstLine	?tooLow{0} 0 folderstate==1 width100{0}<210 0 1 1		; no room beside the arrow of a stack

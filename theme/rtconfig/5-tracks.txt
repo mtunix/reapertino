@@ -287,6 +287,7 @@ endmacro
 macro trackNumber
 	show tcp.trackidx '?tooLow{0} [0] + [0 middleY] * scale [NUMBER_LEFT -8 NUMBER_WIDTH 17]'
 	textStyle tcp.trackidx 3 'TRACK_NUMBER' '[0 0 0 0 0.5]'
+	numberColour																	; differs between the looks
 	set tcp.trackidx.font		+ [fontSet] trackidx<100 [3] [1]
 endmacro
 
