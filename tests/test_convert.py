@@ -415,6 +415,22 @@ def test_sampler():
             new_file=True,
             limit=0.01,
         )
+        SIDES = 'wav(t,"sides.wav",0,3,0,"Sides")'
+        for what, name, value in (
+            ("the phase", "B_PHASE", 1),
+            ("the width", "D_WIDTH", 0.2),
+        ):
+            go(f"{what} of the track", f'{SIDES} r.SetMediaTrackInfo_Value(t,"{name}",{value})', 1)
+        go(
+            "the delay of the track",
+            f"{SIDES} for k,v in pairs{{I_PLAY_OFFSET_FLAG=0,D_PLAY_OFFSET=.03}} do r.SetMediaTrackInfo_Value(t,k,v) end",
+            1,
+        )
+        go(
+            "a pan for each side",
+            f"{SIDES} for k,v in pairs{{I_PANMODE=6,D_DUALPANL=.3,D_DUALPANR=-.8}} do r.SetMediaTrackInfo_Value(t,k,v) end",
+            1,
+        )
         # from the hits: the notes stand on them
         p.lua(
             'wipe() local t=add("Drums",0) drum(t,1,7) again() r.Undo_BeginBlock() pick_all("Drums") base()'

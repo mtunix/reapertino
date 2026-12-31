@@ -336,7 +336,21 @@ local function lowest_track(items)
   return lowest
 end
 
--- the fader and pan of the track where the regions were, when it is only one
+-- what belongs to the sound of a track beside its plug-ins and automation
+local FADERS = {
+  "D_VOL",
+  "I_PANMODE", -- before the pans, it says which of them count
+  "D_PAN",
+  "D_WIDTH",
+  "D_DUALPANL",
+  "D_DUALPANR",
+  "D_PANLAW",
+  "B_PHASE",
+  "I_PLAY_OFFSET_FLAG",
+  "D_PLAY_OFFSET", -- the delay
+}
+
+-- the fader, the pan ... of the track where the regions were, when it is only one
 local function copy_faders(items, track)
   local source = r.GetMediaItem_Track(items[1])
   for _, item in ipairs(items) do
@@ -344,7 +358,7 @@ local function copy_faders(items, track)
       return
     end
   end
-  for _, name in ipairs({ "D_VOL", "D_PAN" }) do
+  for _, name in ipairs(FADERS) do
     r.SetMediaTrackInfo_Value(track, name, r.GetMediaTrackInfo_Value(source, name))
   end
 end
