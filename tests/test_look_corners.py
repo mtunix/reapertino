@@ -139,6 +139,35 @@ def check_narrow_list(stage):
             stage.report.check(f"{what}: Make a stack is there or not", there, folder)
 
 
+def check_mixer(stage):
+    """at each height of the mixer there is a way to the plug-ins: the button Audio FX or the lists"""
+    stage.run(f"r.Main_OnCommand({ACTION_SHOW_MIXER}, 0)")
+    time.sleep(0.5)
+    stage.run(f"r.Main_OnCommand({ACTION_DOCK_MIXER}, 0)")
+    time.sleep(0.5)
+    seen = set()
+    for height in range(300, 420, 5):
+        size = f"{round(700 * SCALE)}, {round(height * SCALE)}"
+        stage.run(
+            f'r.BR_Win32_SetWindowPos(r.BR_Win32_GetMixerHwnd(), "HWND_TOP", 0, 0, {size}, 0)'
+        )
+        time.sleep(0.3)
+        found = stage.run(
+            f"""local found = {{}}
+            for y = 0, {round(200 * SCALE)} do
+              local _, thing = r.GetThingFromPoint({round(30 * SCALE)}, y)
+              local name = thing:match("^mcp%.(%a+)")
+              if name == "fx" or name == "fxlist" then found[name] = true end
+            end
+            return (found.fx and "button " or "") .. (found.fxlist and "list" or "")"""
+        ).strip()
+        seen.add(found)
+        stage.report.check(f"mixer {height} high: a way to the plug-ins", found != "", found)
+    stage.report.check(
+        "low mixers have the button, high ones the list", len(seen - {""}) >= 2, seen
+    )
+
+
 def main():
     report = Report(f"look corners {LOOK} {SCALE:g}")
     scaled = {"scale": SCALE} if SCALE != 1 else {}
@@ -151,6 +180,7 @@ def main():
         check_two_knobs(stage)
         check_numbers(stage)
         check_narrow_list(stage)
+        check_mixer(stage)
     return report.end()
 
 

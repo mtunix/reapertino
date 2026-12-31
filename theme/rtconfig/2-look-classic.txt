@@ -104,7 +104,7 @@ def SHOW_FX					263
 def SHOW_OUTPUT				284
 def SHOW_AUTOMATION			305
 ; inserts and sends
-def SHOW_LISTS				341
+def SHOW_LISTS				351
 def SHOW_INPUT				397
 def SHOW_ICON				425
 
