@@ -64,6 +64,9 @@ local NEARLY = 0.0001 -- beats
 -- seconds that taking away the effect of a cell may wait for its end
 local LONGEST_FADE = 0.5
 local MOST_REGIONS = 200 -- whose places the effects are told
+-- seconds for new sounds in one round, then the window has its turn. One takes longer than that when
+-- it has to be stretched, those that are known take nothing
+local WORK_TIME = 0.02
 
 local project -- the one that the lines belong to
 -- For each track that has played a cell: {track, line, wish, playing, scene_of, sound_of}
@@ -73,6 +76,7 @@ local project -- the one that the lines belong to
 --   failed    the cell that was put in the place of the one that plays, asked for once
 --   alive, alive_since  the last sign of life of its effect, and when it came
 --   ended_at  its sign of life when the project was stopped: until the next one the effect does not know
+--   seen      what doing() has answered in this round
 --   misfit    {sound, tempo}: this sound cannot be made for this tempo
 local voices = {}
 -- What was asked for together: {wishes, target = the beat, once it is known}
@@ -300,17 +304,21 @@ local function known_voice(track)
 end
 
 -- What the effect is doing: scene that plays (nil: none), scene that waits (false: a stop waits,
--- nil: nothing), and all it tells
+-- nil: nothing), and all it tells. The window asks for each cell, so it is looked up once in a round
 local function doing(voice)
-  local state = voice.line.state()
-  if state.alive == voice.ended_at then
-    return nil, nil, state
+  local seen = voice.seen
+  if not seen then
+    local state = voice.line.state()
+    seen = { state = state }
+    voice.seen = seen
+    if state.alive ~= voice.ended_at then
+      seen.playing = voice.scene_of[state.now]
+      if state.next then
+        seen.waiting = voice.scene_of[state.next] or false
+      end
+    end
   end
-  local waiting
-  if state.next then
-    waiting = voice.scene_of[state.next] or false
-  end
-  return voice.scene_of[state.now], waiting, state
+  return seen.playing, seen.waiting, seen.state
 end
 
 -- ---------------- Wishes ----------------
@@ -364,24 +372,23 @@ local function fail(wish, why)
   drop_wish(wish.voice)
 end
 
--- One step for one wish. true when it took time: the others go on in the next round
+-- One step for one wish
 local function prepare(wish, tempo)
   local line = wish.voice.line
   if wish.stage == "make" then
     local sound, why = sound_for(wish.cell, wish.scene, tempo)
     if not sound then
       fail(wish, why)
-      return true
+      return
     end
     wish.sound, wish.stage = sound, "load"
-    return true
   elseif wish.stage == "load" then
     wish.asked = wish.asked or r.time_precise()
     -- the sound before has to be read first
     if line.loaded() ~= nil then
       if not line.load(wish.sound.id, wish.sound.path, wish.sound.beats) then
         fail(wish, "The path of REAPER's resource folder is too long for the effect.")
-        return false
+        return
       end
       wish.stage, wish.asked = "loading", r.time_precise()
     end
@@ -398,7 +405,6 @@ local function prepare(wish, tempo)
   if wish.asked and wish.stage ~= "ready" and r.time_precise() - wish.asked > ANSWER_TIME then
     fail(wish, "The effect that plays the cells does not answer.")
   end
-  return false
 end
 
 -- The first beat that all tracks can still reach
@@ -464,14 +470,14 @@ local function finish_group(group)
 end
 
 local function step_groups()
-  local has_worked = false
+  local work_ends = r.time_precise() + WORK_TIME
   for i = #groups, 1, -1 do
     local group = groups[i]
     if not group.target then
       -- a copy: a wish that fails goes out of the list
       for _, wish in ipairs({ table.unpack(group.wishes) }) do
-        if not has_worked then
-          has_worked = prepare(wish, tempo_at(line_after(current_beat())))
+        if r.time_precise() < work_ends then
+          prepare(wish, tempo_at(line_after(current_beat())))
         end
       end
       local is_ready = true
@@ -495,7 +501,7 @@ local function forget_reached_wishes()
   for _, voice in pairs(voices) do
     local wish = voice.wish
     if wish and wish.stage == "ordered" and voice.line.has_order() then
-      voice.wish = nil
+      voice.wish, voice.seen = nil, nil
     end
   end
 end
@@ -675,7 +681,7 @@ local function forget_wishes()
     local state = voice.line.state()
     if state.now ~= 0 or state.next or not voice.line.has_order() then
       voice.line.stop()
-      voice.ended_at = state.alive
+      voice.ended_at, voice.seen = state.alive, nil
     end
   end
   groups = {}
@@ -778,7 +784,11 @@ local function watch_tempo()
   if now - tempo_since < TEMPO_RESTS then
     return
   end
+  local work_ends = now + WORK_TIME
   for _, voice in pairs(voices) do
+    if r.time_precise() > work_ends then
+      return -- the others in the next round
+    end
     local playing, waiting, state = doing(voice)
     local sound, misfit = playing and voice.sound_of[state.now], voice.misfit
     if
@@ -799,7 +809,6 @@ local function watch_tempo()
           voice.line.load(new_sound.id, new_sound.path, new_sound.beats)
           voice.swap = { from = sound, to = new_sound }
         end
-        return -- one in each round
       elseif voice.line.loaded() then
         voice.scene_of[swap.to.id], voice.sound_of[swap.to.id] = playing, swap.to
         voice.line.swap(swap.to.id)
@@ -845,6 +854,9 @@ function Engine.step()
   if current ~= project then
     Engine.close()
     project, was_stopped, last_tempo = current, is_stopped(), nil
+  end
+  for _, voice in pairs(voices) do
+    voice.seen = nil
   end
   Link.tell_meters()
   watch_life()
