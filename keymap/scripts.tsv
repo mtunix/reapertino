@@ -215,6 +215,17 @@ freeze_off	freeze(true)	Unfreeze selected tracks
 freeze_click	freeze()	Freeze button in the track header
 slot_midi	fill_slot(false)	Empty slot MIDI FX in the mixer
 slot_instrument	fill_slot(true)	Empty slot Instrument in the mixer
+alternative_new	alternative("new")	New track alternative
+alternative_duplicate	alternative("duplicate")	Duplicate track alternative
+alternative_rename	alternative("rename")	Rename track alternative
+alternative_rename_by_region	alternative("rename_by_region")	Rename track alternative by region
+alternative_next	alternative("step", 1)	Activate next track alternative
+alternative_prev	alternative("step", -1)	Activate previous track alternative
+alternative_show	alternative("toggle_inactive")	Show/hide inactive track alternatives
+alternative_delete	alternative("delete")	Delete track alternative
+alternative_delete_inactive	alternative("delete_inactive")	Delete inactive track alternatives
+alternatives_menu	alternatives_menu()	Choose track alternative
+alternatives_click	alternatives_click()	Track alternatives button in the track header
 midi_menu_edit	toolbar_menu("midi_menu_edit", S)	Piano roll menu Edit
 midi_menu_functions	toolbar_menu("midi_menu_functions", S)	Piano roll menu Functions
 midi_menu_view	toolbar_menu("midi_menu_view", S)	Piano roll menu View

@@ -55,6 +55,7 @@ def build(c):
     automation_mode(c)  # track_env*
     routing(c)  # track_io*
     freeze(c)  # reapertino_freeze*
+    alternatives(c)  # reapertino_letter*
     phase(c)  # track_phase_*
     mono(c)  # track_mono, track_stereo
     # volume, level, pan
@@ -245,6 +246,13 @@ def routing(c):
             buttons(c, "track_io" + dots + ending, 28, BUTTON_HEIGHT, draw)
 
 
+def draw_mouse(pen, scale, state):
+    """a button that only shows the mouse, over a picture without an action"""
+    if state:
+        veil = (255, 255, 255, 26) if state == 1 else (0, 0, 0, 60)
+        pen.rect(0, 0, 18, BUTTON_HEIGHT, veil, r=4)
+
+
 def freeze(c):
     """Logic's snowflake, blue when the track is frozen with its plug-ins, as REAPER does it. REAPER has no such button: the layout
     shows a picture without an action, and over it a button that only shows the mouse."""
@@ -268,14 +276,33 @@ def freeze(c):
 
         c.img(name, 18, BUTTON_HEIGHT, draw)
 
-    def draw_mouse(pen, scale, state):
-        if state:
-            veil = (255, 255, 255, 26) if state == 1 else (0, 0, 0, 60)
-            pen.rect(0, 0, 18, BUTTON_HEIGHT, veil, r=4)
-
     picture("reapertino_freeze.png", None, c.p["text"])
     picture("reapertino_freeze_on.png", c.track["fx"], WHITE)
     c.states("reapertino_freeze_do.png", 18, BUTTON_HEIGHT, draw_mouse)
+
+
+def alternatives(c):
+    """The letter of the active track alternative in a frame, three dots for one with a name of its own. The layout puts a button on top."""
+
+    def frame(pen):
+        pen.rect(0.5, 0.5, 17.5, BUTTON_HEIGHT - 0.5, None, r=4, line=(*c.p["text"], 150), lw=1)
+
+    def letter(name):
+        def draw(pen, scale):
+            frame(pen)
+            pen.text(9, 8.8, name, 10.5, c.p["text"])
+
+        c.img(f"reapertino_letter_{name.lower()}.png", 18, BUTTON_HEIGHT, draw)
+
+    def dots(pen, scale):
+        frame(pen)
+        for x in (5, 9, 13):
+            pen.oval(x - 1, 7.5, x + 1, 9.5, c.p["text"])
+
+    for name in "ABCDEF":
+        letter(name)
+    c.img("reapertino_letter_other.png", 18, BUTTON_HEIGHT, dots)
+    c.states("reapertino_letter_do.png", 18, BUTTON_HEIGHT, draw_mouse)
 
 
 def phase(c):

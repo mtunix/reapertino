@@ -61,6 +61,20 @@ PARTS = [
         (f"skip cycle {n}", f"test_skip_cycle.py {n}")
         for n in ("sound", "ways", "project", "signs", "signs classic")
     ),
+    *(
+        (f"alternatives {n}", f"test_alternatives.py {n}")
+        for n in (
+            "engine",
+            "random 1",
+            "random 2",
+            "random 3",
+            "safe",
+            "act",
+            "together",
+            "look dark13",
+            "look classic",
+        )
+    ),
     *((f"freeze {n}", f"test_freeze.py {n}") for n in ("act", "look", "look classic")),
     *(
         (f"new tracks {n}", f"test_newtracks.py {n}")
@@ -526,6 +540,8 @@ OLD = (
     "installer files",
     "menus lab",
     "freeze act",
+    "alternatives safe",
+    "alternatives act",
     "lists events",
     "lists places",
     "lists tempo",

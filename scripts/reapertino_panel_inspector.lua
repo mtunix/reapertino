@@ -79,13 +79,7 @@ local function find_target()
   return (common.output_of(track))
 end
 
-local function selected_regions()
-  local items = {}
-  for i = 0, r.CountSelectedMediaItems(0) - 1 do
-    items[#items + 1] = r.GetSelectedMediaItem(0, i)
-  end
-  return items
-end
+local selected_regions = U.hidden_regions.selected
 
 -- ---------------- Scrolling ----------------
 -- The settings scroll when they are higher than the window. The strips have a scroll position of

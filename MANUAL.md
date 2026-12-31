@@ -409,6 +409,30 @@ The snowflake beside `M S R I` in the track header. Click it and the track plays
 - A track without regions cannot be frozen, and nothing is frozen while you record.
 - A track list narrower than 300 pixels has no room for the button. Right-click the track and choose Freeze there.
 
+## Track alternatives
+
+[Picture](docs/track-alternatives.png)
+
+A track can have several sets of regions, for example three versions of a solo. One is active, the others are silent and out of the way. Plug-ins, volume, sends and track automation are the same for all.
+
+| | Key |
+|---|---|
+| New, empty | `Ctrl+Super+Alt+N` |
+| Duplicate the active one | `Ctrl+Super+Alt+D` |
+| Next, previous | `Super+Alt+Up`, `Super+Alt+Down` |
+| Rename | `Ctrl+Super+Alt+Return` |
+| Show or hide the inactive ones | `Super+Alt+A` |
+| Delete the inactive ones | `Ctrl+Super+Alt+Delete` |
+
+- **The letter in the track header** shows which one is active: A to F, or three dots for any other name. Click it for a menu with all of them. Tracks without alternatives have no letter. Right-click any track and choose Track Alternatives to begin.
+- The commands work on all selected tracks, so the microphones of a drum kit change together. The setting for this in Logic's groups is missing.
+- **Shown, the inactive ones** are below the active one and can be edited. The small button beside a name plays that one instead. The arrow at the right of the track header is REAPER's own and shows them too.
+- Every step can be undone. Only the active one is recorded into, and nothing is switched while you record or while the track is frozen.
+- A track where you use REAPER's lanes for comping, or free positioning, cannot have alternatives. Alternatives with locked regions are not deleted.
+- **Without ReaPertino** your project plays the active one. The others are REAPER's own fixed lanes, hidden: right-click the track, or click the arrow in its header, to see them.
+- A header with one row that is narrower than 300 pixels has no room for the letter.
+- **Grouped regions:** moving one also moves its partners in inactive alternatives. REAPER's own Split without a selected region cuts the inactive ones too; the Split of ReaPertino does not.
+
 ## Plug-ins and sends in the track headers
 
 Logic does not have them there, so they are off at first. Right-click the empty area below the track headers and choose **Show FX inserts in TCP**, **Show sends in TCP**, or both.
@@ -500,7 +524,7 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 - Super with the mouse (Logic's Control) stays with i3.
 - MIDI Transform works with notes only, not with controllers. It cannot delete or copy events and has no map. The presets Exponential Velocity and Scale 14 Bit PitchBd are missing, Exact Quantize is extra.
 - Skip Cycle: the cycle strip is orange, not striped, and drawing it from right to left does not switch it on. Press `=`.
-- No track alternatives, Smart Tempo or Audio File Editor, so their keys do nothing.
+- No Smart Tempo or Audio File Editor, so their keys do nothing.
 - The yellow cycle strip is thin and at the bottom of the ruler. It turns grey while Cycle is off.
 - There are two playheads: the grey one with the handle shows where playing starts, the white one runs.
 - Piano roll: no line for the velocity inside the notes, only their colour. The keyboard is wider and the ruler higher than in Logic, REAPER fixes both. The bar with the region name is off, View > Region Lane shows it at the bottom.

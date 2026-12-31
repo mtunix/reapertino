@@ -113,6 +113,13 @@ both	main	Tracks	Global Commands	Mute Off for All	Control-Shift-M	ctrl+shift+m	4
 both	main	Tracks	Main Window Tracks	Bounce Tracks in Place	Control-Command-B	ctrl+cmd+b	40405	Track: Render tracks to stereo post-fader stem tracks (and mute originals)	close	new audio track on top, the original is muted
 both	main	Tracks	Main Window Tracks	Color Tracks by Region/Cell Color	Option-Shift-Command-C	alt+shift+cmd+c	@color_tracks	ReaPertino: Color tracks by region color	same	
 both	main	Tracks	Main Window Tracks	Name Tracks by Region/Cell Name	Option-Shift-Command-N	alt+shift+cmd+n	@name_tracks	ReaPertino: Name tracks by region name	same	
+both	main	Tracks	Main Window Tracks	New Track Alternative	Control-Option-Command-N	ctrl+alt+cmd+n	@alternative_new	ReaPertino: New track alternative	same	
+both	main	Tracks	Main Window Tracks	Duplicate Track Alternative	Control-Option-Command-D	ctrl+alt+cmd+d	@alternative_duplicate	ReaPertino: Duplicate track alternative	same	
+both	main	Tracks	Main Window Tracks	Rename Track Alternative	Control-Option-Command-Return (↩︎)	ctrl+alt+cmd+enter	@alternative_rename	ReaPertino: Rename track alternative	same	
+both	main	Tracks	Main Window Tracks	Activate Next Track Alternative	Control-Option-Up Arrow (↑)	ctrl+alt+up	@alternative_next	ReaPertino: Activate next track alternative	same	after the last comes the first
+both	main	Tracks	Main Window Tracks	Activate Previous Track Alternative	Control-Option-Down Arrow (↓)	ctrl+alt+down	@alternative_prev	ReaPertino: Activate previous track alternative	same	
+both	main	Tracks	Main Window Tracks	Show/Hide Inactive Track Alternatives	Control-Option-A	ctrl+alt+a	@alternative_show	ReaPertino: Show/hide inactive track alternatives	same	for the selected tracks
+both	main	Tracks	Main Window Tracks	Delete Inactive Track Alternatives	Control-Option-Command-Forward Delete (⌦)	ctrl+alt+cmd+delete	@alternative_delete_inactive	ReaPertino: Delete inactive track alternatives	same	
 both	main	Mixer and plug-ins	Global Commands	Show/Hide Mixer	X	x	40078	View: Toggle mixer visible	same	
 both	main	Mixer and plug-ins	Global Commands	Open Mixer	Command-2	cmd+2	40078	View: Toggle mixer visible	close	the same mixer, no second window
 both	main	Mixer and plug-ins	Global Commands	Show/Hide All Plug-in Windows	V	v	41077	Toggle show all floating windows (except mixer)	close	the plug-in windows that are open

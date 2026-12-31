@@ -54,7 +54,7 @@ return function(panel)
         break
       end
       local is_there = first + item_value(item, "D_LENGTH") > time
-      local is_heard = not (has_lanes and item_value(item, "C_LANEPLAYS") == 0)
+      local is_heard = not (has_lanes and item_value(item, "C_LANEPLAYS") <= 0)
       if is_there and is_heard and (regions.audio_take(item) or not found) then
         found = item
       end
@@ -80,10 +80,7 @@ return function(panel)
       return panel.sets
     end
     last_count, last_change, last_time = count, change, time
-    local items = {}
-    for i = 0, count - 1 do
-      items[#items + 1] = r.GetSelectedMediaItem(0, i)
-    end
+    local items = panel.ui.hidden_regions.selected()
     if #items == 0 then
       items[1] = region_at_playhead()
     end

@@ -23,8 +23,12 @@ local SAVED, SWITCH = "ReaPertino", "other_regions"
 local OPENS_ALL_OF_TRACK = 0x10 -- opening a region opens all of its track; without it: the selected
 local EDITABILITY_NOT_LINKED = 0x200 -- without it the active region is the only one to be edited
 local VISIBILITY_NOT_LINKED = 0x400 -- without it the active region is the only one to be seen
-local EDITOR_BITS = OPENS_ALL_OF_TRACK | EDITABILITY_NOT_LINKED | VISIBILITY_NOT_LINKED
-local EDITOR_WITH_OTHERS = OPENS_ALL_OF_TRACK | VISIBILITY_NOT_LINKED
+local ONLY_LANES_THAT_PLAY = 0x4000 -- without it inactive track alternatives would be seen too
+local EDITOR_BITS = OPENS_ALL_OF_TRACK
+  | EDITABILITY_NOT_LINKED
+  | VISIBILITY_NOT_LINKED
+  | ONLY_LANES_THAT_PLAY
+local EDITOR_WITH_OTHERS = OPENS_ALL_OF_TRACK | VISIBILITY_NOT_LINKED | ONLY_LANES_THAT_PLAY
 local EDITOR_WITH_ONE = EDITABILITY_NOT_LINKED -- as installer/preferences.py sets it
 -- "Opacity of inactive secondary items" has four bits of the setting "midivu": 0 is 25 %, and each
 -- step 6.25 % more

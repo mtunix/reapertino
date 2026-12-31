@@ -25,7 +25,7 @@ local MIDI_ACTION_SELECT_NOTES_IN_TIME_SELECTION = 40746
 local function each_visible_item(fn)
   for i = 0, r.CountMediaItems(0) - 1 do
     local item = r.GetMediaItem(0, i)
-    if track_not_hidden(r.GetMediaItem_Track(item)) then
+    if track_not_hidden(r.GetMediaItem_Track(item)) and not core.item_hidden(item) then
       fn(item)
     end
   end
@@ -174,6 +174,7 @@ function L.select_all()
   without_undo_step(function()
     core.clear_marquee()
     run_action(ACTION_SELECT_ALL_ITEMS)
+    core.deselect_hidden_items()
     focus_arrange()
   end)
 end
@@ -195,6 +196,7 @@ function L.select_invert()
   without_undo_step(function()
     core.clear_marquee()
     run_action(ACTION_INVERT_ITEM_SELECTION)
+    core.deselect_hidden_items()
     focus_arrange()
   end)
 end
@@ -209,6 +211,7 @@ function L.select_inside(section)
       else
         core.clear_marquee()
         run_action(ACTION_SELECT_ITEMS_IN_TIME_SELECTION)
+        core.deselect_hidden_items()
         focus_arrange()
       end
     end)

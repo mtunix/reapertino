@@ -238,8 +238,7 @@ local MOST_SELECTED_REGIONS = 200 -- no more are looked at
 -- of the selected regions: one with a pattern, else a MIDI region, else audio
 local function find_selected_region()
   local plain, audio
-  for i = 0, min(r.CountSelectedMediaItems(0), MOST_SELECTED_REGIONS) - 1 do
-    local item = r.GetSelectedMediaItem(0, i)
+  for _, item in ipairs(ui.hidden_regions.selected(MOST_SELECTED_REGIONS)) do
     local take = r.GetActiveTake(item)
     if take and r.TakeIsMIDI(take) then
       if kind_of(take) == "pattern" then
@@ -270,7 +269,9 @@ local function find_region_at_playhead()
     if start > time then
       break
     end
-    if start + r.GetMediaItemInfo_Value(item, "D_LENGTH") > time then
+    -- below 0: in an inactive track alternative
+    local is_there = r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") >= 0
+    if is_there and start + r.GetMediaItemInfo_Value(item, "D_LENGTH") > time then
       local take = r.GetActiveTake(item)
       if take and r.TakeIsMIDI(take) then
         return item, take, kind_of(take)

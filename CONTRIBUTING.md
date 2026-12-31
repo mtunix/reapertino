@@ -67,6 +67,9 @@ It looks crowded, because REAPER needs one file for each command. Only a few nam
 | Convert to New Sampler Track | `panel_sampler`, `dialog` | `sampler`, `region_hits` |
 | Replace or Double Drum Track | `panel_drums`, `dialog` | `drums`, `region_hits` |
 
+Track alternatives have no panel: `core_alternatives` holds the commands, `alternatives` what is behind them, explained in
+[track-alternatives.md](docs/development/track-alternatives.md). A script that looks for regions has to leave out those in hidden lanes.
+
 - **`reapertino_track_stacks.lua`** opens and closes track stacks in the mixer together with the track list. `menus/reapertino_control_bar_state.lua`,
   which runs in the background, calls it.
 - **Skip Cycle** is `reapertino_core_skip.lua`; what REAPER can do there, with numbers: [skip-cycle.md](docs/development/skip-cycle.md).

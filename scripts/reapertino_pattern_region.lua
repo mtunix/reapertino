@@ -15,6 +15,7 @@
 local engine = ...
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local Hidden = dofile(HERE .. "reapertino_hidden_regions.lua")
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local TICKS_PER_QUARTER = engine.TICKS_PER_QUARTER
 
@@ -799,19 +800,22 @@ function engine.create_region(track, time, pattern, name)
     local item = r.GetTrackMediaItem(track, i)
     local item_start = r.GetMediaItemInfo_Value(item, "D_POSITION")
     local item_stop = item_start + r.GetMediaItemInfo_Value(item, "D_LENGTH")
-    if item_start <= time and item_stop > time then
-      return nil, "There is already a region here"
-    end
-    if item_stop <= time then
-      start = max(start, item_stop)
+    if not Hidden.is_hidden(item) then
+      if item_start <= time and item_stop > time then
+        return nil, "There is already a region here"
+      end
+      if item_stop <= time then
+        start = max(start, item_stop)
+      end
     end
   end
   local start_quarter = r.TimeMap2_timeToQN(0, start)
   local quarters = engine.pattern_ticks(pattern) / TICKS_PER_QUARTER
   local stop = r.TimeMap2_QNToTime(0, start_quarter + quarters)
   for i = 0, r.CountTrackMediaItems(track) - 1 do
-    local item_start = r.GetMediaItemInfo_Value(r.GetTrackMediaItem(track, i), "D_POSITION")
-    if item_start > start + 1e-7 then
+    local item = r.GetTrackMediaItem(track, i)
+    local item_start = r.GetMediaItemInfo_Value(item, "D_POSITION")
+    if item_start > start + 1e-7 and not Hidden.is_hidden(item) then
       stop = min(stop, item_start)
     end
   end
@@ -819,6 +823,7 @@ function engine.create_region(track, time, pattern, name)
   if not item then
     return nil, "REAPER could not make a region here"
   end
+  dofile(HERE .. "reapertino_alternatives.lua").put_into_active(item)
   -- pulled longer, REAPER repeats it even while the panel is closed
   r.SetMediaItemInfo_Value(item, "B_LOOPSRC", 1)
   local take = r.GetActiveTake(item)

@@ -15,6 +15,7 @@ local Places = dofile(HERE .. "reapertino_list_data_places.lua")
 local Events = dofile(HERE .. "reapertino_list_data_events.lua")
 local Regions = dofile(HERE .. "reapertino_list_data_regions.lua")
 local Quantize = dofile(HERE .. "reapertino_region_quantize.lua")
+local Hidden = dofile(HERE .. "reapertino_hidden_regions.lua")
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 
 local Engine = {}
@@ -45,7 +46,8 @@ local function is_in_this_project(item)
   return r.GetItemProjectContext(item) == r.EnumProjects(-1)
 end
 
--- The takes that can be edited in the open piano roll or event list.
+-- The takes that can be edited in the open piano roll or event list. It can still have a region of a
+-- track alternative that is not shown any more: that one does not count.
 local function takes_in_editor()
   local editor = r.MIDIEditor_GetActive()
   if not editor then
@@ -70,6 +72,7 @@ local function takes_in_editor()
       r.ValidatePtr2(0, take, "MediaItem_Take*")
       and r.TakeIsMIDI(take)
       and is_in_this_project(r.GetMediaItemTake_Item(take))
+      and not Hidden.is_hidden(r.GetMediaItemTake_Item(take))
     then
       list[#list + 1] = take
     end
@@ -79,8 +82,8 @@ end
 
 local function takes_of_selected_regions()
   local list = {}
-  for i = 0, r.CountSelectedMediaItems(0) - 1 do
-    list[#list + 1] = Events.midi_take(r.GetSelectedMediaItem(0, i))
+  for _, item in ipairs(Hidden.selected()) do
+    list[#list + 1] = Events.midi_take(item)
   end
   return list
 end

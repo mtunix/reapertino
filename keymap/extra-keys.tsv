@@ -6,7 +6,7 @@ ctrl+shift+r	ctrl+alt+shift+r
 ctrl+l	ctrl+alt+l
 ctrl+h	ctrl+alt+h
 ctrl+x	ctrl+alt+shift+x
-ctrl+a	ctrl+alt+a
+ctrl+a	ctrl+alt+shift+cmd+a
 ctrl+f	ctrl+alt+shift+f
 ctrl+s	ctrl+alt+shift+s
 ctrl+shift+t	ctrl+alt+shift+cmd+t

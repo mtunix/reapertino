@@ -223,7 +223,10 @@ function L.goto_last_end()
   suppress_undo_step()
   local last_end = 0
   for i = 0, r.CountMediaItems(0) - 1 do
-    last_end = math.max(last_end, core.item_end(r.GetMediaItem(0, i)))
+    local item = r.GetMediaItem(0, i)
+    if not core.item_hidden(item) then
+      last_end = math.max(last_end, core.item_end(item))
+    end
   end
   r.SetEditCurPos2(0, last_end, true, true)
 end

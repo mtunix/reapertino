@@ -11,6 +11,8 @@ local live_loops -- loaded when it is needed first
 local all_tracks = core.all_tracks
 local run_action, show_hint = core.run_action, core.show_hint
 
+local alternatives = core.load_script("reapertino_alternatives.lua")
+
 local ACTION_FREEZE_TO_STEREO = 41223
 local ACTION_UNFREEZE = 41644
 
@@ -68,11 +70,11 @@ local function feeds_tracks_outside(track, stack)
 end
 
 local function has_items(track)
-  if r.CountTrackMediaItems(track) > 0 then
+  if #core.items_on_track(track) > 0 then
     return true
   end
   for _, child in ipairs(tracks_inside(track)) do
-    if r.CountTrackMediaItems(child) > 0 then
+    if #core.items_on_track(child) > 0 then
       return true
     end
   end
@@ -136,6 +138,10 @@ local function freeze_track(track)
   end)
   if freeze_count(track) == before then
     return false
+  end
+  -- REAPER 7.18 puts the frozen region into the lane of an inactive track alternative
+  if r.CountTrackMediaItems(track) > 0 then
+    alternatives.put_into_active(r.GetTrackMediaItem(track, 0))
   end
   mute_children(track)
   return true

@@ -37,6 +37,7 @@ PART_OF_FILE = {
     "automation": "tracks",
     "freeze": "tracks",
     "mixer": "tracks",
+    "alternatives": "tracks",
     "marquee": "regions",
     "region_select": "regions",
     "region_edit": "regions",
@@ -120,13 +121,14 @@ KEYS_OF = PARTS + ("more", "toggles", "ext", "editor", "focus", "at")
 # the play position goes on by itself
 SAME = [q for q in KEYS_OF if q not in ("at", "focus")] + ["cycle"]
 # windows that belong to a command. Escape closes them, so the command is cancelled
-MENU = ("icons_choose", "lcd_key", "tool_menu")
+MENU = ("icons_choose", "lcd_key", "tool_menu", "alternatives_menu", "alternatives_click")
 WINDOWS = {
     "color": "olor",
     "marker_goto": "Go to marker",
     "rename_regions": "Rename",
     "marker_rename": "Edit Marker",
     "marker_rename_here": "Edit Marker",
+    "alternative_rename": "Rename track alternative",
     "marker_list": "Region/Marker Manager",
     "project_bay": "Project Bay",
     "tuner": "Tuner",
@@ -257,6 +259,11 @@ PREP = {
     "tuner": "tsel(12)",
     "unlock": 'run"LOCK"',
     "freeze_off": 'run"FREEZE_ON"',
+    **{
+        "alternative_" + n: 'run"ALTERNATIVE_DUPLICATE"'
+        for n in ("rename_by_region", "next", "prev", "show", "delete", "delete_inactive")
+    },
+    "alternative_rename": 'run"ALTERNATIVE_NEW"',
     "lock": 'run"UNLOCK"',
 }
 # these run once more, with this text typed into their window and Return instead of Escape
@@ -968,6 +975,34 @@ RIGHT = [
         "",
         "",
         "decided: a section of the song has all its regions, without the locked ones it would be torn apart",
+    ),
+    (
+        "alternative_new alternative_duplicate alternative_next alternative_prev alternative_delete alternative_delete_inactive",
+        "others",
+        "",
+        "YPOS",
+        "all regions of the track go into another lane, nothing else in them changes",
+    ),
+    (
+        "alternative_new alternative_duplicate alternative_next alternative_prev",
+        "locked",
+        "",
+        "YPOS",
+        "a locked region belongs to its alternative and goes into the other lane with it",
+    ),
+    (
+        "alternative_delete alternative_delete_inactive",
+        "others",
+        "",
+        "gone",
+        "this is what it is for",
+    ),
+    (
+        "alternative_new alternative_duplicate alternative_next alternative_prev",
+        "regions",
+        "",
+        "newly selected: \\[\\]",
+        "a region that is hidden now must not stay selected, the next command would change it",
     ),
     (
         "freeze_on",
