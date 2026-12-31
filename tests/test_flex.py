@@ -2969,6 +2969,10 @@ def write(T):
             a,
         )
         a = L(
+            'local k=K(2) local _,old=r.GetSetMediaItemTakeInfo_String(k,"P_EXT:reapertino_flex","",false) local text,n=old:gsub("leave=","unknown=3;leave=",1) r.GetSetMediaItemTakeInfo_String(k,"P_EXT:reapertino_flex",text,true) local s=F.read{I(2)}.set r.GetSetMediaItemTakeInfo_String(k,"P_EXT:reapertino_flex",old,true) return n..tostring(s.unknown)..s.sound'
+        )
+        T.check("a setting that nobody knows is left out", a == "1nildefault", a)
+        a = L(
             'local k=K(2) r.GetSetMediaItemTakeInfo_String(k,"P_EXT:reapertino_flex","1|broken",true) local d=F.read{I(2)} local x=#d.members[1].base..tostring(d.foreign) r.GetSetMediaItemTakeInfo_String(k,"P_EXT:reapertino_flex","2|on=yes",true) local d,w=F.read{I(2)} return x..tostring(d)..w'
         )
         T.check(
