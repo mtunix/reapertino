@@ -714,7 +714,7 @@ class Meter:
     field_width, field_height, field_top     the peak field
     bar             width of a bar
     alone           for the theme without install.py. REAPER's own range leaves so little room above 0 dB that the field fills all of it.
-                    That also looks right with any other range that somebody has chosen"""
+                    With a range up to +12 or +18 dB, which somebody may have chosen, it gets higher than the field of the volume"""
 
     def __init__(self, look, strip_width, scale, master=False, alone=False):
         self.wide = strip_width >= WIDE_FROM

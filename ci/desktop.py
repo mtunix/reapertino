@@ -2,6 +2,7 @@
 Windows and Linux."""
 
 import ctypes
+import shutil
 import subprocess
 import sys
 import time
@@ -309,6 +310,8 @@ def close_notices():
 def close_notice_on_linux():
     """presses the button of the notice about the unregistered copy, which takes no click in the first
     seconds"""
+    if not shutil.which("xdotool"):
+        return
     for _ in range(20):
         find = ["xdotool", "search", "--name", "^About REAPER"]
         windows = subprocess.run(find, capture_output=True, text=True, timeout=10).stdout.split()
