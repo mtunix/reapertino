@@ -427,6 +427,7 @@ PARTS = [
         for n in ("move", "sort", "click", "look", "old")
     ),
     ("mixer slots look classic 1.5", "test_mixer_slots.py look classic 1.5"),
+    ("mixer slots look 1.25", "test_mixer_slots.py look 1.25"),
     ("mixer slots look 2", "test_mixer_slots.py look 2"),
     ("mixer slots click classic", "test_mixer_slots.py click classic"),
     ("piano dark13", "test_piano.py dark13"),
