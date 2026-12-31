@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Keys that go between the tracks and the piano roll, pressed as a user does.
-python3 tests/test_piano_keys.py [undo] [follow]    without a name: both"""
+python3 tests/test_piano_keys.py [undo] [follow] [others]    without a name: all"""
 
 from common import *
 
@@ -102,7 +102,69 @@ def follow(T):
         T.until("Right again: the next one", lambda: state() == "b|b", state)
 
 
-PARTS = {f.__name__: f for f in (undo, follow)}
+# the List Editors at the right side of the screen: the first region there, and from one to the next
+ROW_X, FIRST_ROW, ROW_HEIGHT = 1720, 280, 20
+
+
+def others(T):
+    """the same for everything else of ours that selects a region when none was selected"""
+    with installed(1, size=(1920, 1080), ini={"toolbars_inspector": 0}) as r:
+        s = Stage(r)
+        state = lambda: s.lua('return SELECTED().."|"..ACTIVE()')
+
+        def nothing_selected():
+            s.click(3)
+            T.until("the piano roll is on b", lambda: state() == "b|b", state)
+            s.click(20)
+            T.until("... and nothing is selected", lambda: state() == "|b", state)
+
+        run = lambda name: s.lua(
+            f'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_{name}"),0)'
+        )
+        s.lua('r.SetMediaItemInfo_Value(FIND("c"),"B_MUTE",1)')
+        nothing_selected()
+        history = s.lua("return HISTORY()")
+        run("SELECT_MUTED")
+        T.until("Select Muted Regions: shown", lambda: state() == "c|c", state)
+        T.check("... no undo step", s.lua("return HISTORY()") == history)
+        s.lua('r.SetMediaItemInfo_Value(FIND("c"),"B_MUTE",0)')
+        nothing_selected()
+        run("SELECT_MUTED")
+        s.r.rounds(6)
+        T.check("no region is muted: nothing changes", state() == "|b", state())
+
+        # two regions over each other, away from the one in the piano roll
+        s.lua('REGION("d",8) REGION("e",9) r.UpdateArrange()')
+        nothing_selected()
+        run("SELECT_OVERLAPPED")
+        T.until(
+            "Select Overlapped Regions: one is shown", lambda: state() in ("d e|d", "d e|e"), state
+        )
+        s.lua('for _,n in ipairs{"d","e"} do r.DeleteTrackMediaItem(T(0),FIND(n)) end')
+
+        s.lua(
+            'if r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LISTS"))~=1 then r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_LISTS"),0) end r.SetExtState("ReaPertinoLive","ListsPage","event",false)'
+        )
+        wait(
+            lambda: (
+                s.lua('return r.GetToggleCommandState(r.NamedCommandLookup("_RSREAPERTINO_LISTS"))')
+                == "1"
+            )
+        )
+        for row, want in ((2, "c"), (0, "a")):
+            nothing_selected()
+            r.rounds(12)  # the list shows the regions again
+            history = s.lua("return HISTORY()")
+            s.k.click(ROW_X, FIRST_ROW + ROW_HEIGHT * row)
+            T.until(
+                f"a click on {want} in the List Editors: shown",
+                lambda: state() == f"{want}|{want}",
+                state,
+            )
+            T.check("... no undo step", s.lua("return HISTORY()") == history)
+
+
+PARTS = {f.__name__: f for f in (undo, follow, others)}
 
 
 def main():
