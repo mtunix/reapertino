@@ -60,10 +60,20 @@ def test_pages():
 
         said = lambda: " | ".join(str(q.cget("text")) for q in all_() if "text" in q.keys())
 
+        go_on = [True]
+
         def press(name):
             b = [q for q in all_() if q.winfo_class() == "TButton" and q.cget("text") == name]
             C("there is a button " + name, len(b) == 1, said())
             b[0].invoke()
+            # the question about the level comes before the work, check_level_page() looks at it
+            now = [
+                q
+                for q in all_()
+                if q.winfo_class() == "TButton" and q.cget("text") == "Install now"
+            ]
+            if now and go_on[0]:
+                now[0].invoke()
 
         off = lambda name: [
             q for q in all_() if q.winfo_class() == "TButton" and q.cget("text") == name
@@ -142,7 +152,7 @@ def test_pages():
             pick = lambda n: [
                 q for q in all_() if q.winfo_class() == "TRadiobutton" and q.cget("text") == n
             ][0].invoke()
-            every_ = sorted(W.I.OPTIONS.keys() - {"startup"})
+            every_ = sorted(W.I.OPTIONS.keys() - {"startup", "level"})
             C(
                 "everything is chosen, the preview shows it",
                 on() == every_
@@ -329,6 +339,9 @@ def test_pages():
             b.focus_force()
             w.w.update()
             b.event_generate("<Return>")
+            C("Return goes on to the level", "track headers show the level" in said(), said())
+            w.w.update()
+            w.w.focus_get().event_generate("<Return>")
             C("it asks to close REAPER", pump(lambda: "Please close REAPER" in said(), 5), said())
             picture(d, "pages-wait")
             press("Cancel")
@@ -375,6 +388,7 @@ def test_pages():
                     "mouse": False,
                     "menus": True,
                     "prefs": True,
+                    "level": True,
                     "startup": True,
                 },
                 o,
@@ -385,6 +399,40 @@ def test_pages():
                 "the choice is shown again",
                 (w.variant.get(), w.keys.get(), w.mouse.get()) == ("classic", False, False),
             )
+            # the page about the level
+            go_on[0] = False
+            w.parts["mouse"].set(True)
+            press("Install again or change")
+            C(
+                "then it asks how to show the level",
+                "track headers show the level" in said(),
+                said(),
+            )
+            C("... as it is installed", w.level.get() == "behind", w.level.get())
+            pump(s=0.3)
+            picture(d, "pages-level")
+            w.w.update()
+            size = (w.w.winfo_reqwidth(), w.w.winfo_reqheight())
+            C("... on a page that is not larger", size[0] <= 1160 and size[1] <= 690, size)
+            pick("Across the round thumb")
+            marked = [v for v, card in w.level_cards.items() if card.instate(["selected"])]
+            C("... the chosen card is marked", marked == ["across"], marked)
+            press("Back")
+            C(
+                "Back keeps what was chosen",
+                (w.variant.get(), w.mouse.get(), w.level.get()) == ("classic", True, "across")
+                and "What comes along" in said(),
+                said(),
+            )
+            w.parts["mouse"].set(False)
+            press("Install again or change")
+            press("Install now")
+            go_on[0] = True
+            C("with REAPER's meters", done() and "ready" in said(), said())
+            C("... that is what gets installed", not W.I.options(W.I.active(res))["level"])
+            w.main()
+            C("... and it is preselected the next time", w.level.get() == "across", w.level.get())
+            w.level.set("behind")
             w.keys.set(True)
             w.logic.set("12.3")
             press("Install again or change")
@@ -784,6 +832,9 @@ def test_reaper():
                     not os.path.exists(at("reapertino-setup-ready.txt")),
                 )
                 click_main(r)
+                time.sleep(1)
+                picture(r.d, "reaper-level")
+                click_main(r)  # the page about the level
                 C(
                     "Install installs",
                     wait(lambda: (I.active(r.dir) or {}).get("state") == "installed", 20),

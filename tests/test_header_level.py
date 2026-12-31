@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The level in the track headers runs through the middle of the volume slider, at 100, 125, 150 and 200 %. Without a level a rail
+"""REAPER's own meter in the track headers, which the setup calls "simple": without the script that draws the level behind the
+thumb (test_level_behind_thumb.py). It runs through the middle of the volume slider, at 100, 125, 150 and 200 %. Without a level a rail
 stands there, and the thumb is whole. Gain reduction draws nothing, the master track looks the same, and the slider moves with the
 mouse on the rail.
   python3 tests/test_header_level.py [classic|dark13] [folder for pictures]"""
@@ -110,7 +111,7 @@ def check_scale(report, scale, offset):
     percent = f"{round(scale * 100)} %"
     check = lambda what, good, info="": report.check(f"{percent}: {what}", good, info)
     scaled = {"scale": scale} if scale != 1 else {}
-    with installed(offset, variant=LOOK, size=(1920, 1200), **scaled) as reaper:
+    with installed(offset, variant=LOOK, size=(1920, 1200), more=["--no-level"], **scaled) as reaper:
         reaper.close_about()
         height = str(round(48 * scale))
         code = TRACKS.replace("HEIGHT", height).replace("MASTER", str(ACTION_SHOW_MASTER_TRACK))

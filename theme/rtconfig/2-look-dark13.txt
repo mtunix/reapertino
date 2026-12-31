@@ -11,6 +11,8 @@ def TRACK_BACKGROUND		@header 255
 def TRACK_HIGHLIGHT		@header_sel 255
 ; line below a track
 def TRACK_LINE_NORMAL		@track.line 255
+def LEVEL_LOW			@track.meter_low 255
+def LEVEL_HIGH		@track.meter_high 255
 def TRACK_LINE_SELECTED		@header_sel 255
 def TRACK_NUMBER			@text 255
 ; line beside the number

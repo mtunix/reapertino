@@ -377,10 +377,12 @@ def volume_thumb(c, pen, scale):
     level_bottom = level_top + LEVEL_ROWS[scale] / scale
     slope = (radius - LEVEL_ROWS[scale] / scale / 2) * 0.75
     row = 1 / pen.factor
-    for i in range(round(2 * radius / row)):
-        height = (i + 0.5) * row - radius  # from the middle of the thumb
-        half = math.sqrt(radius**2 - height**2)
-        top = middle - radius + i * row
+    # the rows leave fine gaps, and a level behind the thumb must not shine through
+    pen.oval(0, middle - radius, 2 * radius, middle + radius, edge)
+    for i in range(math.floor((middle - radius) / row), math.ceil((middle + radius) / row)):
+        top = i * row
+        height = top + row / 2 - middle
+        half = math.sqrt(max(0, radius**2 - height**2))
         beside_level = max(0, level_top - top, top + row - level_bottom)
         brightness = min(1, beside_level / slope)
         colour = mix(rail, edge, brightness)
@@ -413,6 +415,16 @@ def level_meter(c):
             for band in (1, 3, 5, 7):
                 pen.rect(x, band * 4, right, band * 4 + 4, colour)
 
+    # the change from the first to the second colour, when a script tells the level
+    c.img(
+        "reapertino_level_rise.png",
+        32,
+        8,
+        # each column goes on to the end, the next ones cover the rest: no gaps at 125 %
+        lambda pen, scale: [
+            pen.rect(x, 0, 32, 8, mix(low, middle, max(0, (x - 27) / 5))) for x in range(32)
+        ],
+    )
     c.img("meter_strip_h.png", length, 32, draw)
     c.img("meter_strip_h_rms.png", length, 32, draw)
     # gain reduction: only in the mixer, as in Logic

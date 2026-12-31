@@ -17,7 +17,8 @@
 -- 5. It keeps every Analyzer right behind its ReaEQ, also when REAPER itself moves plug-ins.
 -- 6. At the start it opens the panels that were open when REAPER was closed, and starts
 --    reapertino_track_icons.lua, which finds the symbols for the tracks.
--- 6. It ends the notes of a MIDI effect of ours that is bypassed: reapertino_midi_quiet.lua.
+-- 7. It ends the notes of a MIDI effect of ours that is bypassed: reapertino_midi_quiet.lua.
+-- 8. It tells the theme the levels of the tracks: reapertino_header_level.lua.
 --
 -- Each job is one function here; the end of the file says which one runs how often.
 local r = reaper
@@ -942,6 +943,37 @@ local function follow_stacks()
   end
 end
 
+-- ---------------- Levels in the track headers ----------------
+
+-- the file is missing when the setup left it out: then the theme shows REAPER's own meters
+local levels
+if r.file_exists(HERE .. "reapertino_header_level.lua") then
+  local loaded, module = pcall(dofile, HERE .. "reapertino_header_level.lua")
+  levels = loaded and module or nil
+end
+
+local level_errors = 0
+local ERRORS_OF_LEVELS = 5 -- one after the other
+
+local function tell_levels(now)
+  if not levels then
+    return
+  end
+  local ok = pcall(levels.update, now)
+  level_errors = ok and 0 or level_errors + 1
+  if level_errors >= ERRORS_OF_LEVELS then
+    pcall(levels.leave)
+    levels = nil
+  end
+end
+
+-- nobody tells the levels from now on, and the last ones would stand still
+r.atexit(function()
+  if levels and not another_copy_runs() then
+    pcall(levels.leave)
+  end
+end)
+
 -- ---------------- Hints ----------------
 
 -- A short hint of our commands ("Select a MIDI region first") goes after three seconds, REAPER
@@ -1055,6 +1087,7 @@ local function update()
   end
   pcall(follow_skip)
   pcall(follow_wheel_in_mixer)
+  tell_levels(now)
   if now >= next_look then
     next_look = now + PAUSE_BETWEEN_LOOKS
     look(now)

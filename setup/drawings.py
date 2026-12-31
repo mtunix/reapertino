@@ -40,6 +40,39 @@ def stroke(points, width):
     return distance
 
 
+def both(first, second):
+    """a shape: where these two lie on each other"""
+    return lambda x, y: max(first(x, y), second(x, y))
+
+
+def volume_slider(behind):
+    """(layers, width, height) for drawing(): the volume slider of a track header in twice its size,
+    with the level behind the thumb or across it"""
+    WIDTH, HEIGHT, MIDDLE = 250, 58, 29
+    THUMB_X, THUMB_RADIUS = 150, 15
+    header = (box(0, 0, WIDTH, HEIGHT, 6), "#262626", 1)
+    groove = (box(14, MIDDLE - 17, WIDTH - 14, MIDDLE + 17, 17), "#1a1a1a", 1)
+    line = lambda left, right, colour: (box(left, MIDDLE - 7, right, MIDDLE + 7, 0), colour, 1)
+    level = [line(28, 172, "#4bd964"), line(172, 180, "#9ed74a"), line(180, 188, "#f0d430")]
+    disc = box(
+        THUMB_X - THUMB_RADIUS,
+        MIDDLE - THUMB_RADIUS,
+        THUMB_X + THUMB_RADIUS,
+        MIDDLE + THUMB_RADIUS,
+        THUMB_RADIUS,
+    )
+    # darker towards the middle
+    thumb = [(disc, "#8c8c8d", 1)]
+    for half, colour in ((11, "#7a7a7b"), (9, "#676768"), (7, "#545455")):
+        band = box(0, MIDDLE - half, WIDTH, MIDDLE + half, 0)
+        thumb.append((both(disc, band), colour, 1))
+    if behind:
+        layers = [header, groove, *level, *thumb]
+    else:
+        layers = [header, groove, line(28, WIDTH - 28, "#545455"), *thumb, *level]
+    return layers, WIDTH, HEIGHT
+
+
 def rgb(colour):
     """[red, green, blue] of "#rrggbb" """
     return [int(colour[i : i + 2], 16) for i in (1, 3, 5)]

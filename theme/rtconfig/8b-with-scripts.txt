@@ -113,6 +113,101 @@ macro alternativeButton
 	show tcp.custom.letter_do letterPlace
 endmacro
 
+; The level in the volume slider, behind the thumb as in Logic. REAPER draws its own meter above everything else, so it is hidden here, and
+; scripts/reapertino_header_level.lua tells the levels about 30 times a second. Three tracks share a parameter, 8 bits each: 1 is no level,
+; 255 a full one, and 0 says that nobody tells it: then REAPER's meter stands there. There is room for 96 tracks, from lgLevelFrom on: those that
+; can be seen. These parameters stay the last ones, there are nearly 500 before them.
+macro levelParameters a b c d e f g i
+	define_parameter lgLevel##a 'Levels in the track headers, set by a script' 0 0 16777215
+	define_parameter lgLevel##b 'Levels in the track headers, set by a script' 0 0 16777215
+	define_parameter lgLevel##c 'Levels in the track headers, set by a script' 0 0 16777215
+	define_parameter lgLevel##d 'Levels in the track headers, set by a script' 0 0 16777215
+	define_parameter lgLevel##e 'Levels in the track headers, set by a script' 0 0 16777215
+	define_parameter lgLevel##f 'Levels in the track headers, set by a script' 0 0 16777215
+	define_parameter lgLevel##g 'Levels in the track headers, set by a script' 0 0 16777215
+	define_parameter lgLevel##i 'Levels in the track headers, set by a script' 0 0 16777215
+endmacro
+define_parameter lgLevelFrom 'The first track of lgLevel0, set by a script' 0 0 100000
+define_parameter lgLevelMaster 'Level of the master track, set by a script' 0 0 255
+levelParameters 0 1 2 3 4 5 6 7
+levelParameters 8 9 10 11 12 13 14 15
+levelParameters 16 17 18 19 20 21 22 23
+levelParameters 24 25 26 27 28 29 30 31
+
+macro findLevelBlock firstPlace lastPlace a b c d e f g i
+	set levelBlock	levelIndex{0}>=firstPlace levelIndex{0}<=lastPlace [lgLevel##a lgLevel##b lgLevel##c lgLevel##d lgLevel##e lgLevel##f lgLevel##g lgLevel##i] . .
+	set levelPlace	levelIndex{0}>=firstPlace levelIndex{0}<=lastPlace - levelIndex firstPlace . .
+endmacro
+
+macro findLevelValue index firstPlace
+	set levelPacked	levelPlace{0}>=firstPlace levelBlock{index} .
+	set levelSlot	levelPlace{0}>=firstPlace - levelPlace firstPlace .
+endmacro
+
+macro readLevelBit result first second third
+	set result		levelSlot{0}==0 levelPacked{0}&first 1 0 levelSlot{0}==1 levelPacked{0}&second 1 0 levelPacked{0}&third 1 0
+endmacro
+
+; Sets levelValue.
+macro readTrackLevel
+	set levelIndex	- trackidx lgLevelFrom
+	set levelBlock	[0]
+	set levelPlace	0
+	findLevelBlock 0 23		0 1 2 3 4 5 6 7
+	findLevelBlock 24 47	8 9 10 11 12 13 14 15
+	findLevelBlock 48 71	16 17 18 19 20 21 22 23
+	findLevelBlock 72 95	24 25 26 27 28 29 30 31
+
+	findLevelValue 0 0
+	findLevelValue 1 3
+	findLevelValue 2 6
+	findLevelValue 3 9
+	findLevelValue 4 12
+	findLevelValue 5 15
+	findLevelValue 6 18
+	findLevelValue 7 21
+
+	readLevelBit bit1		1 256 65536
+	readLevelBit bit2		2 512 131072
+	readLevelBit bit4		4 1024 262144
+	readLevelBit bit8		8 2048 524288
+	readLevelBit bit16		16 4096 1048576
+	readLevelBit bit32		32 8192 2097152
+	readLevelBit bit64		64 16384 4194304
+	readLevelBit bit128		128 32768 8388608
+	set levelValue	+ + + + + + + bit1 * 2 bit2 * 4 bit4 * 8 bit8 * 16 bit16 * 32 bit32 * 64 bit64 * 128 bit128
+endmacro
+
+macro readMasterLevel
+	set levelValue	+ lgLevelMaster 0
+endmacro
+
+; Three bars that begin at the left, each lies on the longer one before it: the end above 0 dB, the change from green to yellow, and the green
+; part. 0.78 of the length is 0 dB.
+macro levelBar element length
+	show element 'levelValue{0}<2 [0] !volumePlace{2} [0] length{0}<1 [0] + + [volumePlace{0} volumePlace{1}] * scale [7] [0 barTop length barHeight]'
+endmacro
+
+macro levelBehindThumb loud rise low
+	setPerScale barHeight 7 9 10 14
+	setPixels grooveHeight 17
+	setHalf barTop '- grooveHeight barHeight'
+	set levelPart		/ - levelValue 1 254
+	set levelRoom		- volumePlace{2} * scale 14
+	set levelLength		* levelRoom levelPart
+	set loudLength		levelPart{0}>0.78 levelLength 0
+	set riseLength		levelPart{0}>0.66 ?loudLength{0} * levelRoom 0.78 levelLength 0
+	set lowLength		levelPart{0}>0.66 * levelRoom 0.66 levelLength
+	custom loud '' 0 ''
+	levelBar loud loudLength
+	set loud##.color		[0 0 0 0 LEVEL_HIGH]
+	custom rise '' 0 '' 'reapertino_level_rise'
+	levelBar rise riseLength
+	custom low '' 0 ''
+	levelBar low lowLength
+	set low##.color		[0 0 0 0 LEVEL_LOW]
+endmacro
+
 ; ---- Control bar
 
 macro buttonCounts

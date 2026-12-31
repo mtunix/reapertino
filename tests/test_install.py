@@ -1619,6 +1619,16 @@ def test_parts(share="1/1"):
                 not any(q[k] for k in ("panels", *I.SCRIPTED)),
                 q,
             )
+            run(d, "install", "--panels", "--no-level")
+            script = os.path.join(d, I.SCRIPTS, I.LEVEL_SCRIPT)
+            q = I.options(I.active(d))
+            T("--no-level: REAPER's meters stay", not q["level"] and not os.path.exists(script), q)
+            run(d, "install")
+            q = I.options(I.active(d))
+            T("... also after installing again", not q["level"] and not os.path.exists(script), q)
+            run(d, "install", "--level")
+            q = I.options(I.active(d))
+            T("--level draws them behind the thumb", q["level"] and os.path.exists(script), q)
             c, o = run(d, "install", "--no-panels", "--keys")
             T("both at once: it says why not", c == 2 and "needs the scripts" in o, o)
         keys = [k for k, *_ in I.PREFS]
@@ -3023,6 +3033,7 @@ def test_again():
                         "panels": True,
                         "menus": True,
                         "prefs": True,
+                        "level": True,
                         **dict(zip(OLD, want)),
                     },
                     I.options(I.active(d)),

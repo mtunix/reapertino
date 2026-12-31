@@ -524,6 +524,11 @@ PARTS = [
     ("headers dark13", "test_headers.py dark13"),
     ("headers classic", "test_headers.py classic"),
     *((f"headers level {v}", f"test_header_level.py {v}") for v in ("dark13", "classic")),
+    *(
+        (f"headers thumb {v} {s}", f"test_level_behind_thumb.py {v} {s}")
+        for v in ("dark13", "classic")
+        for s in ("1", "1.25", "1.5", "2")
+    ),
     *((f"headers slots {v}", f"test_header_slots.py {v}") for v in ("dark13", "classic")),
     ("setup", "test_setup.py"),
     *(

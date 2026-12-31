@@ -37,6 +37,7 @@ Classic has the keys of Logic 11.2. For those of Logic 12.3 add `--logic 12.3`, 
 | `--no-mouse` | the mouse stays as it is |
 | `--no-menus` | your menus and toolbars stay as they are |
 | `--no-prefs` | REAPER behaves as before when it plays, records and edits. Only the settings that the look and the panels need are changed |
+| `--no-level` | the track headers have REAPER's own meters. They cross the round thumb of the volume, but need less processing power. The setup window asks for this on its second page |
 | `--no-startup` | nothing is added to `Scripts/__startup.lua`. The control bar buttons then never light up, track icons only appear after you use one of the icon commands, and Follow Track Stacks does nothing. The inspector does not open with REAPER, key `I` opens it |
 | `--wait` | wait until no REAPER is running |
 
@@ -536,7 +537,7 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 - Zoom has buttons for smaller and larger instead of two sliders.
 - Long names in the mixer fade out instead of being shortened.
 - Mixer: a silent track shows `-inf` in its peak field, Logic leaves it empty. Volumes between -10 and +10 dB have two decimals. A selected strip stays dark behind fader and meter. All three are drawn by REAPER itself.
-- Track headers: the level runs through the middle of the volume slider. In Logic it runs behind the round thumb, but REAPER draws meters on top of everything, so a level that is loud enough crosses the middle of the thumb. Where there is no level a grey rail stands in its place. Gain reduction shows in the mixer only.
+- Track headers: the level runs behind the round thumb of the volume, as in Logic. REAPER draws its own meters on top of everything, so a script tells the theme the levels, about 30 times a second. While many tracks sound this takes more processing power than REAPER's meters: in a test with 48 tracks 62 instead of 48 % of one processor core, and no more in silence. A track in the red does not stay red until you click it, as it does in the mixer. If you want REAPER's meters instead, choose *Across the round thumb* in the setup, or install with `--no-level`: then the level crosses the middle of the thumb, and a grey rail stands there where there is no level.
 - Automation lanes: the text is yellow for volume and green for pan as in Logic, and white for everything else. REAPER does not tell the theme more. The slider, the power switch and the red record button are extras of REAPER.
 - Inspector: no Pitch Source, Default Region Type, Internal MIDI In, MIDI Out Channel, Clip Length, Q-Flam or Flex. Flex has a panel of its own, for the rest REAPER has nothing like it. Reverse and Velocity Scale are extra. The faders go up to +12 dB, so 0 dB sits a little lower than in Logic.
 - Mixer: the meter numbers go in equal steps (0, 6, 12 ... 60), because REAPER's meters are linear.

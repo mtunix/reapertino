@@ -147,7 +147,7 @@ python3 install.py install --variant dark13
 python3 install.py uninstall
 ```
 
-`classic` is the other look, with `--logic 12.3` it gets the keys of Logic 12.3 instead of 11.2. `--no-keys`, `--no-mouse`, `--no-menus`, `--no-prefs` and `--no-panels` leave parts out, `--dry-run` only shows what would happen. [All options](MANUAL.md#install)
+`classic` is the other look, with `--logic 12.3` it gets the keys of Logic 12.3 instead of 11.2. `--no-keys`, `--no-mouse`, `--no-menus`, `--no-prefs`, `--no-level` and `--no-panels` leave parts out, `--dry-run` only shows what would happen. [All options](MANUAL.md#install)
 
 ### Build it yourself
 

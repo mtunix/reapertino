@@ -31,8 +31,11 @@ import webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from choices import (  # noqa: E402
+    ACROSS,
+    BEHIND,
     CHANGES,
     CLASSIC_KEYS,
+    LEVELS,
     LOOKS,
     PARTS,
     SETS,
@@ -42,7 +45,7 @@ from choices import (  # noqa: E402
     picture_of,
     set_of,
 )
-from drawings import drawing, round_corners  # noqa: E402
+from drawings import drawing, round_corners, volume_slider  # noqa: E402
 from style import (  # noqa: E402
     AMBER,
     BACKGROUND,
@@ -280,6 +283,7 @@ class Window:
         self.variant = tkinter.StringVar(self.w)
         self.logic = tkinter.StringVar(self.w)
         self.set = tkinter.StringVar(self.w)
+        self.level = tkinter.StringVar(self.w)  # see LEVELS
         self.parts = {part: tkinter.BooleanVar(self.w) for part, *_ in PARTS}
         self.keys, self.mouse = self.parts["keys"], self.parts["mouse"]
         self.main()
@@ -523,6 +527,8 @@ class Window:
             return
         for part, variable in self.parts.items():
             variable.set(options[part])
+        # without the scripts there was nothing to choose
+        self.level.set(BEHIND if options["level"] or not options["panels"] else ACROSS)
         columns = self.row(page, pady=(self.px(6 if advice else 14), 0))
         left, right = self.ttk.Frame(columns), self.ttk.Frame(columns)
         left.pack(side="left", fill="both", expand=True)
@@ -759,9 +765,69 @@ class Window:
     # ---------------- The work, in a thread of its own ----------------
 
     def install(self):
+        """our scripts can draw the level, so with them there is one more question"""
+        if self.parts["panels"].get():
+            self.level_page()
+        else:
+            self.start_installing()
+
+    def level_page(self):
+        page = self.new_page()
+        self.label(page, "How should the track headers show the level?", "Big.TLabel")
+        text = "You can change this later: open this window again."
+        self.label(page, text, "Soft.TLabel", pady=(self.px(6), self.px(18)))
+        row = self.row(page)
+        self.level_cards = {}
+        for column, (value, name, description) in enumerate(LEVELS):
+            row.columnconfigure(column, weight=1, uniform="levels")
+            card, inside = self.card(row, 16)
+            card.grid(row=0, column=column, sticky="nswe", padx=(self.px(10) if column else 0, 0))
+            self.level_cards[value] = card
+            layers, width, height = volume_slider(behind=value == BEHIND)
+            picture = self.ttk.Label(
+                inside, image=self.new_picture(layers, width, height), style="Card.TLabel"
+            )
+            picture.pack(pady=(self.px(4), self.px(16)))
+            button = self.ttk.Radiobutton(
+                inside,
+                text=name,
+                variable=self.level,
+                value=value,
+                style="Card.TRadiobutton",
+                command=self.show_level_choice,
+            )
+            button.pack(anchor="w")
+            meaning_of_it = self.label(
+                inside, description, "Card.Small.TLabel", 290, pady=(self.px(4), 0)
+            )
+            # the whole card can be clicked
+            for part in (card, inside, picture, meaning_of_it):
+                part.bind("<Button-1>", lambda event, button=button: button.invoke())
+            self.light_up(card, card)
+        self.show_level_choice()
+        buttons = self.row(page, pady=(self.px(20), 0))
+        self.button(buttons, "Install now", self.start_installing, "Go.TButton").focus_set()
+        self.button(buttons, "Back", self.back_to_choices)
+
+    def show_level_choice(self):
+        for value, card in self.level_cards.items():
+            card.state(["selected" if value == self.level.get() else "!selected"])
+
+    def back_to_choices(self):
+        """the first page, as the user left it"""
+        variables = [self.variant, self.logic, self.level, *self.parts.values()]
+        values = [variable.get() for variable in variables]
+        self.main()
+        for variable, value in zip(variables, values):
+            variable.set(value)
+        self.show_choice()
+
+    def start_installing(self):
         arguments = ["install", "--variant", self.variant.get()]
         for part, variable in self.parts.items():
             arguments.append(("--" if variable.get() else "--no-") + part)
+        if self.parts["panels"].get():
+            arguments.append("--level" if self.level.get() == BEHIND else "--no-level")
         if self.variant.get() == "classic" and self.keys.get():
             arguments += ["--logic", self.logic.get()]
         self.work(arguments, "Installing ...")

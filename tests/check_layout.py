@@ -135,12 +135,16 @@ def check_parameters(look, text):
     here = set(re.findall(r"(?m)^define_parameter (lg\w+)", without_comments(text)))
     here |= {f"lg{kind}{i}" for i in range(88) for kind in ("Icon", "Letter")}
     here |= {f"lgSlots{i}" for i in range(270)}
+    if "lgLevelFrom" in text:
+        here |= {f"lgLevel{i}" for i in range(32)}
+    else:  # a theme without scripts, the script looks for them first
+        here |= {"lgLevelFrom"}
     files = glob.glob(ROOT + "/scripts/**/*.lua", recursive=True) + glob.glob(ROOT + "/menus/*.lua")
     wanted = set()
     for path in files:
         with open(path) as f:
             wanted |= set(re.findall(r"\blg[A-Z]\w*", f.read()))
-    wanted = {name for name in wanted if name not in ("lgIcon", "lgSlots", "lgLetter")}
+    wanted = {name for name in wanted if name not in ("lgIcon", "lgSlots", "lgLetter", "lgLevel")}
     ck(f"{look}: scripts use only parameters that exist", wanted <= here, sorted(wanted - here))
 
 

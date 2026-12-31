@@ -87,6 +87,9 @@ Official docs: [WALTER](https://www.reaper.fm/sdk/walter/walter.php), [image lis
 - `custom` elements (REAPER 7) add own boxes, texts and buttons, each with an action and an image. **[doc]**
 - The number strip in the track colour works through `trackcolor_r/g/b`. **[tested]**
 - Meter and volume in one pill works: transparent slider background, meter underneath. **[tested]**
+- A level behind the thumb of the volume slider, when it is no meter for REAPER: `custom` elements, as long as theme parameters say, which
+  `scripts/reapertino_header_level.lua` writes. `TrackList_AdjustWindows(true)` shows them and takes 0.04 ms, `ThemeLayout_RefreshAll` 4 ms.
+  REAPER's own meters go in a line from `vuminvol` to `vumaxvol`. **[tested]**
 - `M S R I` buttons with own "on" colours work. **[tested]**
 - A transport as a light bar with a dark LCD in the middle, own metronome button included, works. **[tested]**
 - Regions filled with the full track colour work. The theme needs `tinttcp 298`, as in Default 7. **[tested]**
@@ -105,11 +108,11 @@ Official docs: [WALTER](https://www.reaper.fm/sdk/walter/walter.php), [image lis
 
 ### 4.3 Does not work
 
-- A level behind the thumb of the volume slider, as in Logic. REAPER fills the whole place of a meter with `col_vuintcol` first, then
+- REAPER's own meter behind the thumb of the volume slider. REAPER fills the whole place of a meter with `col_vuintcol` first, then
   draws the pictures, and all of it above every other element. Clear or missing `meter_bg_*`, `meter_strip_h` with alpha, other values
   of `col_vuintcol` and `col_vudoint`, gaps between the channels and `front` do not change that. **[tested]** A layout cannot know the
-  volume either, so it cannot leave a gap for the thumb. **[doc]** What we do instead: the rail in the slider, see `volume_thumb` in
-  `theme/parts/tcp.py`.
+  volume either, so it cannot leave a gap for the thumb. **[doc]** With `--no-level` there is a rail in the slider instead, see
+  `volume_thumb` in `theme/parts/tcp.py`.
 - A thumb that a script paints above the window (`JS_Composite` of js_ReaScriptAPI). Its source warns of flicker on Windows and says that
   nothing may be seen on macOS with Metal. **[doc]**, not tried.
 - Moving or redesigning the arrange view, ruler, piano roll, menus and dialogs. Only colours, a few images and preferences apply. **[doc]**

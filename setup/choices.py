@@ -24,6 +24,23 @@ SETS = [
     ("look", "Only the look", set()),
 ]
 
+# The second page: how the track headers show the level. (value, name, what it means)
+BEHIND, ACROSS = "behind", "across"
+LEVELS = [
+    (
+        BEHIND,
+        "Behind the round thumb",
+        "As in Logic. ReaPertino draws the level itself, which takes more processing power while "
+        "many tracks sound.",
+    ),
+    (
+        ACROSS,
+        "Across the round thumb",
+        "REAPER's own meter. It takes less processing power, but REAPER draws it on top of "
+        "everything.",
+    ),
+]
+
 # Where in the preview something comes or goes with these parts: (left, top, right, bottom) in
 # thousandths of its width. The previews are the pictures setup/<look>-<all, panels or look>.png
 CHANGES = {

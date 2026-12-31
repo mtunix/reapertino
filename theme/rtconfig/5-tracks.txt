@@ -167,11 +167,13 @@ macro nameFade element image when
 	picture element image '?tooLow{0} [0] nameWidth{0}<32 [0] when + [nameRight namePlace{1}] * scale [-10 0 10 16] [0]'
 endmacro
 
-macro volumeAndPan groove levelMeter volumeSlider panKnob widthKnob
+; Before it: readTrackLevel or readMasterLevel, part 8b. loud, rise, low: the bars of the level behind the thumb.
+macro volumeAndPan groove loud rise low levelMeter volumeSlider panKnob widthKnob
 	set volumePlace		?tooLow{0} [0] !volumeWidth{0} [0] + [volumeLeft buttonsTop volumeWidth] * scale [0 0 0 17]
 	picture groove reapertino_pill volumePlace
+	levelBehindThumb loud rise low
 
-	; The level runs through the middle of the groove. REAPER draws a meter above everything else, and the part without a level is not
+	; REAPER's own meter, when no script tells the level. REAPER draws a meter above everything else, and the part without a level is not
 	; transparent either. That part is the rail, and the thumb has the same colour in these rows, see volume_thumb in theme/parts/tcp.py.
 	; It has the same numbers in LEVEL_ROWS.
 	; Both channels get the same whole number of rows, one that is left over shows the rail. With a compressor REAPER takes a third for the
@@ -181,7 +183,7 @@ macro volumeAndPan groove levelMeter volumeSlider panKnob widthKnob
 	setPerScale reductionHeight 1 2 2 2
 	setPixels grooveHeight 17
 	setHalf levelTop '- grooveHeight levelHeight'
-	show levelMeter '!volumePlace{2} [0] + + volumePlace * scale [7 0 -14 -17] [0 levelTop 0 levelHeight]'
+	show levelMeter 'levelValue{0}>0 [0] !volumePlace{2} [0] + + volumePlace * scale [7 0 -14 -17] [0 levelTop 0 levelHeight]'
 	set levelMeter##.vu.div					[0 -2 0 reductionHeight]
 	set levelMeter##.scale.color.lit.top		[0]
 	set levelMeter##.scale.color.lit.bottom	[0]
@@ -311,7 +313,8 @@ macro trackPanel
 	slotColumns tcp.fxlist tcp.sendlist tcp.fxparm
 	trackName tcp.label tcp.custom.fade
 	numberColumn tcp.custom.colourStripe tcp.custom.numberEdge
-	volumeAndPan tcp.custom.volumeGroove tcp.meter tcp.volume tcp.pan tcp.width
+	readTrackLevel
+	volumeAndPan tcp.custom.volumeGroove tcp.custom.levelLoud tcp.custom.levelRise tcp.custom.levelLow tcp.meter tcp.volume tcp.pan tcp.width
 	muteAndSolo tcp.mute tcp.solo
 	recordButtons
 	freezeButton																	; part 8b, too
@@ -345,7 +348,8 @@ macro masterTrackPanel
 	trackName master.tcp.label master.tcp.custom.fade
 	numberColumn master.tcp.custom.colourStripe master.tcp.custom.numberEdge
 	set master.tcp.custom.colourStripe.color	[0 0 0 0 TRACK_MASTER_STRIPE]
-	volumeAndPan master.tcp.custom.volumeGroove master.tcp.meter master.tcp.volume master.tcp.pan master.tcp.width
+	readMasterLevel
+	volumeAndPan master.tcp.custom.volumeGroove master.tcp.custom.levelLoud master.tcp.custom.levelRise master.tcp.custom.levelLow master.tcp.meter master.tcp.volume master.tcp.pan master.tcp.width
 	muteAndSolo master.tcp.mute master.tcp.solo
 	modeButtons master.tcp.env master.tcp.fx master.tcp.fxbyp master.tcp.io
 	show master.tcp.mono '?showMono{0} + [nameLeft thirdRowTop] * scale [144 0 34 17] [0]'

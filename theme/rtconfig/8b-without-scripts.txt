@@ -22,6 +22,18 @@ endmacro
 macro freezeButton
 endmacro
 
+; 0: REAPER's own meter shows the level
+macro readTrackLevel
+	set levelValue	0
+endmacro
+
+macro readMasterLevel
+	set levelValue	0
+endmacro
+
+macro levelBehindThumb loud rise low
+endmacro
+
 ; ---- Mixer
 
 macro mixerSlots

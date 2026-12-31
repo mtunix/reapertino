@@ -19,13 +19,15 @@ Options:
   --no-mouse         leave the mouse as it is
   --no-menus         keep your menus and toolbars
   --no-prefs         leave the settings alone that change how REAPER works
+  --no-level         REAPER's own meters in the track headers. They cross the round thumb of the
+                     volume, but need less processing power than ours
   --no-startup       do not start the helpers (control bar, track icons) with REAPER
   --wait             wait until no REAPER uses the folder
   --without-backup   (uninstall only) for a lost or damaged backup: takes out what belongs to this
                      project, and sets the preferences that still have its values to REAPER's
                      defaults. Your older settings cannot come back then.
   Installing again keeps the variant, the choice of --logic and what was left out before;
-  --panels, --keys, --mouse, --menus, --prefs and --startup add those parts again.
+  --panels, --keys, --mouse, --menus, --prefs, --level and --startup add those parts again.
 
 Close REAPER first: it rewrites its files when it quits.
 
@@ -163,10 +165,13 @@ OPTIONS = {
     "mouse": "mouse actions",
     "menus": "menus and toolbars",
     "prefs": "behaviour of REAPER",
+    "level": "level behind the volume thumb",
     "startup": "start script",
 }
 # These call our scripts, so they need the part "panels"
-SCRIPTED = ("keys", "mouse", "menus", "startup")
+SCRIPTED = ("keys", "mouse", "menus", "level", "startup")
+# the theme shows REAPER's own meters when this script is missing
+LEVEL_SCRIPT = "reapertino_header_level.lua"
 
 
 class Stop(Exception):
@@ -202,6 +207,8 @@ def options(manifest):
     for name, value in manifest.get("options", {}).items():
         if name in OPTIONS or (name == "logic" and value in CLASSIC_KEY_MAPS):
             chosen[name] = value
+    # it is newer than the others, and needs the scripts
+    chosen.setdefault("level", chosen["panels"])
     return chosen
 
 
@@ -231,6 +238,8 @@ def choose_panels(args, had_panels):
     elif args.panels and not had_panels and args.asked["startup"] is None:
         # it was only left out because the scripts were
         args.startup = True
+    if args.panels and not had_panels and args.asked["level"] is None:
+        args.level = True
     if not args.panels:
         for name in SCRIPTED:
             setattr(args, name, False)
@@ -484,7 +493,8 @@ def add_menus(parts, args):
 
 def add_scripts(parts, args):
     for name in names_ending(".lua", "scripts"):
-        parts.copy("scripts/" + name, f"{SCRIPTS}/{name}")
+        if name != LEVEL_SCRIPT or args.level:
+            parts.copy("scripts/" + name, f"{SCRIPTS}/{name}")
     # when the folder is missing, the message should name the file
     for name in names_ending(".jsfx", "effects") or [VOICE]:
         parts.copy("effects/" + name, f"{EFFECTS}/{name}")
