@@ -431,6 +431,13 @@ def test_sampler():
             f"{SIDES} for k,v in pairs{{I_PANMODE=6,D_DUALPANL=.3,D_DUALPANR=-.8}} do r.SetMediaTrackInfo_Value(t,k,v) end",
             1,
         )
+        go(
+            "all takes play: a new file",
+            'local x=drum(t,0,3) local k=r.AddTakeToMediaItem(x) r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile(os.getenv("RP_OUT").."/sides.wav")) r.SetActiveTake(k) iset(x,"B_ALLTAKESPLAY",1)',
+            1,
+            new_file=True,
+            limit=0.01,
+        )
         # from the hits: the notes stand on them
         p.lua(
             'wipe() local t=add("Drums",0) drum(t,1,7) again() r.Undo_BeginBlock() pick_all("Drums") base()'

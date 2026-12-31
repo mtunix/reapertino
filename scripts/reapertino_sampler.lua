@@ -137,6 +137,10 @@ local function file_of(source)
   return file ~= "" and file or nil
 end
 
+local function plays_all_takes(item)
+  return r.GetMediaItemInfo_Value(item, "B_ALLTAKESPLAY") > 0 and r.CountTakes(item) > 1
+end
+
 local function is_simple(item)
   local take = r.GetActiveTake(item)
   local function item_value(name)
@@ -156,6 +160,7 @@ local function is_simple(item)
     and take_value("D_PAN") == 0
     and take_value("I_CHANMODE") == 0
     and take_value("D_VOL") > 0
+    and not plays_all_takes(item)
     and r.GetTakeNumStretchMarkers(take) == 0
     and r.CountTakeEnvelopes(take) == 0
     and r.TakeFX_GetCount(take) == 0
@@ -181,9 +186,9 @@ end
 local function remove_gain(item)
   local gain = r.GetMediaItemInfo_Value(item, "D_VOL")
   r.SetMediaItemInfo_Value(item, "D_VOL", 1)
-  -- the effects of a take would sound different
+  -- the effects of a take would sound different, and other takes have a gain of their own
   local take = r.GetActiveTake(item)
-  if r.TakeFX_GetCount(take) == 0 then
+  if r.TakeFX_GetCount(take) == 0 and not plays_all_takes(item) then
     local take_gain = r.GetMediaItemTakeInfo_Value(take, "D_VOL")
     gain = gain * math.abs(take_gain)
     r.SetMediaItemTakeInfo_Value(take, "D_VOL", take_gain < 0 and -1 or 1)
