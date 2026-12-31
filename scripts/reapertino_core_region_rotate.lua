@@ -135,15 +135,6 @@ end
 
 -- ---------------- Audio ----------------
 
--- why the sound of this take cannot simply begin at another place, or nil
-local function what_is_tied_to_place(take)
-  if r.GetTakeNumStretchMarkers(take) > 0 then
-    return "Flex markers"
-  elseif r.CountTakeEnvelopes(take) > 0 then
-    return "automation of its own"
-  end
-end
-
 -- does the region repeat a source that is as long as the region, or shorter?
 local function repeats_source(item, take, source_length)
   local shown = core.item_length(item) * r.GetMediaItemTakeInfo_Value(take, "D_PLAYRATE")
@@ -154,19 +145,31 @@ local function source_length_of(take)
   return (r.GetMediaSourceLength(r.GetMediaItemTake_Source(take)))
 end
 
--- false when REAPER cannot make a section of it
+-- Is it a section of its file already, as a reversed region is, and not looped? REAPER cannot make
+-- another section of it
+local function is_part_of_section(item, take)
+  return not repeats_source(item, take, source_length_of(take))
+    and r.GetMediaSourceType(r.GetMediaItemTake_Source(take), "") == "SECTION"
+end
+
+-- why the sound of this take cannot simply begin at another place, or nil: the beginning of a hint
+local function why_not_rotate(item, take)
+  if r.GetTakeNumStretchMarkers(take) > 0 then
+    return "A region with Flex markers"
+  elseif r.CountTakeEnvelopes(take) > 0 then
+    return "A region with automation of its own"
+  elseif is_part_of_section(item, take) then
+    return "A region that was reversed, or rotated and then shortened,"
+  end
+end
+
 local function repeat_what_it_shows(item, take)
   if repeats_source(item, take, source_length_of(take)) then
-    return true
-  end
-  local source_type = r.GetMediaSourceType(r.GetMediaItemTake_Source(take), "")
-  if source_type == "SECTION" then
-    return false
+    return
   end
   core.select_only_items({ item })
   core.run_action(ACTION_LOOP_SECTION)
   r.SetMediaItemInfo_Value(item, "B_LOOPSRC", 1)
-  return true
 end
 
 -- what the key L remembers of the region holds its start offset
@@ -179,9 +182,7 @@ local function correct_loop_text(item, offset)
 end
 
 local function rotate_audio(item, take, seconds)
-  if not repeat_what_it_shows(item, take) then
-    return false
-  end
+  repeat_what_it_shows(item, take)
   local length = source_length_of(take)
   local shift = seconds * r.GetMediaItemTakeInfo_Value(take, "D_PLAYRATE")
   local offset = (r.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS") - shift) % length
@@ -199,7 +200,7 @@ end
 
 -- direction: 1 right, -1 left
 function L.rotate(direction)
-  local tied
+  local refused
   undo_step_keeping_marquee("Rotate", function()
     local selection = core.selected_items()
     local changed = false
@@ -215,9 +216,9 @@ function L.rotate(direction)
           changed = rotate_midi(item, take, seconds) or changed
         end
       elseif take then
-        local tied_here = what_is_tied_to_place(take)
-        tied = tied or tied_here
-        if not tied_here then
+        local reason = why_not_rotate(item, take)
+        refused = refused or reason
+        if not reason then
           changed = rotate_audio(item, take, seconds) or changed
         end
       end
@@ -225,7 +226,7 @@ function L.rotate(direction)
     core.select_only_items(selection)
     return changed
   end)
-  if tied then
-    show_hint("A region with " .. tied .. " cannot rotate. Bounce it in place first")
+  if refused then
+    show_hint(refused .. " cannot rotate. Bounce it in place first")
   end
 end

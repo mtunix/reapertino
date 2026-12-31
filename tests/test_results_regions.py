@@ -2791,6 +2791,14 @@ case(
     "rotate_right",
     BEAT + "takeenv(I(3,2),{0,1},{2,.5}) sel(I(3,2))",
 )
+case(
+    RO,
+    "Rotate Right: a reversed region stays, a hint says why",
+    "rotate_right",
+    BEAT + "sel(I(3,2)) r.Main_OnCommand(41051,0)",
+    also='r.SetExtState("ReaPertinoLive","Tip","",false)',
+    check='return r.GetExtState("ReaPertinoLive","Tip")~="" and "" or "no hint"',
+)
 case(RO, "Rotate Right: a locked region stays", "rotate_right", 'S(I(1,2),"C_LOCK",1) sel(I(1,2))')
 case(RO, "Rotate Right: nothing selected", "rotate_right")
 case(
