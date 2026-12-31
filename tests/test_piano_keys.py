@@ -140,6 +140,8 @@ def others(T):
         T.until(
             "Select Overlapped Regions: one is shown", lambda: state() in ("d e|d", "d e|e"), state
         )
+        # REAPER closes the piano roll when its region is deleted
+        nothing_selected()
         s.lua('for _,n in ipairs{"d","e"} do r.DeleteTrackMediaItem(T(0),FIND(n)) end')
 
         s.lua(
