@@ -1185,6 +1185,17 @@ REGRESSION = [
     ),
     ("show and hide automation", "", [["key", "a"], ["key", "a"]]),
     (
+        "paste into the piano roll before any notes were copied",
+        "",
+        [
+            ["key", "p"],
+            ["click", ["region", 10, 0.75, 0.9], ["shift", "cmd"]],
+            ["key", "shift+tab"],
+            ["key", "alt+cmd+s"],
+            ["key", "cmd+v"],
+        ],
+    ),
+    (
         "hide the marker lane and the output track, all automation off the screen",
         "O9",
         [
