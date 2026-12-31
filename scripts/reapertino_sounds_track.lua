@@ -110,6 +110,7 @@ local function has_midi_input(track)
   return input >= 0 and input & MIDI_INPUT ~= 0
 end
 
+-- Also in a hidden track alternative: it would be silent behind an instrument
 local function has_audio(track)
   for i = 0, r.CountTrackMediaItems(track) - 1 do
     local take = r.GetActiveTake(r.GetTrackMediaItem(track, i))

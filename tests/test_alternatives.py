@@ -1207,6 +1207,32 @@ def test_together(t):
         answer,
     )
 
+    # an audio track, though its first region is a MIDI one of a hidden alternative
+    answer = lua(f"""local L, H = {engine("loop_browser")}, {engine("hidden_regions")}
+        r.InsertTrackAtIndex(r.CountTracks(0), false)
+        local track = r.GetTrack(0, r.CountTracks(0) - 1)
+        r.SetMediaTrackInfo_Value(track, "I_FREEMODE", 2)
+        r.CreateNewMIDIItemInProj(track, 0, 2)
+        local item = r.AddMediaItemToTrack(track)
+        r.SetMediaItemInfo_Value(item, "D_POSITION", 4)
+        r.SetMediaItemInfo_Value(item, "D_LENGTH", 1)
+        r.SetMediaItemTake_Source(r.AddTakeToMediaItem(item), r.PCM_Source_CreateFromFile([[{wav}]]))
+        r.SetMediaItemInfo_Value(item, "I_FIXEDLANE", 1)
+        r.SetMediaTrackInfo_Value(track, "C_LANESCOLLAPSED", 2)
+        r.SetMediaTrackInfo_Value(track, "C_LANEPLAYS:1", 1)
+        r.UpdateTimeline()
+        local audio = L.why_not(track, {{}})
+        local hidden = H.is_hidden(r.GetTrackMediaItem(track, 0))
+        r.DeleteTrackMediaItem(track, item)
+        local empty = L.why_not(track, {{}})
+        r.DeleteTrack(track)
+        return tostring(hidden) .. "|" .. tostring(audio) .. "|" .. tostring(empty)""")
+    check(
+        "loops: the shown regions say what kind of track it is, the hidden ones only without any",
+        answer == "true|nil|This is an audio loop. It needs an audio track.",
+        answer,
+    )
+
     # Live Loops reads its sounds from a region on the first track, for a moment
     was = t.world()
     answer = lua(f"""local S = {engine("live_sound")}

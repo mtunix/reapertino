@@ -5,6 +5,7 @@ local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local Helpers = dofile(HERE .. "reapertino_loop_helpers.lua")
 local base_name, is_action_on = Helpers.base_name, Helpers.is_action_on
+local first_take = dofile(HERE .. "reapertino_hidden_regions.lua").first_take
 local floor, max, abs = math.floor, math.max, math.abs
 
 -- "Options: Toggle locking"
@@ -50,12 +51,8 @@ end
 
 -- "audio" or "midi", what its first region is. nil: it has none.
 local function content_of(track)
-  for i = 0, r.CountTrackMediaItems(track) - 1 do
-    local take = r.GetActiveTake(r.GetTrackMediaItem(track, i))
-    if take then
-      return r.TakeIsMIDI(take) and "midi" or "audio"
-    end
-  end
+  local take = first_take(track)
+  return take and (r.TakeIsMIDI(take) and "midi" or "audio")
 end
 
 local function are_regions_locked()
