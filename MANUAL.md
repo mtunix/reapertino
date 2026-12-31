@@ -318,7 +318,7 @@ Flex Pitch shows the notes of a singer, or of an instrument that plays one note 
 - **Transpose and Reverse** take the corrected notes and the scale along. When something else has changed the region, for example a script or the item properties of REAPER, the panel says so and offers `Update`.
 - **Functions > Create MIDI Track from Notes** writes the notes as a MIDI region on a new track, for example to double a voice with a synth.
 - Flex Pitch cannot separate chords. The panel says so. A voice in a room with much echo can sound like several notes too: click **It is one voice: show its notes**. Look over the notes then, echo hides some and joins others. The drier the recording, the better.
-- **Functions > Remove Flex Pitch** takes everything back. The sound is made by the effect `ReaPertino Voice` on the region. On a computer without ReaPertino that effect is missing and you hear the notes as they were sung, so bounce the region first: Item > Bounce Regions in Place.
+- **Functions > Remove Flex Pitch** takes everything back. The sound is made by the effect `ReaPertino Voice` on the region. On a computer without ReaPertino that effect is missing and you hear the notes as they were sung, so bounce the region first, with `Super+B`.
 
 Not as in Logic: there is no slicing. The lines are in the panel, not on the tracks.
 
@@ -423,7 +423,7 @@ A track can have several sets of regions, for example three versions of a solo. 
 | New, empty | `Ctrl+Super+Alt+N` |
 | Duplicate the active one | `Ctrl+Super+Alt+D` |
 | Next, previous | `Super+Alt+Up`, `Super+Alt+Down` |
-| Rename | `Ctrl+Super+Alt+Return` |
+| Rename | `Ctrl+Super+Alt+Enter` |
 | Show or hide the inactive ones | `Super+Alt+A` |
 | Delete the inactive ones | `Ctrl+Super+Alt+Delete` |
 
@@ -439,7 +439,7 @@ A track can have several sets of regions, for example three versions of a solo. 
 
 ## Plug-ins and sends in the track headers
 
-Logic does not have them there, so they are off at first. Right-click the empty area below the track headers and choose **Show FX inserts in TCP**, **Show sends in TCP**, or both.
+Logic does not have them there, so they are off at first. Right-click the empty area below the track headers and choose **REAPER > Show FX inserts in TCP**, **REAPER > Show sends in TCP**, or both.
 
 - **Drag the right edge of the track headers** to make room. From 480 pixels on, a column with slots is at the right. With both options on it holds the plug-ins, and from 584 pixels on a second one the sends. At first the headers are 408 pixels wide. These are pixels at 100 %, on a screen at 200 % it is twice as many.
 - In narrower headers the slots stand below the buttons, on tracks of 100 pixels height and more. Tracks with only one row have no slots.
