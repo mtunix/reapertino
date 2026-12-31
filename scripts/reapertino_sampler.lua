@@ -177,10 +177,25 @@ local function copy_to(track, item)
   return copy
 end
 
--- writes a region into a new file, with everything that belongs to it. -> the region with that file.
--- track: an empty one
+-- Takes the gain of a region away and tells how much it was. In a file, more than 0 dB is cut off
+local function remove_gain(item)
+  local gain = r.GetMediaItemInfo_Value(item, "D_VOL")
+  r.SetMediaItemInfo_Value(item, "D_VOL", 1)
+  -- the effects of a take would sound different
+  local take = r.GetActiveTake(item)
+  if r.TakeFX_GetCount(take) == 0 then
+    local take_gain = r.GetMediaItemTakeInfo_Value(take, "D_VOL")
+    gain = gain * math.abs(take_gain)
+    r.SetMediaItemTakeInfo_Value(take, "D_VOL", take_gain < 0 and -1 or 1)
+  end
+  return gain
+end
+
+-- writes a region into a new file, with everything that belongs to it but its gain. -> the region
+-- with that file, the gain. track: an empty one
 local function write_file(item, track)
   local copy = copy_to(track, item)
+  local gain = remove_gain(copy)
   local length = r.GetMediaItemInfo_Value(copy, "D_LENGTH")
   r.SetMediaItemInfo_Value(copy, "D_POSITION", SILENCE)
   r.SelectAllMediaItems(0, false)
@@ -192,7 +207,7 @@ local function write_file(item, track)
     r.SetMediaItemSelected(silence, true)
   end
   r.Main_OnCommand(ACTION_GLUE, 0)
-  return r.GetTrackMediaItem(track, 0)
+  return r.GetTrackMediaItem(track, 0), gain
 end
 
 local function remove_items(track)
@@ -206,8 +221,9 @@ end
 -- track: the new one, for the copy that REAPER writes into a file
 local function sound_of(item, track)
   local is_written = not is_simple(item)
+  local gain = 1
   if is_written then
-    item = write_file(item, track)
+    item, gain = write_file(item, track)
   end
   local take = item and r.GetActiveTake(item)
   local source = take and r.GetMediaItemTake_Source(take)
@@ -217,7 +233,8 @@ local function sound_of(item, track)
       file = file,
       start = r.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS") + (is_written and SILENCE or 0),
       length = r.GetMediaSourceLength(source),
-      volume = r.GetMediaItemInfo_Value(item, "D_VOL")
+      volume = gain
+        * r.GetMediaItemInfo_Value(item, "D_VOL")
         * r.GetMediaItemTakeInfo_Value(take, "D_VOL"),
       -- the file has them already
       fade_in = is_written and 0 or fade(item, "IN"),
@@ -242,6 +259,20 @@ local SAMPLE_START, SAMPLE_END = 13, 14
 
 local LOUDEST = 2 -- the highest volume that the parameter allows, +6 dB
 
+-- A louder zone than that: all zones get softer, and the fader of the track goes up by as much. ->
+-- how much
+local function make_room(sounds)
+  local loudest = LOUDEST
+  for _, sound in pairs(sounds) do
+    loudest = max(loudest, sound.volume)
+  end
+  local more = loudest / LOUDEST
+  for _, sound in pairs(sounds) do
+    sound.volume = sound.volume / more
+  end
+  return more
+end
+
 local function add_zone(track, zone, sound, name)
   local index = r.TrackFX_AddByName(track, PLUGIN, false, -1)
   if index < 0 then
@@ -255,7 +286,7 @@ local function add_zone(track, zone, sound, name)
   local PLAY_AS_SAMPLE = "1" -- at its own pitch, whatever the note
   r.TrackFX_SetNamedConfigParm(track, index, "MODE", PLAY_AS_SAMPLE)
   r.TrackFX_SetNamedConfigParm(track, index, "renamed_name", name)
-  set(VOLUME, min(LOUDEST, sound.volume))
+  set(VOLUME, sound.volume)
   set(VELOCITY_GAIN, 1)
   set(NOTE_START, zone.note / 127)
   set(NOTE_END, zone.note / 127)
@@ -334,6 +365,7 @@ function Sampler.go(selection, zones, options, name)
         problem = "REAPER could not write a region into a file"
       end
     end
+    local more = problem and 1 or make_room(sounds)
     for i, zone in ipairs(zones) do
       zone.note = options.low + i - 1
       if not problem and not add_zone(track, zone, sounds[zone.item], name .. " " .. i) then
@@ -349,6 +381,7 @@ function Sampler.go(selection, zones, options, name)
       return false
     end
     copy_faders(selection.items, track)
+    r.SetMediaTrackInfo_Value(track, "D_VOL", more * r.GetMediaTrackInfo_Value(track, "D_VOL"))
     local notes = add_notes(track, zones, name)
     for _, item in ipairs(selection.items) do
       r.SetMediaItemInfo_Value(item, "B_MUTE", 1)

@@ -395,6 +395,26 @@ def test_sampler():
             "drum(t,0,3) alternative(t,drum(t,3,6,3))",
             1,
         )
+        FADER = 'r.SetMediaTrackInfo_Value(t,"D_VOL",.2)'
+        go(
+            "12 dB louder than its file, and one that is not",
+            f'iset(drum(t,0,3),"D_VOL",4) drum(t,3.2,6,3.2) {FADER}',
+            2,
+        )
+        go(
+            "12 dB louder with a long fade: the new file is not cut off",
+            f'local x=drum(t,0,3) iset(x,"D_VOL",4) iset(x,"D_FADEINLEN",.3) {FADER}',
+            1,
+            new_file=True,
+            limit=0.01,
+        )
+        go(
+            "12 dB louder and turned over, by its take",
+            f'tset(drum(t,0,3),"D_VOL",-4) {FADER}',
+            1,
+            new_file=True,
+            limit=0.01,
+        )
         # from the hits: the notes stand on them
         p.lua(
             'wipe() local t=add("Drums",0) drum(t,1,7) again() r.Undo_BeginBlock() pick_all("Drums") base()'
