@@ -10,7 +10,7 @@ VAR = "classic" if "classic" in sys.argv else "dark13"
 PICTURES = sys.argv[sys.argv.index("--pictures") + 1] if "--pictures" in sys.argv else None
 # the note area at 1920 x 1080 with a docker of 398 px: see test_piano.py
 Y0, Y1 = 793, 1006
-OTHERS_ON, OTHERS_BITS = 0x410, 0x610
+OTHERS_ON, OTHERS_BITS = 0x4410, 0x4610
 OPACITY = 0xF << 24
 SPLIT, UNDO, REDO, OPEN, NEW_TAB = 40012, 40029, 40030, 40153, 41929
 NEXT_TAB, CLOSE_TAB = 40861, 40860
@@ -173,7 +173,7 @@ def switch(T):
         now = {name: int(s.lua(f'return BITS("{name}")')) for name in own}
         T.check(
             "only its own bits change",
-            now["midieditor"] ^ own["midieditor"] == 0x610
+            now["midieditor"] ^ own["midieditor"] == 0x4610
             and (now["midivu"] ^ own["midivu"]) & ~OPACITY == 0
             and now["midivu"] & OPACITY == 2 << 24,
             now,
