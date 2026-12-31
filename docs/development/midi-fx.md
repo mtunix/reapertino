@@ -60,7 +60,8 @@ Tried with 7.86:
   shared memory (`gmem`) how many notes they have sounding and that they are alive. When one of ours was bypassed and one stands still with
   notes sounding, our helper in REAPER switches the bypassed one on for a moment with the order to end its notes, and off again: all in one go
   within an undo block, else REAPER makes two undo steps of it. In a pause it waits until REAPER plays again. The button *On* in the effect needs
-  no helper. Not covered: an effect that is deleted or set offline while it plays, one in a container, and effects of a take.
+  no helper. Not covered: an effect that is deleted or set offline while it plays, one in a container, effects of a take,
+  and REAPER's Bypass envelope: the project does not change with it and the effect is not told. An envelope of the effect's own control `On` ends the notes.
 
 ## Arpeggiator
 

@@ -225,7 +225,7 @@ Four effects that change notes before the instrument plays them. Click the free 
 - **Transposer:** moves notes by up to 24 semitones and puts them on the nearest note of a scale. Click the keys in the window for a scale of your own.
 - **Velocity Processor:** makes velocities more even or more different, keeps them between two values, or makes all louder, softer or a little random.
 - **Knobs:** drag, with Shift in small steps, or use the wheel. Double-click for the normal value. **Show Sliders** shows REAPER's own sliders, the last of them brings the drawing back.
-- Switch an effect off with its bypass or the button in its window, both end its notes. Deleting it or setting it offline in the middle of a note can leave that note sounding: press Stop, or use REAPER's action "Send all-notes-off and all-sounds-off to all MIDI outputs/plug-ins".
+- Switch an effect off with its bypass or the button in its window, both end its notes. To switch it by automation, use its own control **On**: REAPER's Bypass envelope does not end them. Deleting it or setting it offline in the middle of a note can leave that note sounding: press Stop, or use REAPER's action "Send all-notes-off and all-sounds-off to all MIDI outputs/plug-ins".
 - Where the tempo changes, a step can be a few milliseconds off. The next one is right again.
 
 ## Step Sequencer
