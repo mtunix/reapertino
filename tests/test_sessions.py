@@ -1132,7 +1132,12 @@ KNOWN = [
     ("undo", "", '"(Record|Create) \\w+ envelope.*next: Create', "O7"),
     ("empty step", "", "is Record \\w+ envelope", "O7"),
     ("empty step", "", "is Split at razor edit edges", "O1"),
-    ("empty step", "", "is (Razor edit|Select razor edit area|Clear razor edits)\\|nil", "O1"),
+    (
+        "empty step",
+        "",
+        "is (Razor edit|(Select|Edit) razor edit area|Clear razor edits)\\|nil",
+        "O1",
+    ),
     # REAPER's own commands on keys, the second name of the marker lanes is that of older ones
     (
         "empty step",
@@ -1179,6 +1184,22 @@ REGRESSION = [
         [["click", ["region", 0, 0.5, 0.5], []], ["key", "ctrl+pageup"]],
     ),
     ("show and hide automation", "", [["key", "a"], ["key", "a"]]),
+    (
+        "stretch to the locators without a selected region",
+        "",
+        [["click", ["ruler", 0.81, 8], []], ["key", "alt+cmd+l"]],
+    ),
+    (
+        "paste into the piano roll before any notes were copied",
+        "",
+        [
+            ["key", "p"],
+            ["click", ["region", 10, 0.75, 0.9], ["shift", "cmd"]],
+            ["key", "shift+tab"],
+            ["key", "alt+cmd+s"],
+            ["key", "cmd+v"],
+        ],
+    ),
     (
         "hide the marker lane and the output track, all automation off the screen",
         "O9",

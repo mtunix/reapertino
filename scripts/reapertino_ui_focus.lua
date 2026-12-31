@@ -9,11 +9,15 @@ local Focus = {
   title = nil, -- of the panel's window
   panel = nil, -- the panel's own window, known once it had the keyboard
   before = nil, -- the window that had the keyboard before the panel
+  stays = false, -- true: the window manager does not let a panel give the keyboard back
 }
 
 local GW_HWNDFIRST, GW_HWNDNEXT, GW_CHILD = 0, 2, 5
 local MOST_WINDOWS = 9999 -- a search gives up after so many
 local MOST_PARENTS = 50
+
+local TIME_TO_LEAVE = 0.3 -- seconds that a window manager may need to give the keyboard back
+local given_back_at = 0
 
 -- ---------------- Finding windows ----------------
 
@@ -93,8 +97,27 @@ function Focus.remember(panel_has_it)
   end
 end
 
+-- For a key that reaches a floating panel after it gave the keyboard back. Some window managers (i3
+-- with "focus_on_window_activation urgent") leave the keyboard where the click was. REAPER believes
+-- that its main window has it, and no longer tells the panel about Ctrl, Alt and Super. So the panel
+-- takes the keyboard for REAPER as well. true: the modifiers are known when REAPER has gone round
+-- once more. false: nothing can be done
+function Focus.take_for_key()
+  local panel = find_panel()
+  if not panel then
+    return false
+  end
+  -- a key right after the click may only have been faster than the window manager
+  if r.time_precise() - given_back_at > TIME_TO_LEAVE then
+    Focus.stays = true
+  end
+  r.BR_Win32_SetFocus(panel)
+  return true
+end
+
 -- gives the keyboard back to the window that had it before the panel was clicked
 function Focus.give_back()
+  given_back_at = r.time_precise()
   if r.BR_Win32_SetFocus then
     r.BR_Win32_SetFocus(visible_or_main(Focus.before))
   else

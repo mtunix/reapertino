@@ -7,6 +7,7 @@ local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local panel = {
   ui = dofile(HERE .. "reapertino_ui.lua"),
   data = dofile(HERE .. "reapertino_list_data.lua"),
+  keep_piano_roll_following = dofile(HERE .. "reapertino_piano_follow.lua"),
 }
 
 -- ---------------- Pages and kinds of events ----------------

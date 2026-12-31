@@ -42,6 +42,26 @@ lsp_plugins.vst3<405336302=Delay
 Several categories are divided by `|`. In the file of the user they are in alphabetical order, so the order does not say which one he likes best. In
 that of the plug-ins it is the order of the plug-in, with the most important one first.
 
+## Hidden plug-ins
+
+Since 7.83 the right-click menu of a plug-in has *Hide FX from non-folder views*. The list stands in the section `[HiddenFX]` of `reaper-fxfolders.ini`,
+written at once, also for the 57 old JSFX and the ReaSynDr that REAPER hides itself:
+
+```
+[HiddenFX]
+Item0=utility/volume
+Item1=reasyndr.vst.so
+Item2=/usr/lib/vst3/lsp-plugins.vst3<2110255346
+Nb=3
+Type0=2
+```
+
+`Item` is what `EnumInstalledFX` calls the ident, tried with JSFX, VST, VST3 (also with several plug-ins in a file), CLAP, LV2, Container and Video
+processor. What REAPER hides itself has only the file name of a VST. `Type` tells the format, we do not need it.
+
+`EnumInstalledFX` leaves hidden ones out since 7.86, but one that was hidden a moment ago can still be there until REAPER starts again. So we look at the
+section ourselves. 7.83 to 7.85 were not tried.
+
 ## How the lines belong to the plug-ins
 
 | Format | The name in both files | From `EnumInstalledFX` | Tried |
@@ -61,8 +81,8 @@ that of the plug-ins it is the order of the plug-in, with the most important one
 Compared by hand with the words in the names, for our 1356 plug-ins and for the 373 effects in two files that users have put online, with plug-ins of
 Waves, FabFilter, iZotope, MeldaProduction, Brainworx, SPL and others.
 
-- **A clear name is nearly always right**, and better than the words. The words put all of FabFilter under Filter, "SPAN" under Imaging, and
-  everything of Waves that has "Stereo" in its name too.
+- **A clear name is nearly always right**, and better than the words. When this was compared, the words put all of FabFilter under Filter, "SPAN" under
+  Imaging, and everything of Waves that has "Stereo" in its name too. For FabFilter and "Stereo" see "The words" below.
 - **Some names say nothing.** "Tools" and "Utility" hold analyzers, gains and noise generators. The old VST has no name for a delay, so those are under
   "Room", and nearly everything of one maker is "Mastering". "Tuner" is a meter for some and corrects the pitch for others (ReaTune).
 - **Many have none**: about a quarter of the VST and CLAP effects here, and more than half in the files of users.
@@ -85,7 +105,34 @@ That is the order of the issue, with one change: vague names go behind the words
   reads them when it opens.
 - Nothing of ours writes these files.
 
+## The words
+
+Not everything in a name tells what a plug-in does. Left out before the words are looked for:
+
+- **The maker**, when he stands in the name as well: "FabFilter Pro-Q 3 (FabFilter)" is no filter.
+- **The channels at the end**: "Stereo", "Mono", "Mono/Stereo", "LeftRight", "MidSide", "x8". They stay in "Matrix: MS to Stereo", "Pseudo-Stereo" and
+  "MDA Stereo", which are about the stereo image.
+
+REAPER writes "(Mono)", "(MIDI)" or "(2 in)" behind the maker of an LV2. That is no maker, and neither is "(Stereo)" or "(100 Steps)".
+
+Tried on 2026-12-31 with 999 effects of the packages of Ubuntu, mostly LV2 and CLAP, which often say nothing about themselves. The words put 94 of
+them in another place than before. For 88 it is the right one now, for 6 it was wrong (Imaging) and is Other:
+
+| Plug-in | Before | Now |
+|---|---|---|
+| Multiband Compressor, Expander, Gate, Dynamics Processor x8, also with Sidechain (64) | EQ | Dynamics |
+| Mixer x4, x8, x16, Matrix Mixer 8x8, A/B Tester | EQ, Imaging | Utility |
+| Autogain Stereo | Imaging | Utility |
+| Beat Breather Stereo | Imaging | Multi Effects |
+| Crossover distortion | EQ | Distortion |
+| Trigger Stereo, Onset Trigger, Gx Studio Preamp Stereo, GxEcho-Stereo, GxZita_rev1-Stereo | Imaging | Other |
+
+Of the 115 names in the lists below the words alone had none right. Now it is 8, and those of FabFilter and those with "Stereo" at the end are under Other
+instead of a wrong category.
+
 ## What changes its place
+
+The lists are from before the change to the words.
 
 Compared to the words alone, with "Other" from #17. Only effects. Under "Other" stand 99 instead of 112 of our plug-ins, 43 instead of 69 and 32 instead of 63 of those in the
 two files from users.

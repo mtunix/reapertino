@@ -28,9 +28,10 @@ return function(E)
   -- ---------------- The plug-ins of a track ----------------
 
   -- "VST3i: TAL U-No-LX-V2 (TAL-Togu Audio Line)" -> "talunolxv2": the same for all formats of a
-  -- plug-in
+  -- plug-in. Settings of the user are kept under this key, so it never changes
   function E.key(full_name)
-    local key = Plugins.parse(full_name):lower():gsub("[^%w\x80-\xFF]", "")
+    local AS_BEFORE = true
+    local key = Plugins.parse(full_name, AS_BEFORE):lower():gsub("[^%w\x80-\xFF]", "")
     if key == "" then
       return "x"
     end

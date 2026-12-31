@@ -323,7 +323,7 @@ end
 
 -- selected regions only
 function L.split()
-  if r.CountSelectedMediaItems(0) > 0 then
+  if core.has_selection_for_actions() then
     undo_step("Split regions", function()
       local count = r.CountMediaItems(0)
       run_action(ACTION_SPLIT_ITEMS)
@@ -405,31 +405,31 @@ local function glue_selected_items()
   end
 end
 
-local function locked_selected_items()
-  local locked = {}
+-- two lists of the selected regions: those that can be glued, and those that stay as they are. REAPER
+-- glues nothing on a hidden track, but writes an undo step all the same
+local function selected_items_to_glue()
+  local to_glue, others = {}, {}
   for _, item in ipairs(selected_items()) do
-    if item_locked(item) then
-      locked[#locked + 1] = item
-    end
+    local stays = item_locked(item) or not core.track_not_hidden(r.GetMediaItem_Track(item))
+    local list = stays and others or to_glue
+    list[#list + 1] = item
   end
-  return locked
+  return to_glue, others
 end
 
--- locked regions stay as they are
 function L.join()
   undo_step("Join regions", function()
-    local locked = locked_selected_items()
-    for _, item in ipairs(locked) do
+    local to_glue, others = selected_items_to_glue()
+    if #to_glue == 0 then
+      return false
+    end
+    for _, item in ipairs(others) do
       r.SetMediaItemSelected(item, false)
     end
-    local any = r.CountSelectedMediaItems(0) > 0
-    if any then
-      glue_selected_items()
-    end
-    for _, item in ipairs(locked) do
+    glue_selected_items()
+    for _, item in ipairs(others) do
       r.SetMediaItemSelected(item, true)
     end
-    return any
   end)
 end
 
@@ -457,11 +457,10 @@ end
 -- every region by itself: they are not joined
 function L.flatten_merge()
   undo_step_keeping_marquee("Flatten and merge takes", function()
-    local items = unlocked_selected_items()
+    local items, new_selection = selected_items_to_glue()
     if #items == 0 then
       return false
     end
-    local new_selection = locked_selected_items()
     for _, item in ipairs(items) do
       select_only_items({ item })
       run_action(ACTION_CROP_TO_ACTIVE_TAKE)

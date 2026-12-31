@@ -11,6 +11,7 @@ local all_tracks, track_not_hidden, focused_track =
 local selected_items, items_on_track, select_only_items =
   core.selected_items, core.items_on_track, core.select_only_items
 local item_start, item_length, item_end = core.item_start, core.item_length, core.item_end
+local keep_piano_roll_following = core.load_script("reapertino_piano_follow.lua")
 local time_to_quarters, quarters_to_time = core.time_to_quarters, core.quarters_to_time
 
 local ACTION_SELECT_ALL_ITEMS = 40182
@@ -78,19 +79,13 @@ local function scroll_to_item(item)
   end
 end
 
--- Called just before a command selects a region. After a moment without a selected region the piano
--- roll does not follow the first one that a script selects (a click it does follow). It does when
--- its own region was selected before, and was not deselected by SetMediaItemSelected
-local function keep_piano_roll_following()
-  if r.CountSelectedMediaItems(0) > 0 then
-    return
+-- For commands that may start without a selected region: selects only these, and the piano roll shows
+-- them. An empty list deselects all
+local function select_and_show(items)
+  if #items > 0 then
+    keep_piano_roll_following()
   end
-  local editor = r.MIDIEditor_GetActive()
-  local take = editor and r.MIDIEditor_GetTake(editor)
-  if take and r.ValidatePtr2(0, take, "MediaItem_Take*") then
-    r.SetMediaItemSelected(r.GetMediaItemTake_Item(take), true)
-    r.SelectAllMediaItems(0, false)
-  end
+  select_only_items(items)
 end
 
 -- Arrow right (1) and left (-1): the next or previous region on the same track; without a selection
@@ -142,8 +137,7 @@ function L.select_end(direction)
     if #items == 0 then
       return false
     end
-    keep_piano_roll_following()
-    select_only_items({ direction < 0 and items[1] or items[#items] })
+    select_and_show({ direction < 0 and items[1] or items[#items] })
     focus_arrange()
   end)
 end
@@ -192,7 +186,7 @@ function L.select_muted()
         muted[#muted + 1] = item
       end
     end)
-    select_only_items(muted)
+    select_and_show(muted)
     focus_arrange()
   end)
 end
@@ -237,7 +231,7 @@ function L.select_overlapped()
         end
       end
     end
-    select_only_items(overlapped)
+    select_and_show(overlapped)
     focus_arrange()
   end)
 end

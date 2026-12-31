@@ -2,15 +2,26 @@
 
 Written 2026-12-25, for the state after round 6. **Rows 1 to 5 of section 5 are built (2026-12-25), rows 6 to 10 are open.**
 
+**Numbers here are measurements with a date, or how it was when the plan was written.** They are not kept up to date. What there is now, the
+project says itself:
+
+| Question | Answer |
+|---|---|
+| Which commands are there? | the lines of `keymap/scripts.tsv`. The sweep reads this file, so a new command is in it without a change to the test |
+| In which states does the sweep try them? | `STATES` in `tests/project.py`, and while playing |
+| Which keys are there? | the lines of `keymap/mapping.tsv`; those with a number as the action run a command of REAPER's own |
+| Which parts has the suite? | `PARTS` in `tests/run_all.py`. Each part prints how many checks it made |
+| Which lines run in no test? | `tests/coverage.py` |
+
 ## Status
 
 | Row | What exists now | Where |
 |---|---|---|
 | 1 Recorder, checks that depend on speed | a tool for the lines that ran; clicks and keys wait until REAPER has seen them, results are waited for | `tests/coverage.py`, `tests/common.py` |
-| 2 Sweep | all 251 commands in 10 states and while playing, the piano roll commands also with the editor open: about 3,200 cases, 65,000 checks | `tests/test_sweep.py`, states in `tests/project.py` |
+| 2 Sweep | every command in every state and while playing, the piano roll commands also with the editor open | `tests/test_sweep.py`, states in `tests/project.py` |
 | 3 Mistakes on purpose | a tool, first measured with the old tests, then with the new ones, see section 3 | `tests/mutate.py` |
-| 4 Results of commands | the exact result, the name of the undo step, one Undo and one Redo: about 2,500 checks in 26 parts | `tests/test_results_regions.py`, `tests/test_results_tracks.py` |
-| 5 Sessions | six written ones, about 5,900 random steps so far, and the short sequences that once showed a mistake | `tests/test_sessions.py` |
+| 4 Results of commands | the exact result, the name of the undo step, one Undo and one Redo | `tests/test_results_regions.py`, `tests/test_results_tracks.py` |
+| 5 Sessions | written ones, random ones, and the short sequences that once showed a mistake | `tests/test_sessions.py` |
 
 **Numbers at the end (2026-12-25)**
 
@@ -34,7 +45,8 @@ Not reached: the sweep takes about 40 minutes of REAPER time instead of 10, and 
 
 ## 1. Where the tests stand
 
-The whole suite has 72 parts and took 30 minutes with three REAPERs at a time on a busy machine (load 35 to 50).
+This section is from 2026-12-25, before the plan. The whole suite had 72 parts and took 30 minutes with three REAPERs at a time on a busy machine
+(load 35 to 50).
 
 ### Measured: script lines that run during the tests
 
@@ -55,7 +67,7 @@ A recorder in a copy of the project noted every line that ran. The parts that ne
 | Plug-ins, track names, track icons, loop notes, menus | 492 of 494, over 99 % | 2 |
 | **All** | **4799 of 5049, 95 %** | **250** |
 
-222 of the 247 commands were started at least once.
+222 of the 247 commands of that day were started at least once.
 
 Two limits of these numbers:
 
@@ -78,13 +90,13 @@ So the plan does not chase the last 5 % of lines first. It starts with tests tha
 
 ### Other gaps, counted in the test files
 
-| Area | Today | Gap |
+| Area | On 2026-12-25 | Gap |
 |---|---|---|
 | Keys with a command of REAPER's own | 183 key rows; each is pressed, and REAPER sees the right key and command | for about 140 no test looks at the effect |
 | Dark 13, the look in use | its own key test, the new session test, all pictures | the big script test and most key-effect tests use the Classic keys |
 | Screen scale | pictures are compared at 100 %, buttons and icons of track headers and mixer also at 125 % (`tests/test_layout_125.py`) | few at 150 % and 200 % |
 | Mouse | 48 mouse settings, a good part used by the drag tests | no list of which are covered |
-| i3 | checked by hand in one review | no automatic test |
+| i3 | checked by hand in one review | no automatic test. Since then: the parts of the suite with "wm" in their name |
 | Big projects | names and icons with 200 to 300 tracks | no time limits for commands and panels in a project like v12 (53 tracks) |
 | Real sound, real MIDI keyboard, other makers' plug-ins | not tested | only partly possible, see step 8 |
 
@@ -96,7 +108,7 @@ The order follows the damage a mistake can do: first commands that change a proj
 
 One table-driven test, `tests/test_sweep.py`, instead of hundreds of single ones.
 
-- **Commands:** all 247, except the few that open a file dialog or quit. Those are named in a list with the reason.
+- **Commands:** all, except the few that open a file dialog or quit. Those are named in a list with the reason.
 - **States of the project (10):** nothing selected; one region; several regions on two tracks; a locked region; regions with takes and take automation; hidden and closed-stack tracks; volume line and automation items; a looped and shortened MIDI region; a marquee; while playing.
 - **After each command the test checks rules that always hold:**
   1. no error window and no script error
@@ -108,7 +120,7 @@ One table-driven test, `tests/test_sweep.py`, instead of hundreds of single ones
   7. the playhead and the keyboard focus are where they were, unless the command is about them
   8. it takes less than 200 ms
 - Exceptions are written down per command, with one line that says why.
-- **Size:** about 2,400 combinations. REAPER stays open and only the project is reset, so about 0.3 s each is realistic: 12 minutes in one run, 4 minutes in three.
+- **Size:** about 2,400 combinations with the commands of 2026-12-25. REAPER stays open and only the project is reset, so about 0.3 s each is realistic: 12 minutes in one run, 4 minutes in three.
 
 This step alone would have caught most problems of the first two groups in the table above.
 
@@ -116,7 +128,7 @@ This step alone would have caught most problems of the first two groups in the t
 
 ### Step 2: the result of each command that changes the project
 
-The sweep sees damage, not wrong results. Of the 247 commands, 118 change the project directly with their own undo step. Each gets a check of its exact result: positions, lengths, names, values.
+The sweep sees damage, not wrong results. 118 of the 247 commands of 2026-12-25 change the project directly with their own undo step. Each gets a check of its exact result: positions, lengths, names, values.
 
 1. Make the list: command, existing check, or "none". The tests already have many, so expect 30 to 50 real gaps.
 2. Commands that delete, cut or overwrite come first: Crop, Cut Section, Insert Silence, Split at Locators, Remove Overlaps, Delete Automation, Flatten and Merge, Paste Replace.
@@ -137,7 +149,7 @@ About 140 rows, in three groups:
 
 The third group repeats the focus test that D and O failed. Quit, render and save dialogs are only opened and cancelled, in the hidden test REAPER.
 
-**Done when** each of the 183 rows has an effect test or a reason why not.
+**Done when** each row with a command of REAPER's own has an effect test or a reason why not.
 
 ### Step 4: one thing, several ways
 
@@ -235,8 +247,8 @@ Together about 8 to 9 hours. After row 5 (about 4 h 30 min) the most dangerous g
 
 **Finished when all of this is true:**
 
-- each of the 247 commands is in the sweep, and each that changes a project has a check of its result
-- each of the 183 rows with REAPER's own commands has an effect test or a reason
+- each command is in the sweep, and each that changes a project has a check of its result
+- each row with REAPER's own commands has an effect test or a reason
 - 97 % of the script lines run, and each other line has a reason
 - 85 % of the mistakes made on purpose are noticed in commands that change a project, 75 % elsewhere
 - 50 random sessions in a row pass in both looks
