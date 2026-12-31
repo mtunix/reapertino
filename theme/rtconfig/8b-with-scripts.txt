@@ -90,7 +90,8 @@ def LETTER_WIDTH		22
 macro roomForAlternative
 	readTrackLetter
 	set showLetter		?tooLow{0} 0 trackLetter{0}>0 ?oneRow{0} width100{0}<300 0 1 1 0
-	set letterWidth		?showLetter{0} * scale LETTER_WIDTH 0
+	setPixels letterWidth LETTER_WIDTH
+	set letterWidth		?showLetter{0} letterWidth 0
 endmacro
 
 macro alternativeLetter element image number
@@ -98,7 +99,9 @@ macro alternativeLetter element image number
 endmacro
 
 macro alternativeButton
-	set letterPlace		?showLetter{0} + [nameRight namePlace{1}] * scale [4 0 18 17] [0]
+	setPixels letterButton 18
+	setPixels letterHeight 17
+	set letterPlace		?showLetter{0} + [nameRight namePlace{1} letterButton letterHeight] * scale [4] [0]
 	alternativeLetter tcp.custom.letter_a reapertino_letter_a 1
 	alternativeLetter tcp.custom.letter_b reapertino_letter_b 2
 	alternativeLetter tcp.custom.letter_c reapertino_letter_c 3
