@@ -469,14 +469,19 @@ end
 
 -- One undo step. Returns true, or false and the error; then everything is as before again.
 local function change_project(selection, options, passes, marquee)
-  local ok, problem = pcall(core.edit, "Bounce regions in place", function()
-    put_into_project(selection, options, passes, marquee)
-  end)
+  local STEP, HALF_A_STEP =
+    "ReaPertino: Bounce regions in place", "ReaPertino: Bounce regions in place, not finished"
+  r.Undo_BeginBlock2(0)
+  local ok, problem = xpcall(put_into_project, debug.traceback, selection, options, passes, marquee)
+  r.Undo_EndBlock2(0, ok and STEP or HALF_A_STEP, -1)
   if ok then
     return true
   end
-  -- half of it is done, as one step: Undo takes it back
-  r.Undo_DoUndo2(0)
+  -- Undo takes back what is done. When nothing was changed yet there is no step of ours, and Undo
+  -- would take back what the user did before
+  if r.Undo_CanUndo2(0) == HALF_A_STEP then
+    r.Undo_DoUndo2(0)
+  end
   for _, area in ipairs(marquee) do
     if r.ValidatePtr2(0, area.track, "MediaTrack*") then
       set_marquee(area.track, area.text)

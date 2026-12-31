@@ -1398,6 +1398,22 @@ def safe():
             and p.files() == [],
             (f, diff(a, b), p.files()),
         )
+        L("AM=r.AddMediaItemToTrack")
+        L('r.AddMediaItemToTrack=function() error("bang") end')
+        p.fresh()
+        L(
+            G
+            + ' r.Undo_BeginBlock2(0) r.AddProjectMarker2(0,false,99,0,"mine",77,0) r.Undo_EndBlock2(0,"mine",8)'
+        )
+        a = p.snap()
+        f = L('return go{dest="sel"}', 90)
+        L("r.AddMediaItemToTrack=AM")
+        b = p.snap()
+        ck(
+            "an error before anything was changed: what the user did before is not undone",
+            f.startswith("false|") and not diff(a, b) and not diff(a, b, "undo"),
+            (f, diff(a, b), b["undo"]),
+        )
         closed = p.r.dir + "/closed"
         os.makedirs(closed, exist_ok=True)
         os.chmod(closed, 0o555)
