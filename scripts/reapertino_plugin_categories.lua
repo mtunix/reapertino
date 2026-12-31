@@ -11,6 +11,10 @@
 --   reaeq.vst.so=EQ
 --   Channel_Tool.vst3=EQ|Dynamics|Stereo
 --   WaveShell1_VST3_10.0.vst3<1155363778=Dynamics
+--
+-- The first file also has the section [HiddenFX], what the user (or REAPER) has hidden there:
+--   Item0=utility/volume
+--   Item1=/usr/lib/vst3/Channel_Tool.vst3
 local r = reaper
 
 local C = {}
@@ -78,6 +82,7 @@ local VAGUE = {
 local FROM_USER, FROM_PLUGIN = "reaper-fxfolders.ini", "reaper-fxtags.ini"
 local texts = {}
 local names_of = { [FROM_USER] = {}, [FROM_PLUGIN] = {} }
+local hidden = {} -- {[ident in small letters, of some VST only the file name] = true}
 
 -- ---------------- The files ----------------
 
@@ -92,20 +97,39 @@ local function read_file(name)
   return text or ""
 end
 
--- Lines that are damaged are left out.
-local function read_section(text)
-  local names, is_inside = {}, false
+-- calls fn(line) for the lines of one section
+local function each_line(text, section, fn)
+  local is_inside = false
   for line in text:gmatch("[^\r\n]+") do
     if line:sub(1, 1) == "[" then
-      is_inside = line:lower():match("^%[category%]") ~= nil
+      is_inside = line:lower():match("^%[(.*)%]") == section
     elseif is_inside then
-      local key, value = line:match("^(.+)=([^=]*)$")
-      if key then
-        names[key:lower()] = value
-      end
+      fn(line)
     end
   end
+end
+
+-- Lines that are damaged are left out.
+local function read_categories(text)
+  local names = {}
+  each_line(text, "category", function(line)
+    local key, value = line:match("^(.+)=([^=]*)$")
+    if key then
+      names[key:lower()] = value
+    end
+  end)
   return names
+end
+
+local function read_hidden(text)
+  local idents = {}
+  each_line(text, "hiddenfx", function(line)
+    local ident = line:match("^Item%d+=(.+)$")
+    if ident then
+      idents[ident:lower()] = true
+    end
+  end)
+  return idents
 end
 
 -- Reads both files. Returns true when something in them is new.
@@ -115,7 +139,10 @@ function C.read()
     local text = read_file(name)
     if text ~= texts[name] then
       texts[name] = text
-      names_of[name] = read_section(text)
+      names_of[name] = read_categories(text)
+      if name == FROM_USER then
+        hidden = read_hidden(text)
+      end
       is_new = true
     end
   end
@@ -162,6 +189,13 @@ local function names_in(file, plugin)
     end
   end
   return ""
+end
+
+-- Has the user hidden it in the window Browse FX? REAPER 7.86 leaves these out of EnumInstalledFX
+-- after its next start, and older ones not always. Before 7.83 nothing can be hidden
+function C.is_hidden(plugin)
+  local ident = plugin.ident:lower()
+  return hidden[ident] or plugin.kind:find("^VST") and hidden[ident:match("[^/\\]*$")] or false
 end
 
 -- The categories of our menu into which the user has put this plug-in, in the order of REAPER, which

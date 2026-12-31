@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The categories of the plug-in menu: test_plugin_categories.py rules (made-up plug-ins and files of REAPER, damaged ones too, and how long it takes
-with 1000) | browse (plug-ins are dragged into another category in REAPER's window Browse FX, with the mouse) | library (the same in the Library and
+with 1000) | names (makers and channels in the names) | browse (plug-ins are dragged into another category and hidden in REAPER's window Browse FX, with the mouse) | library (the same in the Library and
 in front of an instrument)
 
 What REAPER writes and when stands in docs/development/plugin-categories.md."""
@@ -18,7 +18,7 @@ go(P.menu(false,function(p) PICKED=p.name end),"") return table.concat(out,"\\n"
 MENU %= ROOT
 
 # plug-ins that do not exist, in front of nothing: only these
-MADE_UP = """local names,made_up=ENTRIES,{} reaper.EnumInstalledFX=function(i) local p=names[i+1] if p then return true,p[1],p[2] end return false end P=nil """
+MADE_UP = """LIST=ENTRIES reaper.EnumInstalledFX=function(i) local p=LIST[i+1] if p then return true,p[1],p[2] end return false end P=nil """
 
 
 def put(r, user=None, plugin=None):
@@ -135,6 +135,42 @@ def test_rules(T):
             put(r, plugin=(tags,))
             T.check(f"by the plug-in: {tags}, {name} is in {want}", places(name) == [want], tags)
 
+        # ---- hidden in REAPER, as it writes them ----
+        def hide(*idents):
+            items = [f"Item{i}={ident}" for i, ident in enumerate(idents)]
+            text = ["[category]", "Nice.vst3=EQ", "[HiddenFX]", *items, f"Nb={len(items)}"]
+            r.put(
+                FROM_USER, "\n".join([*text, "[Folder0]", "Item0=/v/Zyx-One (x64).vst3"]).encode()
+            )
+
+        for name, ident in (
+            ("Good Compressor", "/v/Good.vst3"),
+            ("Good Compressor", "good.vst3"),
+            ("Shell Mono", "C:\\VST\\Shell-9.dll<11"),
+            ("Clap Thing", "org.maker.Thing"),
+            ("Lv Thing", "http://maker.org/plugins/Thing"),
+            ("Odd Name", "maker/Odd (Name) v1.0"),
+            ("Container", "Container"),
+        ):
+            hide(ident)
+            shown = [x.split(" > ")[-1] for x in menu()]
+            T.check(f"hidden, {ident}: {name} is gone", name not in shown, shown)
+            T.check("... and nothing else", len(shown) == len(plain) - 1, shown)
+            T.check("... the categories still count", places("Nice Delay") == ["EQ"])
+        hide("/v/Both.vst3")
+        T.check("one of two formats is hidden: the other one is there", places("Both") == ["Other"])
+        T.check(
+            "... and is inserted",
+            r.lua('FIND["Other > Both"]() return PICKED') == "CLAP: Both (Maker)",
+        )
+        put(r)
+        T.check("not hidden any more", menu() == plain)
+
+        r.lua("table.insert(LIST, {'VST3: New Reverb (Maker)', '/v/New.vst3'})")
+        T.check("a new plug-in is there with the next menu", places("New Reverb") == ["Reverb"])
+        r.lua("table.remove(LIST)")
+        T.check("... and gone when it is taken away", menu() == plain)
+
         # ---- odd files ----
         put(r, plugin=b"[developer]\nGood.vst3=EQ\n[category]\nNice.vst3=EQ\n[other]\nGood.vst3=EQ")
         x = places("Good Compressor") + places("Nice Delay")
@@ -194,9 +230,54 @@ def test_rules(T):
         T.check("... and all are where they belong", found == 500, found)
 
 
+def test_names(T):
+    """which words in a name count, and who has made it. All names are of real plug-ins"""
+    plugins = {
+        "VST3: FabFilter Pro-Q 3 (FabFilter)": "Other",
+        "VST3: FabFilter Volcano 3 Filter (FabFilter)": "Filter",
+        "VST3: Multiband Compressor Stereo x8 (LSP VST3)": "Dynamics",
+        "VST3: Graphic Equalizer x16 Stereo (LSP VST3)": "EQ",
+        "VST3: Mixer x8 Stereo (LSP VST3)": "Utility",
+        "VST3: Trigger Stereo (LSP VST3)": "Other",
+        "VST: Abbey Road Chambers Mono/Stereo (Waves)": "Other",
+        "VST: Stereo Tool (Thimeo)": "Imaging",
+        "LV2: Matrix: MS to Stereo (Steve Harris)": "Imaging",
+        "LV2: MDA Stereo": "Imaging",
+        "JS: MDA Pseudo-Stereo": "Imaging",
+        "LV2: Crossover distortion (Steve Harris) (Mono)": "Distortion",
+        "LV2: SC1 (Steve Harris) (Mono)": "Other",
+        "LV2: BBC Meter (Mono)": "Metering",
+        "LV2: BBC Meter (Stereo)": "Metering",
+        "LV2: Quantiser (100 Steps) (1->2ch)": "Other",
+        "LV2: MIDI Strum (Robin Gareus) (MIDI)": "MIDI",
+        "LV2: Bassdrum Detection (Robin Gareus) (2 in)": "Other",
+    }
+    # the name in our menu: what stands before the maker
+    short = {name: re.sub(r"^\w+: ", "", name) for name in plugins}
+    for name in short:
+        for end in ("(FabFilter)", "(LSP VST3)", "(Waves)", "(Thimeo)", "(Steve Harris)"):
+            short[name] = short[name].split(" " + end)[0]
+        short[name] = re.sub(r" (\(Robin Gareus\)|\(1->2ch\)|\(Mono\)).*", "", short[name])
+    with lab() as r:
+        entries = ",".join(f'{{"{name}","ident {i}"}}' for i, name in enumerate(plugins))
+        r.lua(MADE_UP.replace("ENTRIES", "{" + entries + "}"))
+        menu = r.lua(MENU).split("\n")
+        for name, want in plugins.items():
+            x = [row.split(" > ")[0] for row in menu if row.endswith("> " + short[name])]
+            T.check(f"{name} is in {want}", x == [want], x)
+        makers = r.lua(
+            """local menu=P.menu(false,function() end) local o={} for _,e in ipairs(menu[#menu].sub) do o[#o+1]=e[1] end return table.concat(o,"|")"""
+        ).split("|")
+        want = ["FabFilter", "JSFX", "LSP VST3", "Robin Gareus", "Steve Harris", "Thimeo", "Waves"]
+        x = r.lua('return (P.parse("LV2: SC1 (Steve Harris) (Mono)",true))')
+        T.check("the name for saved settings stays as it was", x == "SC1 (Steve Harris)", x)
+        T.check("All Plug-ins: only real makers", makers == [*want, "Unknown Maker"], makers)
+
+
 # ---- REAPER's window Browse FX, as it opens the first time, with only REAPER's own plug-ins ----
 SHOW_BROWSER = 40271
 ALL_PLUGINS, FIRST_ROW = (45, 63), (240, 64)
+HIDE = (400, 237)  # "Hide FX from non-folder views" in the right-click menu of the first row
 IN_TREE = {"Delay": 182, "EQ": 212, "Reverb": 287}
 
 
@@ -219,6 +300,15 @@ def test_browse(T):
             k.press("cmd+a")
             for letter in text:
                 k.press(letter)
+            time.sleep(0.6)
+
+        def right_click_first(entry):
+            k.click(*FIRST_ROW)
+            k.button(3, 1)
+            time.sleep(0.1)
+            k.button(3, 0)
+            time.sleep(0.6)
+            k.click(*entry)
             time.sleep(0.6)
 
         def put_into(category):
@@ -246,6 +336,15 @@ def test_browse(T):
         put_into("EQ")
         x = places("MIDI Choke")
         T.check("a JSFX", x == ["EQ"], (x, read()))
+        # hidden there: gone from the open menu too, and back again
+        look_for("reaverbate")
+        T.check("before: ReaVerbate is in the menu", places("ReaVerbate") == ["Reverb"])
+        right_click_first(HIDE)
+        T.until(
+            "hidden in REAPER: not in our menu, without a restart",
+            lambda: places("ReaVerbate") == [],
+            lambda: places("ReaVerbate"),
+        )
         before = read(), open(r.dir + "/" + FROM_PLUGIN).read()
         restart(r)
         x = places("ReaComp") + places("MIDI Choke")

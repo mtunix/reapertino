@@ -38,9 +38,10 @@ local WORDS = {
     "Metering",
     "meter analy spectrum loudness oscilloscope tuner correlat goniometer phase_detector profiler latency",
   },
+  { "Distortion", "distort" }, -- "Crossover distortion" is no EQ
   { "Reverb", "verb ^hall ^plate ^room reflection impulse convol ^shimmer" },
   { "Delay", "delay ^echo compensat ^tap calcitetap" },
-  { "EQ", "^eq$ equali parametric ^x8$ ^x16$ ^x32$ ^reaeq shelf_ tilt graphic crossover" },
+  { "EQ", "^eq$ equali parametric ^reaeq shelf_ tilt graphic crossover" },
   {
     "Dynamics",
     "compress limit gate expand dynamic transient deess de-ess leveler leveller ^comp$ ^reacomp ^reaxcomp maximiz ducker sidechain dyna",
@@ -49,7 +50,7 @@ local WORDS = {
   { "Amps and Pedals", "^amp$ ^amps$ cabinet guitar pedal stomp ampsim" },
   {
     "Distortion",
-    "distort saturat overdrive ^drive fuzz crush clip tape waveshap exciter tube bitred lo-fi lofi noise_gener halite",
+    "saturat overdrive ^drive fuzz crush clip tape waveshap exciter tube bitred lo-fi lofi noise_gener halite",
   },
   {
     "Modulation",
@@ -63,6 +64,11 @@ local WORDS = {
     "utility gain ^volume ^trim$ ^rout mixer mapper splitter joiner switcher ^send$ ^return$ ^insert$ ^i/o$ polarity phase_inv phase_rot dither ^dc$ tone_gen test_tone signal_gen oscillator$ ^a/b$ referenc ^reainsert ^reastream ^reacast ^reaninjam",
   },
 }
+
+-- at the end of a name, in this order: "Compressor Mono x8", "PRS Archon Mono/Stereo"
+local CHANNELS_IN_NAME = { "x%d+", "stereo", "mono/stereo", "mono", "leftright", "midside" }
+-- but not in "Matrix: MS to Stereo", "Pseudo-Stereo" and "MDA Stereo", which are about the image
+local IMAGE_AFTER = { ["to"] = true, ["pseudo"] = true, ["mda"] = true }
 
 reaper_categories.start(P.CATEGORIES)
 
@@ -83,15 +89,39 @@ local MOST_ENTRIES = 5000
 
 -- ---------------- Names ----------------
 
+-- what REAPER writes behind the maker: "(22 out)", "(2->6ch)", "(mono)", and "(Mono)" and "(MIDI)" for
+-- an LV2
+local CHANNELS = { "%d+ ?out", "[%d%->]+ch", "mono" }
+local CHANNELS_OF_LV2 = { "%d+ ?in", "Mono", "MIDI" }
+
+-- "BBC Meter (Stereo)", "Quantiser (100 Steps)": what stands there belongs to the name
+local function is_no_maker(text)
+  return text == "Stereo" or text:match("^%d+ %a+$") ~= nil
+end
+
+local function without_channels(text, patterns)
+  for _, pattern in ipairs(patterns) do
+    text = text:gsub("%s*%(" .. pattern .. "%)$", "")
+  end
+  return text
+end
+
 -- "VST3i: Surge XT (Surge Synth Team) (22 out)" -> "Surge XT", "Surge Synth Team", "VST3", true (an
--- instrument)
-function P.parse(name)
+-- instrument). as_before: as it was up to 1.0.6, when "Mono" could be a maker, for settings that were
+-- saved under such a name
+function P.parse(name, as_before)
   local kind, instrument, rest = name:match("^(%u[%u%d]*)(i?): ?(.+)$")
   if not kind then
     return name, "", "", false
   end
-  rest = rest:gsub("%s*%(%d+ ?out%)$", ""):gsub("%s*%([%d%->]+ch%)$", ""):gsub("%s*%(mono%)$", "")
+  rest = without_channels(rest, CHANNELS)
+  if kind == "LV2" and not as_before then
+    rest = without_channels(rest, CHANNELS_OF_LV2)
+  end
   local short, vendor = rest:match("^(.-)%s*%(([^()]*)%)$")
+  if vendor and is_no_maker(vendor) and not as_before then
+    short, vendor = rest, ""
+  end
   if kind == "JS" then
     -- "Volume Adjustment [utility/volume]" or a path
     short = rest:gsub("%s*%[.-%]$", "")
@@ -138,12 +168,31 @@ local function has_word(name, words)
   return false
 end
 
--- by the words in the name alone
-function P.category(short, is_instrument)
+-- The name in small letters without what says nothing about the effect: its maker ("FabFilter Pro-Q"
+-- is no filter), and for how many channels it is ("Compressor Stereo" does nothing to the stereo
+-- image). When nothing else is left, these words count
+local function telling_part(name, vendor)
+  name, vendor = name:lower(), vendor:lower()
+  local first, last = name:find(vendor, 1, true)
+  local rest = name
+  if vendor ~= "" and first then
+    rest = name:sub(1, first - 1) .. name:sub(last + 1)
+  end
+  for _, channels in ipairs(CHANNELS_IN_NAME) do
+    local before = rest:match("^(.*%w)[%s%-]+" .. channels .. "$")
+    if before and not IMAGE_AFTER[before:match("%w+$")] then
+      rest = before
+    end
+  end
+  return rest:find("%a") and rest or name
+end
+
+-- by the words in the name alone. vendor: may be nil
+function P.category(short, is_instrument, vendor)
   if is_instrument then
     return "Instrument"
   end
-  local name = short:lower()
+  local name = telling_part(short, vendor or "")
   for _, line in ipairs(WORDS) do
     if has_word(name, line[2]) then
       return line[1]
@@ -163,7 +212,7 @@ local function categories_of(plugin)
   if #chosen > 0 then
     return chosen
   end
-  local by_words = P.category(plugin.short, false)
+  local by_words = P.category(plugin.short, false, plugin.vendor)
   local brought, vague = reaper_categories.from_plugin(plugin)
   if by_words == "MIDI" then
     return { "MIDI" }
@@ -188,7 +237,7 @@ end
 -- Does this effect belong in front of the instrument? One with such a name does also when the user has
 -- put it into another category: it would do nothing behind the instrument.
 function P.is_midi_effect(plugin)
-  return P.is_in(plugin, "MIDI") or P.category(plugin.short, false) == "MIDI"
+  return P.is_in(plugin, "MIDI") or P.category(plugin.short, false, plugin.vendor) == "MIDI"
 end
 
 -- ---------------- Instruments on a track ----------------
@@ -253,7 +302,17 @@ local function keep_best(plugins, key, plugin)
   end
 end
 
+-- how many plug-ins REAPER tells scripts about now. Takes half a millisecond for 1300
+local function count_in_reaper()
+  local count = 0
+  while r.EnumInstalledFX(count) do
+    count = count + 1
+  end
+  return count
+end
+
 -- asks REAPER for all plug-ins
+local count_when_found -- of the plug-ins in REAPER
 local function find_installed()
   installed = {}
   local index = 0
@@ -275,6 +334,7 @@ local function find_installed()
       }
     end
   end
+  count_when_found = index
 end
 
 -- Instruments have a menu of their own, so they stay there, whatever category they have.
@@ -293,28 +353,36 @@ local function put_into_categories(plugin)
   plugin.category = plugin.categories[1]
 end
 
+-- puts a plug-in into both lists, or the better one of its formats
+local function add_to(best, best_of_maker, plugin)
+  local is_js = plugin.kind == "JS"
+  -- JSFX may have the same name in two folders
+  local key = plugin.short .. "/" .. (is_js and plugin.ident or tostring(plugin.instrument))
+  key = key:lower()
+  keep_best(best, key, plugin)
+  -- the formats of one plug-in do not always write its maker alike
+  local maker = plugin.vendor:lower():gsub("[%s%p]", "")
+  keep_best(best_of_maker, key .. "/" .. maker, plugin)
+end
+
 local function sort_installed()
   local best, best_of_maker = {}, {}
   for _, plugin in ipairs(installed) do
-    put_into_categories(plugin)
-    local is_js = plugin.kind == "JS"
-    -- JSFX may have the same name in two folders
-    local key = plugin.short .. "/" .. (is_js and plugin.ident or tostring(plugin.instrument))
-    key = key:lower()
-    keep_best(best, key, plugin)
-    -- the formats of one plug-in do not always write its maker alike
-    local maker = plugin.vendor:lower():gsub("[%s%p]", "")
-    keep_best(best_of_maker, key .. "/" .. maker, plugin)
+    if not reaper_categories.is_hidden(plugin) then
+      put_into_categories(plugin)
+      add_to(best, best_of_maker, plugin)
+    end
   end
   all_plugins, of_every_maker = sorted_by_name(best), sorted_by_name(best_of_maker)
 end
 
 -- All plug-ins, sorted: {name = as REAPER adds it, short, vendor, kind, instrument, ident,
--- categories = where it stands, category = the first of them}. anew: asks REAPER again, else what was
--- found before. The categories are always those that REAPER has now
+-- categories = where it stands, category = the first of them}. anew: reads the list of REAPER again,
+-- else only when there are more or fewer plug-ins than before. The categories are always those that
+-- REAPER has now, and what is hidden in REAPER ("Hidden FX") is not in the list
 function P.all(anew)
   local has_new_categories = reaper_categories.read()
-  local has_new_plugins = anew or not installed
+  local has_new_plugins = anew or not installed or count_in_reaper() ~= count_when_found
   if has_new_plugins then
     find_installed()
   end

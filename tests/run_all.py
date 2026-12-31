@@ -54,7 +54,7 @@ PARTS = [
     ),
     *(
         (f"plug-in categories {n}", f"test_plugin_categories.py {n}")
-        for n in ("rules", "browse", "library")
+        for n in ("rules", "names", "browse", "library")
     ),
     *((f"freeze {n}", f"test_freeze.py {n}") for n in ("act", "look", "look classic")),
     *(
