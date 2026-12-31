@@ -606,6 +606,7 @@ INSPECTOR, TRACK, MASTER, ARROWS, COMPARE, CONTROLS, EQ, WINDOW, CHAIN = (
     1864,
     1898,
 )
+INSERT_EQ = (1077, 914)  # in the view "eq" of a strip without one
 # the panel is as wide as the window
 WINDOW += STRIP
 CHAIN += STRIP
@@ -1164,6 +1165,19 @@ r.TrackFX_CopyToTrack(t,1,t,0x2000000+(r.TrackFX_GetCount(t)+1)+1,true) local _,
             'end end end end r.DeleteTrack(t) return (n>100 and "many" or n).." "..table.concat(o,", ")'
         )
         ck("MIDI effects: every entry of a menu sets what it is called", n == "many ", n[:300])
+        # a new equalizer stands behind the MIDI effects, also without an instrument
+        L(
+            'local t=T(1) while r.TrackFX_GetCount(t)>0 do r.TrackFX_Delete(t,0) end r.SetMediaTrackInfo_Value(t,"I_RECINPUT",4096+63*32) for _,n in ipairs{"JS:ReaPertino/reapertino_arpeggiator.jsfx","ReaComp"} do r.TrackFX_AddByName(t,n,false,-1) end r.SetOnlyTrackSelected(t)'
+        )
+        sl(1.2)
+        k.click(EQ, BAR)
+        sl(0.8)
+        k.click(*INSERT_EQ)
+        sl(1)
+        n = L(
+            'local o={} for i=0,r.TrackFX_GetCount(T(1))-1 do o[#o+1]=select(2,r.TrackFX_GetFXName(T(1),i,"")):match("Arpeggiator") or select(2,r.TrackFX_GetFXName(T(1),i,"")):match("Rea%u%w+") end return table.concat(o," ")'
+        )
+        ck("Insert ReaEQ: behind the MIDI effects", n == "Arpeggiator ReaEQ ReaComp", n)
         # nothing of all this left a fault
         ck("no fault", "rror" not in r.windows(), r.windows())
 
