@@ -2,7 +2,7 @@
 
 `keymap/logic-keys.tsv` has the key commands of Logic 11.2, 12.3 and 13, `keymap/mapping.tsv` those that ReaPertino knows. This is what is left between them, as of version 1.1.
 
-Left out here: the keys of windows that ReaPertino does not have (Score Editor, Sampler, Environment, Project Audio, Audio File Editor, Step Input Keyboard), the letters of tool menus, and keys that Logic itself uses only while the mixer or the Step Sequencer is in front.
+Left out here: the keys of windows that ReaPertino does not have (Score Editor, Sampler, Environment, Project Audio, Audio File Editor, Step Input Keyboard), the letters of tool menus, and keys that Logic itself uses only while the mixer or the Step Sequencer is in front. Skip Cycle, track alternatives and Live Loops have pages of their own.
 
 The keys are Logic's: Control is Super, Option is Alt, Command is Ctrl.
 

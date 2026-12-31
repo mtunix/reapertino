@@ -71,6 +71,7 @@ PARTS = [
             "random 3",
             "safe",
             "act",
+            "regions",
             "together",
             "piano",
             "look dark13",

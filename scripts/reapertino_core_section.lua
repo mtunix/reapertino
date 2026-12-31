@@ -7,14 +7,17 @@
 -- markers, and any later copy would replace it. So the section is a text of our own that stays until
 -- REAPER is closed. It is a Lua table:
 --   seconds, quarters   its length
---   tempo      what applies at its beginning: {bpm, numerator, denominator}
---   changes    the tempo and signature markers inside: {at = seconds, bpm, numerator, denominator,
---              gradual}
+--   tempo      what applies at its beginning, see tempo_at
+--   last_bpm   the tempo at its end
+--   changes    the lines of the tempo map inside of it, see read_tempo_map. Their time is counted
+--              from its beginning
 --   markers    {at = seconds, stop = its end for an arrangement marker, name, colour}
---   tracks     {guid, items = {{at, state}}, envelopes = {see read_envelope}}
+--   tracks     {guid, items = {see read_items}, envelopes = {see read_envelope},
+--              alternatives = {names, lanes}, see alternatives.read}
 local L, core = ...
 local r = reaper
 
+local alternatives = core.load_script("reapertino_alternatives.lua")
 local run_action, undo_step, show_hint = core.run_action, core.undo_step, core.show_hint
 local item_start, item_end = core.item_start, core.item_end
 local LIVE = core.LIVE
@@ -31,6 +34,8 @@ local INSIDE = 1e-5
 -- the points of an automation item as its pool holds them, also those that are not seen
 local WHOLE_POOL = 0x10000000
 local WHOLE_LINE = -1
+
+local FIXED_LANES = 2 -- I_FREEMODE of a track
 
 -- ---------------- As a text ----------------
 
@@ -57,47 +62,240 @@ local function remembered()
   return read and read()
 end
 
+-- ---------------- The tempo map ----------------
+
+-- It is an envelope of the Stereo Out. Written as text it takes every tempo marker exactly where it is
+-- said. REAPER's function for one marker brings a new time signature to the next bar line.
+
+-- the flags of a time signature
+local HAS_NO_TEMPO, MAY_CUT_A_BAR = 2, 4
+local SHAPE_LINEAR, SHAPE_SQUARE = 0, 1
+
+local function tempo_map()
+  -- in a REAPER with another language it has another name
+  local name = r.LocalizeString("Tempo map", "envname", 0)
+  return assert(r.GetTrackEnvelopeByName(r.GetMasterTrack(0), name), "there is no tempo map")
+end
+
+-- -> {{time, bpm, shape = linear when the tempo changes gradually from here on, signature = the rest of
+-- the line, "" when it goes on}, ...}
+local function read_tempo_map()
+  local _, text = r.GetEnvelopeStateChunk(tempo_map(), "", false)
+  local lines = {}
+  for time, bpm, shape, signature in text:gmatch("\nPT (%S+) (%S+) (%S+)([^\n]*)") do
+    lines[#lines + 1] = {
+      time = tonumber(time),
+      bpm = tonumber(bpm),
+      shape = tonumber(shape),
+      signature = signature:match("^%s*(.-)%s*$"),
+    }
+  end
+  for _, line in ipairs(lines) do
+    local both = tonumber(line.signature:match("^%d+"))
+    if both then
+      line.numerator, line.denominator = math.floor(both) & 0xFFFF, math.floor(both) >> 16
+    end
+  end
+  return lines
+end
+
+-- They replace all lines. Regions, markers and automation that follow the beats move
+local function write_tempo_map(lines)
+  local _, text = r.GetEnvelopeStateChunk(tempo_map(), "", false)
+  local parts = {}
+  for _, line in ipairs(lines) do
+    parts[#parts + 1] = ("PT %.12f %.10f %d %s\n"):format(
+      line.time,
+      line.bpm,
+      line.shape,
+      line.signature
+    )
+  end
+  text = text:gsub("\nPT [^\n]*", "")
+  -- not as the replacement of a pattern: there "%" has a meaning
+  local head = text:match("^(.*\n)>%s*$")
+  r.SetEnvelopeStateChunk(tempo_map(), head .. table.concat(parts) .. ">\n", false)
+  -- REAPER goes on with the old tempo until one of its own functions changes a marker. This one is far
+  -- behind the song and goes again
+  local FAR = 1000 -- seconds
+  local NEW, BY_TIME, SAME_SIGNATURE = -1, -1, 0
+  local bpm, time = lines[#lines].bpm, lines[#lines].time + FAR
+  r.SetTempoTimeSigMarker(
+    0,
+    NEW,
+    time,
+    BY_TIME,
+    BY_TIME,
+    bpm,
+    SAME_SIGNATURE,
+    SAME_SIGNATURE,
+    false
+  )
+  r.DeleteTempoTimeSigMarker(0, r.CountTempoTimeSigMarkers(0) - 1)
+  r.UpdateTimeline()
+end
+
+-- with other flags
+local function with_flags(signature, change)
+  return (
+    signature:gsub("^(%d+ %d+ )(%d+)", function(before, flags)
+      return before .. change(math.floor(tonumber(flags)))
+    end)
+  )
+end
+
+local function may_cut_a_bar(signature)
+  return with_flags(signature, function(flags)
+    return flags | MAY_CUT_A_BAR
+  end)
+end
+
+local function has_tempo(line)
+  local flags = tonumber(line.signature:match("^%d+ %d+ (%d+)")) or 0
+  return math.floor(flags) & HAS_NO_TEMPO == 0
+end
+
+local function bpm_at(time)
+  return (select(3, r.TimeMap_GetTimeSigAtTime(0, time)))
+end
+
+-- What applies from this time on, as a line of the tempo map (lines: all of them). Its signature is
+-- always there. numerator, denominator: the same as numbers
+local function tempo_at(time, lines)
+  local numerator, denominator = r.TimeMap_GetTimeSigAtTime(0, time + SAME)
+  local tempo = {
+    time = time,
+    bpm = bpm_at(time + SAME),
+    shape = SHAPE_SQUARE,
+    signature = ("%d 0 1"):format(denominator << 16 | numerator),
+    numerator = numerator,
+    denominator = denominator,
+  }
+  for i, line in ipairs(lines) do
+    if line.time <= time + SAME then
+      if has_tempo(line) then
+        tempo.shape = lines[i + 1] and line.shape or SHAPE_SQUARE
+      end
+      if line.signature ~= "" then
+        tempo.signature = with_flags(line.signature, function(flags)
+          return flags & ~HAS_NO_TEMPO
+        end)
+      end
+    end
+  end
+  return tempo
+end
+
 -- ---------------- Reading a section ----------------
 
 local function state_of(item)
   return (select(2, r.GetItemStateChunk(item, "", false)))
 end
 
--- the state of the part of a region between the two times. The region stays as it is: a copy of it
--- is cut
-local function state_of_part(track, item, left, right)
+-- Where the content of a MIDI take begins, in ticks, for each of its takes: {[index] = ticks}. REAPER
+-- keeps this place in seconds and counts them with the tempo in front of the region. So it is another
+-- one as soon as the region is in another tempo
+local function midi_starts(item)
+  local starts = {}
+  for i = 0, r.CountTakes(item) - 1 do
+    local take = r.GetTake(item, i)
+    if take and r.TakeIsMIDI(take) then
+      starts[i] = r.MIDI_GetPPQPosFromProjTime(take, item_start(item))
+    end
+  end
+  return starts
+end
+
+-- Lets the content begin there again. How many ticks a second of the start offset is depends on the
+-- tempo all along the way, so this comes nearer step by step (the secant method)
+local function restore_midi_starts(item, starts)
+  local MOST_STEPS = 12
+  for i, ticks in pairs(starts) do
+    local take = r.GetTake(item, i)
+    local function ticks_with(offset)
+      r.SetMediaItemTakeInfo_Value(take, "D_STARTOFFS", offset)
+      return r.MIDI_GetPPQPosFromProjTime(take, item_start(item))
+    end
+    local offset = r.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS")
+    local found = ticks_with(offset)
+    local other_offset = offset + 0.1
+    if math.abs(found - ticks) > 1e-6 then
+      local other_found = ticks_with(other_offset)
+      for _ = 1, MOST_STEPS do
+        if math.abs(other_found - ticks) < 1e-6 or other_found == found then
+          break
+        end
+        local slope = (other_offset - offset) / (other_found - found)
+        offset, found = other_offset, other_found
+        other_offset = offset + (ticks - found) * slope
+        other_found = ticks_with(other_offset)
+      end
+    end
+  end
+end
+
+-- Divides a region like REAPER's own split, also a locked one. The halves do not overlap: a preference
+-- of REAPER lets them, with a crossfade. Returns the right half, or nil
+local function split_exactly(item, time)
+  local lock = r.GetMediaItemInfo_Value(item, "C_LOCK")
+  r.SetMediaItemInfo_Value(item, "C_LOCK", 0)
+  local right_half = r.SplitMediaItem(item, time)
+  r.SetMediaItemInfo_Value(item, "C_LOCK", lock)
+  if not right_half then
+    return nil
+  end
+  r.SetMediaItemInfo_Value(right_half, "C_LOCK", lock)
+  if item_end(item) > time + 1e-9 then
+    r.SetMediaItemInfo_Value(item, "D_LENGTH", time - item_start(item))
+    r.SetMediaItemInfo_Value(item, "D_FADEOUTLEN_AUTO", 0)
+    r.SetMediaItemInfo_Value(right_half, "D_FADEINLEN_AUTO", 0)
+  end
+  return right_half
+end
+
+-- Reads the part of a region between the two times into the table copied. The region stays as it is:
+-- a copy of it is cut
+local function read_part(copied, track, item, left, right)
   local copy = r.AddMediaItemToTrack(track)
   r.SetItemStateChunk(copy, state_of(item), false)
   if item_start(copy) < left - SAME then
-    local part = r.SplitMediaItem(copy, left)
+    local part = split_exactly(copy, left)
     if part then
       r.DeleteTrackMediaItem(track, copy)
       copy = part
     end
   end
   if item_end(copy) > right + SAME then
-    local rest = r.SplitMediaItem(copy, right)
+    local rest = split_exactly(copy, right)
     if rest then
       r.DeleteTrackMediaItem(track, rest)
     end
   end
-  local at, state = item_start(copy), state_of(copy)
+  copied.at, copied.state, copied.midi_starts = item_start(copy), state_of(copy), midi_starts(copy)
   r.DeleteTrackMediaItem(track, copy)
-  return at, state
 end
 
+-- The regions of all lanes, also of track alternatives that are hidden: cutting takes them all.
+-- -> {{at, state, midi_starts = see there, lane = of a track with lanes, is_heard}, ...}
 local function read_items(track, left, right)
   local items = {}
-  for _, item in ipairs(core.items_on_track(track)) do
+  local has_lanes = r.GetMediaTrackInfo_Value(track, "I_FREEMODE") == FIXED_LANES
+  local originals = {}
+  for i = 0, r.CountTrackMediaItems(track) - 1 do
+    originals[#originals + 1] = r.GetTrackMediaItem(track, i)
+  end
+  for _, item in ipairs(originals) do
     local from, to = item_start(item), item_end(item)
     if from < right - SAME and to > left + SAME then
-      local at, state = from, nil
+      local copied = { lane = has_lanes and r.GetMediaItemInfo_Value(item, "I_FIXEDLANE") or nil }
+      copied.is_heard = not has_lanes or r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0
       if from < left - SAME or to > right + SAME then
-        at, state = state_of_part(track, item, left, right)
+        read_part(copied, track, item, left, right)
       else
-        state = state_of(item)
+        copied.at, copied.state, copied.midi_starts = from, state_of(item), midi_starts(item)
       end
-      items[#items + 1] = { at = at - left, state = state }
+      copied.at = copied.at - left
+      items[#items + 1] = copied
     end
   end
   return items
@@ -121,13 +319,34 @@ local function value_at(envelope, time)
   if before < 0 or not is_in_automation_item(envelope, time) then
     return (select(2, r.Envelope_Evaluate(envelope, time, 0, 0)))
   end
-  local SHAPE_SQUARE = 1
   local _, from, value, shape = r.GetEnvelopePoint(envelope, before)
   local has_next, to, next_value = r.GetEnvelopePoint(envelope, before + 1)
   if not has_next or shape == SHAPE_SQUARE or to <= from then
     return value
   end
   return value + (next_value - value) * (time - from) / (to - from)
+end
+
+-- A curve that is cut has to sound as before. A straight line does so with one point at the cut. A
+-- bent one becomes this many short lines on its way to the next point
+local LINES_OF_A_CURVE = 24
+
+-- The points that stand for a cut piece of the line from one point to the next. from, to: the ends of
+-- the piece, first: the place of the section
+local function points_of_piece(envelope, from, to, first)
+  local before = r.GetEnvelopePointByTime(envelope, from + SAME)
+  local shape = before >= 0 and select(4, r.GetEnvelopePoint(envelope, before)) or SHAPE_LINEAR
+  local count = 1
+  if shape ~= SHAPE_LINEAR and shape ~= SHAPE_SQUARE then
+    count, shape = LINES_OF_A_CURVE, SHAPE_LINEAR
+  end
+  local points = {}
+  for i = 0, count - 1 do
+    local time = from + (to - from) * i / count
+    points[#points + 1] =
+      { at = time - first, value = value_at(envelope, time), shape = shape, tension = 0 }
+  end
+  return points
 end
 
 -- the points between two times. automation_item: its index, or WHOLE_LINE
@@ -193,62 +412,59 @@ local function read_automation_items(envelope, left, right)
   return items
 end
 
--- {guid, first and last = the values at both ends, points, automation_items}
+-- the points of a section, with new ones where it cuts the line
+local function read_line(envelope, left, right)
+  local points = {}
+  local inside = read_points(envelope, WHOLE_LINE, left, right)
+  local first, last = inside[1], inside[#inside]
+  if not first or first.time > left + INSIDE then
+    points = points_of_piece(envelope, left, first and first.time or right, left)
+  end
+  for _, point in ipairs(inside) do
+    point.at = point.time - left
+    points[#points + 1] = point
+  end
+  local is_bent = last and last.shape ~= SHAPE_LINEAR and last.shape ~= SHAPE_SQUARE
+  if is_bent and last.time < right - INSIDE then
+    points[#points] = nil
+    for _, point in ipairs(points_of_piece(envelope, last.time, right, left)) do
+      points[#points + 1] = point
+    end
+  end
+  return points, #inside == 0
+end
+
+-- {guid, first and last = the values at both ends, is_empty = has no point of its own, points,
+-- automation_items}
 local function read_envelope(envelope, left, right)
   local _, guid = r.GetSetEnvelopeInfo_String(envelope, "GUID", "", false)
-  local points = read_points(envelope, WHOLE_LINE, left, right)
-  for _, point in ipairs(points) do
-    point.at = point.time - left
-    point.time = nil
-  end
+  local points, is_empty = read_line(envelope, left, right)
   return {
     guid = guid,
     first = value_at(envelope, left),
     last = value_at(envelope, right - INSIDE),
+    is_empty = is_empty,
     points = points,
     automation_items = read_automation_items(envelope, left, right),
   }
 end
 
 local function read_track(track, left, right)
-  local envelopes = {}
+  local envelopes, tempo_envelope = {}, tempo_map()
   for i = 0, r.CountTrackEnvelopes(track) - 1 do
     local envelope = r.GetTrackEnvelope(track, i)
     -- the tempo map stands on the master track as an envelope
-    local _, name = r.GetEnvelopeName(envelope)
-    if name ~= "Tempo map" then
+    if envelope ~= tempo_envelope then
       envelopes[#envelopes + 1] = read_envelope(envelope, left, right)
     end
   end
+  local all = alternatives.read(track)
   return {
     guid = r.GetTrackGUID(track),
     items = read_items(track, left, right),
     envelopes = envelopes,
+    alternatives = all and { names = all.names, lanes = all.lanes } or nil,
   }
-end
-
-local function tempo_at(time)
-  local numerator, denominator, bpm = r.TimeMap_GetTimeSigAtTime(0, time)
-  local marker = r.FindTempoTimeSigMarker(0, time + SAME)
-  local gradual = marker >= 0 and select(8, r.GetTempoTimeSigMarker(0, marker))
-  return { bpm = bpm, numerator = numerator, denominator = denominator, gradual = gradual }
-end
-
-local function read_tempo_changes(left, right)
-  local changes = {}
-  for i = 0, r.CountTempoTimeSigMarkers(0) - 1 do
-    local _, time, _, _, bpm, numerator, denominator, gradual = r.GetTempoTimeSigMarker(0, i)
-    if time > left + SAME and time < right - SAME then
-      changes[#changes + 1] = {
-        at = time - left,
-        bpm = bpm,
-        numerator = numerator,
-        denominator = denominator,
-        gradual = gradual,
-      }
-    end
-  end
-  return changes
 end
 
 -- markers, and arrangement markers that lie in it as a whole
@@ -266,6 +482,14 @@ local function read_markers(left, right)
 end
 
 local function read_section(left, right)
+  local lines = read_tempo_map()
+  local changes = {}
+  for _, line in ipairs(lines) do
+    if line.time > left + SAME and line.time < right - SAME then
+      line.time = line.time - left
+      changes[#changes + 1] = line
+    end
+  end
   local tracks = { read_track(r.GetMasterTrack(0), left, right) }
   for _, track in ipairs(core.all_tracks()) do
     tracks[#tracks + 1] = read_track(track, left, right)
@@ -273,8 +497,9 @@ local function read_section(left, right)
   return {
     seconds = right - left,
     quarters = core.time_to_quarters(right) - core.time_to_quarters(left),
-    tempo = tempo_at(left),
-    changes = read_tempo_changes(left, right),
+    tempo = tempo_at(left, read_tempo_map()),
+    last_bpm = bpm_at(right - INSIDE),
+    changes = changes,
     markers = read_markers(left, right),
     tracks = tracks,
   }
@@ -290,80 +515,220 @@ local function same_tempo(a, b)
   return same_number(a.bpm, b.bpm) and a.numerator == b.numerator and a.denominator == b.denominator
 end
 
-local function set_tempo(time, tempo, before)
-  -- 0: the signature stays as it is
-  local numerator, denominator = tempo.numerator, tempo.denominator
-  if before and before.numerator == numerator and before.denominator == denominator then
-    numerator, denominator = 0, 0
-  end
-  r.SetTempoTimeSigMarker(
-    0,
-    -1,
-    time,
-    -1,
-    -1,
-    tempo.bpm,
-    numerator,
-    denominator,
-    tempo.gradual or false
-  )
-end
-
-local function moves_with_time_only()
-  return r.SNM_GetIntConfigVar and r.SNM_GetIntConfigVar("itemtimelock", 1) == 0
-end
-
--- Makes room at this time for the section, with its tempo. What follows keeps its own tempo.
--- REAPER moves things that follow the beats when a tempo is set in front of them: so the room is as
--- many quarter notes long as the section, and gets its length in seconds by the tempo
-local function make_room(section, time)
-  local around = tempo_at(time)
-  local has_own_tempo = #section.changes > 0 or not same_tempo(section.tempo, around)
-  local seconds = section.seconds
-  if has_own_tempo and not moves_with_time_only() then
-    seconds = section.quarters * 60 / around.bpm
-  end
+-- makes this time selection for as long as REAPER inserts empty space there. The locators stay
+local function insert_space(time, seconds)
   local from, to = r.GetSet_LoopTimeRange2(0, false, false, 0, 0, false)
   local left, right = core.locators()
   core.set_time_selection(time, time + seconds)
   run_action(ACTION_INSERT_SILENCE)
   core.set_time_selection(from, to)
   core.set_locators(left, right)
-  if not has_own_tempo then
-    return
-  end
-  set_tempo(time, section.tempo, around)
-  local before = section.tempo
-  for _, change in ipairs(section.changes) do
-    r.SetTempoTimeSigMarker(
-      0,
-      -1,
-      time + change.at,
-      -1,
-      -1,
-      change.bpm,
-      math.max(0, change.numerator),
-      math.max(0, change.denominator),
-      change.gradual
-    )
-    before = tempo_at(time + change.at + SAME)
-  end
-  set_tempo(time + section.seconds, around, before)
-  -- the tempo moved the locators too. Undo does not know them, so they must not have moved
-  core.set_locators(left, right)
-  core.set_time_selection(from, to)
-  r.UpdateTimeline()
 end
 
--- New ids for a copy: two regions with the same one would confuse REAPER. known: {[old] = new}, so
--- aliases that were copied together stay aliases of each other
-local function with_new_ids(state, known)
-  return (
-    state:gsub("{%x+%-%x+%-%x+%-%x+%-%x+}", function(id)
-      known[id] = known[id] or r.genGuid("")
-      return known[id]
-    end)
-  )
+-- the last line of a map may say that the tempo changes gradually: that begins with the next one
+local function is_gradual_at_end(lines)
+  for i = #lines, 1, -1 do
+    if has_tempo(lines[i]) then
+      return lines[i].shape == SHAPE_LINEAR
+    end
+  end
+  return false
+end
+
+-- this line at this time. Without its signature when that one applies in front of it already
+local function border_line(time, tempo, before)
+  local is_same = before.numerator == tempo.numerator and before.denominator == tempo.denominator
+  return {
+    time = time,
+    bpm = tempo.bpm,
+    shape = tempo.shape,
+    signature = is_same and "" or may_cut_a_bar(tempo.signature),
+  }
+end
+
+-- The tempo map with the section in the room.
+--   lines    the map as it was before there was room
+--   before   what applied in front of this time, nil at the beginning of the project
+--   around   what applied from there on
+local function map_with_section(section, time, lines, before, around)
+  local new = {}
+  local function add(line)
+    new[#new + 1] = line
+  end
+  -- a gradual change that a border cuts goes on to the tempo that it had there
+  local function hold(at, bpm)
+    add({ time = at - INSIDE, bpm = bpm, shape = SHAPE_SQUARE, signature = "" })
+  end
+
+  if before and not (lines[1] and lines[1].time < SAME) then
+    add(tempo_at(0, lines))
+  end
+  local later = {}
+  for _, line in ipairs(lines) do
+    if line.time < time - SAME then
+      add(line)
+    else
+      later[#later + 1] = line
+    end
+  end
+  if before and is_gradual_at_end(new) then
+    hold(time, before.bpm)
+  end
+  -- the first line of a map always has a signature
+  local nothing = {}
+  add(border_line(time, section.tempo, before or nothing))
+  local last, signature = section.tempo, section.tempo
+  for _, change in ipairs(section.changes) do
+    add({
+      time = time + change.time,
+      bpm = change.bpm,
+      shape = change.shape,
+      signature = may_cut_a_bar(change.signature),
+    })
+    last = has_tempo(change) and change or last
+    signature = change.numerator and change or signature
+  end
+  local stop = time + section.seconds
+  if last.shape == SHAPE_LINEAR then
+    hold(stop, section.last_bpm)
+  end
+  add(border_line(stop, around, signature))
+  for _, line in ipairs(later) do
+    -- the one right at this time is in "around"
+    if line.time > time + SAME then
+      add({
+        time = line.time + section.seconds,
+        bpm = line.bpm,
+        shape = line.shape,
+        signature = may_cut_a_bar(line.signature),
+      })
+    end
+  end
+  return new
+end
+
+-- Runs fn() while regions and the automation of tracks stay at their seconds, whatever the tempo does
+local function with_regions_at_their_seconds(fn)
+  local TIMEBASE, SECONDS = "C_BEATATTACHMODE", 0
+  local old = {}
+  local function hold(thing, get, set)
+    old[#old + 1] = { thing = thing, set = set, timebase = get(thing, TIMEBASE) }
+    set(thing, TIMEBASE, SECONDS)
+  end
+  hold(r.GetMasterTrack(0), r.GetMediaTrackInfo_Value, r.SetMediaTrackInfo_Value)
+  for _, track in ipairs(core.all_tracks()) do
+    hold(track, r.GetMediaTrackInfo_Value, r.SetMediaTrackInfo_Value)
+  end
+  for i = 0, r.CountMediaItems(0) - 1 do
+    hold(r.GetMediaItem(0, i), r.GetMediaItemInfo_Value, r.SetMediaItemInfo_Value)
+  end
+  fn()
+  for _, entry in ipairs(old) do
+    entry.set(entry.thing, TIMEBASE, entry.timebase)
+  end
+end
+
+-- the places of all markers and arrangement markers. They have no time base of their own
+local function read_marker_places()
+  local places = {}
+  for i = 0, r.CountProjectMarkers(0) - 1 do
+    local _, is_range, from, to, name, number, colour = r.EnumProjectMarkers3(0, i)
+    places[i + 1] =
+      { is_range = is_range, from = from, to = to, name = name, number = number, colour = colour }
+  end
+  return places
+end
+
+-- They are in the order of time, which stays the same with any tempo. So each one keeps its index when
+-- those that go to the right begin with the last one, and those to the left with the first
+local function restore_marker_places(places)
+  local function restore(i)
+    local place = places[i]
+    r.SetProjectMarkerByIndex(
+      0,
+      i - 1,
+      place.is_range,
+      place.from,
+      place.to,
+      place.number,
+      place.name,
+      place.colour
+    )
+  end
+  for i = #places, 1, -1 do
+    local _, _, from = r.EnumProjectMarkers3(0, i - 1)
+    if places[i].from > from then
+      restore(i)
+    end
+  end
+  for i = 1, #places do
+    restore(i)
+  end
+end
+
+-- the MIDI regions from this time on with the starts of their content, see midi_starts
+local function midi_regions_from(time)
+  local regions = {}
+  for i = 0, r.CountMediaItems(0) - 1 do
+    local item = r.GetMediaItem(0, i)
+    if item_start(item) >= time - SAME then
+      local starts = midi_starts(item)
+      if next(starts) then
+        regions[#regions + 1] = { item = item, starts = starts }
+      end
+    end
+  end
+  return regions
+end
+
+-- divided here and not by REAPER, so that the content of both halves is known before the tempo changes
+local function divide_regions_at(time)
+  local crossing = {}
+  for i = 0, r.CountMediaItems(0) - 1 do
+    local item = r.GetMediaItem(0, i)
+    if item_start(item) < time - SAME and item_end(item) > time + SAME then
+      crossing[#crossing + 1] = item
+    end
+  end
+  for _, item in ipairs(crossing) do
+    split_exactly(item, time)
+  end
+end
+
+-- Makes room at this time for the section, with its tempo. What follows keeps its own tempo
+local function make_room(section, time)
+  local lines = read_tempo_map()
+  local around = tempo_at(time, lines)
+  -- space that is inserted at a tempo marker gets the tempo in front of it
+  local before = time > INSIDE and tempo_at(time - INSIDE, lines) or nil
+  local in_front = before or around
+  -- With tempo markers behind it REAPER would leave some of them in the room
+  local stays_the_same = #section.changes == 0
+    and (not lines[1] or lines[#lines].time < time - SAME and not is_gradual_at_end(lines))
+    and same_tempo(section.tempo, in_front)
+  if stays_the_same then
+    insert_space(time, section.seconds)
+    return
+  end
+  local map = map_with_section(section, time, lines, before, around)
+  divide_regions_at(time)
+  local midi_regions = midi_regions_from(time)
+  insert_space(time, section.seconds)
+  local marker_places = read_marker_places()
+  local from, to = r.GetSet_LoopTimeRange2(0, false, false, 0, 0, false)
+  local left, right = core.locators()
+  local cursor = r.GetCursorPosition()
+  with_regions_at_their_seconds(function()
+    write_tempo_map(map)
+  end)
+  restore_marker_places(marker_places)
+  for _, region in ipairs(midi_regions) do
+    restore_midi_starts(region.item, region.starts)
+  end
+  -- Undo does not know these, so they must not have moved with the beats
+  core.set_locators(left, right)
+  core.set_time_selection(from, to)
+  r.SetEditCurPos2(0, cursor, false, false)
 end
 
 local function highest_group()
@@ -374,17 +739,74 @@ local function highest_group()
   return highest
 end
 
--- adds the regions of one track to the list new_items
-local function insert_items(track, track_section, time, ids, first_group, new_items)
-  for _, copied in ipairs(track_section.items) do
-    local item = r.AddMediaItemToTrack(track)
-    r.SetItemStateChunk(item, with_new_ids(copied.state, ids), false)
-    r.SetMediaItemInfo_Value(item, "D_POSITION", time + copied.at)
-    local group = r.GetMediaItemInfo_Value(item, "I_GROUPID")
-    if group > 0 then
-      r.SetMediaItemInfo_Value(item, "I_GROUPID", first_group + group)
+-- Where a track alternative of the section is now: {[old place] = place}. It is known by its name, and
+-- by its place when it was renamed meanwhile. The others are gone
+local function places_now(old_names, names)
+  local was_there = {}
+  for _, name in ipairs(old_names) do
+    was_there[name] = true
+  end
+  local places = {}
+  for old_place, old_name in ipairs(old_names) do
+    if names[old_place] == old_name or names[old_place] and not was_there[names[old_place]] then
+      places[old_place] = old_place
     end
-    new_items[#new_items + 1] = item
+    for place, name in ipairs(names) do
+      if name == old_name and names[old_place] ~= old_name then
+        places[old_place] = place
+        break
+      end
+    end
+  end
+  return places
+end
+
+-- Returns a function: a region of the section -> its lane now. The second value is false when it has no
+-- place any more: a region that was not heard must not come in between those that are
+local function lanes_for(track, track_section)
+  local now = alternatives.read(track)
+  local copied = track_section.alternatives
+  if now and copied then
+    local places = places_now(copied.names, now.names)
+    local lane_now = {}
+    for old_place, lane in ipairs(copied.lanes) do
+      lane_now[lane] = now.lanes[places[old_place]]
+    end
+    return function(region)
+      local lane = region.lane and lane_now[math.floor(region.lane)]
+      return lane, lane ~= nil
+    end
+  end
+  local active_lane = now and now.lanes[now.active]
+  local has_lanes = r.GetMediaTrackInfo_Value(track, "I_FREEMODE") == FIXED_LANES
+  return function(region)
+    if region.lane and has_lanes and not now and not copied then
+      return region.lane, true
+    end
+    return active_lane, region.is_heard
+  end
+end
+
+-- Adds the regions of one track to the list new_items. ids: {[old] = new} for all of them, so that
+-- aliases that were copied together stay aliases of each other
+local function insert_items(track, track_section, time, ids, first_group, new_items)
+  local lane_for = lanes_for(track, track_section)
+  for _, copied in ipairs(track_section.items) do
+    local lane, has_place = lane_for(copied)
+    if has_place then
+      local item = r.AddMediaItemToTrack(track)
+      r.SetItemStateChunk(item, alternatives.with_new_identities(copied.state, ids), false)
+      r.SetMediaItemInfo_Value(item, "D_POSITION", time + copied.at)
+      if lane then
+        r.SetMediaItemInfo_Value(item, "I_FIXEDLANE", lane)
+      end
+      restore_midi_starts(item, copied.midi_starts)
+      local group = r.GetMediaItemInfo_Value(item, "I_GROUPID")
+      if group > 0 then
+        r.SetMediaItemInfo_Value(item, "I_GROUPID", first_group + group)
+      end
+      new_items[#new_items + 1] = item
+    end
   end
 end
 
@@ -476,12 +898,11 @@ end
 
 -- level: the value at this place before there was room. Around the section the curve stays
 local function insert_curve(envelope, copied, time, seconds, level, pools)
-  local is_flat = #copied.points == 0 and #copied.automation_items == 0
+  local is_flat = copied.is_empty and #copied.automation_items == 0
   if is_flat and same_number(copied.first, level) and same_number(copied.last, level) then
     return
   end
   local stop = time + seconds
-  local SHAPE_LINEAR = 0
   local function add(at, value, shape, tension)
     r.InsertEnvelopePoint(envelope, at, value, shape or SHAPE_LINEAR, tension or 0, false, true)
   end
@@ -490,15 +911,12 @@ local function insert_curve(envelope, copied, time, seconds, level, pools)
       add(edge, level)
     end
   end
-  local first, last = copied.points[1], copied.points[#copied.points]
-  if not first or first.at > INSIDE then
-    add(time + INSIDE, copied.first)
-  end
+  local last = copied.points[#copied.points]
   for _, point in ipairs(copied.points) do
     local at = math.max(time + INSIDE, math.min(stop - INSIDE, time + point.at))
     add(at, point.value, point.shape, point.tension)
   end
-  if not last or last.at < seconds - INSIDE then
+  if last.at < seconds - INSIDE then
     add(stop - INSIDE, copied.last)
   end
   r.Envelope_SortPoints(envelope)
@@ -627,7 +1045,9 @@ function L.insert_section()
       insert_curve(curve.envelope, curve.copied, time, section.seconds, curve.level, pools)
     end
     insert_markers(section.markers, time)
+    r.UpdateTimeline()
     core.select_only_items(new_items)
+    core.deselect_hidden_items()
     core.focus_arrange()
   end)
 end

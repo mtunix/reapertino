@@ -10,6 +10,7 @@ local selected_items, unlocked_selected_items, select_only_items =
   core.selected_items, core.unlocked_selected_items, core.select_only_items
 local item_start, item_length, item_end, item_locked =
   core.item_start, core.item_length, core.item_end, core.item_locked
+local alternatives = core.load_script("reapertino_alternatives.lua")
 local neighbour_item, group_partners, with_group =
   core.neighbour_item, core.group_partners, core.with_group
 local move_item, trim_item_start = core.move_item, core.trim_item_start
@@ -354,6 +355,7 @@ function L.to_focused_track()
     for _, item in ipairs(unlocked_selected_items()) do
       if r.GetMediaItem_Track(item) ~= track then
         changed = r.MoveMediaItemToTrack(item, track) or changed
+        alternatives.put_into_active(item)
       end
     end
     return changed
@@ -574,8 +576,10 @@ local function remove_overlap(first, second, overlap, selected)
   return true, starts_later
 end
 
-local function sorted_items_on_track(track)
-  local items = core.items_on_track(track)
+local FREE_POSITIONING = 1 -- I_FREEMODE of a track
+
+local function sorted_items_in_lane_of(item)
+  local items = core.items_in_lane_of(item)
   table.sort(items, function(a, b)
     if item_start(a) ~= item_start(b) then
       return item_start(a) < item_start(b)
@@ -586,11 +590,11 @@ local function sorted_items_on_track(track)
   return items
 end
 
--- One look at a track. Returns: was anything changed, and true when the order may be another one
--- now, so that the look has to start again
-local function remove_overlaps_once(track, selected)
+-- One look at the items beside this one. Returns: was anything changed, and true when the order may
+-- be another one now, so that the look has to start again
+local function remove_overlaps_once(item, selected)
   local changed = false
-  local items = sorted_items_on_track(track)
+  local items = sorted_items_in_lane_of(item)
   for i, first in ipairs(items) do
     for k = i + 1, #items do
       local second = items[k]
@@ -622,13 +626,19 @@ function L.remove_overlaps()
     local changed, seen = false, {}
     for _, item in ipairs(selection) do
       local track = r.GetMediaItem_Track(item)
-      -- in lanes, regions lie above each other on purpose
-      if not seen[track] and r.GetMediaTrackInfo_Value(track, "I_FREEMODE") == 0 then
-        seen[track] = true
+      -- 0, or the number of its lane on a track with lanes
+      local lane = r.GetMediaItemInfo_Value(item, "I_FIXEDLANE")
+      seen[track] = seen[track] or {}
+      -- with free positioning, regions lie above each other on purpose
+      if
+        not seen[track][lane]
+        and r.GetMediaTrackInfo_Value(track, "I_FREEMODE") ~= FREE_POSITIONING
+      then
+        seen[track][lane] = true
         local again = true
         while again do
           local was_changed
-          was_changed, again = remove_overlaps_once(track, selected)
+          was_changed, again = remove_overlaps_once(item, selected)
           changed = changed or was_changed
         end
       end

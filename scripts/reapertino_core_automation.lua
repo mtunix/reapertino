@@ -407,7 +407,7 @@ function L.border_points(per_border, whole_tracks)
     local items = {}
     if whole_tracks then
       for _, track in ipairs(selected_tracks()) do
-        for _, item in ipairs(core.items_on_track(track)) do
+        for _, item in ipairs(core.items_heard(track)) do
           items[#items + 1] = item
         end
       end

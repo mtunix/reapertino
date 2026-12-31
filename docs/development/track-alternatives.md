@@ -56,6 +56,11 @@ settings of the lanes were before. With one alternative left the track is a norm
     after Undo and Redo too). REAPER would keep it, and notes would go where nobody hears them. It shows the MIDI region of the active
     alternative at the same place, else the nearest one of the track. When there is none, it closes. While the inactive ones are shown it stays.
 
+11. **Neighbours lie in the same lane.** While the inactive ones are shown, "next region", "overlap" and "what lies there" mean the lane of the
+    selected region (`neighbour_item` and `items_in_lane_of` in `reapertino_core_base.lua`). Selecting many, as Select All, takes all that is seen.
+12. **Sections hold all alternatives.** Cut Section takes the time out of every lane, so Insert Section puts each region back into the
+    alternative with the same name, or at the same place when it was renamed. When the track has no alternatives any more, only what was heard comes.
+
 ## What REAPER still does with hidden regions
 
 - A region that is grouped with a hidden one moves it along.

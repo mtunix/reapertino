@@ -522,14 +522,15 @@ local function tracks_of_group(group)
   return members
 end
 
--- marks and hides all tracks of a group; when all of them are marked already they lose the marks
--- and are shown
+-- Hides all tracks of a group and marks them; when none of them can be seen they are shown and lose
+-- their marks. The marks do not decide it: H shows marked tracks, and Undo leaves the marks as they
+-- are, so the key would then do nothing that can be seen
 local function toggle_group(group)
   local members = tracks_of_group(group)
   local marks = read_hidden_marks()
   local visible = 1
   for _, track in ipairs(members) do
-    if not marks:find(r.GetTrackGUID(track), 1, true) then
+    if r.GetMediaTrackInfo_Value(track, "B_SHOWINTCP") > 0 then
       visible = 0
     end
   end

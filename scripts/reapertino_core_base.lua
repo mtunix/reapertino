@@ -296,7 +296,40 @@ function core.items_on_track(track)
   return list
 end
 
--- the next (1) or previous (-1) item on the same track, or nil
+-- Can this item be a neighbour of the other one on their track? Not in another lane: these lie above
+-- each other on purpose, as takes or as track alternatives that are shown
+local function is_in_lane_of(item, other)
+  local FIXED_LANES = 2
+  return r.GetMediaTrackInfo_Value(r.GetMediaItem_Track(item), "I_FREEMODE") ~= FIXED_LANES
+    or r.GetMediaItemInfo_Value(item, "I_FIXEDLANE")
+      == r.GetMediaItemInfo_Value(other, "I_FIXEDLANE")
+end
+core.is_in_lane_of = is_in_lane_of
+
+-- the items on the track of this one that lie in the same lane, itself too
+function core.items_in_lane_of(item)
+  local list = {}
+  for _, other in ipairs(core.items_on_track(r.GetMediaItem_Track(item))) do
+    if is_in_lane_of(other, item) then
+      list[#list + 1] = other
+    end
+  end
+  return list
+end
+
+-- the items on this track, without those in lanes that do not play. All when none plays
+function core.items_heard(track)
+  local all, heard = core.items_on_track(track), {}
+  for _, item in ipairs(all) do
+    -- a track without lanes says 1
+    if r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0 then
+      heard[#heard + 1] = item
+    end
+  end
+  return #heard > 0 and heard or all
+end
+
+-- the next (1) or previous (-1) item on the same track and in the same lane, or nil
 function core.neighbour_item(item, direction)
   local track = r.GetMediaItem_Track(item)
   local index = math.floor(r.GetMediaItemInfo_Value(item, "IP_ITEMNUMBER"))
@@ -304,7 +337,7 @@ function core.neighbour_item(item, direction)
   repeat
     index = index + direction
     neighbour = index >= 0 and r.GetTrackMediaItem(track, index) or nil
-  until not neighbour or not item_hidden(neighbour)
+  until not neighbour or not item_hidden(neighbour) and is_in_lane_of(neighbour, item)
   return neighbour
 end
 

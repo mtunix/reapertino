@@ -359,7 +359,8 @@ end
 -- same thing twice for REAPER: with the same POOLEDEVTS a change of one region changes the other
 local IDENTITIES = { "IGUID", "GUID", "POOLEDEVTS", "EGUID", "FXID", "POOLEDENVINST_GUID" }
 
-local function with_new_identities(text, new_id_of)
+-- new_id_of: {[old] = new}, one table for all that is copied together
+function M.with_new_identities(text, new_id_of)
   for _, word in ipairs(IDENTITIES) do
     text = text:gsub("(\n%s*" .. word .. " )(%b{})", function(before, id)
       new_id_of[id] = new_id_of[id] or r.genGuid("")
@@ -400,7 +401,7 @@ function M.duplicate(track, groups)
     local ok, text = r.GetItemStateChunk(item, "", false)
     assert(ok, "a region could not be read")
     copies[#copies + 1] = {
-      text = with_new_identities(text, new_id_of),
+      text = M.with_new_identities(text, new_id_of),
       group = group_of_copy(groups, math.floor(r.GetMediaItemInfo_Value(item, "I_GROUPID"))),
     }
   end
