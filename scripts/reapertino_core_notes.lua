@@ -243,8 +243,12 @@ function L.midi_paste(section)
     return
   end
   undo_step("Paste notes", function()
+    local _, before = r.MIDI_GetAllEvts(take, "")
     r.MIDIEditor_OnCommand(editor, MIDI_ACTION_PASTE)
     r.SetEditCurPos2(0, cursor, false, false)
+    -- nothing was copied yet
+    local _, after = r.MIDI_GetAllEvts(take, "")
+    return after ~= before
   end)
 end
 
