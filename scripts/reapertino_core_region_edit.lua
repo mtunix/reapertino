@@ -21,7 +21,6 @@ local ACTION_DELETE_ACTIVE_TAKE = 40129
 local ACTION_CROP_TO_ACTIVE_TAKE = 40131
 local ACTION_TRACK_COLOUR_WINDOW = 40357
 local ACTION_GLUE_ITEMS = 40362
-local ACTION_COPY_TIME_SELECTION_TO_CURSOR = 40397 -- "moving later items"
 local ACTION_SHOW_ALL_TAKES = 40435
 local ACTION_REMOVE_BY_FOCUS = 40697 -- "Remove items/tracks/envelope points"
 local ACTION_ITEM_COLOUR_WINDOW = 40704
@@ -350,23 +349,6 @@ function L.repeat_items()
     r.SetEditCurPos2(0, cursor, false, false)
   end)
   r.GetSet_ArrangeView2(0, true, 0, 0, view_start, view_end)
-end
-
--- everything between the locators once more right behind them; what follows moves later
-function L.repeat_section()
-  undo_step("Repeat section between locators", function()
-    local left, right = core.locators()
-    if right <= left then
-      return false
-    end
-    local cursor = r.GetCursorPosition()
-    r.SetEditCurPos2(0, right, false, false)
-    core.with_cycle_as_time_selection(function()
-      run_action(ACTION_COPY_TIME_SELECTION_TO_CURSOR)
-    end)
-    r.SetEditCurPos2(0, cursor, false, false)
-    core.set_locators(left, right)
-  end)
 end
 
 -- lock: 1 locks, 0 unlocks

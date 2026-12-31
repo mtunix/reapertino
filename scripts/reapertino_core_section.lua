@@ -1,6 +1,7 @@
 -- Sections: what all tracks hold between the locators. Cut and copy remember it, Insert Section at
--- Playhead makes room and puts it there, Insert Silence only makes room.
--- Part of reapertino_core.lua. Repeating a section is in reapertino_core_region_edit.lua.
+-- Playhead makes room and puts it there, Repeat Section does so right behind the section, and Insert
+-- Silence only makes room.
+-- Part of reapertino_core.lua.
 --
 -- Why not REAPER's clipboard: it leaves out the automation of tracks in closed stacks, tempo and
 -- markers, and any later copy would replace it. So the section is a text of our own that stays until
@@ -554,15 +555,21 @@ local function is_gradual_at_end(lines)
   return false
 end
 
--- this tempo as a line at this time. Without its signature when that one applies in front of it already
-local function border_line(time, tempo, before)
-  local is_same = before.numerator == tempo.numerator and before.denominator == tempo.denominator
-  return {
-    time = time,
-    bpm = tempo.bpm,
-    shape = tempo.shape,
-    signature = is_same and "" or may_cut_a_bar(tempo.signature),
-  }
+-- Adds a line that begins this tempo at this time, unless the same applies in front of it already.
+--   before       the time signature in front of it, nil at the beginning of the project
+--   bpm_before   the tempo in front of it
+local function add_border(map, time, tempo, before, bpm_before)
+  -- the first line of a map always has a signature
+  local signature = may_cut_a_bar(tempo.signature)
+  if before and before.numerator == tempo.numerator and before.denominator == tempo.denominator then
+    signature = ""
+  end
+  local goes_on = signature == ""
+    and tempo.shape == SHAPE_SQUARE
+    and same_number(tempo.bpm, bpm_before)
+  if not goes_on then
+    map[#map + 1] = { time = time, bpm = tempo.bpm, shape = tempo.shape, signature = signature }
+  end
 end
 
 -- a gradual change that a border cuts goes on to the tempo that it had there
@@ -607,16 +614,13 @@ local function add_what_follows(map, time, lines, seconds)
   end
 end
 
--- the first line of a map always has a signature
-local NOTHING_IN_FRONT = {}
-
 -- The tempo map with the section in the room.
 --   lines    the map as it was before there was room
 --   before   see tempo_in_front
 --   around   what applied from there on
 local function map_with_section(section, time, lines, before, around)
   local map = map_in_front(time, lines, before)
-  map[#map + 1] = border_line(time, section.tempo, before or NOTHING_IN_FRONT)
+  add_border(map, time, section.tempo, before, before and before.bpm)
   local last, signature = section.tempo, section.tempo
   for _, change in ipairs(section.changes) do
     map[#map + 1] = {
@@ -632,7 +636,7 @@ local function map_with_section(section, time, lines, before, around)
   if last.shape == SHAPE_LINEAR then
     hold_tempo(map, stop, section.last_bpm)
   end
-  map[#map + 1] = border_line(stop, around, signature)
+  add_border(map, stop, around, signature, section.last_bpm)
   add_what_follows(map, time, lines, section.seconds)
   return map
 end
@@ -641,7 +645,7 @@ end
 local function map_without_section(left, right, lines)
   local before = tempo_in_front(left, lines)
   local map = map_in_front(left, lines, before)
-  map[#map + 1] = border_line(left, tempo_at(right, lines), before or NOTHING_IN_FRONT)
+  add_border(map, left, tempo_at(right, lines), before, before and before.bpm)
   add_what_follows(map, right, lines, left - right)
   return map
 end
@@ -1070,6 +1074,27 @@ local function has_lost_its_tracks(section, tracks)
   return lost
 end
 
+-- Regions at this time are divided, and what follows moves on, on all tracks. tracks: see
+-- tracks_by_guid. Returns the new regions
+local function insert_at(section, time, tracks)
+  local curves = curves_to_insert(section, tracks, time)
+  make_room(section, time)
+  local new_items, ids, first_group = {}, {}, highest_group()
+  for _, track_section in ipairs(section.tracks) do
+    local track = tracks[track_section.guid]
+    if track then
+      insert_items(track, track_section, time, ids, first_group, new_items)
+    end
+  end
+  local pools = living_pools()
+  for _, curve in ipairs(curves) do
+    insert_curve(curve.envelope, curve.copied, time, section.seconds, curve.level, pools)
+  end
+  insert_markers(section.markers, time)
+  r.UpdateTimeline()
+  return new_items
+end
+
 -- ---------------- The commands ----------------
 
 -- everything between the locators goes, on all tracks, what follows moves up
@@ -1098,7 +1123,7 @@ function L.copy_section()
   end)
 end
 
--- between the locators: regions at the left one are divided, and what follows moves on, on all tracks
+-- between the locators: what follows moves on, on all tracks
 function L.insert_silence()
   local left, right = core.locators()
   if right <= left then
@@ -1115,7 +1140,24 @@ function L.insert_silence()
   end)
 end
 
--- at the playhead: regions there are divided, and what follows moves on, on all tracks
+-- The section once more right behind itself. Not with REAPER's own action: with a locked region in a
+-- group that copies the others as a whole, and a looped MIDI region plays other notes behind a change of
+-- tempo
+function L.repeat_section()
+  local left, right = core.locators()
+  if right <= left then
+    return
+  end
+  undo_step("Repeat section between locators", function()
+    if not core.project_goes_on(left) then
+      return false
+    end
+    local selected = core.selected_items()
+    insert_at(read_section(left, right), right, tracks_by_guid())
+    core.select_only_items(selected)
+  end)
+end
+
 function L.insert_section()
   local section = remembered()
   if not section then
@@ -1128,22 +1170,7 @@ function L.insert_section()
     return
   end
   undo_step("Insert section at playhead", function()
-    local time = core.playhead()
-    local curves = curves_to_insert(section, tracks, time)
-    make_room(section, time)
-    local new_items, ids, first_group = {}, {}, highest_group()
-    for _, track_section in ipairs(section.tracks) do
-      local track = tracks[track_section.guid]
-      if track then
-        insert_items(track, track_section, time, ids, first_group, new_items)
-      end
-    end
-    local pools = living_pools()
-    for _, curve in ipairs(curves) do
-      insert_curve(curve.envelope, curve.copied, time, section.seconds, curve.level, pools)
-    end
-    insert_markers(section.markers, time)
-    r.UpdateTimeline()
+    local new_items = insert_at(section, core.playhead(), tracks)
     core.select_only_items(new_items)
     core.deselect_hidden_items()
     core.focus_arrange()

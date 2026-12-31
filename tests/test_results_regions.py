@@ -1777,6 +1777,20 @@ for q, w in ((1, "linked to"), (0, "apart from")):
         also=f"if ts(40621)~={q} then r.Main_OnCommand(40621,0) end setloc(6,12)",
         check='local a,b=loc() local s="Snare "..P(I(6,1))..", "..a.." "..b if ts(40621)==1 then r.Main_OnCommand(40621,0) end return near(a,6) and near(b,12) and "" or s',
     )
+case(
+    R_,
+    "Repeat Section: regions of a group with a locked one are divided too, the new ones are a group of their own",
+    "repeat_section",
+    'for _,x in ipairs{I(1,3),I(2,2),I(5,2)} do S(x,"I_GROUPID",7) end S(I(1,3),"C_LOCK",1) setloc(10,12) sel()',
+    {
+        "Keys": J(m(2), m(8), m(12, 2, 10), m(16, more="grpA lock")),
+        "Pad": J(m(2), m(8, more="grpA"), m(12, 2, 10, more="grpB")),
+        "Vox": J(V(2), V(8, off=2), V(12, 2, 4), V(16, off=4)),
+        "Kick": J(m(2), m(8, more="grpA"), m(12, 2, 10, more="grpB")),
+        "Snare": J(m(8), m(12, 2, 10)),
+    },
+    "Repeat section between locators",
+)
 case(R_, "Repeat Section: no locators", "repeat_section")
 case(
     R_,
@@ -3013,8 +3027,19 @@ for kind, tempo in TEMPO_CHANGES.items():
             check="""local stop=AT+3.5 local far=stop+(AT==3 and 17 or 7.5) local a=same_tempo(IN_TEMPO,tempo_of(AT,stop)) or same_notes(IN_NOTES,notes_of(1,AT,stop)) if a then return "inside "..a end
               a=same_tempo(OLD_TEMPO,tempo_of(stop,far)) or same_notes(OLD_NOTES,notes_of(1,stop,far)) return a and "behind "..a or "" """,
         )
-# What follows keeps its tempo, its bars and its notes. from: the first time of the old song that is
-# looked at, to: where it is now
+case(
+    SE,
+    "Repeat Section: a looped region over a change of tempo plays the same notes, in the section and behind it",
+    "repeat_section",
+    TEMPO_READER
+    + """r.SetTempoTimeSigMarker(0,-1,10,-1,-1,75,3,4,false) r.UpdateTimeline() r.DeleteTrackMediaItem(T(1),I(1,3)) S(I(1,2),"C_BEATATTACHMODE",0) S(I(1,2),"B_LOOPSRC",1) S(I(1,2),"D_LENGTH",14)
+      sel() setloc(10.5,12) SECTION,BEHIND=notes_of(1,10.5,12),notes_of(1,12,13)""",
+    {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "tempo")},
+    "Repeat section between locators",
+    check="""return #SECTION+#BEHIND<2 and "no notes" or same_notes(SECTION,notes_of(1,12,13.5)) or same_notes(BEHIND,notes_of(1,13.5,14.5)) or "" """,
+)
+# What follows keeps its tempo, its bars and its notes. start: the first time of the old song that is
+# looked at, now: where it is afterwards
 STAYS_BEHIND = (
     "sel() setloc({left},{right}) OLD_TEMPO,OLD_NOTES=tempo_of({start},20),notes_of(1,{start},20) ",
     """local from,to={now},{now}+20-{start} local bad=same_tempo(OLD_TEMPO,tempo_of(from,to)) or same_notes(OLD_NOTES,notes_of(1,from,to)) return bad and "behind "..bad or "" """,
