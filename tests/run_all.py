@@ -531,6 +531,10 @@ PARTS = [
         for s in ("1", "1.25", "1.5", "2")
     ),
     *((f"headers slots {v}", f"test_header_slots.py {v}") for v in ("dark13", "classic")),
+    *(
+        (f"look corners {v}", f"test_look_corners.py {v}")
+        for v in ("dark13", "classic", "dark13 1.25", "classic 1.5", "dark13 2")
+    ),
     ("setup", "test_setup.py"),
     *(
         (f"setup window {n}", f"test_window.py {n}")

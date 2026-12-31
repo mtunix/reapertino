@@ -123,6 +123,7 @@ macro measureVolume
 	set volumeRight		?showPan{0} 37 9
 	toPixels volumeRight
 	set volumeLeft		- - controlsRight volumeRight volumeWidth
+	set twoKnobs		?showPan{0} trackpanmode>4 1 0 0												; stereo and dual pan
 endmacro
 
 ; The FX and automation buttons stand in the third row, or in the second one when the track is low but wide.
@@ -155,6 +156,7 @@ endmacro
 macro trackName name fade
 	set nameRight		- ?oneRow{0} ?volumeWidth{0} volumeLeft controlsRight controlsRight * scale ?oneRow{0} 3 9
 	set nameRight		- nameRight letterWidth
+	set nameRight		?twoKnobs{0} - nameRight * scale 24 .										; the upper knob stands beside the name
 	set namePlace		?oneRow{0} + + [nameLeft middleY] [freezeWidth] * scale [86 -8 0 16] + [nameLeft rowsTop] * scale [0 2 0 16]
 	set namePlace		+ namePlace - [0 0 nameRight] [0 0 namePlace{0}]
 	set nameWidth		/ namePlace{2} scale
@@ -195,13 +197,19 @@ macro volumeAndPan groove loud rise low peak levelMeter volumeSlider panKnob wid
 	show volumeSlider '!volumePlace{2} [0] + volumePlace * scale [1 0 -2 0]'
 	set volumeSlider##.fadermode	[-1]
 
-	; Pan knob. Stereo and dual pan have two small sliders instead.
+	; Pan knob. Stereo and dual pan have two small knobs instead, one below the other. They are higher than the row of the buttons, so with two
+	; rows they stand in the middle of the track: else the lower one would be cut off.
 	setPixels panLeft 31
 	setPerScale panRise 3 4 4 5
 	set panLeft			- controlsRight panLeft
 	set panTop			- buttonsTop panRise
-	show panKnob '?tooLow{0} [0] !showPan{0} [0] trackpanmode>4 + [controlsRight buttonsTop] * scale [-30 -12 20 20] + [panLeft panTop] * scale [0 0 22 22]'
-	show widthKnob '?tooLow{0} [0] !showPan{0} [0] trackpanmode>4 + [controlsRight buttonsTop] * scale [-30 6 20 20] [0]'
+	setPixels upperToLower 18
+	setPixels bothKnobs 38
+	setHalf upperKnob '- h bothKnobs'
+	set upperKnob		?threeRows{0} - buttonsTop * scale 12 .
+	set lowerKnob		+ upperKnob upperToLower
+	show panKnob '?tooLow{0} [0] !showPan{0} [0] ?twoKnobs{0} + [controlsRight upperKnob] * scale [-30 0 20 20] + [panLeft panTop] * scale [0 0 22 22]'
+	show widthKnob '?tooLow{0} [0] ?twoKnobs{0} + [controlsRight lowerKnob] * scale [-30 0 20 20] [0]'
 	set panKnob##.fadermode		[1]
 	set widthKnob##.fadermode		[1]
 endmacro
