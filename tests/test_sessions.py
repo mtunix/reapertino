@@ -1225,6 +1225,13 @@ KNOWN = [
     ),
     ("empty step", "Remove active take from MIDI source data pool", "", "O9"),
     ("empty step", "", "is Close FX", "O4"),
+    # REAPER shortens the fades of a region when it reads it again, it sounds the same
+    (
+        "redo",
+        "",
+        r"^Undo and Redo of [^:]*(: [^:]*)?: (track \d+: [-+] FADE(IN|OUT) [-\d. ]+( / |$))+$",
+        "fades",
+    ),
     ("empty step", "Explode takes", "", "O5"),
     # a click with modifiers on a fader or a pan that stands there already
     ("undo", "", "next: Change active take", "O6"),
