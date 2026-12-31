@@ -3465,7 +3465,10 @@ def test_again():
         )
     with world({**BASE, "reaper.ini": b"[.swell]\nui_scale=2.0\n[reaper]\nfoo=1\n"}) as d:
         run(d, "install")
-        T("widths follow the scale of the screen", get(d, "dockheight_l") == "470")
+        T(
+            "the sizes of the dockers follow the scale of the screen",
+            (get(d, "dockheight_l"), get(d, "dockheight")) == ("470", "570"),
+        )
         edit(d, "reaper.ini", lambda b: b.replace(b"midieditor=197121", b"midieditor=197129"))
         shutil.rmtree(d + "/" + I.BACKUPS)
         run(d, "uninstall", "--without-backup")
@@ -3479,8 +3482,8 @@ def test_again():
                 rd(e, "reaper.ini"),
             )
         T(
-            "--without-backup: no width is left, and the piano roll is as in REAPER",
-            get(d, "dockheight_l") is get(d, "dockheight_r") is None
+            "--without-backup: no size is left, and the piano roll is as in REAPER",
+            get(d, "dockheight") is get(d, "dockheight_l") is get(d, "dockheight_r") is None
             and get(d, "midieditor") == "198281",
             rd(d, "reaper.ini"),
         )
@@ -3587,6 +3590,29 @@ def test_rewritten():
     return rep.end()
 
 
+def height_of_window(r, title):
+    """of a window in one of the dockers, 0 when it is not there"""
+    return int(
+        r.lua(f"""
+            local child, next_one = 5, 2
+            local docker = reaper.BR_Win32_GetWindow(reaper.GetMainHwnd(), child)
+            while docker do
+              local window = reaper.BR_Win32_GetWindow(docker, child)
+              while window do
+                local _, text = reaper.BR_Win32_GetWindowText(window)
+                if text == "{title}" then
+                  local _, _, top, _, bottom = reaper.BR_Win32_GetWindowRect(window)
+                  return math.abs(bottom - top)
+                end
+                window = reaper.BR_Win32_GetWindow(window, next_one)
+              end
+              docker = reaper.BR_Win32_GetWindow(docker, next_one)
+            end
+            return 0
+        """)
+    )
+
+
 def test_lab():
     rep = Report("installer lab")
     T = rep.check
@@ -3645,6 +3671,15 @@ def test_lab():
             [x[0] for x in bad] == ["MM_CTX_REGION_MARKER_CLK"] * old,
             bad,
         )
+        # Nobody has moved the edge of the mixer in this REAPER, as after the first start
+        steps = 'reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"),0)'
+        r.lua(steps)
+        rep.until(
+            "a panel at the bottom is high enough from the first day on",
+            lambda: height_of_window(r, "Step Sequencer") > 200,
+            lambda: height_of_window(r, "Step Sequencer"),
+        )
+        r.lua(steps)
         c, o = run(d, "install")
         T("refused while REAPER runs", c == 2 and "REAPER is running" in o, o)
         c, o = run(d, "uninstall")

@@ -109,6 +109,9 @@ PREFS = [
     #
     # ---- sizes. Those of dockers grow with the scale of the screen, see scaled_value()
     ("dock_mini_tab_size", 2000, "set", "a docker with a single window has no tab strip"),
+    # REAPER writes it only when somebody drags the edge. Until then a panel of ours that opens there
+    # gets 80 pixels, whatever height it asks for: the Step Sequencer without a single step
+    ("dockheight", 285, "new", "height of the mixer and of the panels at the bottom"),
     ("dockheight_l", 235, "new", "width of the inspector"),
     ("dockheight_r", 300, "new", "width of the library"),
 ]
@@ -116,7 +119,14 @@ PREFS = [
 # Which part of the installation a setting belongs to: --no-prefs and so on leave these alone. All
 # others belong to the look: without them the theme is not drawn as it is meant
 GROUPS = {
-    "panels": ["projtimemode2", "dockermode1", "dockermode2", "dockheight_l", "dockheight_r"],
+    "panels": [
+        "projtimemode2",
+        "dockermode1",
+        "dockermode2",
+        "dockheight",
+        "dockheight_l",
+        "dockheight_r",
+    ],
     "menus": [
         "custommenu",
         "toolbar:header",
@@ -179,6 +189,6 @@ def screen_scale(ini):
 
 
 def scaled_value(key, value, scale):
-    """the width of a docker counts pixels of the screen; all other values are the same
+    """the size of a docker counts pixels of the screen; all other values are the same
     everywhere"""
     return round(value * scale) if key.startswith("dockheight") else value

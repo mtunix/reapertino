@@ -72,7 +72,7 @@ After updating REAPER, start and close it once, then install ReaPertino again. T
 - One marked block at the top of `Scripts/__startup.lua`. It starts the small scripts that light up the control bar buttons, show the track icons and open and close track stacks in the mixer together with the track list. Your own lines stay.
 - The icon pictures go to `Data/track_icons/ReaPertino`.
 - Existing projects keep their own track height, ruler height and ruler units. Colours and the look of the regions change in all projects at once.
-- **Dockers:** docker 1 moves to the left for the inspector, docker 2 to the right for the library. Windows you keep in them move along, and the installer names them. The Media Explorer and the list of markers and regions open at the right too, unless you have put them somewhere else.
+- **Dockers:** docker 1 moves to the left for the inspector, docker 2 to the right for the library. Windows you keep in them move along, and the installer names them. The Media Explorer and the list of markers and regions open at the right too, unless you have put them somewhere else. The docker at the bottom, for the mixer and the piano roll, is 285 pixels high until you drag its upper edge.
 - All meters go up to +18 dB (`vumaxvol`). In the mixer the part above 0 dB holds the peak field.
 - The lists of plug-ins in the mixer and in the track headers can have empty slots (`mixerflag`, REAPER's option "Allow empty slots in TCP/MCP FX lists"). Projects open as before in a REAPER without ReaPertino: without that option the plug-ins stand there without gaps.
 - A docker with a single window has no tab strip, from REAPER 7.68 on. Older versions keep a narrow strip with the name of the window at the edge of the inspector, the library and the mixer.
