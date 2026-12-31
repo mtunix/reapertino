@@ -287,7 +287,7 @@ class Ear:
         s.L(
             "ear=dofile([["
             + ROOT
-            + "/scripts/reapertino_pitch_ear.lua]]) function hear(src,step,from,to,alone) local j=ear.job(src,from,to,alone) while not j:step(step or .05) do end return j end return 1"
+            + "/scripts/reapertino_pitch_ear.lua]]) function hear(src,step,from,to,alone,picked) local j=ear.job(src,from,to,alone,picked) while not j:step(step or .05) do end return j end return 1"
         )
 
     def L(s, c):
@@ -1192,6 +1192,19 @@ def files_(T):
             "sides that cancel each other out", E.hear(write(d + "/anti.wav", [x, [-v for v in x]]))
         )
         same("six channels, sound in the last", E.hear(write(d + "/six.wav", [zero] * 5 + [x])))
+        # another singer beside this one, each region plays one of them
+        other = sing([N(48, 0.5), N(50, 0.6, "t"), N(45, 0.6)], seed=31)[0][: len(x)]
+        other += zero[len(other) :]
+        two = write(d + "/two.wav", [x, other])
+        same("only the left side", E.hear(two, ",nil,nil,nil,nil,{1}"))
+        v = E.hear(two, ",nil,nil,nil,nil,{2}")["notes"]
+        T.check(
+            "only the right side: the other singer", [round(n[2]) for n in v] == [48, 50, 45], v
+        )
+        four = write(d + "/four.wav", [other, zero, x, x])
+        same("only the last two of four channels", E.hear(four, ",nil,nil,nil,nil,{3,4}"))
+        v = E.hear(four, ",nil,nil,nil,nil,{}")
+        T.check("only a channel that is not there: silence", v["notes"] == [] and not v["poly"], v)
         same("24 bit, 50 dB quieter", E.hear(write(d + "/24.wav", [x], bits=24, scale=0.0025)))
         same("beside zero", E.hear(write(d + "/dc.wav", [[v * 0.5 + 0.3 for v in x]], scale=1)))
         for sr in (16000, 22050, 44100, 96000, 192000):

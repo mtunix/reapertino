@@ -15,6 +15,7 @@
 --   pos, len          the region in the project, seconds
 --   rate, start       play rate of the take, and where it begins in the source
 --   size              length of the source
+--   channels          the channels of it that are played, nil: all (F.channels_of)
 --   now               its stretch markers as a map (F.markers)
 --   from, to          what it plays of the source
 --   loop              true when it really goes round. rounds: seconds to add for each round

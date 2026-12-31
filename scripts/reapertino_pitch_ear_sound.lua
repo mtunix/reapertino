@@ -25,6 +25,7 @@ local PORTION = 4096 -- samples that are taken out of an array at once
 -- What the ear needs while it listens to a source:
 --   source, length, rate, channels
 --   samples        how many it has
+--   picked         a list of one or two channels: only these are heard. nil: all
 --   width          1: one channel, 2: pairs of a left and a right one
 --   divisor, low_rate            the lower rate is so many times lower
 --   env_divisor, env_rate        the same for the loudness
@@ -36,7 +37,7 @@ local PORTION = 4096 -- samples that are taken out of an array at once
 --   loudness_of    [second] = its loudest sample in dB
 --   nearby         see sound.loudest_around
 --   short, middle, long          see reapertino_pitch_ear_frames.lua
-function sound.listener(source, length, rate, channels)
+function sound.listener(source, length, rate, channels, picked)
   local divisor = 1
   while rate / divisor >= LOW_RATE_BELOW do
     divisor = divisor * 2
@@ -47,7 +48,8 @@ function sound.listener(source, length, rate, channels)
     rate = rate,
     channels = channels,
     samples = floor(length * rate + 0.5),
-    width = min(channels, 2),
+    picked = picked,
+    width = min(picked and #picked or channels, 2),
     divisor = divisor,
     low_rate = rate / divisor,
     env_divisor = ENVELOPE_STEP * divisor,
@@ -95,6 +97,21 @@ local function mix_down(listener, count, skipped)
   end
 end
 
+-- of all channels only the picked ones
+local function pick_channels(listener, count, skipped)
+  local raw, channels, picked = listener.raw, listener.channels, listener.picked
+  for from = 0, count - 1, PORTION do
+    local size = min(PORTION, count - from)
+    local values, left = raw.table(from * channels + 1, size * channels), {}
+    for i = 0, size - 1 do
+      for n, channel in ipairs(picked) do
+        left[i * #picked + n] = values[i * channels + channel]
+      end
+    end
+    listener.chunk.copy(left, 1, size * #picked, (skipped + from) * #picked + 1)
+  end
+end
+
 -- Reads a chunk from this sample on into listener.chunk. It may begin before the file or end behind it.
 -- Gives how many samples there were
 local function read_chunk(listener, at)
@@ -111,7 +128,9 @@ local function read_chunk(listener, at)
   if count == 0 then
     return 0
   end
-  if channels > 2 then
+  if listener.picked then
+    pick_channels(listener, count, skipped)
+  elseif channels > 2 then
     mix_down(listener, count, skipped)
   else
     chunk.copy(listener.raw, 1, count * width, skipped * width + 1)
@@ -123,13 +142,15 @@ end
 -- half the way from the lowest to the highest sample of a second: a recording may lie beside zero
 local function height_of(listener, second)
   local PEAKS, MOST_CHANNELS = 500, 64
-  local channels = min(listener.channels, MOST_CHANNELS)
+  local picked = listener.picked
+  local channels = picked and picked[#picked] or min(listener.channels, MOST_CHANNELS)
   local got = get_peaks(listener, PEAKS, second, channels, PEAKS)
   local height = 0
   if got > 0 then
     -- first the highest of each peak, then the lowest
     local values = listener.raw.table(1, PEAKS * channels * 2)
-    for c = 1, channels do
+    for n = 1, picked and #picked or channels do
+      local c = picked and picked[n] or n
       local highest, lowest = -huge, huge
       for i = 0, got - 1 do
         local high, low = values[i * channels + c], values[(PEAKS + i) * channels + c]

@@ -142,12 +142,17 @@ local function finish(job)
   job.listener, job.routine = nil, nil
 end
 
-local function fail(job, why)
-  job.fault = why
+-- there is nothing to hear
+local function be_silent(job)
   job.done = true
   job.poly = false
   job.notes = {}
-  job.track = { t0 = 0, dt = FRAME, n = 0, p = {}, c = {}, e = {} }
+  job.track = { t0 = 0, dt = FRAME, n = 0, p = {}, c = {}, e = {}, h = {} }
+end
+
+local function fail(job, why)
+  job.fault = why
+  be_silent(job)
   return true
 end
 
@@ -175,7 +180,8 @@ end
 -- part and at least a second around it, the notes are those that touch it.
 -- alone: somebody who knows says that this is one voice. What would be refused as several gets its
 -- notes all the same, and job.forced is true. For all else nothing changes.
-function E.job(source, from, to, alone)
+-- picked: a list of one or two channels, only these are heard, nil: all.
+function E.job(source, from, to, alone, picked)
   local job = setmetatable(
     { source = source, progress = 0, done = false, alone = alone and true or false },
     Job
@@ -196,8 +202,13 @@ function E.job(source, from, to, alone)
     fail(job, "The file is missing or offline")
     return job
   end
+  if picked and #picked == 0 then
+    be_silent(job)
+    job.progress = 1
+    return job
+  end
   job.frames = max(1, floor(length / FRAME))
-  job.listener = sound.listener(source, length, rate, channels)
+  job.listener = sound.listener(source, length, rate, channels, picked)
   if not sound.can_read(job.listener) then
     job.listener = nil
     fail(job, "The file cannot be read")
@@ -206,7 +217,7 @@ function E.job(source, from, to, alone)
 
   job.name = memory.source_name(source, length, channels)
   memory.ask_for_peaks(source, job.name)
-  job.memory = memory.of(source, length, rate, channels)
+  job.memory = memory.of(source, length, rate, channels, picked)
   job.from, job.to = max(0, from or 0), min(length, to or length)
   find_blocks(job)
   if is_known(job) then

@@ -115,6 +115,7 @@ function read.region(item)
     tk = take,
     src = source,
     size = size,
+    channels = F.channels_of(take),
     pos = r.GetMediaItemInfo_Value(item, "D_POSITION"),
     len = r.GetMediaItemInfo_Value(item, "D_LENGTH"),
     rate = r.GetMediaItemTakeInfo_Value(take, "D_PLAYRATE"),

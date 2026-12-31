@@ -66,6 +66,20 @@ def voice(path, notes=NOTES, dur=DUR, sr=44100):
     return path
 
 
+def two_voices(path, notes=NOTES):
+    """a stereo file: these notes at the left, another singer at the right. Gives the notes of that one"""
+    other = [(0.1, 1.1, 50.2), (1.5, 2.4, 52.3), (3.0, 3.9, 48.7)]
+    sides = []
+    for sung in (notes, other):
+        with wave.open(voice(path + ".mono", sung)) as f:
+            sides.append(f.readframes(f.getnframes()))
+    with wave.open(path, "wb") as f:
+        f.setparams((2, 2, 44100, 0, "NONE", ""))
+        left, right = sides
+        f.writeframes(b"".join(left[i : i + 2] + right[i : i + 2] for i in range(0, len(left), 2)))
+    return other
+
+
 LUA = (
     """local r=reaper local S=r.GetResourcePath().."/%s/" local F=dofile(S.."reapertino_flex_engine.lua") local E=dofile(S.."reapertino_pitch_engine.lua") local ear=dofile(S.."reapertino_pitch_ear.lua") local R=dofile(S.."reapertino_pitch_region.lua")(E,F)
 local function I(i) return r.GetMediaItem(0,i-1) end local function K(i) return r.GetActiveTake(I(i)) end local floor,abs=math.floor,math.abs
