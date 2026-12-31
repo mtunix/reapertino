@@ -291,75 +291,88 @@ end
 
 -- ---------------- Moving, length, splitting ----------------
 
-local HIGHEST_PITCH = 127
-local POLY_AFTERTOUCH = 0xA0 -- the kind of controller that belongs to one pitch
+local TRANSPOSE_STEP = "Transpose notes"
+-- by semitones
+local MIDI_ACTION_TRANSPOSE = { [1] = 40177, [-1] = 40178, [12] = 40179, [-12] = 40180 }
 
--- every take that can be edited in this piano roll
+-- every take that can be edited in this piano roll, and what is in each of them
 local function editable_takes(editor)
-  local takes = {}
+  local takes, events = {}, {}
   local take = r.MIDIEditor_EnumTakes(editor, 0, true)
   while take do
     takes[#takes + 1] = take
+    events[#takes] = select(2, r.MIDI_GetAllEvts(take, ""))
     take = r.MIDIEditor_EnumTakes(editor, #takes, true)
   end
-  return takes
+  return takes, events
 end
 
--- the aftertouch of these notes goes along. notes: as they were before
-local function transpose_aftertouch(take, notes, semitones)
-  local notes_at = {} -- by channel and pitch
-  for _, note in ipairs(notes) do
-    local key = note.channel << 8 | note.pitch
-    notes_at[key] = notes_at[key] or {}
-    table.insert(notes_at[key], note)
-  end
-  local _, _, controller_count = r.MIDI_CountEvts(take)
-  for i = 0, controller_count - 1 do
-    local _, _, _, place, kind, channel, pitch = r.MIDI_GetCC(take, i)
-    local notes_here = kind == POLY_AFTERTOUCH and notes_at[channel << 8 | pitch] or {}
-    for _, note in ipairs(notes_here) do
-      if place >= note.from and place <= note.to then
-        r.MIDI_SetCC(take, i, nil, nil, nil, nil, nil, pitch + semitones, nil, true)
+-- For the next undo step: the region of this take has other notes now. So have the regions that
+-- share its notes (pooled ones), maybe on other tracks; without them Undo would bring nothing back
+local function mark_as_changed(take)
+  local _, content = r.MIDI_GetHash(take, false, "")
+  for i = 0, r.CountMediaItems(0) - 1 do
+    local item = r.GetMediaItem(0, i)
+    for k = 0, r.CountTakes(item) - 1 do
+      local other = r.GetTake(item, k)
+      if
+        other
+        and r.TakeIsMIDI(other)
+        and select(2, r.MIDI_GetHash(other, false, "")) == content
+      then
+        r.MarkTrackItemsDirty(r.GetMediaItem_Track(item), item)
         break
       end
     end
   end
 end
 
--- As REAPER's own actions do it (40177 to 40180): when one note would leave the range, all stay.
--- Those actions are not used because their undo step comes only 0.75 seconds later, to put quick
--- repeats into one. An Undo before that takes back the step before it too, and Redo does not bring
--- the new notes back. An undo block around the action does not help, the late step comes anyway
+-- was transposing the last thing that happened, and nobody has taken it back
+local function transposed_just_now()
+  return r.Undo_CanUndo2(0) == "ReaPertino: " .. TRANSPOSE_STEP and not r.Undo_CanRedo2(0)
+end
+
+-- Writes the notes of a take back as they are: then REAPER forgets where they were before the first
+-- press. The refresh lets the piano roll read them again before the next
+-- press; else "Correct overlapping notes while editing" does nothing
+local function start_anew(take, events)
+  r.MIDI_SetAllEvts(take, events)
+  r.MIDI_RefreshEditors(take)
+end
+
+-- semitones: one of MIDI_ACTION_TRANSPOSE. REAPER's own actions change the notes: they play them,
+-- and they follow the settings of the piano roll (overlapping notes, Key snap, Collapse Mode).
+-- Two things of them are put right here:
+-- 1. They tell the undo history of it only 0.75 seconds later, to put quick repeats into one step.
+--    An Undo before that takes back the step before it too, and Redo does not bring the new notes
+--    back. When the regions are marked as changed, the step is made at once and no other one comes.
+--    (Before REAPER 7.40 it still comes after a quick Undo, and Redo is gone.)
+-- 2. They count on from the place where the notes were before the first press, so that notes which
+--    pass others do not cut them. After an Undo in the main window that is wrong in a pooled region:
+--    the next press goes two semitones.
 function L.midi_transpose(semitones, section)
   local take, editor = midi_take(section)
   if not take then
     return
   end
-  undo_step("Transpose notes", function()
-    local notes_of = {}
-    local note_count = 0
-    local takes = editable_takes(editor)
-    for i, edited in ipairs(takes) do
-      notes_of[i] = selected_notes(edited)
-      for _, note in ipairs(notes_of[i]) do
-        local new_pitch = note.pitch + semitones
-        if new_pitch < 0 or new_pitch > HIGHEST_PITCH then
-          return false
-        end
-        note_count = note_count + 1
+  local goes_on = transposed_just_now()
+  undo_step(TRANSPOSE_STEP, function()
+    local takes, events_before = editable_takes(editor)
+    if not goes_on then
+      for i, edited in ipairs(takes) do
+        start_anew(edited, events_before[i])
       end
     end
-    if note_count == 0 then
-      return false
-    end
+    r.MIDIEditor_OnCommand(editor, MIDI_ACTION_TRANSPOSE[semitones])
+    local changed = false
     for i, edited in ipairs(takes) do
-      for _, note in ipairs(notes_of[i]) do
-        local new_pitch = note.pitch + semitones
-        r.MIDI_SetNote(edited, note.index, nil, nil, nil, nil, nil, new_pitch, nil, true)
+      local _, events = r.MIDI_GetAllEvts(edited, "")
+      if events ~= events_before[i] then
+        mark_as_changed(edited)
+        changed = true
       end
-      transpose_aftertouch(edited, notes_of[i], semitones)
-      r.MIDI_Sort(edited)
     end
+    return changed
   end)
 end
 

@@ -57,6 +57,7 @@ REAPER 7.78 or newer is recommended; ReaPertino was made and tested with 7.86. I
 - before 7.50: Undo also brings back which regions were selected before. A command that finds nothing to change can leave an empty step in the undo history, and Redo is gone then
 - before 7.46: no submenu Curve in the menu of an automation line. In the menu of a point it is there
 - before 7.43: no Delete Redundant Automation Points. Before 7.67 REAPER deletes all points of a line that is flat from end to end, Undo brings them back
+- before 7.40: when you take back transposing in the piano roll within a second, Redo does not bring it back
 
 After updating REAPER, start and close it once, then install ReaPertino again. That brings the complete menus. A menu that you changed yourself stays as it is.
 

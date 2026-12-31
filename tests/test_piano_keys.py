@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Keys that go between the tracks and the piano roll, pressed as a user does.
-python3 tests/test_piano_keys.py [undo] [soon] [same] [follow] [others]    without a name: all"""
+python3 tests/test_piano_keys.py [undo] [soon] [same] [transpose] [follow] [others]    without a name: all"""
 
 from common import *
 
@@ -91,7 +91,8 @@ def soon(T):
                 time.sleep(pause)
                 s.k.press("cmd+z")
                 T.until(f"{what}Undo takes back one step", lambda: state() == before, state, 1)
-                time.sleep(0.9 if pause == 0.2 else 0.1)  # REAPER's late step would come now
+                # REAPER's late step would come now; before 7.40 it does, and Redo is gone
+                time.sleep(0.9 if pause == 0.2 and VERSION >= 7040 else 0.1)
                 s.k.press("shift+cmd+z")
                 T.until(f"{what}Redo brings the notes back", lambda: pitch() == moved, state, 1)
                 s.k.press("cmd+z")
@@ -109,6 +110,7 @@ CONTENTS = {
     "one of three notes at the top": "N(0,480,126,true) N(480,960,127,true) N(960,1400,120,true)",
     "one of two notes at the bottom": "N(0,480,0,true) N(480,960,5,true)",
     "a note onto others": "N(0,960,60,true) N(480,1200,61,false) N(0,900,72,false) N(0,900,48,false) N(0,900,59,false)",
+    "octaves of different length": "N(0,480,48,true) N(0,960,60,true) N(0,240,72,true)",
     "a chord": "N(0,960,60,true) N(0,960,61,true) N(0,960,62,true)",
     "marks of the score": 'N(0,960,60,true) N(960,1500,64,false) r.MIDI_InsertTextSysexEvt(t,false,false,0,15,"NOTE 0 60 articulation staccato") r.MIDI_InsertTextSysexEvt(t,false,false,960,15,"NOTE 0 64 text x")',
     "aftertouch": "N(0,960,60,true) N(960,1500,60,false) N(0,960,64,false) A(100,60,true) A(500,60,false) A(1100,60,false) A(200,64,false)",
@@ -146,6 +148,88 @@ def same(T):
                 T.check(
                     f"{what}, {name}", got == want and "note" in got, f"{got}\n    REAPER: {want}"
                 )
+
+
+# counts the notes that reach the instrument
+LISTENER = b"""desc:listener
+options:gmem=reapertino_test
+@block
+while (midirecv(offset, kind, pitch, velocity)) (
+  (kind & 0xf0) == 0x90 && velocity > 0 ? ( gmem[0] += 1; gmem[1] = pitch; );
+  midisend(offset, kind, pitch, velocity);
+);
+"""
+CORRECT_OVERLAPS = 40681  # "Options: Correct overlapping notes while editing"
+CLOSE_EDITOR = 2
+MANY_NOTES = 8000
+
+
+def transpose(T):
+    """what REAPER's own transposing does and ours has to do too: the notes are heard, notes in between stay whole, regions that share their notes go along, and thousands of notes are no problem"""
+    with installed(2, size=(1920, 1080), files={"Effects/listener.jsfx": LISTENER}) as r:
+        s = Stage(r)
+        up = 'r.NamedCommandLookup("_RSREAPERTINO_MIDI_TRANSPOSE_UP_MIDI")'
+        s.lua(
+            'function N(from,to,pitch,on) r.MIDI_InsertNote(t,on,false,from,to,0,pitch,90,true) end function NOTES(name) local o,t={},r.GetActiveTake(FIND(name)) for i=0,select(2,r.MIDI_CountEvts(t))-1 do local _,_,_,from,to,_,pitch=r.MIDI_GetNote(t,i) o[#o+1]=string.format("%d-%d:%d",from,to,pitch) end table.sort(o) return table.concat(o," ") end '
+            f"function SHOW(name) if E() then r.MIDIEditor_OnCommand(E(),{CLOSE_EDITOR}) end r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(FIND(name),true) r.Main_OnCommand({OPEN},0) end "
+            'r.gmem_attach("reapertino_test") r.TrackFX_AddByName(T(0),"listener.jsfx",false,-1) return 1'
+        )
+
+        s.lua('r.MIDI_SelectAll(r.GetActiveTake(FIND("b")),true) return 1')
+        heard = lambda: s.lua("return math.floor(r.gmem_read(0))..' '..math.floor(r.gmem_read(1))")
+        time.sleep(1)
+        s.lua(f"r.gmem_write(0,0) r.MIDIEditor_OnCommand(E(),{up}) return 1")
+        T.until("the transposed note is heard", lambda: heard() == "1 61", heard)
+
+        # the second region has the notes of the first one, on another track
+        s.lua(
+            'r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(FIND("a"),true) r.MIDI_SelectAll(r.GetActiveTake(FIND("a")),true) r.Main_OnCommand(40698,0) r.SetOnlyTrackSelected(T(1)) r.SetEditCurPos(10,false,false) r.Main_OnCommand(41072,0) r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(r.GetSelectedMediaItem(0,0)),"P_NAME","twin",true) SHOW("twin") r.Undo_OnStateChangeEx2(0,"twin",-1,-1) return 1'
+        )
+        r.rounds(6)
+        both = lambda: s.lua('return NOTES("a").." / "..NOTES("twin")')
+        T.check("two regions with the same notes", both() == "0-480:60 / 0-480:60", both())
+        for turn in ("first", "second"):
+            s.lua(f"r.MIDIEditor_OnCommand(E(),{up}) return 1")
+            T.until(f"both go up, {turn} time", lambda: both() == "0-480:61 / 0-480:61", both, 1)
+            r.rounds(3)
+            # as Cmd+Z in the tracks
+            s.lua("r.Main_OnCommand(40029,0) return 1")
+            T.until("... Undo brings both back", lambda: both() == "0-480:60 / 0-480:60", both, 1)
+            time.sleep(1)
+
+        # three quick presses, on the way the note lies over two others
+        content = 't=r.GetActiveTake(FIND("c")) r.MIDI_SetAllEvts(t,string.pack("i4Bs4",3840,0,"\\xB0\\x7B\\x00")) N(0,960,60,true) N(480,1200,61,false) N(240,480,62,false) N(600,1200,63,false) r.MIDI_Sort(t) r.Undo_OnStateChangeEx2(0,"content",-1,-1) return 1'
+        s.lua('SHOW("c") return 1')
+        r.rounds(6)
+        s.lua(f"r.MIDIEditor_OnCommand(E(),{CORRECT_OVERLAPS}) return 1")
+        after = {}
+        for action in ("40177", up):
+            s.lua(content)
+            r.rounds(6)
+            for _ in range(3):
+                s.lua(f"r.MIDIEditor_OnCommand(E(),{action}) return 1")
+            time.sleep(1)  # REAPER corrects them after 0.75 seconds
+            after[action] = s.lua('return NOTES("c")')
+        want = "0-600:63 240-480:62 480-1200:61 600-1200:63"
+        T.check("with corrected overlaps", after["40177"] == after[up] == want, after)
+        s.lua(f"r.MIDIEditor_OnCommand(E(),{CORRECT_OVERLAPS}) return 1")
+
+        # a held key repeats 25 times a second or more
+        s.lua(
+            f't=r.GetActiveTake(FIND("c")) r.MIDI_SetAllEvts(t,"") for i=0,{MANY_NOTES - 1} do N(i*120,i*120+119,40+i%40,true) end r.MIDI_Sort(t) return 1'
+        )
+        r.rounds(6)
+        seconds = [
+            float(
+                s.lua(
+                    f"local start=r.time_precise() r.MIDIEditor_OnCommand(E(),{up}) return tostring(r.time_precise()-start)"
+                )
+            )
+            for _ in range(5)
+        ]
+        T.check(f"{MANY_NOTES} notes are quick", sorted(seconds)[2] < 0.3, seconds)
+        first = s.lua('return NOTES("c"):match("^0%-119:%d+")')
+        T.check("... and all presses count", first == "0-119:45", first)
 
 
 def follow(T):
@@ -247,7 +331,7 @@ def others(T):
             T.check("... no undo step", s.lua("return HISTORY()") == history)
 
 
-PARTS = {f.__name__: f for f in (undo, soon, same, follow, others)}
+PARTS = {f.__name__: f for f in (undo, soon, same, transpose, follow, others)}
 
 
 def main():

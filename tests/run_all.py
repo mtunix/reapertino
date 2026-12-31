@@ -515,6 +515,7 @@ PARTS = [
     ("piano keys undo", "test_piano_keys.py undo"),
     ("piano keys soon", "test_piano_keys.py soon"),
     ("piano keys same", "test_piano_keys.py same"),
+    ("piano keys transpose", "test_piano_keys.py transpose"),
     ("piano keys follow", "test_piano_keys.py follow"),
     ("floating wm", "test_floating.py wm"),
     ("floating plain", "test_floating.py plain"),
