@@ -354,7 +354,8 @@ macro masterTrackPanel
 
 	background master.tcp.custom.background master.tcp.custom.line
 	slots master.tcp.fxparm
-	trackName master.tcp.label master.tcp.custom.fade
+	custom master.tcp.custom.title 'Stereo Out' 0 'Stereo Out: the master track'		; as in the mixer, REAPER calls it MASTER
+	trackName master.tcp.custom.title master.tcp.custom.fade
 	numberColumn master.tcp.custom.colourStripe master.tcp.custom.numberEdge
 	set master.tcp.custom.colourStripe.color	[0 0 0 0 TRACK_MASTER_STRIPE]
 	readMasterLevel

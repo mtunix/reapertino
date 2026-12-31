@@ -10,6 +10,7 @@ LOOK = (sys.argv + ["dark13"])[1]
 SCALE = float((sys.argv + ["", "1"])[2] or 1)
 ACTION_SHOW_MIXER = 40078
 ACTION_DOCK_MIXER = 40083
+ACTION_SHOW_MASTER_TRACK = 40075
 STEREO_PAN, DUAL_PAN = 5, 6
 HEIGHTS = (38, 44, 58, 66, 100)  # of the tracks at 100 %
 
@@ -57,7 +58,7 @@ class Stage:
         ).split("\n")
         found = {}
         for name, line in zip(elements, lines):
-            left, top, width, height = map(int, line.split())
+            left, top, width, height = map(int, line.split() or [0] * 4)
             if width and height:
                 found[name] = (left, top, left + width, top + height)
         return found
@@ -223,6 +224,25 @@ def check_master(stage):
             stage.report.check(f"{what}: the bars are as in a track", same, blocks)
 
 
+def check_master_name(stage):
+    """the track list calls the master Stereo Out, too, and a click there selects it"""
+    stage.run(f"r.Main_OnCommand({ACTION_SHOW_MASTER_TRACK}, 0) r.SetOnlyTrackSelected(T(3))")
+    time.sleep(0.5)
+    at = stage.places(0, "tcp.label", "tcp.mute")
+    stage.report.check("not REAPER's name MASTER", "tcp.label" not in at, at)
+    # REAPER does not tell the place of our own title: it stands above M
+    left, top, right, bottom = at["tcp.mute"]
+    height = bottom - top
+    field = stage.picture().crop((left, top - height, left + 4 * (right - left), top - 2))
+    lights = [sum(colour) for _, colour in field.getcolors(10000)]
+    stage.report.check("a title in its place", max(lights) - min(lights) > 300, lights[:9])
+    stage.keys.click(left + 10, top - height // 2)
+    time.sleep(0.3)
+    selected = stage.run("return tostring(r.IsTrackSelected(T(0)))")
+    stage.report.check("a click on it selects the master", selected == "true", selected)
+    stage.run(f"r.Main_OnCommand({ACTION_SHOW_MASTER_TRACK}, 0)")
+
+
 def main():
     report = Report(f"look corners {LOOK} {SCALE:g}")
     scaled = {"scale": SCALE} if SCALE != 1 else {}
@@ -235,6 +255,7 @@ def main():
         check_two_knobs(stage)
         check_numbers(stage)
         check_narrow_list(stage)
+        check_master_name(stage)
         check_mixer(stage)
         check_master(stage)
     return report.end()
