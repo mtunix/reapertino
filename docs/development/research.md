@@ -105,6 +105,13 @@ Official docs: [WALTER](https://www.reaper.fm/sdk/walter/walter.php), [image lis
 
 ### 4.3 Does not work
 
+- A level behind the thumb of the volume slider, as in Logic. REAPER fills the whole place of a meter with `col_vuintcol` first, then
+  draws the pictures, and all of it above every other element. Clear or missing `meter_bg_*`, `meter_strip_h` with alpha, other values
+  of `col_vuintcol` and `col_vudoint`, gaps between the channels and `front` do not change that. **[tested]** A layout cannot know the
+  volume either, so it cannot leave a gap for the thumb. **[doc]** What we do instead: the rail in the slider, see `volume_thumb` in
+  `theme/parts/tcp.py`.
+- A thumb that a script paints above the window (`JS_Composite` of js_ReaScriptAPI). Its source warns of flicker on Windows and says that
+  nothing may be seen on macOS with Metal. **[doc]**, not tried.
 - Moving or redesigning the arrange view, ruler, piano roll, menus and dialogs. Only colours, a few images and preferences apply. **[doc]**
 - A docked inspector as in Logic. WALTER has no such panel. **[doc]**
 - Separate LCD fields for bar and beat: `trans.status` is one text. **[doc]**

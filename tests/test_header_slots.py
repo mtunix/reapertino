@@ -8,6 +8,7 @@ from PIL import Image
 
 sys.path.insert(0, ROOT + "/theme")
 from kit import pixels
+from parts import tcp
 
 LOOK = (sys.argv + ["dark13"])[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else None
@@ -197,9 +198,14 @@ def check_places(screen):
     check("slots below the buttons, or none", below == bool(rest), (below, rest))
 
     controls_right = screen.right - len(wanted) * step
-    slider = tracks[IN_STACK]["envcp.fader"][2]
-    volume = tracks[IN_STACK]["tcp.volume"][2]
-    check("the slider of an automation lane ends below the volume", abs(slider - volume) <= 1.5)
+    # the two thumbs differ in size: their middles have to end below each other
+    slider = tracks[IN_STACK]["envcp.fader"][2] - tcp.THUMB / 2 * screen.scale
+    volume = tracks[IN_STACK]["tcp.volume"][2] - tcp.VOLUME_THUMB / 2 * screen.scale
+    check(
+        "the slider of an automation lane ends below the volume",
+        abs(slider - volume) <= 1.5,
+        (slider, volume),
+    )
     arm = tracks[IN_STACK]["envcp.arm"][2]
     check("... and its arm button beside the columns", arm <= controls_right, (arm, controls_right))
     master = tracks[0]
