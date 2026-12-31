@@ -74,7 +74,7 @@ function snap()
       local ev=s:match("^e m?%d+ ") or s:match("^em %d+ "); if ev then se[#se+1]=name.." note "..s; s="E"..s:sub(2) end          -- a selected note is written as "e", the others as "E"
       if k=="SEL" or k=="AREASEL" then se[#se+1]=name.." "..s elseif VIEW[k]==1 then v[#v+1]=s else q[#q+1]=s end end
     for k=0,r.CountTrackEnvelopes(t)-1 do local e=r.GetTrackEnvelope(t,k) for a=0,r.CountAutomationItems(e)-1 do          -- their points belong to the project, not to the track
-      local o={} for n=0,r.CountEnvelopePointsEx(e,a|0x10000000)-1 do local _,at,v,shape=r.GetEnvelopePointEx(e,a|0x10000000,n) o[#o+1]=string.format("%.6f=%.6g/%d",at,v,shape) end
+      local o={} for n=0,r.CountEnvelopePointsEx(e,a|0x10000000)-1 do local _,at,v,shape=r.GetEnvelopePointEx(e,a|0x10000000,n) o[#o+1]=string.format("%.4f=%.6g/%d",at,v,shape) end
       q[#q+1]=string.format("automation item %d of line %d: ",a+1,k+1)..table.concat(o," ") end end
   end
   for i=0,r.CountTracks(0)-1 do local t=r.GetTrack(0,i); chunk("track "..(i+1),t)

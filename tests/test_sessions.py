@@ -572,7 +572,8 @@ class Walk:
 
     def settle(s):
         """waits until REAPER, the panels and the helper have done their part"""
-        time.sleep(0.12)
+        # the helper looks each 0.15 s, on a busy machine that takes longer
+        s.r.rounds(7, 1)
         a = s.see()
         for _ in range(25):
             time.sleep(0.08)
