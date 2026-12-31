@@ -2677,6 +2677,266 @@ case(
 )
 
 
+# ---------------- Rotate ----------------
+RO = "rotate"
+BEAT = 'r.SetExtState("ReaPertino","nudge","beat",false) '
+case(
+    RO,
+    "Rotate Right: the notes move by a beat inside the region, the others stay",
+    "rotate_right",
+    BEAT + "sel(I(1,2))",
+    {"Keys": J(m(2), "*8+4 n[8.5-9:60 9.5-10:62 10.5-11:64 11.5-12:65]", m(14))},
+    "Rotate",
+)
+case(
+    RO,
+    "Rotate Left: what leaves the region at its start comes back at its end",
+    "rotate_left",
+    BEAT + "sel(I(1,2))",
+    {"Keys": J(m(2), "*8+4 n[8.5-9:62 9.5-10:64 10.5-11:65 11.5-12:60]", m(14))},
+    "Rotate",
+)
+case(
+    RO,
+    "Rotate Right by a bar, twice in a region of two bars: the last step gives the notes back",
+    "rotate_right rotate_right",
+    'r.SetExtState("ReaPertino","nudge","bar",false) sel(I(1,2)) S(I(1,2),"D_LENGTH",4)',
+    {"Keys": J(m(2), m("*8"), m(14))},
+    "Rotate",
+)
+case(
+    RO,
+    "Rotate Right: a note over the end keeps its length, back again nothing is lost",
+    "rotate_right rotate_left",
+    BEAT + "sel(midi(7,20,2,{{0,.5,60},{1,1.9,62}}))",
+    {"Empty": "*20+2 n[20-20.5:60 21-21.9:62]"},
+    "Rotate",
+)
+case(
+    RO,
+    "Rotate Right: notes that the region hides stay hidden and where they are",
+    "rotate_right",
+    BEAT + 'S(I(1,2),"D_LENGTH",2) sel(I(1,2))',
+    {"Keys": J(m(2), "*8+2 n[8.5-9:60 9.5-10:62]", m(14))},
+    "Rotate",
+    check='S(I(1,2),"D_LENGTH",4) local s=region(I(1,2),"Keys") S(I(1,2),"D_LENGTH",2) return s=="*8+4 n[8.5-9:60 9.5-10:62 10-10.5:64 11-11.5:65]" and "" or s',
+)
+case(
+    RO,
+    "Rotate Right: a looped region rotates what it repeats",
+    "loop_region rotate_right",
+    BEAT + "r.DeleteTrackMediaItem(T(1),I(1,3)) sel(I(1,2))",
+    {"Keys": ANY},
+    "Rotate",
+    check='local s=region(I(1,2),"Keys") return s:find("n[8.5-9:60 9.5-10:62 10.5-11:64 11.5-12:65 12.5-13:60",1,true) and "" or s',
+)
+case(
+    RO,
+    "Rotate Right: the clicks of an audio region, none is lost, the region stays one",
+    "rotate_right",
+    BEAT + "sel(I(3,2))",
+    {"Vox": J(V(2), "*8+4 off3.5 loop", V(14, off=4))},
+    "Rotate",
+    hear={3: "2:0 3:1 4:2 5:3 8.5:2 9.5:3 10.5:4 11.5:5 14:4 15:5 16:6 17:7"},
+)
+case(
+    RO,
+    "Rotate Left: the first click of an audio region comes last",
+    "rotate_left",
+    BEAT + "sel(I(3,2))",
+    {"Vox": J(V(2), "*8+4 off.5 loop", V(14, off=4))},
+    "Rotate",
+    hear={3: "2:0 3:1 4:2 5:3 8.5:3 9.5:4 10.5:5 11.5:2 14:4 15:5 16:6 17:7"},
+)
+case(
+    RO,
+    "Rotate Right eight times by a beat of a region of eight beats: it sounds as before",
+    " ".join(["rotate_right"] * 8),
+    BEAT + "sel(I(3,2))",
+    {"Vox": J(V(2), "*8+4 loop", V(14, off=4))},
+    "Rotate",
+    hear={3: "2:0 3:1 4:2 5:3 8:2 9:3 10:4 11:5 14:4 15:5 16:6 17:7"},
+)
+case(
+    RO,
+    "Rotate Right: a play rate, the content moves by a beat of the project",
+    "rotate_right",
+    BEAT + "sel(I(8,1))",
+    {"Gtr": "*4+4 off4.375 rate1.25 loop"},
+    "Rotate",
+)
+case(
+    RO,
+    "Rotate Right: a region with automation of its own stays, a hint says why",
+    "rotate_right",
+    BEAT + "takeenv(I(3,2),{0,1},{2,.5}) sel(I(3,2))",
+)
+case(RO, "Rotate Right: a locked region stays", "rotate_right", 'S(I(1,2),"C_LOCK",1) sel(I(1,2))')
+case(RO, "Rotate Right: nothing selected", "rotate_right")
+case(
+    RO,
+    "Rotate Right by a whole length of the region: no step",
+    "rotate_right",
+    'r.SetExtState("ReaPertino","nudge","bar",false) sel(midi(7,20,2,{{0,.5,60}}))',
+)
+
+# ---------------- Sections ----------------
+SE = "section"
+LEFT_OVER = "sel() setloc(6,12) "
+case(
+    SE,
+    "Copy Section changes nothing",
+    "copy_section",
+    LEFT_OVER,
+)
+case(SE, "Copy Section: no locators", "copy_section", "sel() setloc(0,0)")
+case(
+    SE,
+    "Insert Section: nothing was cut or copied",
+    "insert_section",
+    also='r.DeleteExtState("ReaPertinoLive","Section",false)',
+)
+case(
+    SE,
+    "Insert Section: a copied section on all tracks, regions at the playhead are divided, what follows moves on",
+    "copy_section insert_section",
+    LEFT_OVER
+    + 'cursor(3) r.AddProjectMarker2(0,false,7,0,"in",-1,0) r.AddProjectMarker2(0,true,8,10,"Verse",-1,0)',
+    {
+        "Keys": J(m(2, 1), m("*5"), m(9, 3, 8), m(14), m(20)),
+        "Pad": J(m(2, 1), m("*5"), m(9, 3, 8), m(14)),
+        "Vox": J(V(2, 1), V("*5", off=2), V(9, 3, 1), V(14, off=2), V(20, off=4)),
+        "Kick": J(m(2, 1), m("*5"), m(9, 3, 8), m(14)),
+        "Snare": J(m("*5"), m(14)),
+        "Gtr": J(V("*3", 2, 3.5, rate=1.25), V(10, 4, 1, rate=1.25)),
+        "markers": "in@4 Verse@5-7 in@13 Verse@14-16",
+    },
+    "Insert section at playhead",
+)
+case(
+    SE,
+    "Cut and Insert Section at the same place: the song is as before, its regions divided at the borders",
+    "cut_section insert_section",
+    LEFT_OVER + "cursor(6)",
+    {
+        "Keys": J(m(2), m("*8"), m(14)),
+        "Pad": J(m(2), m("*8")),
+        "Vox": J(V(2), V("*8", off=2), V(14, off=4)),
+        "Kick": J(m(2), m("*8")),
+        "Snare": m("*8"),
+        "Gtr": J(V(4, 2, 1, rate=1.25), V("*6", 2, 3.5, rate=1.25)),
+    },
+    "Insert section at playhead",
+    hear={3: "2:0 3:1 4:2 5:3 8:2 9:3 10:4 11:5 14:4 15:5 16:6 17:7"},
+    also="",
+)
+case(
+    SE,
+    "Insert Section: the automation of a track in a closed stack comes along, around it the curve stays",
+    "copy_section insert_section",
+    'trackenv(5,{0,1},{7,.5},{9,.3},{14,1}) r.SetMediaTrackInfo_Value(T(4),"I_FOLDERCOMPACT",2) OLD_CURVE={} for i=0,140 do OLD_CURVE[i]=(select(2,r.Envelope_Evaluate(env(5,"Volume"),i/10,0,0))) end '
+    + LEFT_OVER
+    + "cursor(3)",
+    {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "Volume Kick")},
+    "Insert section at playhead",
+    check="""local e=env(5,"Volume") local function v(t) return (select(2,r.Envelope_Evaluate(e,t,0,0))) end
+      for i=1,59 do local a,b=v(3+i/10),OLD_CURVE[60+i] if math.abs(a-b)>.003*math.abs(b) then return "inside "..i.." "..a.." "..b end end
+      for i=1,29 do local a,b=v(i/10),OLD_CURVE[i] if math.abs(a-b)>.003*math.abs(b) then return "before "..i.." "..a.." "..b end end
+      for i=31,140 do local a,b=v(6+i/10),OLD_CURVE[i] if math.abs(a-b)>.003*math.abs(b) then return "behind "..i.." "..a.." "..b end end return "" """,
+)
+case(
+    SE,
+    "Insert Section: automation items, also when no other one of their pool is left",
+    "cut_section insert_section",
+    "local e=trackenv(1,{0,1}) r.InsertAutomationItem(e,-1,7,3) r.InsertEnvelopePointEx(e,0,8,r.ScaleToEnvelopeMode(r.GetEnvelopeScalingMode(e),.25),0,0,false) "
+    + LEFT_OVER
+    + "cursor(2)",
+    {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "Volume Keys")},
+    "Insert section at playhead",
+    check="""local e=env(1,"Volume") if r.CountAutomationItems(e)~=1 then return "items "..r.CountAutomationItems(e) end local g=function(k) return r.GetSetAutomationItemInfo(e,0,k,0,false) end
+      if not (near(g"D_POSITION",3) and near(g"D_LENGTH",3)) then return g"D_POSITION".." "..g"D_LENGTH" end local x=r.ScaleFromEnvelopeMode(r.GetEnvelopeScalingMode(e),(select(2,r.Envelope_Evaluate(e,4,0,0)))) return near(x,.25,.002) and "" or "value "..x""",
+)
+case(
+    SE,
+    "Insert Section: automation items that share a pool, with an offset and a rate, one is cut by a locator",
+    "cut_section insert_section",
+    """local e=trackenv(1,{0,1}) local function set(i,...) for k,v in pairs(...) do r.GetSetAutomationItemInfo(e,i,k,v,true) end end local i=r.InsertAutomationItem(e,-1,6.5,2) local pool=r.GetSetAutomationItemInfo(e,i,"D_POOL_ID",0,false)
+      for k,v in pairs{[7]=.25,[7.5]=.6,[8]=.4} do r.InsertEnvelopePointEx(e,i|0x10000000,k,r.ScaleToEnvelopeMode(r.GetEnvelopeScalingMode(e),v),0,0,false) end
+      i=r.InsertAutomationItem(e,pool,9,3) set(i,{D_PLAYRATE=2,D_STARTOFFS=.5,D_LOOPSRC=1}) OLD_CURVE={} for i=0,60 do OLD_CURVE[i]=(select(2,r.Envelope_Evaluate(e,5.95+i/10,0,0))) end """
+    + "sel() setloc(6,11) cursor(2)",
+    {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "Volume Keys")},
+    "Insert section at playhead",
+    check="""local e=env(1,"Volume") local pool=function(i) return r.GetSetAutomationItemInfo(e,i,"D_POOL_ID",0,false) end if pool(0)~=pool(1) then return "pools "..pool(0).." "..pool(1) end
+      for i=1,50 do local a,b=select(2,r.Envelope_Evaluate(e,1.95+i/10,0,0)),OLD_CURVE[i] if math.abs(a-b)>.003*math.abs(b) then return i.." "..a.." "..b end end return "" """,
+)
+case(
+    SE,
+    "Insert Section into a part with another tempo: it brings its own, what follows keeps its own",
+    "copy_section insert_section",
+    "sel() setloc(2,6) cursor(12+2/3)",
+    {
+        "Keys": ANY,
+        "Pad": ANY,
+        "Vox": ANY,
+        "Kick": ANY,
+        "Snare": ANY,
+        "Gtr": ANY,
+        "tempo": "0:120 4/4 10:90 4/4 12.666667:120 16.666667:90",
+    },
+    "Insert section at playhead",
+    world="tempo",
+    tol=6e-4,
+    check="""local s=region(I(1,3),"Keys") return near(P(I(1,4)),18,1e-3) and near(P(I(3,4)),18,1e-3) and s:find("^%*12.66666%d%+4 n%[12.66666%d%-13.1666%d+:60 13.666") and "" or its(1).." | "..its(3).." | "..s""",
+)
+case(
+    SE,
+    "Insert Section with a change of tempo inside",
+    "copy_section insert_section",
+    "sel() setloc(8,12+2/3) cursor(2)",
+    {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "tempo")},
+    "Insert section at playhead",
+    world="tempo",
+    tol=6e-4,
+    check="""local o={} for i=0,r.CountTempoTimeSigMarkers(0)-1 do local _,t,_,_,b=r.GetTempoTimeSigMarker(0,i) o[#o+1]=num(t)..":"..num(b) end o=table.concat(o," ") local function T2(x) return (select(3,r.TimeMap_GetTimeSigAtTime(0,x))) end
+      if not (near(T2(1),120) and near(T2(3),120) and near(T2(5),90) and near(T2(7),120) and near(T2(16),90)) then return o end
+      return near(P(I(1,1)),2,1e-3) and near(P(I(1,2)),6.666667,1e-3) and near(P(I(1,3)),12.666667,1e-3) and near(P(I(3,1)),2,1e-3) and "" or its(1).." | "..its(3).." | "..o""",
+)
+case(
+    SE,
+    "Insert Section: regions that were grouped are a group of their own, aliases aliases of each other",
+    "copy_section insert_section",
+    'for _,x in ipairs{I(1,2),I(2,2)} do S(x,"I_GROUPID",7) end ' + LEFT_OVER + "cursor(20)",
+    {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr")},
+    "Insert section at playhead",
+    check='local g=function(x) return r.GetMediaItemInfo_Value(x,"I_GROUPID") end local a,b=I(1,4),I(2,3) return g(a)==g(b) and g(a)~=g(I(1,2)) and g(I(1,2))==g(I(2,2)) and g(a)>0 and "" or g(a).." "..g(b)',
+)
+case(
+    SE,
+    "Insert Section: a track that is gone meanwhile is left out",
+    "copy_section delete_tracks insert_section",
+    LEFT_OVER + "tsel(2) cursor(20)",
+    {k: ANY for k in ("Keys", "Vox", "Kick", "Snare", "Gtr")},
+    "Insert section at playhead",
+)
+PATTERN = """local E=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_pattern.lua") local q=E.new_pattern(16) E.add_row(q,"note",60).steps={[1]={on=true},[5]={on=true}} sel(E.create_region(T(7),20,q,"Beat")) """
+case(
+    RO,
+    "Convert to MIDI Region: a pattern region keeps its notes and forgets its pattern",
+    "convert_pattern",
+    PATTERN,
+    {"Empty": ANY},
+    "Convert to MIDI region",
+    also='WAS=region(I(7,1),"Empty")',
+    check="""local E=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_pattern.lua") return E.text(r.GetActiveTake(I(7,1)))=="" and region(I(7,1),"Empty")==WAS and "" or WAS""",
+)
+case(
+    RO,
+    "Convert to MIDI Region: a plain region, a hint and no step",
+    "convert_pattern",
+    "sel(I(1,2))",
+)
+
+
 def menus(rep, p):
     """the menus of the piano roll open, Escape changes nothing, and an entry works. The entries themselves: tests/check_menus.py"""
     k = Keys(p.r.d)

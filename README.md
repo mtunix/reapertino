@@ -32,6 +32,8 @@ It is more than a colour theme, and it can be undone: one click brings your old 
 | MIDI Transform | `Ctrl+9` | changes many notes at once by a rule: humanize, crescendo, half speed and more |
 | New Tracks | `Ctrl+Alt+N` | several tracks at once, with instrument and input |
 | Bounce Regions in Place | `Super+B` | turns regions into an audio file, with their effects, at the same place |
+| Convert to New Sampler Track | `Super+E` | makes audio regions or their hits playable as notes |
+| Replace or Double Drum Track | `Super+D` | writes a note for each hit of a drum track, for another sound |
 
 These are the keys of the Dark 13 version. `Ctrl` is Logic's Command key, `Alt` is Option, `Super` is Control.
 

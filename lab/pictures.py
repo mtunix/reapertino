@@ -645,27 +645,32 @@ def make_drum_takes(r):
         save_sound(f"{folder}/{name}.wav", samples)
 
 
+def add_microphones(studio):
+    """one track for each, above the others, with a region of four bars from bar 17 on"""
+    for i, (name, (colour, _, _)) in enumerate(MICROPHONES.items()):
+        studio.lua(
+            f"""
+            r.InsertTrackAtIndex({i}, true)
+            local track = r.GetTrack(0, {i})
+            r.GetSetMediaTrackInfo_String(track, "P_NAME", "{name}", true)
+            r.SetTrackColor(track, r.ColorToNative({colour[0]}, {colour[1]}, {colour[2]}))
+            local item = r.AddMediaItemToTrack(track)
+            local take = r.AddTakeToMediaItem(item)
+            local file = [[{studio.lab.dir}/audio/{name}.wav]]
+            r.SetMediaItemTake_Source(take, r.PCM_Source_CreateFromFile(file))
+            r.GetSetMediaItemTakeInfo_String(take, "P_NAME", "{name}", true)
+            r.SetMediaItemInfo_Value(item, "D_POSITION", {16 * BAR})
+            r.SetMediaItemInfo_Value(item, "D_LENGTH", {4 * BAR})
+            """
+        )
+    studio.show_bars(16, 22)
+    studio.run(BUILD_MISSING_PEAKS)
+
+
 def flex(path):
     """as they were played, and moved to the grid"""
     with Studio("dark13", prepare=make_drum_takes) as studio:
-        for i, (name, (colour, _, _)) in enumerate(MICROPHONES.items()):
-            studio.lua(
-                f"""
-                r.InsertTrackAtIndex({i}, true)
-                local track = r.GetTrack(0, {i})
-                r.GetSetMediaTrackInfo_String(track, "P_NAME", "{name}", true)
-                r.SetTrackColor(track, r.ColorToNative({colour[0]}, {colour[1]}, {colour[2]}))
-                local item = r.AddMediaItemToTrack(track)
-                local take = r.AddTakeToMediaItem(item)
-                local file = [[{studio.lab.dir}/audio/{name}.wav]]
-                r.SetMediaItemTake_Source(take, r.PCM_Source_CreateFromFile(file))
-                r.GetSetMediaItemTakeInfo_String(take, "P_NAME", "{name}", true)
-                r.SetMediaItemInfo_Value(item, "D_POSITION", {16 * BAR})
-                r.SetMediaItemInfo_Value(item, "D_LENGTH", {4 * BAR})
-                """
-            )
-        studio.show_bars(16, 22)
-        studio.run(BUILD_MISSING_PEAKS)
+        add_microphones(studio)
         studio.lua(
             """
             r.SelectAllMediaItems(0, false)
@@ -860,6 +865,34 @@ def bounce(path):
         studio.lab.shot(path + ".png", WITHOUT_MENU_BAR)
 
 
+def with_drums(path, panel):
+    """a window of ours over the drum tracks, the first one is selected"""
+    with Studio("dark13", dock=LOW_DOCK, prepare=make_drum_takes) as studio:
+        add_microphones(studio)
+        studio.lua(
+            """
+            r.SelectAllMediaItems(0, false)
+            r.SetOnlyTrackSelected(r.GetTrack(0, 0))
+            r.SetMediaItemSelected(r.GetTrackMediaItem(r.GetTrack(0, 0), 0), true)
+            r.UpdateArrange()
+            """
+        )
+        studio.cursor(17)
+        studio.open_panel(panel)
+        time.sleep(4)
+        studio.user.move(5, 5)
+        time.sleep(0.5)
+        studio.lab.shot(path + ".png", WITHOUT_MENU_BAR)
+
+
+def drums(path):
+    with_drums(path, "DRUM_REPLACE")
+
+
+def sampler(path):
+    with_drums(path, "SAMPLER_TRACK")
+
+
 def transform(path):
     with Studio("dark13", dock=LOW_DOCK) as studio:
         studio.show_bars()
@@ -887,6 +920,8 @@ PICTURES = {
     "lists": lists,
     "newtracks": newtracks,
     "bounce": bounce,
+    "drum-replacement": drums,
+    "sampler-track": sampler,
     "transform": transform,
     "flex": flex,
     "pitch": pitch,

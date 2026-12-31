@@ -111,6 +111,15 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Super+Alt+H | Hide/Show Selected Tracks | ≈ they disappear at once; H shows and hides them |
 | H | Toggle Hide View |  |
 | Super+Shift+H | Unhide All Tracks |  |
+| Super+Alt+Shift+1 | Toggle Hide Group 1 | ≈ they appear and disappear at once, as with Super+H |
+| Super+Alt+Shift+2 | Toggle Hide Group 2 | ≈ they appear and disappear at once, as with Super+H |
+| Super+Alt+Shift+3 | Toggle Hide Group 3 | ≈ they appear and disappear at once, as with Super+H |
+| Super+Alt+Shift+4 | Toggle Hide Group 4 | ≈ they appear and disappear at once, as with Super+H |
+| Super+Alt+Shift+5 | Toggle Hide Group 5 | ≈ they appear and disappear at once, as with Super+H |
+| Super+Alt+Shift+6 | Toggle Hide Group 6 | ≈ they appear and disappear at once, as with Super+H |
+| Super+Alt+Shift+7 | Toggle Hide Group 7 | ≈ they appear and disappear at once, as with Super+H |
+| Super+Alt+Shift+8 | Toggle Hide Group 8 | ≈ they appear and disappear at once, as with Super+H |
+| Super+Alt+Shift+9 | Toggle Hide Group 9 | ≈ they appear and disappear at once, as with Super+H |
 | Super+Alt+R | Toggle Track Record Enable |  |
 | M | Track Mute |  |
 | S | Track Solo |  |
@@ -134,6 +143,8 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | [ | Previous plug-in setting | ≈ preset of the focused plug-in, else of the instrument on the track |
 | Ctrl+Alt+C | Copy Channel Strip Setting | ≈ plug-ins only, no volume or sends; needs SWS (installed) |
 | Ctrl+Alt+V | Paste Channel Strip Setting | ≈ plug-ins only, no volume or sends; needs SWS (installed) |
+| Shift+] | Next Channel Strip Setting of Focused Track | ≈ plug-ins only, no volume or sends; in the order of the menu |
+| Shift+[ | Previous Channel Strip Setting of Focused Track | ≈ plug-ins only, no volume or sends; in the order of the menu |
 | Shift+G | Enable/Disable Groups |  |
 | Alt+Shift+G | Show/Hide Groups Window | ≈ grouping matrix |
 | Ctrl+Super+G | Create Group for Selected Channel Strips/Tracks | ≈ opens the grouping window |
@@ -183,6 +194,7 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Super+Alt+L | Convert Loops to Regions *(Classic)* | ≈ for regions looped with the key L |
 | Super+Alt+L | Loop Regions On/Off *(Dark 13)* | repeats until the next region on the track or the project end |
 | Ctrl+Super+L | Convert Loops to Regions *(Dark 13)* | ≈ for regions looped with Super+L |
+| Ctrl+Super+Alt+M | Convert to MIDI Region | for pattern regions of the Step Sequencer |
 | Ctrl+T | Split Regions at Playhead Position | selected regions |
 | Ctrl+Alt+T | Split Regions at Locators or Marquee |  |
 | Ctrl+J | Join Regions | ≈ "glue": audio becomes a new file; each track by itself |
@@ -202,6 +214,8 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Alt+Shift+Left | Nudge Region Length Left by Nudge Value |  |
 | Super+Alt+Right | Slip Right by Nudge Value |  |
 | Super+Alt+Left | Slip Left by Nudge Value |  |
+| Ctrl+Super+Alt+Right | Rotate Right by Nudge Value | an audio region stays one region |
+| Ctrl+Super+Alt+Left | Rotate Left by Nudge Value | an audio region stays one region |
 | Super+Alt+M | Set Nudge Value to Bar |  |
 | Super+Alt+B | Set Nudge Value to Beat |  |
 | Super+Alt+D | Set Nudge Value to Division | REAPER's grid; the value at the start |
@@ -227,6 +241,8 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Shift+\ | Trim Region End to Next Region |  |
 | Ctrl+\ | Crop regions to locators or marquee |  |
 | Super+B | Bounce Regions in Place |  |
+| Super+Alt+E | Convert Regions to New Sampler Track | ≈ each zone is one ReaSamplOmatic5000; from regions or from their hits |
+| Super+Alt+Shift+D | Drum Replacement/Doubling | ≈ no preview, and the sound has to be chosen in the Library |
 | Super+Alt+G | Normalize Region Gain |  |
 | Super+G | Apply Normalize Region Gain Again |  |
 | Super+Alt+Shift+X | Remove Silence from Audio Region |  |
@@ -241,6 +257,7 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | Shift+W | Open in External Sample Editor | ≈ the editor has to be set in Preferences once |
 | Ctrl+G | Toggle Snap to Grid |  |
 | Ctrl+Super+X | Cut Section Between Locators | also cuts and moves locked regions, like the other section commands |
+| Ctrl+Super+V | Insert Section at Playhead | what was cut with Ctrl+Super+X or copied with Copy Section, also its automation, tempo and markers |
 | Ctrl+Super+I | Insert Silence Between Locators | also divides and moves locked regions, like the other section commands |
 | Ctrl+Super+R | Repeat Section Between Locators | the section commands (cut, silence, repeat) also cut and move locked regions |
 | Super+Alt+Shift+T | Create Time Signature Change |  |
@@ -531,6 +548,17 @@ i3 uses Super+letter for itself, so some of Logic's Control keys never reach REA
 | Super+F | Super+Alt+Shift+F | Flex On/Off *(Dark 13)*, Flex/Follow Tempo On/Off *(Classic)* |
 | Super+S | Super+Alt+Shift+S | Engage Solo Tracks (Channel Strips) of Selected Regions |
 | Super+Shift+T | Ctrl+Super+Alt+Shift+T | Move Selected Regions to Focused Track |
+| Super+D | Super+Alt+Shift+D | Drum Replacement/Doubling |
+| Super+E | Super+Alt+E | Convert Regions to New Sampler Track |
+| Super+Shift+1 | Super+Alt+Shift+1 | Toggle Hide Group 1 |
+| Super+Shift+2 | Super+Alt+Shift+2 | Toggle Hide Group 2 |
+| Super+Shift+3 | Super+Alt+Shift+3 | Toggle Hide Group 3 |
+| Super+Shift+4 | Super+Alt+Shift+4 | Toggle Hide Group 4 |
+| Super+Shift+5 | Super+Alt+Shift+5 | Toggle Hide Group 5 |
+| Super+Shift+6 | Super+Alt+Shift+6 | Toggle Hide Group 6 |
+| Super+Shift+7 | Super+Alt+Shift+7 | Toggle Hide Group 7 |
+| Super+Shift+8 | Super+Alt+Shift+8 | Toggle Hide Group 8 |
+| Super+Shift+9 | Super+Alt+Shift+9 | Toggle Hide Group 9 |
 
 Super+arrows, Super+1 ... 0 and Super+Space also stay with i3. Logic's Control-drag is not possible because i3 moves windows with it.
 

@@ -47,6 +47,21 @@ for _, part in ipairs(PARTS) do
   assert(loadfile(HERE .. "reapertino_core_" .. part .. ".lua"))(L, core)
 end
 
+-- Long parts that only their own commands need are loaded by these: each key loads this file, and
+-- nobody should wait longer for all of them
+local LOADED_WHEN_CALLED = {
+  rotate = "region_rotate",
+  cut_section = "section",
+  copy_section = "section",
+  insert_section = "section",
+}
+for command, part in pairs(LOADED_WHEN_CALLED) do
+  L[command] = function(...)
+    assert(loadfile(HERE .. "reapertino_core_" .. part .. ".lua"))(L, core) -- replaces L[command]
+    return L[command](...)
+  end
+end
+
 L.begin = core.begin
 -- for windows that make their undo steps and give their hints like a command: New Tracks, Bounce
 L.edit = core.undo_step

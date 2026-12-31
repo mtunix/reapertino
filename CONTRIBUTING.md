@@ -64,6 +64,8 @@ It looks crowded, because REAPER needs one file for each command. Only a few nam
 | MIDI Transform | `panel_transform` | `transform_engine`, `transform_sets`, explained in [midi-transform.md](docs/development/midi-transform.md) |
 | New Tracks | `panel_newtracks` | `newtracks` |
 | Bounce Regions in Place | `panel_bounce` | `bounce`, `bounce_*` |
+| Convert to New Sampler Track | `panel_sampler`, `dialog` | `sampler`, `region_hits` |
+| Replace or Double Drum Track | `panel_drums`, `dialog` | `drums`, `region_hits` |
 
 - **`reapertino_track_stacks.lua`** opens and closes track stacks in the mixer together with the track list. `menus/reapertino_control_bar_state.lua`,
   which runs in the background, calls it.
@@ -95,7 +97,7 @@ with four REAPERs (`-j 4`). Useful parts:
 | `sweep` | every command in ten situations, 15 minutes |
 | `right-click` | every entry of the right-click menus, with the mouse |
 | `sessions` | whole working sessions, 6 minutes |
-| `inspector`, `library`, `loops`, `smart`, `analyzer`, `steps`, `flex`, `pitch`, `bounce`, `lists`, `transform`, `new tracks` | one panel each |
+| `inspector`, `library`, `loops`, `smart`, `analyzer`, `steps`, `flex`, `pitch`, `bounce`, `lists`, `transform`, `new tracks`, `convert` | one panel each |
 | `installer`, `setup` | installing, updating and removing |
 
 `tests/test_sessions.py random --seed 1` works at random,

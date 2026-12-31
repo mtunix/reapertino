@@ -243,7 +243,7 @@ A pattern is a normal MIDI region: the panel writes its notes, and the piano rol
 - When the notes were changed elsewhere, the panel says so and overwrites nothing. You choose: take over the changes, or use the pattern again. Taking over changes only the steps in question, so swing, chance and muted rows stay; when that is not possible, it asks first.
 - Live record puts each note on the nearest step and goes on in the next region of the track. What you type, drag or play belongs to the region where you began.
 - After a click in the panel the keys for deleting work on steps and rows only: Delete clears the selected steps, Ctrl+Backspace deletes the selected rows.
-- Edit > Convert to Pattern Region turns a MIDI region into a pattern and says before what does not fit. The other way gives a plain region.
+- Edit > Convert to Pattern Region turns a MIDI region into a pattern and says before what does not fit. The other way, also with `Ctrl+Super+Alt+M` for all selected regions, gives a plain region.
 
 Not as in Logic: rows for plug-in parameters are missing, and so are rows that follow the chord track. A pattern region can be edited in the piano roll as well.
 
@@ -427,6 +427,31 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 - In the mixer they appear above the pan knob when it is about 450 pixels high or more, see Mixer.
 - The words are in `scripts/reapertino_track_names.lua`. Install again after changing them.
 
+## Convert to New Sampler Track
+
+[Picture](docs/sampler-track.png)
+
+`Super+E` (Logic's `Control-E`), or Convert > Convert to New Sampler Track... in the right-click menu of an audio region. The selected audio regions become the sounds of a sampler on a new instrument track, and a MIDI region plays them where they were. So you can play and rearrange a recording by notes. The old regions are muted.
+
+- **Create Zones From Regions**: each region gets a note, in the order of time. **Transient Markers**: each hit gets one, found as in [Flex](#flex). What lies before the first hit is a zone too, so nothing gets lost.
+- **Trigger Note Range**: the first zone gets the lowest note. When there are more zones than notes the window says so, and OK stays grey.
+- Each zone is one ReaSamplOmatic5000, REAPER's own sampler. It plays the part of your file that the region shows, no new file is written. Regions with another speed or pitch, a loop, long fades, stretch markers, effects or automation of their own are written into a new file first. The new track sounds as the regions did, with the fader and pan of their track, but without its plug-ins.
+- All notes play equally loud, whatever their velocity. To change that, open a sampler and raise or lower its volume for the lowest velocity.
+
+## Replace or Double Drum Track
+
+[Picture](docs/drum-replacement.png)
+
+`Super+D` (Logic's `Control-D`), or Replace or Double Drum Track... in the right-click menu of a track. It listens to the audio regions of the selected track and writes a note for each hit onto a new instrument track below. Then the Library opens for the sound.
+
+- The picture shows the region at the playhead, with a blue line at each hit that counts.
+- **Mode**: Replacement mutes the audio regions, Doubling lets them sound along.
+- **Relative Threshold**: hits that are softer than the loudest one by more than this are left out. Raise it when the microphone also heard the other drums.
+- **Trigger Note**: Auto takes C1 for a kick, D1 for a snare, A1 for a tom and C3 for other sounds.
+- **Timing Offset**: moves all notes, for a sound that comes in early or late.
+- Louder hits give higher velocities. Muted and locked regions are left out.
+- In Logic the window has a Preview button and the new track a drum sound at once. Here you choose the sound after OK.
+
 ## Good to know
 
 - **Larger screens:** track headers, mixer, control bar and toolbars have pictures of their own for 100, 125, 150 and 200 %. REAPER chooses by the scale of the screen: 125 % from 112 % on, 150 % from 134 % and 200 % from 174 %. To choose one yourself, run the action `View: Show screensets/layouts window`, open the tab Layouts and double-click the value of Track Panel, Mixer Panel, Master Mixer Panel, Envelope Panel or Transport. `125%`, `Narrow 125%` and `Wide 125%` are in the list, and the empty entry at the top goes back to REAPER's own choice. At 125 % the panels of ReaPertino, such as the inspector, and REAPER's own windows stay as large as at 100 %.
@@ -447,6 +472,10 @@ Logic does not have them there, so they are off at first. Right-click the empty 
   - Recording goes through the part, and the cycle is off as long as you record. Bouncing and exporting ignore Skip Cycle, as in Logic: cut the part out with Cut Section if you want it gone.
   - The project remembers it. Without ReaPertino the project opens with a normal cycle.
 - **A click on a marquee splits the regions** at its borders. Esc takes the marquee away.
+- **Sections:** `Ctrl+Super+X` cuts what lies between the locators out of the whole song, and `Ctrl+Super+V` inserts it at the playhead: the regions and automation of all tracks, tempo and markers. Copy Section is in the right-click menu of the ruler, under Section Between Locators. What was cut or copied stays until you close REAPER, so you can insert it several times. Regions at the playhead are divided.
+- **Rotate:** `Ctrl+Super+Alt+Left` and `Right` move the content of a region by the nudge value. What leaves it at one end comes back at the other. An audio region stays one region and repeats its file for that. Regions with stretch markers or automation of their own are left as they are.
+- **Hide a group:** `Super+Shift+1` to `9` hide the tracks of a group and show them again, and so does the menu of the Group slot. `H` and `Super+Shift+H` work with them too.
+- **Try channel strip settings:** `Shift+]` and `Shift+[` load the next and the previous one, in the order of the menu.
 - **Right-click menus** have Logic's names and order. The last entry, REAPER, holds the complete original menu. If you already have menus of your own, yours stay and these are left out.
 - **The piano roll follows the selected region** and only edits that one. The yellow link button switches this off.
 - **The other regions of the track in the piano roll:** View > Show Other Regions shows them faded. They are only there to look at: clicks, frames, Select All and Delete change the notes of the active region alone. Double-click a faded note to make its region the active one. Only one region can be edited at a time, also when several are selected. In the score and the event list you see one region.

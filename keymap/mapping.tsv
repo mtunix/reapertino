@@ -94,6 +94,15 @@ both	main	Tracks	Main Windows Tracks and Various Editors	Close Track Stack	Contr
 both	main	Tracks	Main Window Tracks	Hide/Show Selected Tracks	Control-H	ctrl+h	@hide_tracks	ReaPertino: Hide selected tracks	close	they disappear at once; H shows and hides them
 both	main	Tracks	Main Window Tracks	Toggle Hide View	H	h	@hide_view	ReaPertino: Toggle hide view	same	
 both	main	Tracks	Main Window Tracks	Unhide All Tracks	Control-Shift-H	ctrl+shift+h	@unhide_all	ReaPertino: Unhide all tracks	same	
+both	main	Tracks	Global Commands	Toggle Hide Group 1	Control-Shift-1	ctrl+shift+1	@hide_group_1	ReaPertino: Hide/show the tracks of group 1	close	they appear and disappear at once, as with Super+H
+both	main	Tracks	Global Commands	Toggle Hide Group 2	Control-Shift-2	ctrl+shift+2	@hide_group_2	ReaPertino: Hide/show the tracks of group 2	close	they appear and disappear at once, as with Super+H
+both	main	Tracks	Global Commands	Toggle Hide Group 3	Control-Shift-3	ctrl+shift+3	@hide_group_3	ReaPertino: Hide/show the tracks of group 3	close	they appear and disappear at once, as with Super+H
+both	main	Tracks	Global Commands	Toggle Hide Group 4	Control-Shift-4	ctrl+shift+4	@hide_group_4	ReaPertino: Hide/show the tracks of group 4	close	they appear and disappear at once, as with Super+H
+both	main	Tracks	Global Commands	Toggle Hide Group 5	Control-Shift-5	ctrl+shift+5	@hide_group_5	ReaPertino: Hide/show the tracks of group 5	close	they appear and disappear at once, as with Super+H
+both	main	Tracks	Global Commands	Toggle Hide Group 6	Control-Shift-6	ctrl+shift+6	@hide_group_6	ReaPertino: Hide/show the tracks of group 6	close	they appear and disappear at once, as with Super+H
+both	main	Tracks	Global Commands	Toggle Hide Group 7	Control-Shift-7	ctrl+shift+7	@hide_group_7	ReaPertino: Hide/show the tracks of group 7	close	they appear and disappear at once, as with Super+H
+both	main	Tracks	Global Commands	Toggle Hide Group 8	Control-Shift-8	ctrl+shift+8	@hide_group_8	ReaPertino: Hide/show the tracks of group 8	close	they appear and disappear at once, as with Super+H
+both	main	Tracks	Global Commands	Toggle Hide Group 9	Control-Shift-9	ctrl+shift+9	@hide_group_9	ReaPertino: Hide/show the tracks of group 9	close	they appear and disappear at once, as with Super+H
 both	main	Tracks	Main Window Tracks	Toggle Track Record Enable	Control-R	ctrl+r	9	Track: Toggle record arm for selected tracks	same	
 both	main	Tracks	Global Commands	Toggle Channel Strip Mute	M	m	6	Track: Toggle mute for selected tracks	same	
 both	main	Tracks	Global Commands	Toggle Channel Strip Solo	S	s	7	Track: Toggle solo for selected tracks	same	
@@ -112,6 +121,8 @@ both	main	Mixer and plug-ins	Global Commands	Next Patch, Plug-in Setting or Samp
 both	main	Mixer and plug-ins	Global Commands	Previous Patch, Plug-in Setting or Sampler Instrument	Left Bracket ([)	bracketleft	@preset_prev	ReaPertino: Previous plug-in setting	close	preset of the focused plug-in, else of the instrument on the track
 both	main	Mixer and plug-ins	Global Commands	Copy Channel Strip Setting	Option-Command-C	alt+cmd+c	S&M_COPYFXCHAIN5	SWS/S&M: Copy FX chain from selected track	close	plug-ins only, no volume or sends; needs SWS (installed)
 both	main	Mixer and plug-ins	Global Commands	Paste Channel Strip Setting	Option-Command-V	alt+cmd+v	S&M_COPYFXCHAIN7	SWS/S&M: Paste (replace) FX chain to selected tracks	close	plug-ins only, no volume or sends; needs SWS (installed)
+both	main	Mixer and plug-ins	Global Commands	Next Channel Strip Setting of Focused Track	Shift-Right Bracket (])	shift+bracketright	@setting_next	ReaPertino: Next channel strip setting	close	plug-ins only, no volume or sends; in the order of the menu
+both	main	Mixer and plug-ins	Global Commands	Previous Channel Strip Setting of Focused Track	Shift-Left Bracket ([)	shift+bracketleft	@setting_prev	ReaPertino: Previous channel strip setting	close	plug-ins only, no volume or sends; in the order of the menu
 both	main	Mixer and plug-ins	Global Commands	Enable/Disable Groups	Shift-G	shift+g	40771	Track: Toggle all track grouping enabled	same	
 both	main	Mixer and plug-ins	Global Commands	Show/Hide Groups Window	Option-Shift-G	alt+shift+g	40768	View: Show track grouping matrix window	close	grouping matrix
 both	main	Mixer and plug-ins	Global Commands	Create Group for Selected Channel Strips/Tracks	Control-Command-G	ctrl+cmd+g	40772	Track: Set track grouping parameters...	close	opens the grouping window
@@ -152,6 +163,7 @@ classic	main	Regions: edit	Main Windows Tracks and Various Editors	Loop Regions/
 classic	main	Regions: edit	Main Window Tracks	Convert Loops to Regions	Control-L	ctrl+l	@loops_to_regions	ReaPertino: Convert loops to regions	close	for regions looped with the key L
 dark13	main	Regions: edit	Main Windows Tracks and Various Editors	Loop Regions/Cells/Folder On/Off	Control-L	ctrl+l	@loop_region	ReaPertino: Loop regions on/off	same	repeats until the next region on the track or the project end
 dark13	main	Regions: edit	Main Window Tracks	Convert Loops to Regions	Control-Command-L	ctrl+cmd+l	@loops_to_regions	ReaPertino: Convert loops to regions	close	for regions looped with Super+L
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Convert to MIDI Region/Cell	Control-Option-Command-M	ctrl+alt+cmd+m	@convert_pattern	ReaPertino: Convert to MIDI region	same	for pattern regions of the Step Sequencer
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Split Regions/Events at Playhead Position	Command-T	cmd+t	@split	ReaPertino: Split selected regions at the playhead	same	selected regions
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Split Regions/Events at Locators or Marquee Selection	Option-Command-T	alt+cmd+t	@split_locators	ReaPertino: Split regions at locators or marquee	same	
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Join Regions/Notes	Command-J	cmd+j	@join	ReaPertino: Join regions	close	"glue": audio becomes a new file; each track by itself
@@ -171,6 +183,8 @@ both	main	Regions: edit	Main Windows Tracks and Various Editors	Nudge Region/Eve
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Nudge Region/Event/Marquee Length Left by Nudge Value	Option-Shift-Left Arrow (←)	alt+shift+left	@nudge_shorter	ReaPertino: Nudge region length left by nudge value	same	
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Slip Right by Nudge Value	Control-Option-Right Arrow (→)	ctrl+alt+right	@slip_right	ReaPertino: Slip right by nudge value	same	
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Slip Left by Nudge Value	Control-Option-Left Arrow (←)	ctrl+alt+left	@slip_left	ReaPertino: Slip left by nudge value	same	
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Rotate Right by Nudge Value	Control-Option-Command-Right Arrow (→)	ctrl+alt+cmd+right	@rotate_right	ReaPertino: Rotate right by nudge value	same	an audio region stays one region
+both	main	Regions: edit	Main Windows Tracks and Various Editors	Rotate Left by Nudge Value	Control-Option-Command-Left Arrow (←)	ctrl+alt+cmd+left	@rotate_left	ReaPertino: Rotate left by nudge value	same	an audio region stays one region
 both	main	Regions: edit	Global Commands	Set Nudge Value to Bar	Control-Option-M	ctrl+alt+m	@nudge_bar	ReaPertino: Set nudge value to bar	same	
 both	main	Regions: edit	Global Commands	Set Nudge Value to Beat	Control-Option-B	ctrl+alt+b	@nudge_beat	ReaPertino: Set nudge value to beat	same	
 both	main	Regions: edit	Global Commands	Set Nudge Value to Division	Control-Option-D	ctrl+alt+d	@nudge_division	ReaPertino: Set nudge value to division	same	REAPER's grid; the value at the start
@@ -196,6 +210,8 @@ both	main	Regions: edit	Main Windows Tracks and Various Editors	Set Optimal Regi
 both	main	Regions: edit	Main Window Tracks	Trim Region End to Next Region	Shift-Backslash (\)	shift+backslash	@trim_to_next	ReaPertino: Trim region end to next region	same	
 both	main	Regions: edit	Main Window Tracks	Crop Regions/Cells outside Locators/Playable Range or Marquee Selection	Command-Backslash (\)	cmd+backslash	@crop	ReaPertino: Crop regions outside locators or marquee	same	
 both	main	Regions: edit	Main Window Tracks	Bounce Regions/Cells in Place	Control-B	ctrl+b	@bounce_regions	ReaPertino: Bounce regions in place	same	
+both	main	Regions: edit	Main Window Tracks	Convert Regions to New Sampler Track	Control-E	ctrl+e	@sampler_track	ReaPertino: Convert regions to new sampler track	close	each zone is one ReaSamplOmatic5000; from regions or from their hits
+both	main	Regions: edit	Main Window Tracks	Drum Replacement/Doubling	Control-D	ctrl+d	@drum_replace	ReaPertino: Replace or double drum track	close	no preview, and the sound has to be chosen in the Library
 both	main	Regions: edit	Main Window Tracks	Normalize Region/Cell Gain	Control-Option-G	ctrl+alt+g	42460	Item properties: Normalize items (peak/RMS/LUFS)...	same	
 both	main	Regions: edit	Main Window Tracks	Apply Normalize Region/Cell Gain Again	Control-G	ctrl+g	42461	Item properties: Normalize items using most recent settings	same	
 both	main	Regions: edit	Windows Showing Audio Files	Remove Silence from Audio Region	Control-X	ctrl+x	40315	Item: Auto trim/split items (remove silence)...	same	
@@ -210,6 +226,7 @@ both	main	Regions: edit	Main Window Tracks	Rename Regions/Cells/Scenes	Shift-N	s
 both	main	Regions: edit	Global Commands	Open in External Sample Editor	Shift-W	shift+w	40109	Item: Open items in primary external editor	close	the editor has to be set in Preferences once
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Toggle Snap to Grid	Command-G	cmd+g	1157	Options: Toggle snapping	same	
 both	main	Regions: edit	Main Window Tracks	Cut Section Between Locators (Global)	Control-Command-X	ctrl+cmd+x	@cut_section	ReaPertino: Cut section between locators	same	also cuts and moves locked regions, like the other section commands
+both	main	Regions: edit	Main Window Tracks	Insert Section at Playhead (Global)	Control-Command-V	ctrl+cmd+v	@insert_section	ReaPertino: Insert section at playhead	same	what was cut with Ctrl+Super+X or copied with Copy Section, also its automation, tempo and markers
 both	main	Regions: edit	Main Window Tracks	Insert Silence Between Locators (Global)	Control-Command-I	ctrl+cmd+i	@insert_silence	ReaPertino: Insert silence between locators	same	also divides and moves locked regions, like the other section commands
 both	main	Regions: edit	Main Window Tracks	Repeat Section Between Locators (Global)	Control-Command-R	ctrl+cmd+r	@repeat_section	ReaPertino: Repeat section between locators	same	the section commands (cut, silence, repeat) also cut and move locked regions
 both	main	Regions: edit	Main Windows Tracks and Various Editors	Create Time Signature Change	Control-Option-Shift-T	ctrl+alt+shift+t	40256	Tempo envelope: Insert tempo/time signature change marker at edit cursor...	same	

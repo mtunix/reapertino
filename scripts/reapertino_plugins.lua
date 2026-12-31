@@ -547,6 +547,8 @@ end
 
 local SETTINGS_FOLDER = r.GetResourcePath() .. "/FXChains"
 local SETTING_KEY = "P_EXT:reapertino_setting" -- the name of the setting that a track has
+-- and its file: settings in different folders may have the same name
+local SETTING_FILE_KEY = "P_EXT:reapertino_setting_file"
 
 -- why the plug-ins of this track cannot be changed now, or nil. Unfreezing puts the frozen ones
 -- back in front of whatever came since then
@@ -555,6 +557,22 @@ function P.frozen(track)
     return "This track is frozen. Unfreeze it first."
   end
   return nil
+end
+
+local function note_setting(track, name, file)
+  r.GetSetMediaTrackInfo_String(track, SETTING_KEY, name, true)
+  r.GetSetMediaTrackInfo_String(track, SETTING_FILE_KEY, file, true)
+end
+
+-- The file (below FXChains) and the name of the setting that the track has. The file is nil when it is
+-- not known, the name "" without a setting
+function P.setting_of(track)
+  local _, file = r.GetSetMediaTrackInfo_String(track, SETTING_FILE_KEY, "", false)
+  local _, name = r.GetSetMediaTrackInfo_String(track, SETTING_KEY, "", false)
+  if file:gsub("^.*/", ""):gsub("%.[^.]*$", "") ~= name then
+    file = nil
+  end
+  return file, name
 end
 
 -- All names that enumerate(folder, i) gives and accept(name) wants, sorted without regard to upper
@@ -719,7 +737,7 @@ function P.load(track, file, how)
     delete_plugins(track, 0, old_count - 1)
   end
   local name = file:gsub("^.*/", ""):gsub("%.[^.]*$", "")
-  r.GetSetMediaTrackInfo_String(track, SETTING_KEY, name, true)
+  note_setting(track, name, file)
   P.slots.settle(track)
   return true, keeps_instrument
 end
@@ -819,7 +837,7 @@ function P.save(track, name)
   if not ok then
     return false, "The file could not be written: " .. tostring(problem)
   end
-  r.GetSetMediaTrackInfo_String(track, SETTING_KEY, name, true)
+  note_setting(track, name, name .. ".RfxChain")
   -- the library reads the list again
   r.SetExtState("ReaPertinoLive", "SettingSaved", tostring(r.time_precise()), false)
   return true

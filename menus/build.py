@@ -79,6 +79,8 @@ ALWAYS = {
     "new_tracks",
     "bounce_regions",
     "transform",
+    "sampler_track",
+    "drum_replace",
     "project_bay",
     "smart",
     "steps",

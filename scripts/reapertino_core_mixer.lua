@@ -165,3 +165,64 @@ function L.sort_plugins()
     return changed
   end)
 end
+
+-- ---------------- Channel strip settings ----------------
+
+-- all settings of a folder and the folders in it as one list, in the order of the menus
+local function add_settings(folder, list)
+  for _, entry in ipairs(folder) do
+    if entry.sub then
+      add_settings(entry.sub, list)
+    else
+      list[#list + 1] = entry
+    end
+  end
+  return list
+end
+
+-- the place of the setting that the track has, nil without one or when its file is gone
+local function place_of_setting(track, settings, plugins)
+  local file, name = plugins.setting_of(track)
+  if name == "" then
+    return nil
+  end
+  local same_name
+  for i, setting in ipairs(settings) do
+    if setting.file == file then
+      return i
+    end
+    if setting.name == name then
+      same_name = same_name or i
+    end
+  end
+  return same_name
+end
+
+-- the next (1) or previous (-1) setting for the focused track. After the last one comes the first
+function L.step_setting(direction)
+  local track = core.focused_selected_track()
+  if not track then
+    return
+  end
+  local plugins = core.load_script("reapertino_plugins.lua")
+  local settings = add_settings(plugins.settings(), {})
+  if #settings == 0 then
+    core.show_hint("There are no channel strip settings yet. The library saves them")
+    return
+  end
+  local why_not = plugins.frozen(track)
+  if why_not then
+    core.show_hint(why_not)
+    return
+  end
+  -- without a setting: the first one, or the last one
+  local place = place_of_setting(track, settings, plugins) or (direction > 0 and 0 or 1)
+  local setting = settings[(place - 1 + direction) % #settings + 1]
+  core.undo_step("Channel strip setting " .. setting.name, function()
+    local loaded = plugins.load(track, setting.file)
+    if not loaded then
+      core.show_hint("REAPER cannot read the setting " .. setting.name)
+    end
+    return loaded
+  end)
+end
