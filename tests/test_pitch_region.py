@@ -566,6 +566,33 @@ def looped(T, r):
     g(part + "L.toggle_loop() L.loops_to_regions() " + longer)
     sounds("loops made into regions, the last one longer", 7, [60, 61, 66] + want[1:])
 
+    # made longer without the key L, as with the mouse: the helper repeats what is behind the end of the file
+    def pull(length):
+        g(
+            f'r.Undo_BeginBlock2(0) r.SetMediaItemInfo_Value(I(1),"D_LENGTH",{length}) r.Undo_EndBlock2(0,"Longer",4)'
+        )
+
+    LOOPED = 'r.SetMediaItemInfo_Value(I(1),"B_LOOPSRC",1) '
+    corrected()
+    g(LOOPED)
+    pull(8.4)
+    points = lambda: g(
+        "return r.CountEnvelopePoints(r.TakeFX_GetEnvelope(K(1),0,1,false))..r.Undo_CanUndo2(0)"
+    )
+    T.until("two rounds", lambda: int(points()[:-6]) > 50, points)
+    sounds("pulled out behind the end of the file", 8.4, want * 2)
+    longer_points = points()
+    g("r.Undo_DoUndo2(0)")
+    T.until("Undo: short again, one step", lambda: points().endswith("pitch"), points)
+    g("r.Undo_DoRedo2(0)")
+    T.until("Redo: two rounds again", lambda: points() == longer_points, points)
+    corrected()
+    g(part + "L.toggle_loop()")
+    pull(5.8)
+    time.sleep(0.5)
+    sounds("a part looped, then pulled out", 5.8, ([60, 61, 66] * 4)[:-1])
+    is_same("pulled out")
+
 
 def turned(T, r):
     """the region gets another sound under its notes: reversed, transposed, glued, another file, a piece of a long note"""
