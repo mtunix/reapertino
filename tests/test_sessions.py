@@ -1202,6 +1202,13 @@ KNOWN = [
         r"^the project changed without an undo step: (track \d+: [-+] [A-Za-z0-9+/=]{100,}( / |$)|\.\.\. \d+ more)+$",
         "O4",
     ),
+    # ... ReaEQ the size of its window, which it does not have yet right after Redo
+    (
+        "redo",
+        "",
+        r"^Undo and Redo of [^:]*(: [^:]*)?: ((track \d+|master): [-+] [A-Za-z0-9+/=]{100,}( / |$))+$",
+        "O4",
+    ),
     ("undo", "", '"(Record|Create) \\w+ envelope.*next: Create', "O7"),
     ("empty step", "", "is Record \\w+ envelope", "O7"),
     ("empty step", "", "is Split at razor edit edges", "O1"),
@@ -1237,6 +1244,17 @@ KNOWN = [
     # the step comes when REAPER's note about it is closed
     ("no step", "Normalize items using most recent settings", "VOLPAN", "O9"),
     ("empty step", "Explode takes", "", "O5"),
+    # a point of a line that comes back to its place
+    ("empty step", "(drag|double) line", "is (Edit|Copy points in|Reset) envelope", "O14"),
+    ("empty step", "drag region", "is Adjust media item fades", "O14"),
+    # with the tempo track comes a tempo marker that stays
+    ("undo", "", '"Toggle show tempo envelope"', "O9"),
+    # a click into a marquee over a grouped region: two steps of REAPER
+    ("undo", "click", "Split at razor edit edges.*next: Removed item groups", "O1"),
+    # after an edge was dragged REAPER still has a change in mind, its next own action gets a step
+    ("empty step", "Select all inside locators", "is Select items in time selection", "O16"),
+    # a new note, and the same one made longer or moved in the same drag
+    ("undo", "drag notes", "Insert note.*next: MIDI editor: Insert note", "O15"),
     # a click with modifiers on a fader or a pan that stands there already
     ("undo", "", "next: Change active take", "O6"),
     ("empty step", "Insert tempo/time signature", "", "O11"),
