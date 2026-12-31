@@ -128,6 +128,7 @@ PARTS = [
         (f"live {n}", f"test_live.py {n}")
         for n in (
             "sound",
+            "gone",
             "engine",
             "moves",
             "tempo",

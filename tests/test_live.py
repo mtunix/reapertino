@@ -1436,6 +1436,40 @@ def test_alternatives(T):
             C("... the lanes are as before", L(lanes) == before, (before, L(lanes)))
 
 
+def test_gone(T):
+    """tracks that go away while the panel is open, also the one of a cell that is being dragged"""
+    r = window_lab()
+    with r:
+        w = Window(r)
+        w.L(FILL)
+        w.command()
+        T.until("the panel shows the four tracks", lambda: len(w.cells(4)) == 8, timeout=12)
+        without_fault = lambda: not os.path.exists(r.dir + "/faults.txt")
+        # at another moment between two looks of the panel each time
+        for i in range(25):
+            w.L("r.DeleteTrack(r.GetTrack(0,3)) r.InsertTrackAtIndex(3,true)")
+            time.sleep(0.05 + 0.007 * i)
+        T.check("25 times a track is deleted: no fault", without_fault())
+        time.sleep(0.5)
+        # right after a look of the panel, so the next round comes before the next look
+        w.do(
+            """panel.carried={track=r.GetTrack(0,3),scene=1,cell={name="Beat",beats=4,path=""}}
+          r.DeleteTrack(r.GetTrack(0,3))""".replace("r.", "reaper.")
+        )
+        w.do('reaper.SetExtState("LiveTest","carried_now",tostring(panel.carried),false)')
+        carried = w.L('return r.GetExtState("LiveTest","carried_now")')
+        T.check(
+            "the track of the dragged cell is deleted: nothing is dragged",
+            carried == "nil",
+            carried,
+        )
+        w.L("r.Main_OnCommand(40859,0) r.InsertTrackAtIndex(0,true)")
+        T.until("another project: its one track", lambda: w.cells(1) and not w.cells(2), timeout=6)
+        w.L("r.Main_OnCommand(40860,0)")
+        T.until("back again: three tracks", lambda: w.cells(3) and not w.cells(4), timeout=6)
+        T.check("no fault at the end", without_fault())
+
+
 PARTS = {
     "alternatives": test_alternatives,
     "doubts": test_doubts,
@@ -1446,6 +1480,7 @@ PARTS = {
     "engine": test_engine,
     "moves": test_moves,
     "tempo": test_tempo,
+    "gone": test_gone,
     "grid": test_grid,
     "window": test_window,
 }

@@ -213,6 +213,11 @@ local function tell_place()
 end
 
 local function step()
+  -- the signature is not asked in every round, and a track may be gone since
+  read_tracks()
+  if panel.carried and not r.ValidatePtr2(0, panel.carried.track, "MediaTrack*") then
+    panel.carried = nil
+  end
   engine.step()
   if engine.problem then
     ui.say(engine.problem, true)
