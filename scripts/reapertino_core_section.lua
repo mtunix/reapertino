@@ -980,14 +980,20 @@ local function insert_curve(envelope, copied, time, seconds, level, pools)
   local function add(at, value, shape, tension)
     r.InsertEnvelopePoint(envelope, at, value, shape or SHAPE_LINEAR, tension or 0, false, true)
   end
-  for _, edge in ipairs({ time, stop }) do
-    if not has_point_near(envelope, edge) then
-      add(edge, level)
-    end
+  local first_place = time + INSIDE
+  if time < INSIDE then
+    -- nothing stands in front of the section: its own value counts from the first moment on
+    first_place = 0
+    r.DeleteEnvelopePointRange(envelope, 0, INSIDE)
+  elseif not has_point_near(envelope, time) then
+    add(time, level)
+  end
+  if not has_point_near(envelope, stop) then
+    add(stop, level)
   end
   local last = copied.points[#copied.points]
   for _, point in ipairs(copied.points) do
-    local at = math.max(time + INSIDE, math.min(stop - INSIDE, time + point.at))
+    local at = math.max(first_place, math.min(stop - INSIDE, time + point.at))
     add(at, point.value, point.shape, point.tension)
   end
   if last.at < seconds - INSIDE then

@@ -3070,6 +3070,15 @@ case(
 )
 case(
     SE,
+    "Cut and Insert Section at the start of the project: the first moment has the value of the section, not of what follows",
+    "cut_section insert_section",
+    "trackenv(1,{0,1},{3,.3},{9,.8}) sel() setloc(0,2) cursor(0) ",
+    {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "Volume Keys")},
+    "Insert section at playhead",
+    check="""local e=env(1,"Volume") local value=r.ScaleFromEnvelopeMode(r.GetEnvelopeScalingMode(e),(select(2,r.Envelope_Evaluate(e,0,0,0)))) return near(value,1,.001) and "" or value""",
+)
+case(
+    SE,
     "Insert Section: markers and the locators stay at their place when the tempo changes",
     "copy_section insert_section",
     'sel() setloc(2,6) r.AddProjectMarker2(0,false,13,0,"in",-1,0) r.AddProjectMarker2(0,true,14,18,"Verse",-1,0) cursor(12+2/3)',
