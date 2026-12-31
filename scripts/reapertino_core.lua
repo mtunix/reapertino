@@ -37,8 +37,6 @@ local PARTS = {
   "region_edit", -- delete, cut, paste, split, join, takes, names, colours
   "region_loop", -- the key L
   "region_place", -- nudge, shuffle, quantize, trim, stretch, transpose, reverse
-  "region_rotate",
-  "section", -- cut, copy and insert what lies between the locators
   "views", -- zoom and scrolling
   "windows", -- panels, menus, tools, export, presets
   "notes", -- the piano roll
@@ -46,6 +44,21 @@ local PARTS = {
 }
 for _, part in ipairs(PARTS) do
   assert(loadfile(HERE .. "reapertino_core_" .. part .. ".lua"))(L, core)
+end
+
+-- Long parts that only their own commands need are loaded by these: each key loads this file, and
+-- nobody should wait longer for all of them
+local LOADED_WHEN_CALLED = {
+  rotate = "region_rotate",
+  cut_section = "section",
+  copy_section = "section",
+  insert_section = "section",
+}
+for command, part in pairs(LOADED_WHEN_CALLED) do
+  L[command] = function(...)
+    assert(loadfile(HERE .. "reapertino_core_" .. part .. ".lua"))(L, core) -- replaces L[command]
+    return L[command](...)
+  end
 end
 
 L.begin = core.begin
