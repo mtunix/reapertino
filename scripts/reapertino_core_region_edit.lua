@@ -323,7 +323,7 @@ end
 
 -- selected regions only
 function L.split()
-  if r.CountSelectedMediaItems(0) > 0 then
+  if core.has_selection_for_actions() then
     undo_step("Split regions", function()
       local count = r.CountMediaItems(0)
       run_action(ACTION_SPLIT_ITEMS)

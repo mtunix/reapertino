@@ -405,7 +405,7 @@ end
 -- step; without it there is none. marquee_first: a marquee counts more than the cycle, and without
 -- one there must be selected regions, else REAPER would cut the regions of all tracks
 function L.cycle_command(action, step, marquee_first)
-  if marquee_first and not marquee_range() and r.CountSelectedMediaItems(0) == 0 then
+  if marquee_first and not marquee_range() and not core.has_selection_for_actions() then
     core.show_hint("Select regions or a marquee first")
     return
   end

@@ -599,6 +599,22 @@ case(
     {"Keys": J(m(2), m(8, more="lock"), m(14)), "Pad": J(m(2), m(8, 1.75), m("*9.75", 2.25, 8))},
     "Split regions",
 )
+# REAPER takes no notice of a selected region on a hidden track, and without a selection it would work on
+# the regions of all tracks
+HIDE = 'r.SetMediaTrackInfo_Value(T(%d),"B_SHOWINTCP",0) r.TrackList_AdjustWindows(false) '
+case(
+    D,
+    "Split: only a region on a hidden track is selected",
+    "split",
+    HIDE % 2 + "sel(I(2,2)) cursor(9.75)",
+)
+for name, command in (("Crop", "crop"), ("Split at Locators", "split_locators")):
+    case(
+        D,
+        f"{name}: only a region on a hidden track is selected",
+        command,
+        HIDE % 2 + "sel(I(2,2)) r.GetSet_LoopTimeRange2(0,true,true,9,11,false)",
+    )
 case(D, "Split: only a locked one", "split", 'S(I(1,2),"C_LOCK",1) sel(I(1,2)) cursor(9.75)')
 case(
     D,
@@ -868,7 +884,6 @@ case(
     TK + 'S(I(3,2),"C_LOCK",1) sel(I(3,2))',
 )
 case(O, "Flatten and Merge: nothing selected", "flatten_merge")
-HIDE = 'r.SetMediaTrackInfo_Value(T(%d),"B_SHOWINTCP",0) r.TrackList_AdjustWindows(false) '
 case(
     O,
     "Flatten and Merge: a region with one take on a hidden track, which REAPER leaves alone",

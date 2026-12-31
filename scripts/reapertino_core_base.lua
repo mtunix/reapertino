@@ -246,6 +246,17 @@ local function selected_items()
 end
 core.selected_items = selected_items
 
+-- Is a region selected that REAPER's own actions work on? They take no notice of a selected one on a
+-- hidden track. Some then act as if nothing was selected, and cut the regions of all tracks
+function core.has_selection_for_actions()
+  for _, item in ipairs(selected_items()) do
+    if core.track_not_hidden(r.GetMediaItem_Track(item)) then
+      return true
+    end
+  end
+  return false
+end
+
 function core.unlocked_selected_items()
   local list = {}
   for _, item in ipairs(selected_items()) do
