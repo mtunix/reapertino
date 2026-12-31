@@ -872,7 +872,12 @@ def marquee():
             )
         # a shifted sound begins anew behind a cut, and the two waves do not fit
         only = 'for i=0,r.CountTracks(0)-1 do if r.GetTrack(0,i)~=tr"Guitar" then r.SetMediaTrackInfo_Value(r.GetTrack(0,i),"B_MUTE",1) end end r.SetMediaTrackInfo_Value(tr"Stack","B_MUTE",0) '
-        shifted = 'r.SetMediaItemTakeInfo_Value(r.GetActiveTake(r.GetTrackMediaItem(tr"Guitar",0)),"D_PITCH",3) '
+        riff = 'local x=r.GetTrackMediaItem(tr"Guitar",0) local k=r.GetActiveTake(x) '
+        transposed = riff + 'r.SetMediaItemTakeInfo_Value(k,"D_PITCH",3) '
+        envelope = (
+            riff
+            + 'r.SelectAllMediaItems(0,false) r.SetMediaItemSelected(x,true) r.Main_OnCommand(41612,0) local e=r.GetTakeEnvelopeByName(k,"Pitch") for i=0,2,2 do r.InsertEnvelopePoint(e,i,3,0,0,false,true) end r.Envelope_SortPoints(e) '
+        )
 
         def roughness(x, at):
             """the sharpest bend of the wave around this second"""
@@ -880,17 +885,18 @@ def marquee():
             v = x[0][i - 500 : i + 500]
             return max(abs(a - 2 * b + c) for a, b, c in zip(v, v[1:], v[2:]))
 
-        p.fresh(FLAT + DRY + only + shifted)
-        x = p.mix()
-        p.lua("r.SelectAllMediaItems(0,false) " + RZ % '{"Guitar",1.6031,2.4}')
-        f = p.lua("return go({})", 60)
-        y = p.mix()
-        v = [(roughness(x, t), roughness(y, t)) for t in (1.6031, 2.4)]
-        ck(
-            "cut within a transposed region: no click",
-            f == "true|nil" and all(b < 10 * a for a, b in v),
-            (f, v),
-        )
+        for what, shifted in (("transposed", transposed), ("transposed by an envelope", envelope)):
+            p.fresh(FLAT + DRY + only + shifted)
+            x = p.mix()
+            p.lua("r.SelectAllMediaItems(0,false) " + RZ % '{"Guitar",1.6031,2.4}')
+            f = p.lua("return go({})", 60)
+            y = p.mix()
+            v = [(roughness(x, t), roughness(y, t)) for t in (1.6031, 2.4)]
+            ck(
+                f"cut within a region that is {what}: no click",
+                f == "true|nil" and all(b < 10 * a for a, b in v),
+                (f, v),
+            )
         p.fresh()
         p.lua('pick({"Last",1}) ' + RZ % '{"Guitar",0,2}')
         p.lua("return go{tail=false}", 60)

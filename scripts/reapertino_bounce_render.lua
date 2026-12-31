@@ -432,14 +432,29 @@ end
 
 -- Does the sound of a take begin anew behind a cut, not with the next sample? What stretches or shifts
 -- it, and its plug-ins, know nothing about the piece in front.
-local function begins_anew(take)
+local function does_take_begin_anew(take)
   if not take or r.TakeIsMIDI(take) then
     return false
   end
+  local pitch = r.GetTakeEnvelopeByName(take, "Pitch")
   return r.TakeFX_GetCount(take) > 0
     or r.GetTakeNumStretchMarkers(take) > 0
     or r.GetMediaItemTakeInfo_Value(take, "D_PITCH") ~= 0
     or r.GetMediaItemTakeInfo_Value(take, "D_PLAYRATE") ~= 1
+    or pitch ~= nil and Helpers.is_envelope_active(pitch)
+end
+
+-- The same for a region: of its takes only the active one is heard, or all of them.
+local function begins_anew(item)
+  if item_value(item, "B_ALLTAKESPLAY") == 0 then
+    return does_take_begin_anew(r.GetActiveTake(item))
+  end
+  for i = 0, r.CountTakes(item) - 1 do
+    if does_take_begin_anew(r.GetTake(item, i)) then
+      return true
+    end
+  end
+  return false
 end
 
 local function cut_region(journal, track, item, pieces)
@@ -450,7 +465,7 @@ local function cut_region(journal, track, item, pieces)
   -- seconds
   local SHORT_FADE = 0.005
   -- without fades the bounce goes on with the next sample, but two waves that do not fit would click
-  local fade = begins_anew(r.GetActiveTake(item)) and SHORT_FADE or 0
+  local fade = begins_anew(item) and SHORT_FADE or 0
 
   -- Returns the part behind the cut.
   local function split_rest(time)
