@@ -10,7 +10,7 @@ import glob, importlib.util, re
 sys.path.insert(0, ROOT + "/theme")
 import kit
 import walter
-from parts import mcp, symbols
+from parts import mcp, symbols, tcp
 
 # keymap/ has a build.py, too
 spec = importlib.util.spec_from_file_location("theme_build", ROOT + "/theme/build.py")
@@ -130,21 +130,74 @@ def check_meters(look, text, variant):
             ck(f"{look}: {value} in {name}", found == want, (found, want))
 
 
+def check_custom_elements(look, text):
+    """REAPER has room for 200 in each panel, see letterParameters in theme/rtconfig/8b-with-scripts.txt"""
+    MOST = 200
+    count = {}
+    for name in {s.split()[1] for s in walter.expand(text) if s.startswith("custom ")}:
+        panel = name.partition(".custom.")[0]
+        count[panel] = count.get(panel, 0) + 1
+    ck(f"{look}: no panel has too many elements", max(count.values()) <= MOST, count)
+
+
+def lua_numbers(script):
+    """{name: value} of the lines such as: local MOST, FEWEST = 2, 1"""
+    with open(f"{ROOT}/{script}") as f:
+        found = re.findall(r"(?m)^local ([A-Z_, ]+) = ([\d, ]+)", f.read())
+    values = {}
+    for left, right in found:
+        values.update(zip(left.split(", "), map(int, right.split(", "))))
+    return values
+
+
+def check_levels(look, text):
+    """the level in the volume slider: numbers that the layout shares with the pictures and with the script"""
+    heights = [str(tcp.LEVEL_ROWS[scale]) for scale in SCALES]
+    found = re.findall(r"setPerScale levelHeight (.+)", without_comments(text))
+    ck(f"{look}: REAPER's meter is as high as the rows of the thumb", found == [" ".join(heights)])
+
+    statements = walter.expand(text)
+    order = [s.split()[1] for s in statements if s.startswith("define_parameter ")]
+    levels = [name for name in order if re.match("lg(Level|Peak)", name)]
+    if "without scripts" in look:
+        ck(f"{look}: no parameters for the level", not levels, levels)
+        return
+    places = dict(re.findall(r"(?m)^def (GREEN_ENDS_AT|ZERO_DB_AT)\s+(\S+)", text))
+    wanted = {"GREEN_ENDS_AT": str(tcp.GREEN_ENDS_AT), "ZERO_DB_AT": str(tcp.ZERO_DB_AT)}
+    ck(f"{look}: the bars and REAPER's meter change their colour at one place", places == wanted)
+
+    script = lua_numbers("scripts/reapertino_header_level.lua")
+    tracks, bits = script["MOST_TRACKS"], script["BITS_PER_TRACK"]
+    numbers = range(tracks // script["TRACKS_PER_PARAMETER"])
+    wanted = {"lgLevelFrom", "lgLevelMaster", "lgPeakMaster"}
+    wanted |= {f"lg{kind}{i}" for kind in ("Level", "Peak") for i in numbers}
+    ck(f"{look}: the script tells as many levels as the layout reads", set(levels) == wanted)
+    last_places = [int(n) for n in re.findall(r"(?m)^\tfindLevelBlock kind \d+ (\d+)", text)]
+    ck(f"{look}: ... and the layout reads all of them", max(last_places) == tracks - 1, last_places)
+    bits_read = re.findall(r"(?m)^\treadLevelBit bit(\d+)", text)
+    wanted = [str(2**bit) for bit in range(bits)]
+    ck(f"{look}: ... with as many bits", bits_read == wanted, bits_read)
+    ck(f"{look}: ... and a full level has all of them", script["FULL"] == 2**bits - 1)
+    # menus/reapertino_control_bar_state.lua looks only so far for the others
+    ck(f"{look}: the levels are the last parameters", order[-len(levels) :] == levels)
+    others = len(order) - len(levels)
+    ck(f"{look}: the helper finds all other parameters", others <= 500, others)
+
+
 def check_parameters(look, text):
     """scripts find a parameter by its name, and an unknown one does nothing"""
     here = set(re.findall(r"(?m)^define_parameter (lg\w+)", without_comments(text)))
     here |= {f"lg{kind}{i}" for i in range(88) for kind in ("Icon", "Letter")}
     here |= {f"lgSlots{i}" for i in range(270)}
-    if "lgLevelFrom" in text:
-        here |= {f"lg{kind}{i}" for i in range(32) for kind in ("Level", "Peak")}
-    else:  # a theme without scripts, the script looks for them first
-        here |= {"lgLevelFrom"}
+    # those of the level: see check_levels(). A theme without scripts has none, the script knows that
+    here |= {"lgLevelFrom", "lgLevelMaster", "lgPeakMaster"}
     files = glob.glob(ROOT + "/scripts/**/*.lua", recursive=True) + glob.glob(ROOT + "/menus/*.lua")
     wanted = set()
     for path in files:
         with open(path) as f:
             wanted |= set(re.findall(r"\blg[A-Z]\w*", f.read()))
-    wanted = {name for name in wanted if name not in ("lgIcon", "lgSlots", "lgLetter", "lgLevel")}
+    # the beginnings of names that end with a number
+    wanted -= {"lgIcon", "lgSlots", "lgLetter", "lgLevel", "lgPeak"}
     ck(f"{look}: scripts use only parameters that exist", wanted <= here, sorted(wanted - here))
 
 
@@ -158,6 +211,8 @@ for variant, name in build.LOOKS.items():
         check_elements(look, text)
         check_symbols(look, text)
         check_meters(look, text, variant)
+        check_custom_elements(look, text)
+        check_levels(look, text)
         check_parameters(look, text)
         if not scripts:
             ck(f"{look}: calls no script", "_RS" not in text and "_SWS" not in text)

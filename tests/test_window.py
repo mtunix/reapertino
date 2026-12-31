@@ -60,20 +60,16 @@ def test_pages():
 
         said = lambda: " | ".join(str(q.cget("text")) for q in all_() if "text" in q.keys())
 
-        go_on = [True]
-
         def press(name):
             b = [q for q in all_() if q.winfo_class() == "TButton" and q.cget("text") == name]
             C("there is a button " + name, len(b) == 1, said())
             b[0].invoke()
-            # the question about the level comes before the work, check_level_page() looks at it
-            now = [
-                q
-                for q in all_()
-                if q.winfo_class() == "TButton" and q.cget("text") == "Install now"
-            ]
-            if now and go_on[0]:
-                now[0].invoke()
+
+        def press_through(name):
+            """a button of the first page that installs, and with our scripts the one on the second page"""
+            press(name)
+            if "track headers show the level" in said():
+                press("Install now")
 
         off = lambda name: [
             q for q in all_() if q.winfo_class() == "TButton" and q.cget("text") == name
@@ -347,7 +343,7 @@ def test_pages():
             press("Cancel")
             C("Cancel goes back", done() and not w.found and "Install" in said(), said())
             C("nothing was touched", os.listdir(res) == ["reaper.ini"])
-            press("Install")
+            press_through("Install")
             pump(lambda: "Please close REAPER" in said(), 5)
             W.I.users = lambda *a: []
             C("it goes on by itself", done() and "ReaPertino is ready" in said(), said())
@@ -374,7 +370,7 @@ def test_pages():
             w.variant.set("classic")
             w.keys.set(False)
             w.mouse.set(False)
-            press("Install again or change")
+            press_through("Install again or change")
             C("the other look, without keys and mouse", done() and "ready" in said(), said())
             o = W.I.options(W.I.active(res))
             C(
@@ -400,7 +396,6 @@ def test_pages():
                 (w.variant.get(), w.keys.get(), w.mouse.get()) == ("classic", False, False),
             )
             # the page about the level
-            go_on[0] = False
             w.parts["mouse"].set(True)
             press("Install again or change")
             C(
@@ -427,7 +422,6 @@ def test_pages():
             w.parts["mouse"].set(False)
             press("Install again or change")
             press("Install now")
-            go_on[0] = True
             C("with REAPER's meters", done() and "ready" in said(), said())
             C("... that is what gets installed", not W.I.options(W.I.active(res))["level"])
             w.main()
@@ -435,7 +429,7 @@ def test_pages():
             w.level.set("behind")
             w.keys.set(True)
             w.logic.set("12.3")
-            press("Install again or change")
+            press_through("Install again or change")
             C(
                 "the keys of Logic 12.3",
                 done()
@@ -456,7 +450,7 @@ def test_pages():
             pump(s=0.3)
             picture(d, "pages-years-installed")
             w.variant.set("dark13")
-            press("Install again or change")
+            press_through("Install again or change")
             C(
                 "Dark 13 after that: no word about them",
                 done()
@@ -476,7 +470,7 @@ def test_pages():
             )
             # a lost backup
             w.main()
-            press("Install")
+            press_through("Install")
             done()
             shutil.rmtree(res + "/ReaPertino-Backups")
             w.main()
@@ -510,7 +504,7 @@ def test_pages():
                 '/x/reaper.ini: No space left on device. Free some space first.\nThe install stopped in the middle. Nothing is lost: when the problem is solved, run the same command again, or "install.py uninstall" to go back.',
             )
             w.main()
-            press("Install")
+            press_through("Install")
             done()
             C(
                 "trouble is shown in plain words",
@@ -528,7 +522,7 @@ def test_pages():
                 raise ZeroDivisionError
 
             W.call = broken
-            press("Install")
+            press_through("Install")
             C(
                 "a mistake in the window itself does not hang it",
                 done() and "ZeroDivisionError" in said(),
