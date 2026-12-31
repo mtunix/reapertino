@@ -6,6 +6,7 @@
 -- muted, with a mark to undo exactly that.
 local L, core = ...
 local r = reaper
+local live_loops -- loaded when it is needed first
 
 local all_tracks = core.all_tracks
 local run_action, show_hint = core.run_action, core.show_hint
@@ -129,7 +130,10 @@ end
 local function freeze_track(track)
   local before = freeze_count(track)
   r.SetOnlyTrackSelected(track)
-  run_action(ACTION_FREEZE_TO_STEREO)
+  live_loops = live_loops or core.load_script("reapertino_live_link.lua")
+  live_loops.without_cells(function()
+    run_action(ACTION_FREEZE_TO_STEREO)
+  end)
   if freeze_count(track) == before then
     return false
   end

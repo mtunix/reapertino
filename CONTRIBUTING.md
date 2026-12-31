@@ -34,7 +34,7 @@ All folders:
 | `trackicons/` | the drawings of the track icons | `python3 trackicons/build.py`, then the theme |
 | `installer/` | the parts of `install.py` | |
 | `setup/` | the setup window (`window.py`; what can be chosen and the texts: `choices.py`), its preview pictures, and the script that opens it from REAPER | `python3 ci/setup_app.py v1.0.1` makes a program of it, `python3 lab/pictures.py OUT preview-dark13-all` the pictures |
-| `effects/` | effects for REAPER: the voice of Flex Pitch and the MIDI effects. Projects refer to their paths and the numbers of their sliders, so both must stay | |
+| `effects/` | our effects for REAPER: the voice of Flex Pitch, the player of Live Loops, the MIDI effects and the Analyzer of the Smart Controls. Projects refer to their paths and the numbers of their sliders, so both must stay | |
 | `lab/`, `tests/` | a separate REAPER on a hidden screen, and the tests that use it | |
 | `ci/`, `.github/` | what GitHub runs after each push, and the releases | |
 | `site/` | the [website](https://mtunix.github.io/reapertino/) | `python3 site/make.py` |
@@ -55,8 +55,9 @@ It looks crowded, because REAPER needs one file for each command. Only a few nam
 | Inspector | `panel_inspector`, `inspector_*` | `plugins`, `plugin_categories` (explained in [plugin-categories.md](docs/development/plugin-categories.md)) |
 | Browser / Library | `panel_library`, `panel_library_*` | `sounds`, `sounds_*` |
 | Loop Browser | the same window | `loop_browser`, `loop_*` |
-| Smart Controls | `panel_smart`, `smart_panel_*` | `smart_engine`, `smart_engine_*`, `smart_sets` |
+| Smart Controls | `panel_smart`, `smart_panel_*` | `smart_engine`, `smart_engine_*`, `smart_sets`; for the spectrum `analyzer`, `analyzer_ear` |
 | Step Sequencer | `panel_steps`, `panel_steps_*` | `pattern`, `pattern_*` |
+| Live Loops | `panel_live`, `panel_live_*` | `live_engine`, `live_*`, explained in [live-loops.md](docs/development/live-loops.md) |
 | Flex Time | `panel_flex`, `flex_panel_*` | `flex_engine`, `flex_ear`, `flex_*`, explained in [flex.md](docs/development/flex.md) |
 | Flex Pitch | the same window, `panel_pitch`, `pitch_panel_*` | `pitch_engine`, `pitch_ear`, `pitch_region`, `pitch_*`, explained in [pitch.md](docs/development/pitch.md) |
 | List Editors | `panel_lists`, `list_panel_*` | `list_data`, `list_data_*` |
@@ -94,7 +95,7 @@ with four REAPERs (`-j 4`). Useful parts:
 | `sweep` | every command in ten situations, 15 minutes |
 | `right-click` | every entry of the right-click menus, with the mouse |
 | `sessions` | whole working sessions, 6 minutes |
-| `inspector`, `library`, `loops`, `smart`, `steps`, `flex`, `pitch`, `bounce`, `lists`, `transform`, `new tracks` | one panel each |
+| `inspector`, `library`, `loops`, `smart`, `analyzer`, `steps`, `flex`, `pitch`, `bounce`, `lists`, `transform`, `new tracks` | one panel each |
 | `installer`, `setup` | installing, updating and removing |
 
 `tests/test_sessions.py random --seed 1` works at random,
@@ -126,6 +127,7 @@ script instead.
 Installed copies and the projects of users depend on these names:
 
 - file names in `scripts/` and the action names in `keymap/scripts.tsv` (REAPER remembers keys and toolbars by them),
+- file names in `effects/`,
 - the names under which settings are kept (`ExtState` and `P_EXT` keys),
 - the theme parameters that begin with `lg`,
 - the texts of undo steps.

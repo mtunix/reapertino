@@ -110,6 +110,21 @@ PARTS = [
         for n in ("files", "lab", "save", "look", "look classic", "dexed", "plugins")
     ),
     *(
+        (f"live {n}", f"test_live.py {n}")
+        for n in (
+            "sound",
+            "engine",
+            "moves",
+            "tempo",
+            "grid",
+            "render",
+            "numbers",
+            "missing",
+            "doubts",
+            "window",
+        )
+    ),
+    *(
         (f"loops {n}", f"test_loops.py {n}")
         for n in (
             "files",
@@ -137,6 +152,7 @@ PARTS = [
             "blocks",
             "live",
             "small",
+            "bypass",
             "window",
             "window classic",
         )
@@ -185,6 +201,28 @@ PARTS = [
             "wm",
             "look",
             "look classic",
+        )
+    ),
+    *(
+        (f"analyzer mixer {n}", f"test_analyzer_mixer.py {n}")
+        for n in ("move", "slots", "names", "names 1.25", "names classic 2", "midi", "stacks")
+    ),
+    *(
+        (f"analyzer {n}", f"test_analyzer.py {n}")
+        for n in (
+            "chain",
+            "playing",
+            "sound",
+            "hear",
+            "panel",
+            "paint",
+            "paint classic 2",
+            "lists",
+            "without",
+            "look",
+            "look dark13 2",
+            "look classic",
+            "look classic 2",
         )
     ),
     *(

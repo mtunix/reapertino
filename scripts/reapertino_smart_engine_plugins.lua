@@ -99,7 +99,8 @@ return function(E)
         end)
       end
     end
-    for fx = 0, r.TrackFX_GetCount(track) - 1 do
+    -- the Analyzer is a switch of its ReaEQ and no plug-in
+    for _, fx in ipairs(Plugins.analyzer.plugins_of_user(track)) do
       add(fx, 0)
     end
 

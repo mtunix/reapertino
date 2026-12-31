@@ -1357,6 +1357,80 @@ def helper_ends_notes(T, L):
     )
 
 
+def bypass(T):
+    """an effect is bypassed while it plays: its notes end, and nothing else happens: no undo step more, and the other bypassed effects stay as they are"""
+    with Midi(T, undomaxmem=100) as m:
+        L = m.L
+        m.project()
+        # held for eight bars, and played one after the other
+        held = [(0, 32, 60, 100)]
+        line = [(i / 4, i / 4 + 0.2, 60 + i % 12, 100) for i in range(128)]
+        m.track(held, ARP, rate=0, length=150)
+        m.track(line, TRANSPOSER, s2=24)
+        on = lambda i: L(f"return tostring(r.TrackFX_GetEnabled(r.GetTrack(0,{i}),0))") == "true"
+        switch = lambda i, to: L(f"r.TrackFX_SetEnabled(r.GetTrack(0,{i}),0,{to})")
+        undo_steps = lambda: L(
+            "local n=0 while n<30 and r.Undo_CanUndo2(0) do r.Undo_DoUndo2(0) n=n+1 end return n"
+        )
+        switch(1, "false")
+        L(
+            f"""local quiet=dofile("{ROOT}/scripts/reapertino_midi_quiet.lua") local function run() quiet(r.time_precise()) r.defer(run) end run()
+          r.Main_SaveProjectEx(0,"{m.r.dir}/bypass.rpp",0) r.Main_openProject("noprompt:{m.r.dir}/bypass.rpp")"""
+        )
+        time.sleep(1)
+
+        def plays():
+            """the project, until the note of the arpeggiator sounds"""
+            m.clear()
+            L("r.SetEditCurPos(0,false,false) r.Main_OnCommand(1007,0)")
+            T.until("  a note sounds", lambda: hanging(m.events(0), False), timeout=8)
+
+        for what, before, after in (
+            ("bypassed", "", ""),
+            ("bypassed in a pause", "r.Main_OnCommand(1008,0)", "r.Main_OnCommand(1008,0)"),
+        ):
+            plays()
+            L(before)
+            time.sleep(0.5)
+            switch(0, "false")
+            time.sleep(1)
+            L(after)
+            T.until(
+                f"{what}: its note ends",
+                # what the region plays itself goes on below: 60 is held from the beginning
+                lambda: (128, 60) in [e[1:3] for e in m.events(0)],
+                timeout=4,
+            )
+            time.sleep(0.8)
+            T.check("  it stays bypassed", not on(0))
+            high = [e for e in m.events(1) if e[1] == ON and e[2] >= 84]
+            T.check("  the bypassed Transposer of another track is not woken", not high, high[:4])
+            L("r.Main_OnCommand(1016,0)")
+            time.sleep(0.3)
+            L("r.Undo_DoUndo2(0)")
+            time.sleep(0.3)
+            T.check(
+                "  one Undo switches it on again, and nothing else",
+                on(0) and not on(1),
+                (on(0), on(1)),
+            )
+            n = undo_steps()
+            T.check("  that was the only undo step", n == "0", n)
+
+        # by an impatient user
+        plays()
+        for i in range(12):
+            switch(0, "false" if i % 2 == 0 else "true")
+            time.sleep(0.13)
+        time.sleep(1)
+        T.check(
+            "on and off again and again: as the user left it", on(0) and not on(1), (on(0), on(1))
+        )
+        L("r.Main_OnCommand(1016,0)")
+        time.sleep(0.3)
+        T.check("  nothing hangs", not hanging(m.events(0), False), hanging(m.events(0), False))
+
+
 def names_and_menus(T, L):
     found = L(
         f"""P=dofile("{ROOT}/scripts/reapertino_plugins.lua") local o={{}} for _,p in ipairs(P.all()) do if p.name:find("ReaPertino") or p.name:lower():find("reapertino_") then o[#o+1]=p.name.."="..p.category end end return table.concat(o,"|")"""
@@ -1464,6 +1538,7 @@ PARTS = {
     "blocks": blocks,
     "live": live,
     "small": small,
+    "bypass": bypass,
 }
 
 

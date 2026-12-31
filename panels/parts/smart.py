@@ -273,6 +273,8 @@ COLOURS = {
     "value": ("#C4CED8", "#D6DCE2"),
     "title": "#DEE6EE",
     "well": ("#13161A", "#282B2F"),
+    # the live spectrum behind the curve of the equalizer
+    "analyzer": ("#A9BED2", "#CAD6E2"),
     # the control that is chosen
     "glow": "#5CAAFF",
 }

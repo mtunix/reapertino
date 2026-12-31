@@ -337,7 +337,32 @@ local function is_over_empty_arrange(x, y)
     and r.BR_Win32_WindowFromPoint(x, y) == window
 end
 
+-- Live Loops is another script. It tells where its window is on the screen as "left top right bottom",
+-- and takes what is dropped there (reapertino_panel_live_commands.lua)
+local LIVE = "ReaPertinoLive"
+
+local function is_over_live_loops(x, y)
+  local left, top, right, bottom = r.GetExtState(LIVE, "window"):match("^(%S+) (%S+) (%S+) (%S+)$")
+  if not left then
+    return false
+  end
+  return x >= tonumber(left) and x < tonumber(right) and y >= tonumber(top) and y < tonumber(bottom)
+end
+
+local function drop_into_live_loops(loop)
+  local x, y = r.GetMousePosition()
+  local lines = { "x=n:" .. x, "y=n:" .. y }
+  for name, value in pairs(loop) do
+    local kind = type(value)
+    if kind == "string" or kind == "number" or kind == "boolean" then
+      lines[#lines + 1] = ("%s=%s:%s"):format(name, kind:sub(1, 1), value)
+    end
+  end
+  r.SetExtState(LIVE, "dropped", table.concat(lines, "\n"), false)
+end
+
 -- What is under the mouse, or nil when the loop cannot be dropped there:
+--   is_live    the grid of Live Loops, then only why_not and text are there too
 --   track      nil: a new track
 --   position   where the region would begin
 --   x          pixels from the mouse to the place it snaps to; nil over the track list
@@ -349,6 +374,10 @@ local function find_target(carried)
     return nil
   end
   local x, y = r.GetMousePosition()
+  if is_over_live_loops(x, y) then
+    local why_not = carried.loop.midi and "This is a MIDI loop. Cells play audio." or nil
+    return { is_live = true, why_not = why_not, text = why_not or "Cell in Live Loops" }
+  end
   local track, what = r.GetThingFromPoint(x, y)
   what = what or ""
   local target = { track = track }
@@ -398,11 +427,15 @@ local function drop(carried, target)
   ui.dirty = true
   gfx.setcursor(0)
   delete_pointers(carried)
+  r.DeleteExtState(LIVE, "carried", false)
   if carried.is_cancelled or not target then
     Library.stop_playing()
   elseif target.why_not then
     Library.stop_playing()
     ui.say(target.why_not, true)
+  elseif target.is_live then
+    Library.stop_playing()
+    drop_into_live_loops(carried.loop)
   elseif Library.drop_loop(carried.loop, target.track, target.position) then
     ui.keep = nil
     has_dropped = true
@@ -454,6 +487,7 @@ function Library.step_carrying()
     drop(carried, target)
     return
   end
+  r.SetExtState(LIVE, "carried", target and target.is_live and "1" or "", false)
   local text = target and target.text or ""
   local is_warning = target and target.why_not
   carried.pointer = pointer_file(carried, region_offset(target), text, is_warning)

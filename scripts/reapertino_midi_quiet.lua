@@ -3,8 +3,8 @@
 -- last note would sound for ever.
 --
 -- The effects count in shared memory how often they were asked for sound, and how many notes they have
--- sounding (life_tell in effects/reapertino_midi_notes.jsfx-inc). When one stands still with notes, and
--- there is a bypassed effect of ours, that one is switched on for a moment with the order to end its
+-- sounding (life_tell in effects/reapertino_midi_notes.jsfx-inc). When one of ours was bypassed, and one
+-- stands still with notes, the bypassed one is switched on for a moment with the order to end its
 -- notes, and off again. The helper reapertino_control_bar_state.lua calls this file about 30 times a
 -- second.
 local r = reaper
@@ -15,13 +15,17 @@ local COUNT, FIRST, WIDTH, PLACES = 0, 16, 4, 4096
 local BLOCKS, NOTES, ORDER = 0, 1, 2
 local BE_QUIET = 1
 
+local PAUSED = 2 -- bit of GetPlayState
 local PAUSE_BETWEEN_LOOKS = 0.15 -- seconds. Much longer than a block of sound
-local LONGEST_WAIT = 0.5 -- for the effect to end its notes
+local LOOKS = 4 -- so often a bypassed effect is looked at: the first two only show whether it stands still
+local LONGEST_WAIT = 0.4 -- seconds until the effect has ended its notes. REAPER works ahead a bit
+local EFFECTS = { "arpeggiator", "chord_trigger", "transposer", "velocity" }
 
+local project, state_seen -- when bypassed was read
+local bypassed = {} -- id of an effect -> {track, guid}: all that are bypassed
+local fresh, looks_left = {}, 0 -- those among them that were bypassed just now
 local blocks_seen = {} -- number of the effect -> its count at the last look
-local answered = {} -- number -> the count at which it was found standing still
 local next_look = 0
-local woken -- {numbers, effects = {{track, guid}}, until}: those that are on for a moment
 
 local function read(number, what)
   return r.gmem_read(FIRST + number * WIDTH + what)
@@ -32,20 +36,49 @@ local function is_bypassed_effect_of_ours(track, index)
     return false
   end
   local ok, ident = r.TrackFX_GetNamedConfigParm(track, index, "fx_ident")
-  return ok and ident:lower():find("reapertino[/\\]reapertino_") ~= nil
+  local name = ok and ident:lower():match("reapertino[/\\]reapertino_([%w_]+)%.jsfx")
+  for _, ours in ipairs(EFFECTS) do
+    if name == ours then
+      return true
+    end
+  end
+  return false
 end
 
-local function bypassed_effects()
+local function read_bypassed()
   local found = {}
   for i = 0, r.CountTracks(0) - 1 do
     local track = r.GetTrack(0, i)
     for index = 0, r.TrackFX_GetCount(track) - 1 do
       if is_bypassed_effect_of_ours(track, index) then
-        found[#found + 1] = { track = track, guid = r.TrackFX_GetFXGUID(track, index) }
+        local guid = r.TrackFX_GetFXGUID(track, index)
+        found[r.GetTrackGUID(track) .. guid] = { track = track, guid = guid }
       end
     end
   end
   return found
+end
+
+-- Which ones were bypassed since the last look? Those that were it before stay as they are
+local function look_for_fresh()
+  local current, state = r.EnumProjects(-1), r.GetProjectStateChangeCount(0)
+  if current == project and state == state_seen then
+    return
+  end
+  local found = read_bypassed()
+  if current ~= project then
+    fresh = {}
+  else
+    for id, effect in pairs(found) do
+      if not bypassed[id] then
+        fresh[id], looks_left = effect, LOOKS
+      end
+    end
+    for id in pairs(fresh) do
+      fresh[id] = found[id]
+    end
+  end
+  project, state_seen, bypassed = current, state, found
 end
 
 -- the place of an effect may have changed in the meantime
@@ -60,19 +93,20 @@ local function switch(effect, on)
   end
 end
 
--- the numbers of the effects that have notes sounding and got no block since the last look
+-- the numbers of the effects that got no block since the last look, and whether one of them has notes
+-- sounding
 local function standing_still()
-  local still = {}
+  local still, has_notes = {}, false
   local count = math.min(r.gmem_read(COUNT), PLACES)
   for number = 0, count - 1 do
     local blocks = read(number, BLOCKS)
-    if blocks == blocks_seen[number] and read(number, NOTES) > 0 and answered[number] ~= blocks then
-      answered[number] = blocks
+    if blocks == blocks_seen[number] then
       still[#still + 1] = number
+      has_notes = has_notes or read(number, NOTES) > 0
     end
     blocks_seen[number] = blocks
   end
-  return still
+  return still, has_notes
 end
 
 local function order(numbers, value)
@@ -81,49 +115,65 @@ local function order(numbers, value)
   end
 end
 
-local function wake(now)
-  local numbers = standing_still()
-  if #numbers == 0 then
-    return
+-- so many of them have got a block in the meantime
+local function count_awake(numbers)
+  local count = 0
+  for _, number in ipairs(numbers) do
+    if read(number, BLOCKS) ~= blocks_seen[number] then
+      count = count + 1
+    end
   end
-  local effects = bypassed_effects()
-  if #effects == 0 then
-    return
-  end
-  order(numbers, BE_QUIET)
-  for _, effect in ipairs(effects) do
-    switch(effect, true)
-  end
-  woken = { numbers = numbers, effects = effects, wait_until = now + LONGEST_WAIT }
+  return count
 end
 
-local function sleep_again(now)
-  local notes = 0
-  for _, number in ipairs(woken.numbers) do
-    notes = notes + read(number, NOTES)
+-- All in one go, REAPER waits for that moment: on and off in two rounds would be two undo steps
+local function end_notes(numbers)
+  local wanted = 0
+  -- nobody knows which number belongs to which effect. So all that stand still get the order
+  order(numbers, BE_QUIET)
+  r.Undo_BeginBlock2(0)
+  for _, effect in pairs(fresh) do
+    switch(effect, true)
+    wanted = wanted + 1
   end
-  if notes > 0 and now < woken.wait_until then
-    return
-  end
-  for _, effect in ipairs(woken.effects) do
+  local wait_until = r.time_precise() + LONGEST_WAIT
+  repeat
+    local is_done = count_awake(numbers) >= wanted
+  until is_done or r.time_precise() > wait_until
+  for _, effect in pairs(fresh) do
     switch(effect, false)
   end
-  order(woken.numbers, 0)
-  woken = nil
+  r.Undo_EndBlock2(0, "", 0)
+  order(numbers, 0)
+end
+
+local function look()
+  if r.gmem_read(COUNT) == 0 then
+    return
+  end
+  look_for_fresh()
+  -- REAPER asks no effect for sound in a pause, so the notes can only be ended after it
+  if not next(fresh) or r.GetPlayState() & PAUSED ~= 0 then
+    return
+  end
+  local numbers, has_notes = standing_still()
+  looks_left = looks_left - 1
+  if has_notes then
+    end_notes(numbers)
+  end
+  if has_notes or looks_left <= 0 then
+    fresh, blocks_seen = {}, {}
+  end
 end
 
 return function(now)
-  if not woken and now < next_look then
+  if now < next_look then
     return
   end
+  next_look = now + PAUSE_BETWEEN_LOOKS
   -- the memory belongs to the script, and other parts of it may use another one
   local memory_before = r.gmem_attach(MEMORY)
-  if woken then
-    sleep_again(now)
-  else
-    next_look = now + PAUSE_BETWEEN_LOOKS
-    wake(now)
-  end
+  look()
   if type(memory_before) == "string" and memory_before ~= "" then
     r.gmem_attach(memory_before)
   end
