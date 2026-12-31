@@ -1501,6 +1501,54 @@ SETS = {
 FULL = "--panels --keys --mouse --menus --prefs --startup"
 
 
+def thumb_of(d):
+    """which thumb the installed theme shows: "behind" or "across" (see THUMB in install.py), or "mixed" when not all scales have the same"""
+    folder = os.path.join(d, "ColorThemes")
+    themes = [name for name in os.listdir(folder) if name.endswith("ThemeZip")]
+    found = set()
+    with zipfile.ZipFile(os.path.join(folder, themes[0])) as theme:
+        for name in theme.namelist():
+            if name.endswith(I.THUMB):
+                across = theme.read(name.replace(I.THUMB, I.THUMB_ACROSS))
+                found.add("across" if theme.read(name) == across else "behind")
+    return found.pop() if len(found) == 1 else "mixed"
+
+
+def check_level(T):
+    """--level and --no-level: the script that tells the levels, and the thumb that fits"""
+
+    def check(d, what, level, script, thumb):
+        chosen = I.options(I.active(d))["level"]
+        there = os.path.exists(os.path.join(d, I.SCRIPTS, I.LEVEL_SCRIPT))
+        found = (chosen, there, thumb_of(d))
+        T(f"level: {what}", found == (level, script, thumb), found)
+
+    with world(BASE) as d:
+        run(d, "install")
+        check(d, "behind the thumb at first", True, True, "behind")
+        run(d, "install", "--no-level")
+        check(d, "--no-level takes REAPER's meters", False, False, "across")
+        run(d, "install")
+        check(d, "... also after installing again", False, False, "across")
+        run(d, "install", "--level")
+        check(d, "--level draws it behind the thumb", True, True, "behind")
+        run(d, "install", "--no-startup")
+        check(d, "without the helper REAPER's meters show", True, True, "across")
+        run(d, "install", "--startup")
+        check(d, "... and with it ours", True, True, "behind")
+        run(d, "install", "--no-panels")
+        check(d, "without the scripts REAPER's meters show", False, False, "across")
+        run(d, "install", "--level")
+        check(d, "--level brings the scripts along", True, True, "behind")
+        q = I.options(I.active(d))
+        T("level: ... and the helper", q["panels"] and q["startup"] and not q["keys"], q)
+    # the records of 1.0.6 and older do not have it
+    older = {"variant": "dark13", "files": [], "options": {"panels": True}}
+    T("level: an update draws it behind the thumb", I.options(older)["level"])
+    older["options"]["panels"] = False
+    T("level: ... but not without the scripts", not I.options(older)["level"])
+
+
 def test_parts(share="1/1"):
     """the parts can be chosen, and every way from one choice to another ends as if it had been the first"""
     i, n = map(int, share.split("/"))
@@ -1619,35 +1667,9 @@ def test_parts(share="1/1"):
                 not any(q[k] for k in ("panels", *I.SCRIPTED)),
                 q,
             )
-            run(d, "install", "--panels", "--no-level")
-            script = os.path.join(d, I.SCRIPTS, I.LEVEL_SCRIPT)
-            q = I.options(I.active(d))
-            pictures = lambda: zipfile.ZipFile(io.BytesIO(rd(d, theme_file()))).read
-            theme_file = lambda: (
-                "ColorThemes/"
-                + next(
-                    n for n in os.listdir(os.path.join(d, "ColorThemes")) if n.endswith("ThemeZip")
-                )
-            )
-            names = lambda: [
-                n
-                for n in zipfile.ZipFile(io.BytesIO(rd(d, theme_file()))).namelist()
-                if n.endswith(I.THUMB)
-            ]
-            same = lambda: {
-                pictures()(n) == pictures()(n.replace(I.THUMB, I.THUMB_ACROSS)) for n in names()
-            }
-            T("--no-level: the thumb for a meter on top of it, at every scale", same() == {True})
-            T("--no-level: REAPER's meters stay", not q["level"] and not os.path.exists(script), q)
-            run(d, "install")
-            q = I.options(I.active(d))
-            T("... also after installing again", not q["level"] and not os.path.exists(script), q)
-            run(d, "install", "--level")
-            q = I.options(I.active(d))
-            T("--level: the thumb of glass", len(names()) > 2 and same() == {False}, names())
-            T("--level draws them behind the thumb", q["level"] and os.path.exists(script), q)
             c, o = run(d, "install", "--no-panels", "--keys")
             T("both at once: it says why not", c == 2 and "needs the scripts" in o, o)
+        check_level(T)
         keys = [k for k, *_ in I.PREFS]
         T(
             "every group names real preferences, none twice",

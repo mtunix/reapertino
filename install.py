@@ -172,6 +172,8 @@ OPTIONS = {
 SCRIPTED = ("keys", "mouse", "menus", "level", "startup")
 # the theme shows REAPER's own meters when this script is missing
 LEVEL_SCRIPT = "reapertino_header_level.lua"
+# Pictures of the theme: the thumb of the volume with the level behind it, and the one for REAPER's
+# own meter, which goes across it. See theme/parts/tcp.py
 THUMB, THUMB_ACROSS = "tcp_volthumb.png", "reapertino_thumb_across.png"
 
 
@@ -208,7 +210,7 @@ def options(manifest):
     for name, value in manifest.get("options", {}).items():
         if name in OPTIONS or (name == "logic" and value in CLASSIC_KEY_MAPS):
             chosen[name] = value
-    # it is newer than the others, and needs the scripts
+    # the records of 1.0.6 and older do not have it. It needs the scripts
     chosen.setdefault("level", chosen["panels"])
     return chosen
 
@@ -233,14 +235,13 @@ def choose_panels(args, had_panels):
         raise Stop(
             f"--no-panels does not go together with --{needed_by[0]}: that part needs the scripts."
         )
-    if needed_by and not args.panels:
+    if needed_by:
         args.panels = True
-        args.startup = args.asked["startup"] is not False
-    elif args.panels and not had_panels and args.asked["startup"] is None:
-        # it was only left out because the scripts were
-        args.startup = True
-    if args.panels and not had_panels and args.asked["level"] is None:
-        args.level = True
+    if args.panels and not had_panels:
+        # they were only left out because the scripts were
+        for name in ("startup", "level"):
+            if args.asked[name] is None:
+                setattr(args, name, True)
     if not args.panels:
         for name in SCRIPTED:
             setattr(args, name, False)
@@ -452,9 +453,9 @@ def wanted(args, resource):
 
     # stops here when the project folder is not complete
     mouse()
-    has_theme = (
-        parts.copy("dist/" + theme, theme, look=not args.panels, across=not args.level) is not None
-    )
+    # the start script starts the helper that tells the levels. Without it REAPER's own meters show
+    across = not (args.level and args.startup)
+    has_theme = parts.copy("dist/" + theme, theme, look=not args.panels, across=across) is not None
     # the colours of REAPER's own windows; on macOS and Windows the system draws them
     if sys.platform not in DIGITS:
         parts.copy(f"dist/libSwell-{args.variant}.colortheme", "libSwell-user.colortheme")
