@@ -132,6 +132,8 @@ PARTS = [
             "engine",
             "moves",
             "tempo",
+            "times",
+            "taken",
             "grid",
             "render",
             "numbers",

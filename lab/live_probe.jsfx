@@ -1,0 +1,42 @@
+desc:Listens to the cells of Live Loops (tests)
+// Stands on a track that hears a track with cells. Each sample of a cell says where it comes from (cell_file in live_loops.py), so this one
+// can write down what is heard, to the sample and also in a cycle, where a recording would only make takes.
+// A new line begins where the samples do not follow each other. tests/test_live.py reads the lines: class Listener.
+options:gmem=reapertino_live_probe
+slider1:0<0,60,1>-Number
+in_pin:left
+in_pin:right
+out_pin:left
+out_pin:right
+
+@init
+ext_noinit = 1;
+TRACK_SIZE = 8192; RESTART = 1; LINES = 16; LINE_SIZE = 4; MOST_LINES = 1000;   // the first place: how many lines
+OTHER = -2;                     // a sample that belongs to no cell: a fade
+CELLS = 16; STEP = 262144;      // as in live_loops.py
+last_cell = -1; last_place = 0; restart_seen = 0; next_time = 0;
+
+@block
+my_place = slider1*TRACK_SIZE;
+gmem[my_place + RESTART] != restart_seen ? ( restart_seen = gmem[my_place + RESTART]; gmem[my_place] = 0; last_cell = -1; );
+is_on = play_state & 1;
+is_on && abs(play_position - next_time)*srate <= 2 ? 0 : last_cell = -1;
+next_time = play_position + samplesblock/srate;
+frame = 0;
+
+@sample
+is_on ? (
+  cell = floor(spl0*CELLS + 0.5); place = floor(spl1*STEP + 0.5) - 1;
+  abs(spl0*CELLS - cell) > 0.0005 || abs(spl1*STEP - 1 - place) > 0.05 ? cell = OTHER;
+  cell <= 0 ? place = 0;
+  count = gmem[my_place];
+  cell == last_cell && (cell <= 0 || place == last_place + 1) ? (
+    count > 0 ? gmem[my_place + LINES + (count - 1)*LINE_SIZE + 3] += 1;
+  ) : count < MOST_LINES ? (
+    line = my_place + LINES + count*LINE_SIZE;
+    gmem[line] = play_position + frame/srate; gmem[line + 1] = cell; gmem[line + 2] = place; gmem[line + 3] = 1;
+    gmem[my_place] = count + 1;
+  );
+  last_cell = cell; last_place = place;
+);
+frame += 1;

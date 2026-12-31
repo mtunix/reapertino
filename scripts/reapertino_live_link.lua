@@ -14,7 +14,9 @@ local IN_FRONT = -1000 -- the place of a new effect: before all others
 local CYCLE_ON, CYCLE_START, CYCLE_END = 0, 1, 2
 local RENDERS, START_COUNT, HEARTBEAT = 3, 4, 5
 local LAST_ID = 9
-local STARTS = 16 -- up to FIRST_TRACK
+local METER_COUNT = 6
+local STARTS = 16 -- up to METERS
+local METERS = 256 -- up to FIRST_TRACK
 -- for each track. We write ...
 local FIRST_TRACK, TRACK_SIZE = 512, 512
 local ORDER, ORDER_CELL, ORDER_BEAT = 0, 1, 2
@@ -41,51 +43,37 @@ function Link.new_id()
 end
 
 -- ---------------- Beats ----------------
--- Here and in all other scripts a beat is a quarter note. Effects count the beats of the time
--- signature from the beginning of the project: eighths in 6/8.
+-- A beat is a quarter note everywhere. REAPER tells effects another number: the beats of the time
+-- signature from the beginning of the project, eighths in 6/8.
 
--- where another lower number of the time signature begins: {beat, effect_beat, meter}
-local meters
+local VALUES_PER_METER = 3
+local MOST_METERS = (FIRST_TRACK - METERS) // VALUES_PER_METER
 
--- Reads the time signatures of the project. Call it once in each round
-function Link.read_meters()
+-- Tells the effects where another lower number of the time signature begins, in REAPER's beats and in
+-- quarter notes. Call it once in each round
+function Link.tell_meters()
+  local count = 0
+  local function add(effect_beat, beat, meter)
+    local place = METERS + count * VALUES_PER_METER
+    r.gmem_write(place, effect_beat)
+    r.gmem_write(place + 1, beat)
+    r.gmem_write(place + 2, meter)
+    count = count + 1
+  end
+
   local _, meter = r.TimeMap_GetTimeSigAtTime(0, 0)
-  local last = { beat = 0, effect_beat = 0, meter = meter }
-  meters = { last }
+  local beat, effect_beat = 0, 0
+  add(effect_beat, beat, meter)
   for i = 0, r.CountTempoTimeSigMarkers(0) - 1 do
     local _, time, _, _, _, _, new_meter = r.GetTempoTimeSigMarker(0, i)
-    if new_meter > 0 and new_meter ~= last.meter then
-      local beat = r.TimeMap2_timeToQN(0, time)
-      local effect_beat = last.effect_beat + (beat - last.beat) * last.meter / 4
-      last = { beat = beat, effect_beat = effect_beat, meter = new_meter }
-      meters[#meters + 1] = last
+    if new_meter > 0 and new_meter ~= meter and count < MOST_METERS then
+      local new_beat = r.TimeMap2_timeToQN(0, time)
+      effect_beat = effect_beat + (new_beat - beat) * meter / 4
+      beat, meter = new_beat, new_meter
+      add(effect_beat, beat, meter)
     end
   end
-end
-
-local function convert(value, from, to, factor)
-  if not meters then
-    Link.read_meters()
-  end
-  local part = meters[1]
-  for _, other in ipairs(meters) do
-    if other[from] <= value + 1e-9 then
-      part = other
-    end
-  end
-  return part[to] + (value - part[from]) * factor(part)
-end
-
-local function to_effect(beat)
-  return convert(beat, "beat", "effect_beat", function(part)
-    return part.meter / 4
-  end)
-end
-
-local function from_effect(beat)
-  return convert(beat, "effect_beat", "beat", function(part)
-    return 4 / part.meter
-  end)
+  r.gmem_write(METER_COUNT, count)
 end
 
 -- ---------------- The effect on a track ----------------
@@ -222,7 +210,7 @@ function Link.open(track)
 
   -- The sound begins at this beat of the project
   function line.start(id, beat)
-    order(id, to_effect(beat))
+    order(id, beat)
   end
 
   -- Goes on in the same place of the round with another sound: the tempo has changed
@@ -232,7 +220,7 @@ function Link.open(track)
 
   -- The track itself is heard again from this beat on. nil: at once
   function line.stop(beat)
-    order(TRACK_AGAIN, beat and to_effect(beat) or AT_ONCE)
+    order(TRACK_AGAIN, beat or AT_ONCE)
   end
 
   -- What waits for its beat does not happen
@@ -257,9 +245,9 @@ function Link.open(track)
     return {
       now = read(NOW_CELL),
       next = next_id >= 0 and next_id or nil,
-      target = from_effect(read(TARGET)),
-      origin = from_effect(read(NOW_ORIGIN)),
-      beat = beat >= 0 and from_effect(beat) or nil,
+      target = read(TARGET),
+      origin = read(NOW_ORIGIN),
+      beat = beat >= 0 and beat or nil,
       rate = rate,
       tempo = rate > 0 and read(QUARTER_LENGTH) > 0 and rate * 60 / read(QUARTER_LENGTH) or nil,
       alive = read(ALIVE),
@@ -271,7 +259,6 @@ end
 
 -- ---------------- The project ----------------
 
--- The effect has to know the cycle area: at its end everything goes back with the project
 -- Runs fn, which bounces or freezes: the cells are not heard in it. For other scripts too
 function Link.without_cells(fn)
   r.gmem_write(RENDERS, 1)
@@ -286,15 +273,16 @@ end
 -- (nil: anywhere). They see no other difference between a bounce and a moved playhead
 function Link.beat_heart(render_starts)
   for i, beat in ipairs(render_starts or {}) do
-    r.gmem_write(STARTS + i - 1, to_effect(beat))
+    r.gmem_write(STARTS + i - 1, beat)
   end
   r.gmem_write(START_COUNT, render_starts and #render_starts or -1)
   r.gmem_write(HEARTBEAT, r.gmem_read(HEARTBEAT) + 1)
 end
 
+-- The effect has to know the cycle area: at its end everything goes back with the project
 function Link.set_cycle(is_on, first_beat, last_beat)
-  r.gmem_write(CYCLE_START, to_effect(first_beat))
-  r.gmem_write(CYCLE_END, to_effect(last_beat))
+  r.gmem_write(CYCLE_START, first_beat)
+  r.gmem_write(CYCLE_END, last_beat)
   r.gmem_write(CYCLE_ON, is_on and 1 or 0)
 end
 
