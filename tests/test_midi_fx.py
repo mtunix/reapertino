@@ -6,7 +6,8 @@ python3 tests/test_midi_fx.py blocks     the same events at other block sizes an
 python3 tests/test_midi_fx.py live       playing: the same as a render; stop, pause, seek, cycle, speed, switching off, moving controls: nothing hangs
 python3 tests/test_midi_fx.py files      names and numbers, without REAPER
 python3 tests/test_midi_fx.py window [classic]   an installation: names, menus, Smart Controls, the windows with the mouse
-python3 tests/test_midi_fx.py small      Chord Trigger, Transposer and Velocity Processor"""
+python3 tests/test_midi_fx.py small      Chord Trigger, Transposer and Velocity Processor
+python3 tests/test_midi_fx.py held       held notes over a pause, a key that begins twice, regions that overlap: nothing hangs, nothing is cut"""
 
 import math, random
 from common import *
@@ -1162,6 +1163,84 @@ def small(T):
         learning(T, m)
 
 
+PLAY, PAUSE, STOP = 1007, 1008, 1016  # REAPER's actions
+
+
+def held(T):
+    """the same key can begin twice and end once: after a pause REAPER sends the beginnings of held notes again"""
+    # as it plays, and with the ways in which a key goes through
+    cases = (
+        ("Velocity Processor", VELOCITY, {}),
+        ("Chord Trigger", CHORD, {}),
+        ("Chord Trigger, off", CHORD, dict(s1=0)),
+        ("Chord Trigger, a key outside of the range", CHORD, dict(s4=80)),
+        ("Chord Trigger, while it learns", CHORD, dict(s7=1)),
+        ("Transposer", TRANSPOSER, dict(s2=5)),
+        ("Transposer, off", TRANSPOSER, dict(s1=0)),
+        ("Arpeggiator, off", ARP, dict(on=0)),
+        ("Arpeggiator, Latch: Through", ARP, dict(latch=4)),
+    )
+    with Midi(T) as m:
+        m.project()
+        for _, effect, controls in cases:
+            m.track([(0, 3, 60, 100)], effect, **controls)
+        for what, commands in (("a pause", (PAUSE, PAUSE)), ("Play while it plays", (PLAY,))):
+            m.clear()
+            m.L(f"r.SetEditCurPos(0,false,false) r.Main_OnCommand({PLAY},0)")
+            time.sleep(0.4)
+            for command in commands:
+                m.L(f"r.Main_OnCommand({command},0)")
+                time.sleep(0.3)
+            time.sleep(1.5)
+            m.L(f"r.Main_OnCommand({STOP},0)")
+            time.sleep(0.3)
+            for i, (name, _, _) in enumerate(cases):
+                found = m.events(i)
+                T.check(
+                    f"{name}: a note that is held over {what} ends",
+                    len(begun(found)) > 1 and not hanging(found, False),
+                    found[-6:],
+                )
+
+        # two keyboards, or one that loses an end
+        for name, effect, controls in cases:
+            m.project(120, 44100)
+            m.track((), effect, **controls)
+            m.L(
+                "local t=r.GetTrack(0,0) for k,v in pairs{I_RECINPUT=4096+(62<<5),I_RECARM=1,I_RECMON=1} do r.SetMediaTrackInfo_Value(t,k,v) end"
+            )
+            time.sleep(0.2)
+            if controls.get("latch"):
+                m.L("r.StuffMIDIMessage(0,0x90,40,90) r.StuffMIDIMessage(0,0x80,40,0)")
+                time.sleep(0.1)
+            m.clear()
+            m.L("r.StuffMIDIMessage(0,0x90,60,90) r.StuffMIDIMessage(0,0x90,60,80)")
+            time.sleep(0.15)
+            m.L("r.StuffMIDIMessage(0,0x80,60,0)")
+            time.sleep(0.15)
+            # the latched key of the Arpeggiator goes on
+            found = [e for e in m.events(0) if e[2] != 40]
+            T.check(
+                f"{name}: a key that begins twice ends once",
+                begun(found) and not hanging(found, False),
+                found,
+            )
+
+        # one region over the other: both begin and both end
+        m.project()
+        over = [(0, 2, 60, 100), (1, 3, 60, 90)]
+        for effect, controls in ((TRANSPOSER, dict(s2=12)), (CHORD, dict(s3=1))):
+            m.track([*over, (2.5, 5, 48, 70)], effect, **controls)
+        for name, found in zip(("Transposer", "Chord Trigger"), m.render(6)):
+            # the end that is left over belongs to a key whose note another key plays now
+            end = [e[0] / 24000 for e in found if e[1] == OFF and e[2] == 60]
+            T.check(
+                f"{name}: a second end of a key does not cut the note of another key",
+                end[-1:] == [5] and not [e for e in end if 2.5 < e < 5],
+                (end, found),
+            )
+
+
 def learning(T, m):
     """Learn, with a keyboard; and the chords come back with the project"""
     m.project(120, 44100)
@@ -1538,6 +1617,7 @@ PARTS = {
     "blocks": blocks,
     "live": live,
     "small": small,
+    "held": held,
     "bypass": bypass,
 }
 

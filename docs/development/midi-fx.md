@@ -54,7 +54,8 @@ Tried with 7.86:
   late by a part of the block. The next block puts it right: a step that is late is played at once, none is lost or played twice.
 - Stop, seek and the end of the cycle send the ends of the notes from regions, Pause does not. While it is paused REAPER asks no effect
   for sound, so nothing is heard and nothing can be ended: our effects end their notes in the first block after it. Play then sends the beginnings
-  of held notes once more.
+  of held notes once more, but their end only once. So an effect counts each key once, however often it begins. Where two regions overlap
+  with the same note, it ends with the first end, as without an effect.
 - **A JSFX is not told that it is bypassed**, and the instrument behind it is not told either: the last note would hang. So the effects write into
   shared memory (`gmem`) how many notes they have sounding and that they are alive. When one of ours was bypassed and one stands still with
   notes sounding, our helper in REAPER switches the bypassed one on for a moment with the order to end its notes, and off again: all in one go

@@ -140,6 +140,17 @@ function chord_begins(at, channel, key, velocity)
   );
 );
 
+// a key without a chord: outside of the range, while it learns, or while the effect is off
+function key_alone(at, channel, key, velocity)
+  local(begun)
+(
+  chord_ends(at, channel, key, 0);
+  begun = PLAYING + (channel * 128 + key) * CHORD_SIZE;
+  begun[0] = 2;
+  begun[1] = key;
+  note_begin(at, channel, key, velocity);
+);
+
 function end_all(at)
 (
   notes_silence(at);
@@ -150,10 +161,11 @@ function end_all(at)
 // ---------------- Learning ----------------
 
 // The first key is the trigger, the keys after it are its chord. The chord is kept when all keys are up
-function learn_down(key)
+function learn_down(key, is_down)
   local(i, is_there)
 (
-  learn_held += 1;
+  // held already: REAPER sends the beginnings of held notes again after a pause
+  !is_down ? learn_held += 1;
   learn_key < 0 ? (
     learn_key = key;
     NEW_CHORD[0] = 0;
@@ -222,19 +234,19 @@ while (midi_next()) (
     midi_is_panic() ? end_all(midi_at);
     midi_pass();
   ) : midi_kind == NOTE_OFF ? (
-    slider7 > 0 ? learn_up();
+    slider7 > 0 && is_known ? learn_up();
     is_known ? chord_ends(midi_at, midi_channel, midi_key, midi_velocity)
-    : note_sounds(midi_channel, midi_key) ? note_end(midi_at, midi_channel, midi_key, midi_velocity)
-    : midi_pass();
+    // begun before the effect was there: the instrument waits for its end. But not when another key plays this note
+    : !note_sounds(midi_channel, midi_key) ? midi_pass();
   ) : slider7 > 0 ? (
     // while it learns the keys are heard as they are
-    learn_down(midi_key);
-    note_begin(midi_at, midi_channel, midi_key, midi_velocity);
+    learn_down(midi_key, is_known);
+    key_alone(midi_at, midi_channel, midi_key, midi_velocity);
   ) : slider1 > 0 && midi_key >= min(slider4, slider5) && midi_key <= max(slider4, slider5) ? (
     chord_begins(midi_at, midi_channel, midi_key, midi_velocity);
     shown_key = midi_key;
   ) : (
-    note_begin(midi_at, midi_channel, midi_key, midi_velocity);
+    key_alone(midi_at, midi_channel, midi_key, midi_velocity);
   );
 );
 life_tell();

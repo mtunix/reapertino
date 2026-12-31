@@ -81,10 +81,8 @@ while (midi_next()) (
     midi_velocity = velocity;
   );
   midi_kind == NOTE_ON ? (
-    note_begin(midi_at, midi_channel, midi_key, midi_velocity);
-  ) : midi_kind == NOTE_OFF && note_sounds(midi_channel, midi_key) ? (
-    note_end(midi_at, midi_channel, midi_key, midi_velocity);
-  ) : (
+    key_passes(midi_at, midi_channel, midi_key, midi_velocity);
+  ) : midi_kind != NOTE_OFF || !passed_key_ends(midi_at, midi_channel, midi_key, midi_velocity) ? (
     midi_is_panic() ? notes_silence(midi_at);
     midi_pass();
   );

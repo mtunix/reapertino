@@ -104,7 +104,6 @@ rate(7, 0.375, 0.25);   rate(8, 0.25, 0.25);  rate(9, 1/6, 0.25);
                         rate(10, 0.125, 0.125); rate(11, 1/12, 0.125);
 
 KEYS_DOWN = memory(2048);       // [channel * 128 + key]: 1 while this key is down
-PASSED = memory(2048);          // the same for keys that went to the instrument as they were
 KEYS = memory(MOST_KEYS);       // the keys that are arpeggiated, in the order in which they were played
 KEY_CHANNELS = memory(MOST_KEYS);
 KEY_VELOCITIES = memory(MOST_KEYS);
@@ -271,7 +270,6 @@ function first_end()
 function silence(at)
 (
   notes_silence(at);
-  memset(PASSED, 0, 2048);
   ends_count = 0;
   step_shown = -1;
 );
@@ -367,8 +365,7 @@ function key_down(place, channel, key, velocity)
 (
   is_first = held_count == 0;
   slider11 == LATCH_THROUGH && key_count > 0 && !is_collecting ? (
-    note_begin(midi_at, channel, key, velocity);
-    PASSED[channel * 128 + key] += 1;
+    key_passes(midi_at, channel, key, velocity);
   ) : (
     KEYS_DOWN[channel * 128 + key] == 0 ? held_count += 1;
     KEYS_DOWN[channel * 128 + key] = velocity;
@@ -395,10 +392,7 @@ function key_up(place, channel, key)
   local(place_in_table)
 (
   place_in_table = channel * 128 + key;
-  PASSED[place_in_table] > 0 ? (
-    PASSED[place_in_table] -= 1;
-    note_end(midi_at, channel, key, midi_velocity);
-  ) : KEYS_DOWN[place_in_table] > 0 ? (
+  passed_key_ends(midi_at, channel, key, midi_velocity) ? 0 : KEYS_DOWN[place_in_table] > 0 ? (
     KEYS_DOWN[place_in_table] = 0;
     held_count -= 1;
     slider11 == LATCH_OFF ? remove_key(channel, key);
@@ -670,8 +664,7 @@ while (!is_over) (
     ) : is_on ? (
       midi_kind == NOTE_ON ? key_down(place_of(event_at), midi_channel, midi_key, midi_velocity) : key_up(place_of(event_at), midi_channel, midi_key);
     ) : midi_kind == NOTE_ON ? (
-      PASSED[midi_channel * 128 + midi_key] += 1;
-      note_begin(midi_at, midi_channel, midi_key, midi_velocity);
+      key_passes(midi_at, midi_channel, midi_key, midi_velocity);
     ) : (
       key_up(place_of(event_at), midi_channel, midi_key);
     );
