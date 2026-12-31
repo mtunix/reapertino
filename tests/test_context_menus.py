@@ -21,6 +21,8 @@ p("items",r.CountMediaItems(0)) p("sel",r.CountSelectedMediaItems(0)) p("tracks"
 local a=r.GetSelectedMediaItem(0,0) p("item",a and I(a) or "") local all={} for i=0,r.CountMediaItems(0)-1 do all[#all+1]=I(r.GetMediaItem(0,i)) end p("all",table.concat(all,";"))
 if a then local n,no=0,{} local t=r.GetActiveTake(a) if t and r.TakeIsMIDI(t) then local _,c=r.MIDI_CountEvts(t) for i=0,c-1 do local _,s,m,x,y,_,q,vel=r.MIDI_GetNote(t,i) no[#no+1]=floor(x).."/"..floor(y).."/"..q.."/"..vel..(s and "s" or "")..(m and "m" or "") end p("notes",table.concat(no," ")) p("nn",#no) p("nsel",select(2,table.concat(no," "):gsub("s",""))) end end
 local t=r.GetSelectedTrack(0,0) or r.GetTrack(0,0) local function T(k) return floor(r.GetMediaTrackInfo_Value(t,k)) end p("track",select(2,r.GetTrackName(t))) p("tcolor",T"I_CUSTOMCOLOR") p("auto",T"I_AUTOMODE") p("depth",T"I_FOLDERDEPTH") p("compact",T"I_FOLDERCOMPACT") p("muted",T"B_MUTE") p("titems",r.CountTrackMediaItems(t)) p("env",r.CountTrackEnvelopes(t)) local x={} for i=0,r.TrackFX_GetCount(t)-1 do x[#x+1]=select(2,r.TrackFX_GetFXName(t,i)) end p("fx",table.concat(x,";")) local x={} for i=0,r.CountTrackEnvelopes(t)-1 do x[#x+1]=select(2,r.GetEnvelopeStateChunk(r.GetTrackEnvelope(t,i),"",false)):gsub("%s+"," ") end p("envs",table.concat(x,";")) p("icon",select(2,r.GetSetMediaTrackInfo_String(t,"P_ICON","",false)))
+-- track alternatives are fixed lanes: how many, their names, the regions of the one that is heard
+local ln,nm,hd=T"I_NUMFIXEDLANES",{},0 for i=0,ln-1 do nm[#nm+1]=select(2,r.GetSetMediaTrackInfo_String(t,"P_LANENAME:"..i,"",false)) end for i=0,r.CountTrackMediaItems(t)-1 do if r.GetMediaTrackInfo_Value(t,"C_LANEPLAYS:"..floor(r.GetMediaItemInfo_Value(r.GetTrackMediaItem(t,i),"I_FIXEDLANE")))>0 then hd=hd+1 end end p("lanes",ln) p("lanenames",table.concat(nm,"/")) p("laneheard",hd) p("laneshown",T"C_LANESCOLLAPSED")
 local v,n=0,{} for i=0,r.CountTracks(0)-1 do local q=r.GetTrack(0,i) if r.IsTrackVisible(q,false) then v=v+1 end n[#n+1]=select(2,r.GetTrackName(q))..":"..floor(r.GetMediaTrackInfo_Value(q,"I_CUSTOMCOLOR")) end p("visible",v) p("names",table.concat(n,";"))
 local m={} for i=0,select(1,r.CountProjectMarkers(0))-1 do local _,rg,x,y,s=r.EnumProjectMarkers(i) m[#m+1]=(rg and "R" or "M")..string.format("%.2f-%.2f",x,y)..s end p("markers",table.concat(m,";"))
 local x,y=r.GetSet_LoopTimeRange(false,true,0,0,false) p("loc",string.format("%.3f %.3f",x,y)) p("cycle",r.GetSetRepeat(-1)) p("skip",select(2,r.GetProjExtState(0,"ReaPertino","skip_cycle"))) x,y=r.GetSet_ArrangeView2(0,false,0,0) p("view",string.format("%.2f %.2f",x,y)) p("len",r.GetProjectLength(0))
@@ -95,6 +97,9 @@ halves = (
 two = do(40639, 40639)
 other = 'local i=r.GetSelectedMediaItem(0,0) r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(i),"P_NAME","Other",true) r.SetMediaItemInfo_Value(i,"I_CUSTOMCOLOR",0x1204080) '
 # a second point: a line with only its first point counts as empty, there is nothing to delete
+alternative = 'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_ALTERNATIVE_%s"),0) '
+second = tr(2) + alternative % "NEW"  # an empty one, after that of the three regions
+third = second + alternative % "NEW"
 line = (
     tr(2)
     + do(40406)
@@ -245,7 +250,32 @@ CASES = {
                 "Freeze>Freeze Track": (undo("reeze"),),
                 "Freeze>Unfreeze Track": (undo("nfreeze"), tr(2) + do(41223)),
                 "Bounce Track in Place": (num("tracks", 1),),
-                "Replace or Double Drum Track...": (win("Replace or Double Drum Track"), tr(11)),
+                "Track Alternatives>New": (
+                    both(num("lanes", 1), num("titems", 0), val("laneheard", 0)),
+                ),
+                "Track Alternatives>Duplicate": (
+                    both(num("lanes", 1), num("titems", 3), val("laneheard", 3)),
+                ),
+                "Track Alternatives>Choose...": (win("menu"), second),
+                "Track Alternatives>Next": (both(val("laneheard", 3), num("lanes", 0)), third),
+                "Track Alternatives>Previous": (
+                    both(val("laneheard", 3), num("lanes", 0)),
+                    second,
+                ),
+                "Track Alternatives>Rename...": (win("Rename track alternative"), second),
+                "Track Alternatives>Rename by Region": (
+                    both(ch("lanenames"), num("lanes", 0)),
+                    tr(2) + alternative % "DUPLICATE",
+                ),
+                "Track Alternatives>Show or Hide Inactive": (ch("laneshown"), second),
+                "Track Alternatives>Delete Active": (
+                    both(num("lanes", -1), num("titems", 0)),
+                    third,
+                ),
+                "Track Alternatives>Delete Inactive": (
+                    both(less("lanes"), num("titems", -3)),
+                    third,
+                ),
                 "Copy Channel Strip Setting": (
                     lambda b, a, w: a["track"] == "Massive 808 Bass" and a["fx"] == b["fx"],
                     "",
@@ -260,6 +290,9 @@ CASES = {
                 "Group Settings...": (win("rouping"),),
             }
         ),
+        "audio track": {
+            "Replace or Double Drum Track...": (win("Replace or Double Drum Track"),),
+        },
         "stack": {
             "Flatten Track Stack": (num("tracks", -1),),
             "Open Track Stack": (
@@ -655,6 +688,7 @@ def main(v, only="", entry=""):
                 "region": (1300, y[0] + 30),
                 "audio region": (800, y[2] + 40),
                 "track": (200, y[0] + 9),
+                "audio track": (200, y[2] + 9),
                 "stack": (200, y[1] + 9),
                 "mixer strip": (188, strip),
                 "empty arrange area": (1500, 830),
