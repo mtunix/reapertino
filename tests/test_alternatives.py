@@ -89,8 +89,9 @@ local function world(t)
   return table.concat(out, "\\n")
 end
 """
-# what may differ: where it is drawn, whether it is selected, a running number
-NOT_CONTENT = re.compile(r"^(?:YPOS|SEL|IID) ")
+# what may differ: where it is drawn, whether it is selected, a running number, and the lane of the
+# piano roll that REAPER 7.18 adds when Undo reads a region
+NOT_CONTENT = re.compile(r"^(?:YPOS|SEL|IID|VELLANE) ")
 IDENTITY = re.compile(r"^\s*(?:IGUID|GUID|POOLEDEVTS|EGUID|FXID) ")
 ONLY_ID = re.compile(r"\{[0-9A-F-]{36}\}")
 
