@@ -1219,10 +1219,24 @@ end
 
 -- ---------------- One step: keys ----------------
 
+-- gfx.getchar(65536) tells the state of the window in these bits. The first one is always set
+local STATE_KNOWN, STATE_FOCUSED, STATE_VISIBLE = 1, 2, 4
+
+local function is_floating()
+  return gfx.dock(-1) & 1 == 0
+end
+
+-- a panel in the docker can always give the keyboard back: it is a part of the main window
+local function give_back_unless_it_stays()
+  if not (Focus.stays and is_floating()) then
+    Focus.give_back()
+  end
+end
+
 -- a key that the panel does not want
 local function pass_to_reaper(key)
   if not U.keep and (Focus.before or r.BR_Win32_SetFocus) then
-    Focus.give_back()
+    give_back_unless_it_stays()
   end
   r.SetExtState(LIVE, mark("_key"), tostring(r.time_precise()), false)
   local known = U.to_reaper(key)
@@ -1285,7 +1299,31 @@ local function answer_key(key)
   end
 end
 
+-- A key came although another window should have the keyboard, see Focus.take_for_key. It waits
+-- for one round, then Ctrl, Alt and Super are known. true when it has to wait
+local waiting_key
+local function has_to_wait(key)
+  if key <= 0 or panel.dialog or not is_floating() then
+    return false
+  end
+  if gfx.getchar(65536) & STATE_FOCUSED ~= 0 or not Focus.take_for_key() then
+    return false
+  end
+  waiting_key = key
+  return true
+end
+
 local function answer_keys(key)
+  if waiting_key then
+    local first = waiting_key
+    waiting_key = nil
+    answer_key(first)
+    if U.ending then
+      return
+    end
+  elseif has_to_wait(key) then
+    return
+  end
   while key > 0 do
     answer_key(key)
     key = gfx.getchar()
@@ -1296,9 +1334,6 @@ local function answer_keys(key)
 end
 
 -- ---------------- One step: window and mouse ----------------
-
--- gfx.getchar(65536) tells the state of the window in these bits. The first one is always set
-local STATE_KNOWN, STATE_FOCUSED, STATE_VISIBLE = 1, 2, 4
 
 -- a docked window that is there but cannot be seen
 local function is_behind(state)
@@ -1534,7 +1569,7 @@ local function step()
 
   local button_released = M.released or button_changed and not M.rdown
   if button_released and not U.edit and not M.held and not U.keep then
-    Focus.give_back()
+    give_back_unless_it_stays()
   end
   gfx.update()
   return true
@@ -1611,8 +1646,9 @@ function U.run(definition)
   save_open(true)
   set_button(true)
   gfx.ext_retina = 1
+  -- a floating panel has the keyboard from the start
+  Focus.before = r.BR_Win32_GetFocus and r.BR_Win32_GetFocus() or nil
   if panel.dialog then
-    Focus.before = r.BR_Win32_GetFocus and r.BR_Win32_GetFocus() or nil
     U.keep = true
     open_dialog()
   else
