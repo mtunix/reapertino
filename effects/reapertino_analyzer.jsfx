@@ -33,12 +33,17 @@ ticket == 0 ? (atomic_setifequal(gmem[0], 0, (time() % 900000)*1000); ticket = a
 slider1 = ticket;
 place = FIRST + (ticket % PLACES)*PLACE_SIZE;
 
-SIZE = 8192; while(SIZE < srate*.12 && SIZE < 32768 ? (SIZE *= 2; 1) : 0);   // of the FFT
-EVERY = floor(srate/30);
-FFT = 0; SOUND = 65536; WINDOW = SOUND + 2*SIZE; BELOW = WINDOW + SIZE;        // an FFT may not cross a page of 65536
-i = 0; loop(SIZE, WINDOW[i] = .5 - .5*cos(2*$pi*i/SIZE); i += 1);            // Hann
-// So that a sine of 0 dB on both sides reads 0 dB: that is what write_frame adds up for it, 3/8 being the power of the window
-SCALE = 1/(SIZE*SIZE*3/8);
+// What depends on the sample rate. With ext_noinit REAPER does not run @init again when the project gets another one
+function set_up() local(i) (
+  set_up_for = srate;
+  SIZE = 8192; while(SIZE < srate*.12 && SIZE < 32768 ? (SIZE *= 2; 1) : 0); // of the FFT
+  EVERY = floor(srate/30);
+  FFT = 0; SOUND = 65536; WINDOW = SOUND + 2*SIZE; BELOW = WINDOW + SIZE;      // an FFT may not cross a page of 65536
+  i = 0; loop(SIZE, WINDOW[i] = .5 - .5*cos(2*$pi*i/SIZE); i += 1);          // Hann
+  // So that a sine of 0 dB on both sides reads 0 dB: that is what write_frame adds up for it, 3/8 being the power of the window
+  SCALE = 1/(SIZE*SIZE*3/8);
+);
+set_up();
 WIDER = 2^(1/12);                             // half a band: each has a sixth of an octave, so pink noise is a level line
 LEAST_BINS = 2;                               // but no less than the window smears a tone
 counted = gmem[place + COUNTER]; awake = 0; write_at = 0; hop = 0; into = 0;
@@ -77,6 +82,7 @@ slider1 = ticket;                             // a copy brings that of the first
 
 @block
 into = 0;
+srate != set_up_for ? (set_up(); awake = 0);
 gmem[place + ASKED] != ticket ? awake = 0 : gmem[place + COUNTER] != counted ? (
   counted = gmem[place + COUNTER];
   awake <= 0 ? wake();

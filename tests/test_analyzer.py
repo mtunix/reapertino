@@ -782,6 +782,37 @@ def test_hear(T):
         T.check("the picture goes on when the cycle starts again", low > -13, low)
         L("r.OnStopButton() r.GetSetRepeatEx(0,0) r.GetSet_LoopTimeRange2(0,true,true,0,0,false)")
 
+        # the project gets another sample rate
+        L(
+            'clear() ears={} r.InsertTrackAtIndex(0,false) add(T(1),"E1 a") item(1,"low.wav",60) listen(1)'
+        )
+        for rate in (192000, 44100):
+            L(
+                f'r.GetSetProjectInfo(0,"PROJECT_SRATE",{rate},true) r.GetSetProjectInfo(0,"PROJECT_SRATE_USE",1,true) r.Audio_Quit() r.Audio_Init()'
+            )
+            play()
+            time.sleep(2)
+            count = []
+            for _ in range(2):
+                count += numbers('return frames(1).." "..r.GetPlayPosition()')
+                time.sleep(1.5)
+            a, at, b, now = count
+            where, loud = numbers("local a,b=top(1) return a..' '..b")
+            T.check(
+                f"another sample rate, {rate}: still 30 times a second",
+                25 < (b - a) / (now - at) < 36,
+                (b - a) / (now - at),
+            )
+            T.check(
+                "  a low tone is in its place, and narrow",
+                abs(math.log2(where / 55)) < 0.12
+                and abs(loud + 6) < 1
+                and numbers("return level(1,110)")[0] < -40,
+                (where, loud, numbers("return level(1,110)")),
+            )
+            L("r.OnStopButton()")
+        L('r.GetSetProjectInfo(0,"PROJECT_SRATE_USE",0,true)')
+
         # more effects than there are places: 1 and 101 share one
         L(
             'clear() ears={} r.PreventUIRefresh(1) for i=1,101 do r.InsertTrackAtIndex(i-1,false) add(T(i),"E1 a") end r.PreventUIRefresh(-1) item(1,"low.wav",60) item(101,"mid.wav",60)',
