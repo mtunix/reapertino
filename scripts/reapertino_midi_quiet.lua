@@ -19,6 +19,7 @@ local PAUSED = 2 -- bit of GetPlayState
 local PAUSE_BETWEEN_LOOKS = 0.15 -- seconds. Much longer than a block of sound
 local LOOKS = 4 -- so often a bypassed effect is looked at: the first two only show whether it stands still
 local LONGEST_WAIT = 0.4 -- seconds until the effect has ended its notes. REAPER works ahead a bit
+local INPUT_EFFECTS = 0x1000000 -- REAPER counts the effects at the input of a track from here on
 local EFFECTS = { "arpeggiator", "chord_trigger", "transposer", "velocity" }
 
 local project, state_seen -- when bypassed was read
@@ -45,16 +46,26 @@ local function is_bypassed_effect_of_ours(track, index)
   return false
 end
 
+-- calls fn(index) for each effect of a track, those at its input too
+local function each_effect(track, fn)
+  for index = 0, r.TrackFX_GetCount(track) - 1 do
+    fn(index)
+  end
+  for index = 0, r.TrackFX_GetRecCount(track) - 1 do
+    fn(INPUT_EFFECTS + index)
+  end
+end
+
 local function read_bypassed()
   local found = {}
   for i = 0, r.CountTracks(0) - 1 do
     local track = r.GetTrack(0, i)
-    for index = 0, r.TrackFX_GetCount(track) - 1 do
+    each_effect(track, function(index)
       if is_bypassed_effect_of_ours(track, index) then
         local guid = r.TrackFX_GetFXGUID(track, index)
         found[r.GetTrackGUID(track) .. guid] = { track = track, guid = guid }
       end
-    end
+    end)
   end
   return found
 end
@@ -86,11 +97,11 @@ local function switch(effect, on)
   if not r.ValidatePtr2(0, effect.track, "MediaTrack*") then
     return
   end
-  for index = 0, r.TrackFX_GetCount(effect.track) - 1 do
+  each_effect(effect.track, function(index)
     if r.TrackFX_GetFXGUID(effect.track, index) == effect.guid then
       r.TrackFX_SetEnabled(effect.track, index, on)
     end
-  end
+  end)
 end
 
 -- the numbers of the effects that got no block since the last look, and whether one of them has notes
