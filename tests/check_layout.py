@@ -150,7 +150,7 @@ def lua_numbers(script):
     return values
 
 
-def check_levels(look, text):
+def check_levels(look, text, scripts):
     """the level in the volume slider: numbers that the layout shares with the pictures and with the script"""
     heights = [str(tcp.LEVEL_ROWS[scale]) for scale in SCALES]
     found = re.findall(r"setPerScale levelHeight (.+)", without_comments(text))
@@ -159,7 +159,7 @@ def check_levels(look, text):
     statements = walter.expand(text)
     order = [s.split()[1] for s in statements if s.startswith("define_parameter ")]
     levels = [name for name in order if re.match("lg(Level|Peak)", name)]
-    if "without scripts" in look:
+    if not scripts:
         ck(f"{look}: no parameters for the level", not levels, levels)
         return
     places = dict(re.findall(r"(?m)^def (GREEN_ENDS_AT|ZERO_DB_AT)\s+(\S+)", text))
@@ -202,9 +202,9 @@ def check_parameters(look, text):
 
 
 for variant, name in build.LOOKS.items():
-    for scripts in (True, False):
-        look = name if scripts else name + " without scripts"
-        text = build.rtconfig(kit.Ctx(variant), scripts)
+    for scripts, alone in ((True, False), (False, False), (False, True)):
+        look = name + (" alone" if alone else "" if scripts else " without scripts")
+        text = build.rtconfig(kit.Ctx(variant), scripts, alone)
         check_names(look, text)
         check_macros(look, text)
         check_arguments(look, text)
@@ -212,7 +212,7 @@ for variant, name in build.LOOKS.items():
         check_symbols(look, text)
         check_meters(look, text, variant)
         check_custom_elements(look, text)
-        check_levels(look, text)
+        check_levels(look, text, scripts)
         check_parameters(look, text)
         if not scripts:
             ck(f"{look}: calls no script", "_RS" not in text and "_SWS" not in text)

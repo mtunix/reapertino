@@ -108,16 +108,6 @@ def SHOW_LISTS				341
 def SHOW_INPUT				397
 def SHOW_ICON				425
 
-; REAPER draws a meter above everything else and always opaque. So the number field is a part of its picture (theme/parts/mcp.py),
-; and these places, in pixels of the screen, must be those of the picture.
-; meterField: for a meter of this height, the upper and lower edge of the field and the lower edge of the digits, each for 100, 125, 150 and 200 %.
-macro findMeterField
-	meterField 140		7 9 11 14		24 30 37 48		18 23 28 37
-	meterField 120		6 8 9 12		21 26 32 41		16 20 24 33
-	meterField 100		5 6 8 10		17 21 26 34		14 18 21 28
-	meterField 66		4 4 6 7		11 14 18 22		10 13 15 20
-endmacro
-
 ; Widths of the strips. Two buttons beside each other are stripRow wide.
 macro stripSizesNormal
 	set stripWidth		72

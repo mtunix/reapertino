@@ -137,9 +137,18 @@ def main():
             thumbs,
         )
         T.check(
-            "the file for ReaPack differs from it in selected regions only",
+            "the file for ReaPack differs from it in selected regions and the meters of the mixer only",
             differ(only, alone)
-            == sorted(["150/item_bg_sel.png", "200/item_bg_sel.png", n[:-3], "item_bg_sel.png"]),
+            == sorted(
+                [n[:-3], "rtconfig.txt"]
+                + [f"{s}item_bg_sel.png" for s in ("", "150/", "200/")]
+                + [
+                    f"{width}{s}/{meter}.png".lstrip("/")
+                    for width in ("", "narrow", "wide")
+                    for s in ("", "125", "150", "200")
+                    for meter in ("mcp_vu", "mcp_master_vu")
+                ]
+            ),
             differ(only, alone),
         )
         ini = lambda q: set(q[n[:-3]].decode().split("\n"))
