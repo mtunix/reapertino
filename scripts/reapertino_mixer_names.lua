@@ -30,24 +30,22 @@ local ROW_HEIGHT = 16 -- of the list at 100 %, SLOT_ROW in the theme
 
 -- Reading the names of all plug-ins again at each step of a fader takes too long in a large song. So
 -- the places of a track are kept while it has the same plug-ins: [GUID of the track] = {key,
--- places}. All are forgotten from time to time: a container may have got an instrument inside
+-- places, forget_at}. Each is forgotten from time to time: a container may have got an instrument
+-- inside. Not all at once, 300 tracks took 30 ms
 local known_places = {}
-local FORGET_AFTER = 10 -- seconds
-local forget_at = 0
+local FORGET_AFTER = 10 -- seconds, at most
 
 local function places_of(track)
   local now = r.time_precise()
-  if now > forget_at then
-    known_places, forget_at = {}, now + FORGET_AFTER
-  end
   local parts = { r.GetMediaTrackInfo_Value(track, "I_RECINPUT"), r.TrackFX_GetInstrument(track) }
   for index = 0, r.TrackFX_GetCount(track) - 1 do
     parts[#parts + 1] = r.TrackFX_GetFXGUID(track, index) or ""
   end
   local key, id = table.concat(parts, " "), r.GetTrackGUID(track)
   local known = known_places[id]
-  if not known or known.key ~= key then
-    known = { key = key, places = slots.places(track) }
+  if not known or known.key ~= key or now > known.forget_at then
+    local forget_at = now + FORGET_AFTER * (1 + math.random()) / 2
+    known = { key = key, places = slots.places(track), forget_at = forget_at }
     known_places[id] = known
   end
   return known.places
