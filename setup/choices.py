@@ -33,7 +33,7 @@ LEVELS = [
         BEHIND,
         "Behind the round thumb",
         "As in Logic. ReaPertino draws the level itself, which takes more processing power while "
-        "many tracks sound.",
+        "tracks sound.",
     ),
     (
         ACROSS,
