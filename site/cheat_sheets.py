@@ -275,7 +275,7 @@ def key_cap(chord, sheet):
     _, name = split(chord)
     text = key_name(name, sheet.system)
     kinds = []
-    if len(text) == 1 and not text.isalnum():
+    if len(text) == 1 and not text.isalnum() and name != "delete":  # ⌦ is large enough
         kinds.append("arrow" if name in ARROWS else "punctuation")
     if name in ("quote", "backquote"):
         kinds.append("high")  # the signs stand so high that they would touch the edge
@@ -317,6 +317,11 @@ def draw_label(text):
     return re.sub(r" ?\(1\.1\)", '<b class="new">1.1</b>', text)
 
 
+def draw_on_key(text):
+    """the same on the picture of a key: no new line beside a slash"""
+    return draw_label(text.replace(" / ", "\N{NO-BREAK SPACE}/\N{NO-BREAK SPACE}"))
+
+
 def draw_names(text, sheet):
     """{cmd}: the sign or name of the modifier. {command}, {control}: in words"""
     names = dict(MODIFIERS[sheet.system])
@@ -327,17 +332,19 @@ def draw_names(text, sheet):
 
 
 def draw_paragraph(text, sheet):
-    """**bold** and {keys}"""
+    """**bold** and {keys}, also a modifier alone: {alt}"""
 
     def keys(found):
         if found[1] == "logic":
             return sheet.logic
+        if found[1] in MODIFIERS[sheet.system]:
+            return modifier_caps({found[1]}, sheet.system)
         if found[1] == "fn":
             return "<kbd>Fn</kbd>"
-        return draw_keys([chord_of(found[1])], sheet)
+        return f"<span>{draw_keys([chord_of(found[1])], sheet)}</span>"
 
     text = re.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", html.escape(text, quote=False))
-    text = re.sub(r"\} / \{", "}<i>/</i>{", text)
+    text = re.sub(r"(\{[^{}]*\}) / (\{[^{}]*\})", r"<span>\1<i>/</i>\2</span>", text)
     return "<p>" + re.sub(r"\{(.*?)\}", keys, text) + "</p>"
 
 
@@ -393,10 +400,10 @@ def draw_picture_of_key(key, width, sheet):
     for modifier, label in (("cmd", with_command), ("shift", with_shift)):
         if label:
             caps = modifier_caps({modifier}, sheet.system)
-            lines.append(f'<p class="{modifier}">{caps}<span>{draw_label(label)}</span></p>')
+            lines.append(f'<p class="{modifier}">{caps}<span>{draw_on_key(label)}</span></p>')
     return (
         f'<div class="key" style="--w:{width}"><header class="{color or ""}{dark_text}">'
-        f"<b{sign}>{name}</b><span>{draw_label(text)}</span></header>{''.join(lines)}</div>"
+        f"<b{sign}>{name}</b><span>{draw_on_key(text)}</span></header>{''.join(lines)}</div>"
     )
 
 
@@ -431,9 +438,7 @@ def draw_legend(page, drawn, sheet):
         entries.append("<kbd>⌦</kbd>on a small keyboard: Fn Delete")
     if "From REAPER" in drawn and system != "Linux":
         where = "a Mac" if system == "macOS" else system
-        entries.append(
-            f"REAPER's own keys come from REAPER for Linux, a few may differ on {where}."
-        )
+        entries.append(f"REAPER's own keys were checked on Linux, a few may differ on {where}.")
     if "keyboard" in page:
         entries.append(
             "The picture shows a US keyboard. On others, signs like [ ] \\ ; ' sit elsewhere."
@@ -535,8 +540,10 @@ b.new{display:inline-block;font-size:6.66px;line-height:10px;height:9.8px;font-w
 h2 b.new,header b.new{background:#fff;color:#111}
 article{padding:6.5px 7px 5px;font-size:var(--text);font-weight:500;line-height:15.6px;color:#c9c9cf}
 article p{margin-bottom:3.6px}
-article b{color:#fff;font-weight:600}
-article kbd{height:12.2px;min-width:12.6px;padding:0 3.3px;vertical-align:1.6px;margin:0 1.3px}
+article b{color:#d9d9de;font-weight:600}
+article kbd{height:12.2px;min-width:12.6px;padding:0 3.3px;vertical-align:middle;position:relative;top:-.8px;margin:0}
+article span{white-space:nowrap}
+article span kbd+kbd{margin-left:1.7px}
 article kbd.punctuation{padding:0 2px}
 footer{position:absolute;left:30px;right:31px;bottom:8px;display:flex;flex-wrap:wrap;gap:2px 27px;font-size:8.39px;font-weight:500;line-height:13px;color:#a3a3aa}
 footer span{display:flex;align-items:center;white-space:nowrap}
@@ -552,20 +559,20 @@ footer b.new{margin-left:0}
 .line:last-child{height:36px}
 .key{flex:var(--w) 1 0;min-width:0;height:91px;margin-right:2.7px;border-radius:4px;background:#1c1c1e;overflow:hidden}
 .line:last-child .key{height:36px}
-header{height:36px;padding:3.4px 2px 0 4px;display:flex;gap:4.3px;color:#77777f}
+header{height:36px;padding:3.4px 2px 0 4px;display:flex;gap:3.7px;color:#77777f}
 header[class]:not([class=""]){color:#fff}
 header b{font-size:14.13px;line-height:17px;font-weight:700}
 header b.sign{font-size:16px}
 header b.new{font-size:6.66px;line-height:8.8px;height:8.6px;padding:0 3.6px;vertical-align:.6px;margin-left:2.5px}
-header span{font-size:8.66px;line-height:10px;font-weight:600;padding-top:.6px}
+header span{font-size:8.66px;line-height:10px;font-weight:600;padding-top:.6px;letter-spacing:-.01em}
 header em{color:inherit;font-weight:600}
 header.dark{color:#1a1405!important}
-.key p{display:flex;gap:2.9px;height:26px;padding:3.6px 0 0 3px}
+.key p{display:flex;gap:2.9px;height:26px;padding:3.6px 2px 0 3px}
 .key p.shift:nth-child(2){margin-top:0}
 .key p span{font-size:8.53px;line-height:10px;font-weight:500;color:#e2e2e7;letter-spacing:-.022em}
 .key p b.new{line-height:8.8px;height:8.6px;margin-left:2px}
 .key kbd{height:10.4px;min-width:13px;padding:0 1.4px;font-size:7.46px;flex:none;border-radius:2.4px}
-.key kbd.mod{min-width:19px}
+.key kbd.mod{min-width:17.4px}
 .key .shift kbd{background:#4a3a14;border-top-color:#6d5722;color:#f3c969}
 .orange{background:#e8a420}.yellow{background:#d9bd22}.green{background:#78be34}.grass{background:#2fb45c}
 .teal{background:#1cb096}.cyan{background:#1fa3cc}.blue{background:#3e7ce8}.violet{background:#6f5fe0}
@@ -600,7 +607,7 @@ document.fonts.ready.then(() => {
         text.selectNodeContents(part);
         const room = edge(part);
         const used = edge(text);
-        if (used.right > edge(key).right + .5) say(number, 'key too narrow', part);
+        if (used.right > edge(key).right - 2) say(number, 'key too narrow', part);
         if (used.bottom > room.bottom + 1.5) say(number, 'key too low', part);
       }
     }

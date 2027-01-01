@@ -75,23 +75,23 @@ columns = [
 ]
 
 [[page]]
-title = "Piano roll, lists and Library"
+title = "Piano roll and Library"
 about = "After a click into the editor or panel"
 columns = [
-  ["notes_select", "notes_mouse"],
+  ["notes_select"],
   ["notes_edit", "notes_change"],
-  ["notes_view", "new_tracks"],
-  ["library", "lists", "lists_mouse"],
+  ["notes_view"],
+  ["notes_mouse", "library"],
 ]
 
 [[page]]
-title = "Flex, Live Loops and more"
+title = "Flex, Live Loops, lists and more"
 about = "After a click into the panel or window"
 text_size = 10.66
 columns = [
-  ["flex", "flex_mouse"],
-  ["pitch", "pitch_mouse", "asking"],
-  ["live", "transform", "inspector"],
+  ["flex", "flex_mouse", "new_tracks", "asking"],
+  ["pitch", "pitch_mouse", "live"],
+  ["lists", "lists_mouse", "transform", "inspector"],
 ]
 
 [[page]]
@@ -109,8 +109,8 @@ columns = [["reaper_tracks"], ["reaper_notes"], ["good_to_know", "second_keys"]]
 
 # ================ Page 1: the picture of the keyboard ================
 # The words on the keys. Every command on a key alone, with Command or with Shift needs some,
-# otherwise it is an error ("" when there is no room for any, \n for a new line). The color is that of the key, commands
-# with Command or Shift have none.
+# otherwise it is an error ("" when there is no room for any, \n for a new line). The color is that
+# of the key, commands with Command or Shift have none.
 
 [keyboard.orange]
 "Play or Stop" = "Play / stop"
@@ -124,7 +124,7 @@ columns = [["reaper_tracks"], ["reaper_notes"], ["good_to_know", "second_keys"]]
 [keyboard.yellow]
 "Toggle Cycle Mode" = "Cycle on / off"
 "@cycle_selection_bars" = "Cycle selection"
-"Skip Cycle" = "Skip cycle (1.1)"
+"Skip Cycle" = "Skip (1.1)"
 
 [keyboard.green]
 "Toggle Channel Strip Mute" = "Mute"
@@ -149,7 +149,7 @@ columns = [["reaper_tracks"], ["reaper_notes"], ["good_to_know", "second_keys"]]
 [keyboard.violet]
 "@to_playhead" = "To the playhead"
 "Remove Overlaps" = "Remove overlaps"
-"Decrease Last Clicked Parameter by 1" = "Velocity −1"
+"Decrease Last Clicked Parameter by 1" = "Vel. −1"
 
 [keyboard.blue]
 "Delete" = "Delete"
@@ -187,7 +187,7 @@ columns = [["reaper_tracks"], ["reaper_notes"], ["good_to_know", "second_keys"]]
 "0" = "Marker 10"
 
 [keyboard.with_command_or_shift]
-"Cycle Through Windows" = "Next window"
+"Cycle Through Windows" = "Next\nplug-in"
 "Scroll to Selection" = "Go to selection"
 "Open Main Window" = "Tracks"
 "Open Mixer" = "Mixer"
@@ -196,7 +196,7 @@ columns = [["reaper_tracks"], ["reaper_notes"], ["good_to_know", "second_keys"]]
 "Open Score Editor" = "Score"
 "Open Event List" = "Event list"
 "Open Project Audio" = "Project files"
-"Open Transform" = "Transform (1.1)"
+"Open Transform" = "MIDI (1.1)\nTransform"
 "Open Environment" = "Routing"
 "Waveform Vertical Zoom Out" = "Waves smaller"
 "Waveform Vertical Zoom In" = "Waves larger"
@@ -214,7 +214,7 @@ columns = [["reaper_tracks"], ["reaper_notes"], ["good_to_know", "second_keys"]]
 "Flashback Capture as Recording" = "Keep the MIDI"
 "@split" = "Split"
 "Rename Take or Comp" = "Rename take"
-"Automation: Cycle Through Used Parameters" = "Next automation"
+"Automation: Cycle Through Used Parameters" = "Next used parameter"
 "@cycle_selection" = "Cycle exactly"
 "Import" = "Import"
 "Invert Selection" = "Invert selection"
@@ -223,8 +223,8 @@ columns = [["reaper_tracks"], ["reaper_notes"], ["good_to_know", "second_keys"]]
 "Select Same Subpositions" = "Same position"
 "@start_to_playhead" = "Start to playhead"
 "@end_to_playhead" = "End to playhead"
-"@setting_prev" = "Previous strip (1.1)"
-"@setting_next" = "Next strip (1.1)"
+"@setting_prev" = "Prev. (1.1)\nch. setting"
+"@setting_next" = "Next (1.1)\nch. setting"
 "@crop" = "Crop to locators"
 "Trim Region End to Next Region" = "End to next region"
 "Select All" = "Select all"
@@ -243,13 +243,13 @@ columns = [["reaper_tracks"], ["reaper_notes"], ["good_to_know", "second_keys"]]
 "Toggle Count-in" = "Count-in"
 "Learn new Controller Assignment" = "Learn control"
 "Select All Inside Locators" = "Select in locators"
-"@to_playhead_next" = "Same, select next"
+"@to_playhead_next" = "Same, then next"
 "Rename Marker" = "Rename marker"
 "Rename Track" = "Rename track"
 "Undo" = "Undo"
 "Cut" = "Cut"
 "Copy" = "Copy"
-"Select Same-Colored Regions/Cells/Events" = "Select same color"
+"Select Same-Colored Regions/Cells/Events" = "Same color"
 "Paste" = "Paste"
 "Bounce" = "Bounce"
 "New from Template" = "New project"
@@ -321,7 +321,7 @@ title = "Number pad and more"
 color = "yellow"
 rows = [
   ["Play", "Play"],
-  ["Stop, to the start", "Stop"],
+  ["Stop, again: back to the start", "Stop"],
   ["Record", "Record/Record Toggle"],
   ["Marker 1 to 9", "Go to Marker Number 1", "to", "Go to Marker Number 9"],
   ["New marker", "Create Marker"],
@@ -357,7 +357,8 @@ rows = [
   ["Cycle around the selection, whole bars", "@cycle_selection_bars"],
   ["Move the cycle left / right", "@cycle_left", "@cycle_right"],
   ["Skip the cycle area on / off (1.1)", "Skip Cycle"],
-  ["Cut / insert a section (1.1)", "@cut_section", "@insert_section"],
+  ["Cut out a section", "@cut_section"],
+  ["Insert the cut section (1.1)", "@insert_section"],
   ["New marker on the nearest bar", "Create Marker"],
   ["Rename the marker", "Rename Marker"],
   ["Prev. / next marker, locators", "@marker_prev", "@marker_next"],
@@ -475,7 +476,7 @@ keys = "midi"
 rows = [
   ["Quantize", "Quantize Selected Regions/Cells/Events"],
   ["One semitone up / down", "@midi_transpose_up", "@midi_transpose_down"],
-  ["Velocity -10 / +10", "40465", "40463"],
+  ["Velocity −10 / +10", "40465", "40463"],
   ["Shorter / longer", "@midi_nudge_shorter", "@midi_nudge_longer"],
   ["Trim the ends to the next note", "40765"],
   ["New note (the pencil)", "hand: new note"],
@@ -643,8 +644,8 @@ rows = [
   ["All tracks: Read", "@automation_read_all"],
   ["All tracks: Touch", "@automation_touch_all"],
   ["All tracks: Latch", "@automation_latch_all"],
-  ["1 / 2 points: regions", "@border_point_1", "@border_point_2"],
-  ["1 / 2 points: whole tracks", "@border_point_1_every", "@border_point_2_every"],
+  ["1 / 2 border points", "@border_point_1", "@border_point_2"],
+  ["1 / 2 on every border", "@border_point_1_every", "@border_point_2_every"],
   ["Delete redundant points", "Delete Redundant Automation Points"],
   ["Delete the visible lane", "@automation_del_visible"],
   ["Delete all automation", "@automation_del_all"],
@@ -762,7 +763,7 @@ rows = [
   ["One semitone up / down", "@transpose_up", "@transpose_down"],
   ["One octave up / down", "@transpose_octave_up", "@transpose_octave_down"],
   ["Reverse", "@reverse"],
-  ["Normalize / once more", "42460", "42461"],
+  ["Normalize / as last time", "42460", "42461"],
   ["Remove silence", "Remove Silence from Audio Region"],
   ["Crossfade where regions overlap", "Apply Default Crossfade"],
   ["Regions into a sampler track (1.1)", "@sampler_track"],
@@ -792,7 +793,8 @@ rows = [
   ["Rename the take", "Rename Take or Comp"],
   ["Delete the take", "@take_delete"],
   ["Regions into a take folder", "Pack Take Folder"],
-  ["Unpack", "40224"],
+  ["Unpack the take folder", "Unpack Take Folder to New Tracks"],
+  ["Unpack, second key", "Unpack Take Folder to Existing Tracks"],
 ]
 
 
@@ -876,7 +878,7 @@ rows = [
 title = "Getting around"
 color = "blue"
 rows = [
-  ["Tracks or piano roll, to and fro", "@focus_next"],
+  ["Switch tracks / piano roll", "@focus_next"],
   ["Back to the tracks", "Open Main Window"],
   ["Next / previous plug-in", "Cycle Through Windows", "Cycle Through Windows (counterclockwise)"],
   ["Tool menu", "Show Tool Menu"],
@@ -923,7 +925,7 @@ rows = [
   ["All following", "Select All Following"],
   ["All following of the same pitch", "Select All Following of Same Track/Pitch"],
   ["All inside the locators", "Select All Inside Locators"],
-  ["Equal notes", "Select Equal Regions/Events"],
+  ["Same pitch", "Select Equal Regions/Events"],
   ["Same note in every octave", "Select Similar Regions/Events"],
   ["Same position in the bar", "Select Same Subpositions"],
   ["Same channel", "Select Same Channels"],
@@ -958,8 +960,8 @@ keys = "midi"
 rows = [
   ["One semitone up / down", "@midi_transpose_up", "@midi_transpose_down"],
   ["One octave up / down", "@midi_transpose_octave_up", "@midi_transpose_octave_down"],
-  ["Velocity -1 / +1", "40464", "40462"],
-  ["Velocity -10 / +10", "40465", "40463"],
+  ["Velocity −1 / +1", "40464", "40462"],
+  ["Velocity −10 / +10", "40465", "40463"],
   ["Nudge left / right", "@midi_nudge_left", "@midi_nudge_right"],
   ["Shorter / longer", "@midi_nudge_shorter", "@midi_nudge_longer"],
   ["To the playhead", "@midi_to_playhead"],
@@ -989,8 +991,8 @@ rows = [
   ["Close the editor", "Show/Hide Piano Roll", "or", "Show/Hide Editor", "or", "Close Window"],
   ["Close an editor that floats", "hand: close a floating editor"],
   ["Back to the tracks", "@focus_next", "or", "@focus_main"],
-  ["Piano roll / score / event list", "Open Piano Roll", "Open Score Editor", "Open Event List"],
-  ["Score, too", "Show/Hide Score Editor"],
+  ["Piano roll / event list", "Open Piano Roll", "Open Event List"],
+  ["Score", "Show/Hide Score Editor", "or", "Open Score Editor"],
   ["MIDI Transform (1.1)", "@midi_transform"],
 ]
 
@@ -1023,6 +1025,8 @@ windows = [
   "ctrl+alt+0", "ctrl+alt+1", "ctrl+alt+up", "ctrl+alt+down",
   "ctrl+cmd+f", "ctrl+cmd+o", "ctrl+cmd+v", "ctrl+cmd+1", "ctrl+cmd+2", "ctrl+cmd+left",
   "ctrl+cmd+right", "ctrl+shift+cmd+1", "ctrl+shift+cmd+2", "ctrl+alt+cmd+delete",
+  # with all four Windows opens an Office program: W T Y O P D L X N
+  "ctrl+alt+shift+cmd+o", "ctrl+alt+shift+cmd+t",
 ]
 linux = []
 
@@ -1050,11 +1054,11 @@ rows = [
   ["Copy", "alt+drag"],
   ["Alias that shares its notes", "alt+shift+drag"],
   ["Slip the content", "alt+cmd+drag"],
-  ["All regions of the track", "shift+double-click"],
+  ["All regions of the track", "shift+double-click a region"],
   ["Rubber band", "drag on empty space"],
   ["New MIDI region, one bar", "right-click empty space"],
   ["Playhead to this place", "shift+click empty space"],
-  ["Play from this place", "shift+double-click"],
+  ["Play from this place", "shift+double-click empty space"],
   ["Automation: new point", "double-click the line"],
 ]
 
@@ -1069,7 +1073,8 @@ rows = [
   ["Move the nearer edge here", "shift+click"],
   ["Move the other edge here", "alt+shift+click"],
   ["Copy what is inside", "alt+drag"],
-  ["Move its end / start", "left", "right", "shift+left", "shift+right"],
+  ["Move its end", "left", "right"],
+  ["Move its start", "shift+left", "shift+right"],
 ]
 
 [by_hand.boxes.mouse_ruler]
@@ -1105,7 +1110,7 @@ rows = [
   ["Velocity", "cmd+drag a note"],
   ["Copy the note", "alt+drag"],
   ["Only up / down or sideways", "shift+drag"],
-  ["The same without the grid", "shift+cmd+drag a note"],
+  ["Move without the grid", "shift+cmd+drag a note"],
   ["New note", "double-click empty space"],
   ["Edit another region (1.1)", "double-click a faded note"],
 ]
@@ -1122,7 +1127,7 @@ rows = [
   ["A page up / down", "pageup", "pagedown"],
   ["First / last", "home", "end"],
   ["Load the sound, or loop to the playhead", "enter"],
-  ["Here, or loop on a new track", "cmd+enter"],
+  ["Sound on this track, loop on a new one", "cmd+enter"],
   ["Stop, clear the search", "escape"],
 ]
 
@@ -1139,7 +1144,7 @@ rows = [
   ["Edit the line / next number", "enter", "tab"],
   ["Select all", "cmd+a"],
   ["Cut / copy / paste events", "cmd+x", "cmd+c", "cmd+v"],
-  ["Delete", "delete", "or", "backspace"],
+  ["Delete", "backspace", "or", "delete"],
 ]
 
 [by_hand.boxes.lists_mouse]
@@ -1172,7 +1177,7 @@ rows = [
   ["Move the hit by 10 ms", "alt+shift+left", "alt+shift+right"],
   ["Quantize", "q"],
   ["All hits", "cmd+a"],
-  ["Take back or remove hits", "delete", "or", "backspace"],
+  ["Take back or remove hits", "backspace", "or", "delete"],
   ["Cancel the drag, deselect", "escape"],
 ]
 
@@ -1183,7 +1188,7 @@ color = "cyan"
 rows = [
   ["Move a hit", "drag its line"],
   ["In small steps", "shift+drag"],
-  ["The other way round with Snap", "cmd+drag"],
+  ["Snap on / off while dragging", "cmd+drag"],
   ["A point of your own", "double-click between the lines"],
   ["Take it back", "double-click the line", "or", "alt+click"],
   ["Select several", "drag a frame", "or", "shift+click"],
@@ -1201,7 +1206,7 @@ rows = [
   ["1 cent up / down", "alt+up", "alt+down"],
   ["Correct the pitch", "q"],
   ["All notes", "cmd+a"],
-  ["Back to the sung pitch", "delete", "or", "backspace"],
+  ["Back to the sung pitch", "backspace", "or", "delete"],
 ]
 
 # scripts/reapertino_pitch_panel_mouse.lua, reapertino_pitch_panel_menus.lua
@@ -1231,7 +1236,7 @@ rows = [
 
 # scripts/reapertino_panel_transform.lua
 [by_hand.boxes.transform]
-title = "Transform (1.1)"
+title = "MIDI Transform (1.1)"
 color = "pink"
 rows = [
   ["Change a number", "drag it", "or", "wheel"],
@@ -1240,7 +1245,7 @@ rows = [
 
 # scripts/reapertino_panel_bounce.lua, reapertino_dialog.lua
 [by_hand.boxes.asking]
-title = "Windows: Bounce, Sampler, Drums (1.1)"
+title = "Dialogs: Bounce, Sampler, Drums (1.1)"
 color = "orange"
 rows = [
   ["OK / close", "enter", "escape"],
@@ -1253,7 +1258,7 @@ rows = [
 title = "Mouse: Inspector and Smart Controls"
 color = "blue"
 rows = [
-  ["Choose a MIDI effect (1.1)", "click the free field MIDI FX"],
+  ["Choose a MIDI effect", "click the free field MIDI FX"],
   ["Plug-in on / off", "click its left end", "or", "alt+click"],
   ["Copy a plug-in", "alt+drag"],
   ["Type the value of a knob", "double-click"],
@@ -1268,9 +1273,9 @@ rows = [
   ["Choose a step", "left", "right", "up", "down"],
   ["Choose several", "shift+left", "shift+right", "shift+up", "shift+down"],
   ["Step on / off", "'"],
-  ["Clear the steps", "delete", "or", "backspace"],
+  ["Clear the steps", "backspace", "or", "delete"],
   ["Cut / copy / paste steps", "cmd+x", "cmd+c", "cmd+v"],
-  ["Paste steps, too", "alt+shift+v"],
+  ["Paste steps, second key", "alt+shift+v"],
   ["Repeat the steps", "cmd+r"],
   ["One semitone up / down", "alt+up", "alt+down"],
   ["One octave up / down", "alt+shift+up", "alt+shift+down"],
@@ -1370,7 +1375,7 @@ rows = [
   ["Go to marker 10", "0"],
   ["Region 1 to 10 after this one", "alt+1", "to", "alt+9", "or", "alt+0"],
   ["Playhead by one grid step", "shift+cmd+left", "shift+cmd+right"],
-  ["Next transient in the items", "cmd+tab"],
+  ["Nearest transient in the items", "cmd+tab"],
   ["Next docker tab", "shift+cmd+tab"],
   ["Split, select the right part", "alt+shift+s"],
   ["Cut inside the time selection", "shift+cmd+x"],
@@ -1386,8 +1391,8 @@ rows = [
   ["Selected tracks tall / all small", "shift+1", "shift+2"],
   ["Zoom out / in", "kp:minus", "kp:plus"],
   ["Zoom to the time selection", "cmd+kp:plus"],
-  ["Load / save track view 1 to 3", "f4", "f5", "f6", "shift+f4", "shift+f5", "shift+f6"],
-  ["Load / save windows 1 to 3", "f7", "f8", "f9", "shift+f7", "shift+f8", "shift+f9"],
+  ["Load / save track view 1 to 3", "f4", "to", "f6", "shift+f4", "to", "shift+f6"],
+  ["Load / save windows 1 to 3", "f7", "to", "f9", "shift+f7", "to", "shift+f9"],
   ["Previous / next color theme", "alt+cmd+pageup", "alt+cmd+pagedown"],
   ["Transient sensitivity", "alt+shift+cmd+t"],
   ["Virtual keyboard", "alt+b"],
@@ -1415,8 +1420,8 @@ rows = [
   ["Pitch cursor down / up", "cmd+kp:2", "cmd+kp:8"],
   ["Playhead by one grid step", "cmd+kp:4", "cmd+kp:6"],
   ["Playhead by one pixel", "alt+cmd+kp:4", "alt+cmd+kp:6"],
-  ["[windows linux] Note at the playhead / at the mouse", "cmd+kp:5", "insert"],
-  ["[mac] Note at the playhead", "cmd+kp:5"],
+  ["Note at the playhead", "cmd+kp:5"],
+  ["[windows linux] Note at the mouse", "insert"],
   ["Zoom out / in", "kp:minus", "kp:plus"],
   ["Event properties", "cmd+f2"],
   ["All notes off", "f3"],
@@ -1430,9 +1435,10 @@ color = "grey"
 text = [
   "Play, cycle, mixer and window keys such as {space} {c} {k} {x} also work in the piano roll. Keys that edit regions do nothing there.",
   "While a plug-in window has the focus, only {space} reaches REAPER. Click the tracks for the other keys.",
-  "While there is a marquee, the arrow keys and {cmd+[} / {]} change the marquee and not the regions.",
+  "While there is a marquee, {left} / {right}, {alt} with arrows and {cmd+[} / {]} change the marquee and not the regions.",
   "{backspace} removes the marquee first, then automation points, then regions, then empty tracks.",
-  "[mac linux] **A key of your own:** open the action list with {alt+k}, choose the command and add a shortcut.",
+  "[linux] **A key of your own:** open the action list with {alt+k}, choose the command and add a shortcut.",
+  "[mac] **A key of your own:** open the action list with {alt+k}, choose the command and add a shortcut. This also helps where macOS keeps a key for itself.",
   "[windows] **A key of your own:** open the action list with {alt+k}, choose the command and add a shortcut. This also helps where Windows keeps a key for itself. The menus have most commands, too.",
   "[classic] **Logic 11.2 or 12.3:** this sheet shows the keys of {logic}. You choose them in the setup window, beside Key commands. Only Undo History and the zoom of single tracks differ.",
   "[mac] **Small keyboard:** Home, End, Page Up and Page Down are {fn} with the arrow keys.",
