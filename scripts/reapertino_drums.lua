@@ -134,7 +134,8 @@ local function loudest_of(hits)
   return loudest
 end
 
--- The hits that count: for each region a list {{time, velocity}, ...}, and how many in all.
+-- The hits that count: for each region a list {{time, velocity}, ...}, and how many in all. Of two
+-- regions with the same hit the first one gets it, as loud as it is in the louder one.
 -- hits: listener.hits, see reapertino_region_hits.lua. The loudest one gets the velocity 127. Half
 -- as many decibels as the ear hears are left to the instrument, as with most samplers: 12 dB
 -- softer is half the velocity
@@ -143,23 +144,31 @@ function Drums.pick(hits, options)
   local all, count = {}, 0
   -- the hits so far, in boxes as long as SAME_HIT: the same one lies in the same box or beside it
   local boxes = {}
-  local function is_new(time)
+  local function same_hit(time)
     local box = floor(time / SAME_HIT)
+    local nearest, distance = nil, SAME_HIT
     for near = box - 1, box + 1 do
-      if boxes[near] and math.abs(time - boxes[near]) <= SAME_HIT then
-        return false
+      local other = boxes[near]
+      if other and math.abs(time - other.time) <= distance then
+        nearest, distance = other, math.abs(time - other.time)
       end
     end
-    boxes[box] = time
-    return true
+    return nearest
   end
   for i, list in ipairs(hits) do
     local picked = {}
     for _, hit in ipairs(list) do
       local below = hit.loud - loudest
-      if below >= options.threshold and is_new(hit.time) then
-        local velocity = floor(127 * 10 ^ (below / 40) + 0.5)
-        picked[#picked + 1] = { time = hit.time, velocity = max(LOWEST_VELOCITY, velocity) }
+      if below >= options.threshold then
+        local velocity = max(LOWEST_VELOCITY, floor(127 * 10 ^ (below / 40) + 0.5))
+        local same = same_hit(hit.time)
+        if same then
+          same.velocity = max(same.velocity, velocity)
+        else
+          local new_hit = { time = hit.time, velocity = velocity }
+          boxes[floor(hit.time / SAME_HIT)] = new_hit
+          picked[#picked + 1] = new_hit
+        end
       end
     end
     count = count + #picked

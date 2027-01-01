@@ -265,6 +265,16 @@ def test_drums():
             "0.000+3.200 0.50:36/127 1.00:36/90 1.50:36/127 2.25:36/64 3.00:36/127 | 0.900+5.100 4.50:36/90",
         )
         go(
+            "the region that comes first is 12 dB softer: the louder hit gives the velocity",
+            'iset(drum(t,0,3.2),"D_VOL",.25) drum(t,.9,6,.9)',
+            "0.000+3.200 0.50:36/64 1.00:36/90 1.50:36/127 3.00:36/127 | 0.900+5.100 2.25:36/64 4.50:36/90",
+        )
+        go(
+            "the same with the louder one first",
+            'drum(t,0,3.2) iset(drum(t,.9,6,.9),"D_VOL",.25)',
+            "0.000+3.200 0.50:36/127 1.00:36/90 1.50:36/127 2.25:36/64 3.00:36/127 | 0.900+5.100 4.50:36/45",
+        )
+        go(
             "the regions of an alternative that is not shown stay out",
             "drum(t,0,1.2) alternative(t,drum(t,2,3))",
             "0.000+1.200 0.50:36/127 1.00:36/90",
