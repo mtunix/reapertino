@@ -13,6 +13,7 @@ python3 tests/test_steps.py keys [dark13 odd]    every key of Logic's list, half
 python3 tests/test_steps.py delete       the keys for deleting never reach a region or a track
 python3 tests/test_steps.py waits        what is typed, dragged or played stays with its region, whatever is shown a moment later
 python3 tests/test_steps.py live         live record: the nearest step, the gate, cycle, several regions
+python3 tests/test_steps.py lanes        the regions of a track with alternatives, hidden and seen
 python3 tests/test_steps.py losses       taking over, converting and saving lose nothing without a question
 python3 tests/test_steps.py view [classic]       solo, own rates, long names, inspector pages, floating window
 python3 tests/test_steps.py menus [all]  every menu entry with its effect, all: the others
@@ -2407,6 +2408,58 @@ def live(T):
         T.check("no error", not errors_of(r) and p.shown(), errors_of(r))
 
 
+def lanes(T):
+    """track alternatives: the panel takes what is there, heard or not, but never a hidden region"""
+    with installed(variant=VAR, ini={"dockheight": 398}) as r:
+        p = Panel2(T, r)
+        k = p.k
+        rows = [row(1, 60, ""), row(2, 64, "")]
+        short, long = pat(rows), pat(rows, len=8, rate=480)
+        k.click(X0 + 1437, Y0 + 22)  # live record
+        for is_seen in (False, True):
+            state = "seen" if is_seen else "hidden"
+            # those of the other alternative come first on the track
+            shown, other = ("a", "b") if is_seen else ("b", "a")
+
+            def fresh(pattern=long):
+                p.track(
+                    "Bass",
+                    f"""local A=dofile([[{ROOT}/scripts/reapertino_alternatives.lua]])
+                    local function add(name,from) local it=r.CreateNewMIDIItemInProj(T(1),from,from+2,false) E.write(r.GetActiveTake(it),E.decode([==[{pattern}]==]))
+                      r.GetSetMediaItemTakeInfo_String(r.GetActiveTake(it),"P_NAME",name,true) A.put_into_active(it) end
+                    add("a1",0) add("a2",2) A.new(T(1)) add("b1",0) add("b2",2) A.show(T(1),{str(is_seen).lower()}) r.SelectAllMediaItems(0,false)""",
+                )
+                p.n = 2
+                time.sleep(0.3)
+
+            def steps():
+                """{region: the steps of both rows}"""
+                found = p.L(
+                    'local o={} for i=1,r.CountMediaItems(0) do local q={} for n,w in ipairs(E.read(K(i)).rows) do local l={} for s in pairs(w.steps) do l[#l+1]=s end table.sort(l) q[n]=table.concat(l,",") end o[i]=r.GetTakeName(K(i)).."="..table.concat(q,"/") end return table.concat(o," ")'
+                )
+                return dict(x.split("=", 1) for x in found.split())
+
+            empty = {name: "/" for name in ("a1", "a2", "b1", "b2")}
+            fresh(short)
+            T.check("the scene", steps() == empty, steps())
+            p.click(1, 3)
+            T.until(
+                f"the other alternative is {state}: a click goes into {shown}1",
+                lambda: steps() == {**empty, shown + "1": "3/"},
+                steps,
+            )
+            fresh()
+            # in the last half step: the nearest one is the first step of the next region
+            p.hits([(1.9, 60, 111, 0.05)], 1.3, 3.2, again=fresh)
+            p.stop()
+            T.until(
+                f"... a note at the end goes into {shown}2",
+                lambda: steps() == {**empty, shown + "2": "1/"},
+                steps,
+            )
+        T.check("no error", not errors_of(r) and p.shown(), errors_of(r))
+
+
 def losses(T):
     """nothing the user made vanishes, begins or stops to sound without a question"""
     with installed(variant=VAR, ini={"dockheight": 398}) as r:
@@ -3557,6 +3610,7 @@ def main():
         delete=delete,
         waits=waits,
         live=live,
+        lanes=lanes,
         losses=losses,
         view=view,
         menus=menus,

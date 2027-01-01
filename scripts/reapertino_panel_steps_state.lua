@@ -269,8 +269,7 @@ local function find_region_at_playhead()
     if start > time then
       break
     end
-    -- below 0: in an inactive track alternative
-    local is_there = r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") >= 0
+    local is_there = not ui.hidden_regions.is_hidden(item)
     if is_there and start + r.GetMediaItemInfo_Value(item, "D_LENGTH") > time then
       local take = r.GetActiveTake(item)
       if take and r.TakeIsMIDI(take) then

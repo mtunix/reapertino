@@ -7,9 +7,6 @@ local MANY, MANY_EVERY = 100, 0.6
 -- the markers are read again when the project has changed, and so often in any case
 local MARKERS_EVERY = 0.7
 
--- I_FREEMODE of a track with fixed lanes
-local FIXED_LANES = 2
-
 -- REAPER's switches that lock regions: Options: Toggle locking, Locking: Toggle full item locking
 -- mode, Locking: Toggle item stretch marker locking mode
 local LOCKS = { 1135, 40576, 41854 }
@@ -45,7 +42,6 @@ return function(panel)
     if not track then
       return nil
     end
-    local has_lanes = r.GetMediaTrackInfo_Value(track, "I_FREEMODE") == FIXED_LANES
     local found
     for i = 0, r.CountTrackMediaItems(track) - 1 do
       local item = r.GetTrackMediaItem(track, i)
@@ -54,7 +50,7 @@ return function(panel)
         break
       end
       local is_there = first + item_value(item, "D_LENGTH") > time
-      local is_heard = not (has_lanes and item_value(item, "C_LANEPLAYS") <= 0)
+      local is_heard = panel.ui.hidden_regions.is_heard(item)
       if is_there and is_heard and (regions.audio_take(item) or not found) then
         found = item
       end

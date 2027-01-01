@@ -1,6 +1,7 @@
 -- Bounce Regions in Place: which regions are selected, and the name of the bounce.
--- Used by reapertino_bounce.lua, which hands over its helpers.
-local Helpers = ...
+-- Used by reapertino_bounce.lua, which hands over its helpers and
+-- reapertino_hidden_regions.lua.
+local Helpers, hidden_regions = ...
 local r = reaper
 local floor, max, min = math.floor, math.max, math.min
 local track_value, item_value = Helpers.track_value, Helpers.item_value
@@ -8,8 +9,7 @@ local TINY = Helpers.TINY
 
 local Selection = {}
 
--- I_FREEMODE of a track
-local FREE_POSITIONING_OFF, FIXED_LANES = 0, 2
+local FREE_POSITIONING_OFF = 0 -- I_FREEMODE of a track
 
 -- ---------------- Selected regions ----------------
 
@@ -47,10 +47,8 @@ end
 -- Calls take(item, start, stop) for each part of a region on this track that is selected.
 local function each_selected_piece(track, areas, has_marquee, take)
   local is_free = track_value(track, "I_FREEMODE") ~= FREE_POSITIONING_OFF
-  for i = 0, r.CountTrackMediaItems(track) - 1 do
-    local item = r.GetTrackMediaItem(track, i)
-    -- below 0: in an inactive track alternative
-    if r.GetActiveTake(item) and item_value(item, "C_LANEPLAYS") >= 0 then
+  for _, item in ipairs(hidden_regions.on_track(track)) do
+    if r.GetActiveTake(item) then
       local start = item_value(item, "D_POSITION")
       local stop = start + item_value(item, "D_LENGTH")
       if has_marquee then
@@ -84,15 +82,13 @@ function Selection.look()
   local selection = { tracks = {}, n = 0 }
   local is_any_there, is_any_locked, is_any_silent = false, false, false
   for _, entry in ipairs(entries) do
-    local has_fixed_lanes = track_value(entry.track, "I_FREEMODE") == FIXED_LANES
     each_selected_piece(entry.track, entry.areas, has_marquee, function(item, start, stop)
       is_any_there = true
       if floor(item_value(item, "C_LOCK")) & 1 == 1 then
         is_any_locked = true
         return
       end
-      local is_other_take = has_fixed_lanes and item_value(item, "C_LANEPLAYS") <= 0
-      if item_value(item, "B_MUTE") > 0 or is_other_take then
+      if item_value(item, "B_MUTE") > 0 or not hidden_regions.is_heard(item) then
         is_any_silent = true
         return
       end

@@ -17,7 +17,7 @@ local members = part("member")
 local memory = part("memory")
 local follow = part("follow")
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
-local is_hidden = dofile(HERE .. "reapertino_hidden_regions.lua").is_hidden
+local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 local sets = {}
 local max, min, abs = math.max, math.min, math.abs
 
@@ -97,7 +97,7 @@ end
 -- only the track, 2 only the GUID, 3 neither. On a lane that does not play: 4 more, there the
 -- copy that plays takes its place
 local function originality(region, text)
-  local rank = r.GetMediaItemInfo_Value(region.item, "C_LANEPLAYS") > 0 and 0 or 4
+  local rank = hidden_regions.is_heard(region.item) and 0 or 4
   if region.guid ~= members.item_guid(region.item) then
     rank = rank + 1
   end
@@ -234,7 +234,8 @@ local function stamp_of(items, answer)
       stamp[#stamp + 1] = item
       stamp[#stamp + 1] = r.GetMediaItemInfo_Value(item, "D_POSITION")
       stamp[#stamp + 1] = r.GetMediaItemInfo_Value(item, "D_LENGTH")
-      stamp[#stamp + 1] = r.GetMediaItemInfo_Value(item, "C_LANEPLAYS")
+      stamp[#stamp + 1] = hidden_regions.is_hidden(item)
+      stamp[#stamp + 1] = hidden_regions.is_heard(item)
       stamp[#stamp + 1] = r.GetActiveTake(item) or false
     end
   end
@@ -289,7 +290,7 @@ local function gather(items)
   if next(ids) then
     for i = 0, r.CountMediaItems(0) - 1 do
       local item = r.GetMediaItem(0, i)
-      if not seen[item] and not is_hidden(item) then
+      if not seen[item] and not hidden_regions.is_hidden(item) then
         local id = set_id(item)
         if id and ids[id] and not members.why_not(item) then
           take(item, false)

@@ -8,6 +8,7 @@
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local Places = dofile(HERE .. "reapertino_list_data_places.lua")
+local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local Regions = {}
 
@@ -42,8 +43,7 @@ function Regions.regions(selected_tracks_only)
   for i = 0, r.CountMediaItems(0) - 1 do
     local item = r.GetMediaItem(0, i)
     local track = r.GetMediaItem_Track(item)
-    -- below 0: in an inactive track alternative
-    local is_there = r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") >= 0
+    local is_there = not hidden_regions.is_hidden(item)
     if is_there and (not selected_tracks_only or r.IsTrackSelected(track)) then
       local take = r.GetActiveTake(item)
       local position = r.GetMediaItemInfo_Value(item, "D_POSITION")

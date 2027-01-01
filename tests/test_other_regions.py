@@ -674,6 +674,7 @@ def views(T):
         r.rounds(20)
         active, shown, editable = s.shown()
         T.check("fixed lanes: one can be edited", editable == active, s.shown())
+        T.check("... and the one that is not heard is not shown", "0.2" not in shown.split(), shown)
 
 
 def tabs(T):

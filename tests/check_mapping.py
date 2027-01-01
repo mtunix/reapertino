@@ -108,6 +108,23 @@ def check_numbers_in_texts(T, rows):
     T("website: the panels", big.get("working panels") == articles - 2, (big, articles))
 
 
+# what only one script may know: (what, how it looks in the code, the script)
+ONE_PLACE = (
+    (
+        "whether a region is there or heard",
+        r"""["']C_LANEPLAYS["']""",
+        "reapertino_hidden_regions.lua",
+    ),
+)
+
+
+def check_one_place(T):
+    files = glob.glob(ROOT + "/scripts/*.lua") + glob.glob(ROOT + "/menus/*.lua")
+    for what, pattern, home in ONE_PLACE:
+        found = {os.path.basename(f) for f in files if re.search(pattern, open(f).read())}
+        T(f"{what}: only {home} reads it", found == {home}, sorted(found))
+
+
 def main():
     rep = Report("mapping")
     T = rep.check
@@ -200,6 +217,7 @@ def main():
     T("every script is used", set(S) == used, set(S) ^ used)
     check_logic_versions(T, rows)
     check_numbers_in_texts(T, rows)
+    check_one_place(T)
     i3 = i3_keys()
     extra = {r["chord"]: r["extra"] for r in B.load("extra-keys.tsv")}
     for v in B.VARIANTS:

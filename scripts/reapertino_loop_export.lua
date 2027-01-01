@@ -14,6 +14,7 @@ local Helpers = dofile(HERE .. "reapertino_loop_helpers.lua")
 local Keys = dofile(HERE .. "reapertino_loop_keys.lua")
 local LoopFiles = dofile(HERE .. "reapertino_loop_files.lua")
 local Midi = dofile(HERE .. "reapertino_loop_midi.lua")
+local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 local beat_at, round = Helpers.beat_at, Helpers.round
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 
@@ -53,8 +54,7 @@ local function why_not(item, length)
   if r.GetMediaItemInfo_Value(item, "B_MUTE") == 1 then
     return "This region is muted. Unmute it first."
   end
-  local has_lanes = r.GetMediaTrackInfo_Value(r.GetMediaItem_Track(item), "I_FREEMODE") == 2
-  if has_lanes and r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") <= 0 then
+  if not hidden_regions.is_heard(item) then
     return "This region lies in a lane that is not heard."
   end
 end

@@ -233,6 +233,8 @@ core.item_locked = item_locked
 local hidden_regions = core.load_script("reapertino_hidden_regions.lua")
 local item_hidden = hidden_regions.is_hidden
 core.item_hidden = item_hidden
+core.item_heard = hidden_regions.is_heard
+core.items_on_track = hidden_regions.on_track
 core.deselect_hidden_items = hidden_regions.deselect
 
 -- by track when there are many, because GetSelectedMediaItem gets slow with thousands
@@ -285,17 +287,6 @@ function core.unlocked_selected_items()
   return list
 end
 
-function core.items_on_track(track)
-  local list = {}
-  for i = 0, r.CountTrackMediaItems(track) - 1 do
-    local item = r.GetTrackMediaItem(track, i)
-    if not item_hidden(item) then
-      list[#list + 1] = item
-    end
-  end
-  return list
-end
-
 -- Can this item be a neighbour of the other one on their track? Not in another lane: these lie above
 -- each other on purpose, as takes or as track alternatives that are shown
 local function is_in_lane_of(item, other)
@@ -321,8 +312,7 @@ end
 function core.items_heard(track)
   local all, heard = core.items_on_track(track), {}
   for _, item in ipairs(all) do
-    -- a track without lanes says 1
-    if r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0 then
+    if core.item_heard(item) then
       heard[#heard + 1] = item
     end
   end

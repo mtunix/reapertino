@@ -7,6 +7,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 local L = dofile(HERE .. "reapertino_core.lua")
 local Hits = dofile(HERE .. "reapertino_region_hits.lua")
+local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 
 local Drums = { core = L, Hits = Hits }
 
@@ -90,12 +91,12 @@ end
 
 -- ---------------- What is selected ----------------
 
-local function is_heard(item)
+-- not muted, not locked, and on a lane that plays
+local function is_taken(item)
   local MUTED, LOCKED = "B_MUTE", 1
   return r.GetMediaItemInfo_Value(item, MUTED) == 0
     and floor(r.GetMediaItemInfo_Value(item, "C_LOCK")) & LOCKED == 0
-    -- 0: a take on a lane that does not play, below 0: in a track alternative that is hidden
-    and r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0
+    and hidden_regions.is_heard(item)
 end
 
 -- {track, items = its audio regions, those that are muted or locked stay out}, or nil and why
@@ -108,7 +109,7 @@ function Drums.look()
   for i = 0, r.CountTrackMediaItems(track) - 1 do
     local item = r.GetTrackMediaItem(track, i)
     local take = r.GetActiveTake(item)
-    if take and not r.TakeIsMIDI(take) and is_heard(item) then
+    if take and not r.TakeIsMIDI(take) and is_taken(item) then
       items[#items + 1] = item
     end
   end

@@ -313,20 +313,6 @@ end
 
 -- ---------------- Regions ----------------
 
--- Of a take folder: the lane that plays; nil for other tracks.
-function Tracks.playing_lane(track)
-  local FIXED_LANES = 2
-  if track_value(track, "I_FREEMODE") ~= FIXED_LANES then
-    return nil
-  end
-  for lane = 0, floor(track_value(track, "I_NUMFIXEDLANES")) - 1 do
-    if track_value(track, "C_LANEPLAYS:" .. lane) > 0 then
-      return lane
-    end
-  end
-  return nil
-end
-
 local function build_waveform(source)
   local BEGIN, RUN, FINISH = 0, 1, 2
   if r.PCM_Source_BuildPeaks(source, BEGIN) == 0 then

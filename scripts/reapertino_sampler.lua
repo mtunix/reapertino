@@ -40,7 +40,7 @@ local function is_out(item)
   local LOCKED = 1
   return r.GetMediaItemInfo_Value(item, "B_MUTE") > 0
     or floor(r.GetMediaItemInfo_Value(item, "C_LOCK")) & LOCKED ~= 0
-    or r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") == 0
+    or not hidden_regions.is_heard(item)
 end
 
 -- {items = the selected audio regions in the order of time, name}, or nil and why

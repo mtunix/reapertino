@@ -69,7 +69,8 @@ It looks crowded, because REAPER needs one file for each command. Only a few nam
 | Replace or Double Drum Track | `panel_drums`, `dialog` | `drums`, `region_hits` |
 
 Track alternatives have no panel: `core_alternatives` holds the commands, `alternatives` what is behind them, explained in
-[track-alternatives.md](docs/development/track-alternatives.md). A script that looks for regions has to leave out those in hidden lanes.
+[track-alternatives.md](docs/development/track-alternatives.md). Which regions are there and which
+are heard says `hidden_regions`, no other script reads `C_LANEPLAYS` of a region.
 
 - **`reapertino_track_stacks.lua`** opens and closes track stacks in the mixer together with the track list. `menus/reapertino_control_bar_state.lua`,
   which runs in the background, calls it.

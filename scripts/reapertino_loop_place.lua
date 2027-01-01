@@ -5,7 +5,7 @@ local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local Helpers = dofile(HERE .. "reapertino_loop_helpers.lua")
 local base_name, is_action_on = Helpers.base_name, Helpers.is_action_on
-local first_take = dofile(HERE .. "reapertino_hidden_regions.lua").first_take
+local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 local floor, max, abs = math.floor, math.max, math.abs
 
 -- "Options: Toggle locking"
@@ -17,7 +17,6 @@ local ACTION_COPY_IMPORTED_MEDIA = 40263
 local ACTION_TRIM_BEHIND = 41117
 
 local STACK_START, STACK_CLOSED = 1, 2 -- I_FOLDERDEPTH, I_FOLDERCOMPACT
-local FREE_MODE_FIXED_LANES = 2 -- I_FREEMODE
 -- C_BEATATTACHMODE
 local TIMEBASE_BEATS, TIMEBASE_BEATS_POSITION_ONLY = 1, 2
 -- I_RECINPUT: all MIDI inputs, all channels
@@ -51,7 +50,7 @@ end
 
 -- "audio" or "midi", what its first region is. nil: it has none.
 local function content_of(track)
-  local take = first_take(track)
+  local take = hidden_regions.first_take(track)
   return take and (r.TakeIsMIDI(take) and "midi" or "audio")
 end
 
@@ -106,12 +105,10 @@ end
 
 -- Does the loop lie on this track at this position already?
 function LoopBrowser.is_there(track, loop, position)
-  for i = 0, r.CountTrackMediaItems(track) - 1 do
-    local item = r.GetTrackMediaItem(track, i)
+  for _, item in ipairs(hidden_regions.on_track(track)) do
     local take = r.GetActiveTake(item)
     local is_near = abs(item_value(item, "D_POSITION") - position) < 1e-4
-    local is_active = item_value(item, "C_LANEPLAYS") >= 0 -- the track alternative
-    if take and is_near and is_active and r.GetTakeName(take) == loop.name then
+    if take and is_near and r.GetTakeName(take) == loop.name then
       return true
     end
   end
@@ -244,18 +241,6 @@ LoopBrowser.file_for_project = file_for_project -- for the cells of Live Loops
 
 -- ---------------- The region ----------------
 
--- On a track with fixed lanes the first one that plays, else nil.
-local function playing_lane(track)
-  if track_value(track, "I_FREEMODE") ~= FREE_MODE_FIXED_LANES then
-    return nil
-  end
-  for lane = 0, floor(track_value(track, "I_NUMFIXEDLANES")) - 1 do
-    if track_value(track, "C_LANEPLAYS:" .. lane) > 0 then
-      return lane
-    end
-  end
-end
-
 -- REAPER's "Trim content behind media items": what lies under the new region goes away.
 local function trim_behind(track, new_item, range_start, range_end)
   local NEARLY = 1e-6
@@ -291,7 +276,7 @@ local function add_region(track, loop, source, source_length, position)
   local item = r.AddMediaItemToTrack(track)
   local take = r.AddTakeToMediaItem(item)
   r.SetMediaItemTake_Source(take, source)
-  local lane = playing_lane(track)
+  local lane = hidden_regions.playing_lane(track)
   if lane then
     r.SetMediaItemInfo_Value(item, "I_FIXEDLANE", lane)
   end

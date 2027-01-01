@@ -13,7 +13,7 @@
 -- finds them there. The helper sets ours at each start of REAPER.
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
-local is_hidden = dofile(HERE .. "reapertino_hidden_regions.lua").is_hidden
+local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 
 local Other = {}
 
@@ -116,13 +116,6 @@ local function shown_takes(editor, editable)
   end
 end
 
--- on a track with fixed lanes only those lanes count that are played
-local function is_heard_lane(track, item)
-  local FIXED_LANES = 2
-  return r.GetMediaTrackInfo_Value(track, "I_FREEMODE") ~= FIXED_LANES
-    or r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0
-end
-
 -- What was found last: with hundreds of regions it takes too long for every turn. No number tells
 -- about every change, those of scripts count only after an undo step
 local found = {}
@@ -144,7 +137,7 @@ local function takes_of_track(active_take)
   for i = 0, item_count - 1 do
     local item = r.GetTrackMediaItem(track, i)
     local take = r.GetActiveTake(item)
-    if take and not takes[take] and r.TakeIsMIDI(take) and is_heard_lane(track, item) then
+    if take and not takes[take] and r.TakeIsMIDI(take) and hidden_regions.is_heard(item) then
       takes[take] = true
       count = count + 1
     end
@@ -428,7 +421,7 @@ local function region_instead_of(item)
   for i = 0, r.CountTrackMediaItems(track) - 1 do
     local other = r.GetTrackMediaItem(track, i)
     local take = r.GetActiveTake(other)
-    if take and r.TakeIsMIDI(take) and is_heard_lane(track, other) then
+    if take and r.TakeIsMIDI(take) and hidden_regions.is_heard(other) then
       local apart, shift = distance(item, other)
       if not least or apart < least - 1e-6 or apart < least + 1e-6 and shift < least_shift then
         nearest, least, least_shift = other, apart, shift
@@ -474,7 +467,8 @@ local function open_instead(editor, take, item, overlaps)
 end
 
 local function is_take_hidden(take)
-  return r.ValidatePtr2(0, take, "MediaItem_Take*") and is_hidden(r.GetMediaItemTake_Item(take))
+  return r.ValidatePtr2(0, take, "MediaItem_Take*")
+    and hidden_regions.is_hidden(r.GetMediaItemTake_Item(take))
 end
 
 -- The piano roll never stays on a region of a track alternative that is hidden: notes would go into

@@ -228,8 +228,7 @@ local function item_at(time)
   for i = 0, r.CountTrackMediaItems(state.track) - 1 do
     local item = r.GetTrackMediaItem(state.track, i)
     local start = r.GetMediaItemInfo_Value(item, "D_POSITION")
-    -- below 0: in an inactive track alternative
-    local is_there = r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") >= 0
+    local is_there = not ui.hidden_regions.is_hidden(item)
     if is_there and start <= time and start + r.GetMediaItemInfo_Value(item, "D_LENGTH") > time then
       return item
     end

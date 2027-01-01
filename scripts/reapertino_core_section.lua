@@ -304,7 +304,7 @@ local function read_items(track, left, right, copies)
     local from, to = item_start(item), item_end(item)
     if from < right - SAME and to > left + SAME then
       local copied = { lane = has_lanes and r.GetMediaItemInfo_Value(item, "I_FIXEDLANE") or nil }
-      copied.is_heard = not has_lanes or r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0
+      copied.is_heard = core.item_heard(item)
       if from < left - SAME or to > right + SAME then
         read_part(copied, item, left, right, copies)
       else

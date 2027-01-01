@@ -1475,29 +1475,33 @@ def test_regions(t):
     t.expect("Move to Focused Track: into the alternative that is heard", "B*=a1 A=c1", 2)
 
 
+def audio_kit(wav):
+    """Lua: audio(track, name) puts a region into the alternative that is heard, names(regions), engine(name)"""
+    return f"""local function audio(track, name)
+      local item = r.AddMediaItemToTrack(T(track))
+      local take = r.AddTakeToMediaItem(item)
+      r.SetMediaItemTake_Source(take, r.PCM_Source_CreateFromFile([[{wav}]]))
+      r.SetMediaItemInfo_Value(item, "D_LENGTH", 1)
+      r.GetSetMediaItemTakeInfo_String(take, "P_NAME", name, true)
+      A.put_into_active(item)
+      return item
+    end
+    local function names(items)
+      local o = {{}}
+      for i, item in ipairs(items) do
+        o[i] = r.GetTakeName(r.GetActiveTake(item)) .. (r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") < 0 and " (hidden)" or "")
+      end
+      table.sort(o)
+      return table.concat(o, ", ")
+    end
+    local function engine(name) return dofile([[{ROOT}/scripts/reapertino_]] .. name .. ".lua") end """
+
+
 def test_hidden_audio(t):
     """panels that take many regions at once leave the hidden ones out"""
     wav = t.reaper.dir + "/clicks.wav"
     write_wav(wav)
-    scene = f"""new_tracks(2)
-        local function audio(track, name)
-          local item = r.AddMediaItemToTrack(T(track))
-          local take = r.AddTakeToMediaItem(item)
-          r.SetMediaItemTake_Source(take, r.PCM_Source_CreateFromFile([[{wav}]]))
-          r.SetMediaItemInfo_Value(item, "D_LENGTH", 1)
-          r.GetSetMediaItemTakeInfo_String(take, "P_NAME", name, true)
-          A.put_into_active(item)
-          return item
-        end
-        local function names(items)
-          local o = {{}}
-          for i, item in ipairs(items) do
-            o[i] = r.GetTakeName(r.GetActiveTake(item)) .. (r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") < 0 and " (hidden)" or "")
-          end
-          table.sort(o)
-          return table.concat(o, ", ")
-        end
-        local function engine(name) return dofile([[{ROOT}/scripts/reapertino_]] .. name .. ".lua") end """
+    scene = "new_tracks(2) " + audio_kit(wav)
     two = 'audio(1, "a") A.new(T(1)) audio(1, "b") '
 
     found = t.lua(scene + two + 'return names(engine("drums").look().items)')
@@ -1506,21 +1510,113 @@ def test_hidden_audio(t):
     found = t.lua(scene + two + f'run({SELECT_ALL}) return names(engine("sampler").look().items)')
     t.check("Convert to New Sampler Track: only what is heard", found == "b", found)
     # two microphones that were flexed together, then the first track gets a copy of its alternative
-    found = t.lua(
-        scene
-        + """local items = { audio(1, "near"), audio(2, "far") }
-        local F = engine("flex_engine")
-        local doc = F.read(F.sets(items)[1])
-        doc.set.quantize = true
-        local written = F.write(doc, F.plan(doc, { { t = 0.3, v = 0.5 }, { t = 0.8, v = 0.5 } }))
-        A.duplicate(T(1), A.new_groups())
-        return tostring(written) .. ": " .. names(F.sets({ items[2] })[1])"""
-    )
-    t.check(
-        "Flex: with the region of the alternative that is heard, not with its hidden original",
-        found == "true: far, near",
-        found,
-    )
+    for is_seen in ("false", "true"):
+        found = t.lua(
+            scene
+            + f"""local items = {{ audio(1, "near"), audio(2, "far") }}
+            local F = engine("flex_engine")
+            local doc = F.read(F.sets(items)[1])
+            doc.set.quantize = true
+            local written = F.write(doc, F.plan(doc, {{ {{ t = 0.3, v = 0.5 }}, {{ t = 0.8, v = 0.5 }} }}))
+            A.duplicate(T(1), A.new_groups())
+            A.show(T(1), {is_seen})
+            local set = F.sets({{ items[2] }})[1]
+            local plays = 0
+            for _, item in ipairs(set) do
+              if r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0 then plays = plays + 1 end
+            end
+            return tostring(written) .. ": " .. names(set) .. ", heard: " .. plays"""
+        )
+        t.check(
+            f"Flex: with the region of the alternative that is heard, not with its original (seen: {is_seen})",
+            found == "true: far, near, heard: 2",
+            found,
+        )
+
+
+def test_lanes(t):
+    """a region in an alternative that is seen, but not heard: some ask whether it is there, others
+    whether it is heard. One in a hidden alternative is neither"""
+    wav = t.reaper.dir + "/lanes.wav"
+    write_wav(wav)
+    kit = audio_kit(wav)
+    muted = "These regions are muted or locked"
+    for is_seen in (True, False):
+        # "a" is not heard and comes later, so that whoever takes the last one of both takes it
+        scene = (
+            kit
+            + f"""new_tracks(1) local a = audio(1, "a") r.SetMediaItemInfo_Value(a, "D_POSITION", 0.1)
+            A.new(T(1)) local b = audio(1, "b") A.show(T(1), {str(is_seen).lower()}) r.UpdateTimeline()
+            local function pick(...) r.SelectAllMediaItems(0, false) for _, x in ipairs {{ ... }} do r.SetMediaItemSelected(x, true) end end
+            """
+        )
+        state = "seen" if is_seen else "hidden"
+
+        def expect(what, code, seen, hidden):
+            found = t.lua(scene + code)
+            expected = seen if is_seen else hidden
+            t.check(f"{what}, the other one is {state}", found == expected, (found, expected))
+
+        expect("Drum Replacement", 'return names(engine("drums").look().items)', "b", "b")
+        expect(
+            "New Sampler Track: both",
+            'pick(a, b) return names(engine("sampler").look().items)',
+            "b",
+            "b",
+        )
+        expect(
+            "New Sampler Track: the other one",
+            'pick(a) return select(2, engine("sampler").look())',
+            muted,
+            "Select audio regions first",
+        )
+        bounced = """local seen, why = engine("bounce").look() if not seen then return why end
+            return seen.n .. " " .. r.GetTakeName(r.GetActiveTake(seen.first.item))"""
+        expect("Bounce in Place: both", "pick(a, b) " + bounced, "1 b", "1 b")
+        expect(
+            "Bounce in Place: the other one",
+            "pick(a) " + bounced,
+            "The region is muted",
+            "Select a region first",
+        )
+        expect(
+            "List Editors",
+            """local items = {} for i, row in ipairs(engine("list_data").regions(false)) do items[i] = row.it end
+            return names(items)""",
+            "a, b",
+            "b",
+        )
+        expect(
+            "a region as a loop",
+            'return select(2, engine("loop_browser").describe(a))',
+            "This region lies in a lane that is not heard.",
+            "This region lies in a lane that is not heard.",
+        )
+        expect(
+            "does the loop lie there already",
+            'return tostring(engine("loop_browser").is_there(T(1), { name = "a" }, 0.1))',
+            "true",
+            "false",
+        )
+        pitch = """pick() local E = engine("pitch_engine")
+            local R = engine("pitch_region")(E, engine("flex_engine")) return names((R.pick(0.5)))"""
+        expect("Flex Pitch at the playhead", pitch, "b", "b")
+        expect("... with nothing heard", "r.DeleteTrackMediaItem(T(1), b) " + pitch, "", "")
+        heard = 'return names(engine("core_base").items_heard(T(1)))'
+        expect("what commands look for", heard, "b", "b")
+        expect("... with nothing heard", "r.DeleteTrackMediaItem(T(1), b) " + heard, "a", "")
+
+        # REAPER would show a window "Nothing to render!"
+        t.lua(
+            f"""new_tracks(1) r.TrackFX_AddByName(T(1), "ReaSynth", false, -1) add(1, "a", 0, 1)
+            A.new(T(1)) A.show(T(1), {str(is_seen).lower()}) r.Undo_OnStateChangeEx("scene", -1, -1)"""
+        )
+        t.command("FREEZE_ON")
+        time.sleep(0.5)
+        t.check(
+            f"Freeze: nothing is heard, the other one is {state}: not frozen",
+            t.lua("return value(T(1), 'I_FREEZECOUNT')") == "0",
+        )
 
 
 def test_sections(t):
@@ -1559,11 +1655,17 @@ def test_sections(t):
     t.command("INSERT_SECTION")
     t.expect("Insert Section: each region into its own alternative", "A*=a1+a1+a2+a2 B=b1+b1+b1")
 
-    t.lua(song)
-    t.command("COPY_SECTION")
-    t.lua("A.new(T(1)) A.delete(T(1), {[1] = true, [2] = true}) r.SetEditCurPos(12, false, false)")
-    t.command("INSERT_SECTION")
-    t.expect("Insert Section: only what was heard, when the alternatives are gone", "*=b1")
+    for is_seen in ("false", "true"):
+        t.lua(song + f"A.show(T(1), {is_seen})")
+        t.command("COPY_SECTION")
+        t.lua(
+            "A.new(T(1)) A.delete(T(1), {[1] = true, [2] = true}) r.SetEditCurPos(12, false, false)"
+        )
+        t.command("INSERT_SECTION")
+        t.expect(
+            f"Insert Section: only what was heard, when the alternatives are gone (seen: {is_seen})",
+            "*=b1",
+        )
 
 
 def test_piano(t):
@@ -1836,7 +1938,7 @@ def main():
             for test in {
                 "act": (test_act,),
                 "together": (test_together,),
-                "regions": (test_regions, test_hidden_audio, test_sections),
+                "regions": (test_regions, test_hidden_audio, test_lanes, test_sections),
                 "piano": (test_piano,),
             }[PART]:
                 test(User(reaper, report))

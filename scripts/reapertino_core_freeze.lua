@@ -16,9 +16,6 @@ local alternatives = core.load_script("reapertino_alternatives.lua")
 local ACTION_FREEZE_TO_STEREO = 41223
 local ACTION_UNFREEZE = 41644
 
--- I_FREEMODE of a track with lanes, as one with alternatives
-local FIXED_LANES = 2
-
 -- at a track that was muted because its stack was frozen
 local MUTED_KEY = "P_EXT:reapertino_freeze_mute"
 
@@ -104,10 +101,8 @@ local function has_something_to_play(track)
   if is_muted(track) then
     return false
   end
-  local has_lanes = r.GetMediaTrackInfo_Value(track, "I_FREEMODE") == FIXED_LANES
   for _, item in ipairs(core.items_on_track(track)) do
-    local plays = not has_lanes or r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") > 0
-    if plays and r.GetMediaItemInfo_Value(item, "B_MUTE") == 0 then
+    if core.item_heard(item) and r.GetMediaItemInfo_Value(item, "B_MUTE") == 0 then
       return true
     end
   end

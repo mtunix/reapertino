@@ -295,6 +295,7 @@ PARTS = [
             "delete",
             "waits",
             "live",
+            "lanes",
             "losses",
             "view",
             "menus",

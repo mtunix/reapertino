@@ -72,7 +72,7 @@ settings of the lanes were before. With one alternative left the track is a norm
 | File | What |
 |---|---|
 | `scripts/reapertino_alternatives.lua` | reads and changes the lanes. No window, no undo steps |
-| `scripts/reapertino_hidden_regions.lua` | which regions are hidden, and the selection without them |
+| `scripts/reapertino_hidden_regions.lua` | which regions are hidden, which are heard, and which lane plays; the regions of a track and the selection without the hidden ones |
 | `scripts/reapertino_core_alternatives.lua` | the commands, the menu, the texts |
 | `scripts/reapertino_track_icons.lua`, `theme/rtconfig/8b-with-scripts.txt` | the letter in the track header: A to F, dots for any other name |
 | `tests/test_alternatives.py` | the tests; `random` takes a thousand random steps against a model and compares every region |

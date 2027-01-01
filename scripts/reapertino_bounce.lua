@@ -22,11 +22,12 @@ local floor, max, min = math.floor, math.max, math.min
 local core = dofile(HERE .. "reapertino_core.lua")
 local Helpers = dofile(HERE .. "reapertino_bounce_helpers.lua")
 local Files = dofile(HERE .. "reapertino_bounce_files.lua")
+local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 
 local function load_part(name, ...)
   return assert(loadfile(HERE .. "reapertino_bounce_" .. name .. ".lua"))(...)
 end
-local Selection = load_part("selection", Helpers)
+local Selection = load_part("selection", Helpers, hidden_regions)
 local Journal = load_part("journal", Helpers)
 local Render = load_part("render", Helpers, Files, Journal)
 local Tracks = load_part("track", core, Helpers)
@@ -414,7 +415,7 @@ local function choose_targets(passes, options)
       pass.target = track_of_group[group]
       pass.target_start = pass.start
     end
-    pass.lane = Tracks.playing_lane(pass.target)
+    pass.lane = hidden_regions.playing_lane(pass.target)
     is_target[pass.target] = true
   end
   return is_target
