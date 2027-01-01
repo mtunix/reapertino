@@ -50,6 +50,8 @@ return function(panel)
   local function take_notes(entry)
     local doc, job = entry.doc, entry.job
     entry.track = R.track(doc, job.track)
+    -- less than 2 s beside the region when it was pulled out since then
+    doc.heard_from, doc.heard_to = job.from, job.to
     local found = {}
     for i, note in ipairs(job.notes) do
       found[i] = { a = note.s0, b = note.s1, p = note.p + doc.tune }

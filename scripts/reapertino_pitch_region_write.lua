@@ -106,10 +106,14 @@ local function points_of(doc, curve, track, control)
       return track.t0 + (point[1] - 1) * track.dt + round
     end
     -- the points at both ends change no sound, they tell how far the envelopes reach: see
-    -- write.is_short
+    -- write.is_short. What the ear has not heard yet does not count
     local shows_ends = control.name == "pitch"
-    if shows_ends and i == 1 and time_of(line[1]) > from then
-      add(from, line[1][2])
+    local first_heard, last_heard = from, to
+    if not doc.loop then
+      first_heard, last_heard = max(from, doc.heard_from or from), min(to, doc.heard_to or to)
+    end
+    if shows_ends and i == 1 and time_of(line[1]) > first_heard then
+      add(first_heard, line[1][2])
     end
     local time_before, value_before
     for _, point in ipairs(line) do
@@ -129,8 +133,8 @@ local function points_of(doc, curve, track, control)
       end
       time_before, value_before = time, value
     end
-    if shows_ends and i == #doc.rounds and time_before < to then
-      add(to, value_before)
+    if shows_ends and i == #doc.rounds and time_before < last_heard then
+      add(last_heard, value_before)
     end
   end
   return points

@@ -28,7 +28,8 @@
 --   set, notes        see reapertino_pitch_notes.lua. notes: nil when nothing is remembered
 --   text              what the take remembers, or nil
 --   strange           true: it was remembered for another file
--- The panel adds track, and changed: somebody else has edited the envelopes.
+-- The panel adds track, changed: somebody else has edited the envelopes, and heard_from, heard_to: what
+-- the ear has heard of the source.
 --
 -- The parts:
 --   reapertino_pitch_effect.lua         the effect and its envelopes
