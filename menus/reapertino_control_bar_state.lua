@@ -19,6 +19,8 @@
 --    reapertino_track_icons.lua, which finds the symbols for the tracks.
 -- 7. It ends the notes of a MIDI effect of ours that is bypassed: reapertino_midi_quiet.lua.
 -- 8. It tells the theme the levels of the tracks: reapertino_header_level.lua.
+-- 9. It repeats the corrections of Flex Pitch in a looped region that was made longer, also with the
+--    mouse: reapertino_pitch_tune.lua.
 --
 -- Each job is one function here; the end of the file says which one runs how often.
 local r = reaper
@@ -778,6 +780,16 @@ local function keep_analyzers()
   end
 end
 
+-- ---------------- Flex Pitch in looped regions ----------------
+
+local pitch_is_there, pitch = pcall(dofile, HERE .. "reapertino_pitch_tune.lua")
+
+local function repeat_corrections()
+  if pitch_is_there then
+    pitch.follow_loops()
+  end
+end
+
 -- ---------------- Places for the commands ----------------
 
 -- The place of the mouse, for the right-click menus "Create Empty MIDI Region", "Create Marker"
@@ -1054,6 +1066,7 @@ local function look(now)
   pcall(clear_hint, now)
   pcall(follow_bypass)
   pcall(keep_analyzers)
+  pcall(repeat_corrections)
   pcall(look_at_project, now)
   pcall(tick_menus)
   pcall(follow_stacks)

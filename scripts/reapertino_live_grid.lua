@@ -269,6 +269,7 @@ function Grid.from_region(item)
     or r.GetTakeNumStretchMarkers(take) > 0
     or r.CountTakeEnvelopes(take) > 0
     or r.GetMediaItemTakeInfo_Value(take, "I_CHANMODE") ~= 0
+    or r.GetMediaItemTakeInfo_Value(take, "D_PAN") ~= 0
   local path, start, seconds, speed
   if not is_changed then
     path, start, seconds, speed = played_part(item, take)
@@ -276,7 +277,8 @@ function Grid.from_region(item)
   if not path then
     local why = start
     return nil,
-      why or "This region has Flex, plug-ins, envelopes or is reversed. Bounce it in place first."
+      why
+        or "This region has Flex, plug-ins, envelopes, a pan or is reversed. Bounce it in place first."
   end
   local position = r.GetMediaItemInfo_Value(item, "D_POSITION")
   local beats = beats_between(position, position + seconds / speed)

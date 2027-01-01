@@ -3329,7 +3329,7 @@ def tabs(T):
 
 def notes(T):
     """somebody sings from note to note without a break: nothing gets louder there, and still each note becomes a point"""
-    from test_pitch_region import voice
+    from test_pitch_region import two_voices, voice
 
     B = [0.3, 0.78, 1.24, 1.79, 2.23, 2.77, 3.26, 3.7]
     N = [
@@ -3471,6 +3471,20 @@ def notes(T):
                 ]
             ),
             timeout=30,
+        )
+        # another singer at the other side of a stereo file, and the region plays only one of them
+        two_voices(r.dir + "/two.wav", N)
+        p.L(
+            f'clear() add([[{r.dir}/two.wav]],{POS},{LEN}) r.SetMediaItemTakeInfo_Value(K(1),"I_CHANMODE",3) done()'
+        )
+        time.sleep(1)
+        p.quantize()
+        fn(SET)
+        T.until(
+            "a region that plays the left side: the notes of its singer",
+            lambda: p.undo() == "Hits from notes" and all(near_(p.marks(), b) for b in B[1:-1]),
+            lambda: (p.undo(), p.marks()),
+            timeout=20,
         )
         p.clean()
 

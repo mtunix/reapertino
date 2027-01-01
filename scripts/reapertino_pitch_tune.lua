@@ -8,6 +8,8 @@
 --   tune.loop(item, one_round) after the region was looped: REAPER repeats the sound, but not the
 --                              envelopes
 --   tune.unloop(item)          after that was taken back
+--   tune.follow_loops()        regions that were pulled out behind the end of their file. The helper
+--                              reapertino_control_bar_state.lua calls it all the time
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local effect = dofile(HERE .. "reapertino_pitch_effect.lua")
@@ -130,7 +132,28 @@ function tune.mirror(item)
 end
 
 -- ---------------- Looping ----------------
--- Writes what the envelope does in the first round into all others. times: see tune.loop
+-- times: how the region plays its source, with stretch markers too, in the time of the envelopes
+--   size        seconds of the source, one round
+--   source_of   place in an envelope -> seconds of the source, which go on behind its end
+--   place_of    the other way round
+--   from, to    of the source: where the region begins and ends
+local function times_of(take, length)
+  -- the envelopes know nothing about stretch markers
+  local flex = dofile(HERE .. "reapertino_flex_engine.lua")
+  local markers = flex.markers(take, length)
+  local start = r.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS")
+  local times = { size = r.GetMediaSourceLength(r.GetMediaItemTake_Source(take)) }
+  function times.source_of(place)
+    return flex.source_at(markers, start, place)
+  end
+  function times.place_of(time)
+    return flex.place_of(markers, start, time)
+  end
+  times.from, times.to = times.source_of(0), times.source_of(length)
+  return times
+end
+
+-- Writes what the envelope does in the round that begins at times.from into all behind it
 local function repeat_envelope(envelope, times)
   local points, round = {}, {}
   for _, point in ipairs(effect.read_points(envelope)) do
@@ -185,18 +208,7 @@ function tune.loop(item, one_round)
   if not take then
     return
   end
-  -- the envelopes know nothing about stretch markers, and those of Flex Time are in the first round
-  local flex = dofile(HERE .. "reapertino_flex_engine.lua")
-  local markers = flex.markers(take, length)
-  local start = r.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS")
-  local times = { size = r.GetMediaSourceLength(r.GetMediaItemTake_Source(take)) }
-  function times.source_of(place)
-    return flex.source_at(markers, start, place)
-  end
-  function times.place_of(time)
-    return flex.place_of(markers, start, time)
-  end
-  times.from, times.to = times.source_of(0), times.source_of(length)
+  local times = times_of(take, length)
   if times.size <= 2 * JUMP then
     return
   end
@@ -252,6 +264,70 @@ function tune.unloop(item)
   end)
   r.GetSetMediaItemTakeInfo_String(take, BEHIND_LOOP, "", true)
   r.UpdateItemInProject(item)
+end
+
+-- ---------------- Pulled out ----------------
+-- Where the round begins that has to be repeated from now on, nil: the envelopes reach to the end of
+-- the region. The points themselves tell it: when the region goes on one round behind a point, there
+-- has to be one as well
+local function last_round(envelope, times)
+  local points = effect.read_points(envelope)
+  local last = times.source_of(points[#points][1])
+  for _, point in ipairs(points) do
+    local time = times.source_of(point[1])
+    if time + times.size > last + JUMP / 2 then
+      local is_missing = time + times.size < times.to - JUMP
+      return is_missing and max(times.from, time) or nil
+    end
+  end
+end
+
+-- [item]: its length and how many points there were at the last look
+local looked_at = {}
+
+local function fill_rounds(item)
+  local take, fx, length = find_voice(item)
+  local envelope = take and effect.envelope(take, fx, effect.PITCH)
+  if not envelope or r.CountEnvelopePoints(envelope) < 2 then
+    return
+  end
+  local seen = ("%.9f %d"):format(length, r.CountEnvelopePoints(envelope))
+  if looked_at[item] == seen then
+    return
+  end
+  looked_at[item] = seen
+  local times = times_of(take, length)
+  if times.size <= 2 * JUMP then
+    return
+  end
+  times.from = last_round(envelope, times)
+  if times.from then
+    each_envelope(take, fx, function(any_envelope)
+      repeat_envelope(any_envelope, times)
+    end)
+    r.UpdateItemInProject(item)
+  end
+end
+
+local project_seen, changes_seen
+
+-- No undo step of its own: Undo makes the region short again. REAPER has kept the step before this
+-- was done, so it is done again when Undo or Redo come back to it
+function tune.follow_loops()
+  local project, changes = r.EnumProjects(-1), r.GetProjectStateChangeCount(0)
+  if project == project_seen and changes == changes_seen then
+    return
+  end
+  if project ~= project_seen then
+    looked_at = {}
+  end
+  project_seen, changes_seen = project, changes
+  for i = 0, r.CountMediaItems(0) - 1 do
+    local item = r.GetMediaItem(0, i)
+    if r.GetMediaItemInfo_Value(item, "B_LOOPSRC") > 0 then
+      fill_rounds(item)
+    end
+  end
 end
 
 return tune

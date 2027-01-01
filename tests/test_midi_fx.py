@@ -1280,6 +1280,21 @@ def learning(T, m):
         "  the menu shows Learned",
         m.L("return r.TrackFX_GetParam(r.GetTrack(0,0),0,2)..''") == "0.0",
     )
+    param(7, 1)
+    press(48)
+    down = lambda state: m.L(
+        " ".join(f"r.StuffMIDIMessage(0,{state},{k},90)" for k in (52, 55)) + " return 1"
+    )
+    down(ON)
+    time.sleep(0.12)
+    param(7, 0)
+    down(OFF)
+    time.sleep(0.12)
+    T.check(
+        "Learn is switched off while the chord is still held: it is kept",
+        heard(60) == ([64, 67], []),
+        heard(60),
+    )
     param(2, 1)
     param(7, 1)
     press(36)
@@ -1536,6 +1551,20 @@ def bypass(T):
         L("r.Main_OnCommand(1016,0)")
         time.sleep(0.3)
         T.check("  nothing hangs", not hanging(m.events(0), False), hanging(m.events(0), False))
+
+        # at the input of a track, while somebody plays
+        L(
+            f"""local t=r.GetTrack(0,0) r.TrackFX_SetOffline(t,0,true) INPUT=0x1000000
+          r.TrackFX_AddByName(t,"{ARP}",true,-1) for k,v in pairs{{[1]=0,[5]=150,[10]=1}} do r.TrackFX_SetParam(t,INPUT,k,v) end
+          for k,v in pairs{{I_RECINPUT=4096+(62<<5),I_RECARM=1,I_RECMON=1}} do r.SetMediaTrackInfo_Value(t,k,v) end"""
+        )
+        time.sleep(0.5)
+        L("r.StuffMIDIMessage(0,0x90,60,90) r.StuffMIDIMessage(0,0x80,60,0)")
+        T.until("at the input: a note sounds", lambda: sounding(L) > 0, lambda: sounding(L))
+        L("r.TrackFX_SetEnabled(r.GetTrack(0,0),INPUT,false)")
+        T.until("  bypassed: it ends", lambda: sounding(L) == 0, lambda: sounding(L))
+        off = L("return tostring(r.TrackFX_GetEnabled(r.GetTrack(0,0),INPUT))")
+        T.check("  it stays bypassed", off == "false", off)
 
 
 def names_and_menus(T, L):

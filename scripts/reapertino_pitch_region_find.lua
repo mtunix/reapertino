@@ -121,6 +121,7 @@ function find.who(doc)
     guid,
     root and r.GetMediaSourceFileName(root, "") or "",
     doc.size,
+    table.concat(doc.channels or { "all" }, "+"),
   }, " ")
 end
 
@@ -174,7 +175,7 @@ local function look_at(item, is_close)
   local function take_value(name)
     return r.GetMediaItemTakeInfo_Value(take, name)
   end
-  return ("%s %s %.9g %.9g %.9g %.9g %.9g %g %g %g %g %d %d %.6f %s"):format(
+  return ("%s %s %.9g %.9g %.9g %.9g %.9g %g %g %g %g %g %d %d %.6f %s"):format(
     tostring(item),
     tostring(take),
     item_value(item, "D_POSITION"),
@@ -183,6 +184,7 @@ local function look_at(item, is_close)
     take_value("D_STARTOFFS"),
     take_value("D_PITCH"),
     take_value("B_PPITCH"),
+    take_value("I_CHANMODE"),
     item_value(item, "C_LOCK"),
     item_value(item, "B_LOOPSRC"),
     r.GetMediaTrackInfo_Value(r.GetMediaItemTrack(item), "I_FREEZECOUNT"),

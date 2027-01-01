@@ -11,7 +11,7 @@ python3 tests/test_pitch_panel.py look [classic|dark13] [scale]   the colours, a
 import math, os, re, struct, sys, time, wave
 from common import *
 from test_steps import picture, unlike
-from test_pitch_region import voice, NOTES, SCR_DIR as _
+from test_pitch_region import two_voices, voice, NOTES, SCR_DIR as _
 
 PART = (sys.argv + ["hands"])[1]
 VAR = (sys.argv + [""] * 2)[2] or "dark13"
@@ -396,6 +396,28 @@ def regions(T, r):
     time.sleep(0.8)
     k.click(X0 + 663 - 235, Y0 + 18)
     T.check("no region: nothing to click", p.undo() == "base", p.undo())
+    # two singers in one stereo file, and a region plays one of them (Mono left, Mono right)
+    other = two_voices(r.dir + "/two.wav")
+    p.region(
+        f'r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile([[{r.dir}/two.wav]])) r.SetMediaItemTakeInfo_Value(k,"I_CHANMODE",3)'
+    )
+    sung = lambda: [round(n["p"], 1) for n in p.notes()]
+    k.click(X0 + 663 - 235, Y0 + 18)
+    T.until(
+        "a region that plays the left side: only its singer",
+        lambda: sung() == [round(n[2], 1) for n in NOTES],
+        sung,
+    )
+    r.lua(
+        'local r=reaper r.Undo_DoUndo2(0) r.SetMediaItemTakeInfo_Value(r.GetActiveTake(r.GetMediaItem(0,0)),"I_CHANMODE",4) r.UpdateArrange()'
+    )
+    time.sleep(2)
+    k.click(X0 + 663 - 235, Y0 + 18)
+    T.until(
+        "the other side is chosen while the panel is open: only the other singer",
+        lambda: sung() == [n[2] for n in other],
+        sung,
+    )
 
 
 def echo(T, r):

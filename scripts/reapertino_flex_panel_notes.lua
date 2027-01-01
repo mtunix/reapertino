@@ -47,9 +47,11 @@ return function(panel)
     local from, to = F.src(member, member.pos), F.src(member, member.pos + member.len)
     -- of a loop that goes round all is heard
     if listen.goes_round(member, from, to) then
-      return notes.ear().job(member.src)
+      return notes.ear().job(member.src, nil, nil, nil, member.channels)
     end
-    return notes.ear().job(member.src, max(0, from - HEARD_BESIDE), to + HEARD_BESIDE)
+    return notes
+      .ear()
+      .job(member.src, max(0, from - HEARD_BESIDE), to + HEARD_BESIDE, nil, member.channels)
   end
 
   -- begins to listen, or stops it

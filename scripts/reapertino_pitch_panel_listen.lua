@@ -93,13 +93,13 @@ return function(panel)
     known = { is_alone = alone }
     if doc.loop then
       known.from, known.to = -huge, huge
-      known.job = ear.job(doc.src, nil, nil, alone)
+      known.job = ear.job(doc.src, nil, nil, alone, doc.channels)
     else
       local from, to = doc.from - HEARD_BESIDE, doc.to + HEARD_BESIDE
       -- nothing lies beyond the ends of the source
       known.from = from <= 0 and -huge or from
       known.to = to >= doc.size and huge or to
-      known.job = ear.job(doc.src, max(0, from), min(doc.size, to), alone)
+      known.job = ear.job(doc.src, max(0, from), min(doc.size, to), alone, doc.channels)
     end
     job_of[entry.sound] = known
     return known.job

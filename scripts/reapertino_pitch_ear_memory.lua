@@ -119,9 +119,12 @@ local function checksum(source, length, channels)
   return sum
 end
 
--- its file, how long it is, which part of it, and the sum
-local function sound_name(source, length, rate, channels)
+-- its file, how long it is, which part and which channels of it, and the sum
+local function sound_name(source, length, rate, channels, picked)
   local words, inner = {}, source
+  if picked then
+    words[1] = "only " .. table.concat(picked, "+")
+  end
   while inner do
     local is_section, from, section_length, is_reversed = r.PCM_Source_GetSectionInfo(inner)
     if is_section then
@@ -141,8 +144,8 @@ local function sound_name(source, length, rate, channels)
 end
 
 -- what is remembered of this sound, see above
-function memory.of(source, length, rate, channels)
-  local name = sound_name(source, length, rate, channels)
+function memory.of(source, length, rate, channels, picked)
+  local name = sound_name(source, length, rate, channels, picked)
   if not heard[name] then
     heard[name] = { blocks = {}, count = 0 }
   end

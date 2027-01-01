@@ -162,7 +162,7 @@ function end_all(at)
 
 // ---------------- Learning ----------------
 
-// The first key is the trigger, the keys after it are its chord. The chord is kept when all keys are up
+// The first key is the trigger, the keys after it are its chord. The chord is kept when all keys are up, or when Learn is switched off
 function learn_down(key, is_down)
   local(i, is_there)
 (
@@ -186,11 +186,10 @@ function learn_down(key, is_down)
   shown_key = learn_key;
 );
 
-function learn_up()
+function keep_chord()
   local(chord, i)
 (
-  learn_held = max(0, learn_held - 1);
-  learn_held == 0 && NEW_CHORD[0] > 0 && learn_key >= 0 ? (
+  NEW_CHORD[0] > 0 && learn_key >= 0 ? (
     chord = slider2 == MODE_MULTI ? MULTI + learn_key * CHORD_SIZE : SINGLE;
     i = 1;
     loop(NEW_CHORD[0],
@@ -208,6 +207,12 @@ function learn_up()
   );
 );
 
+function learn_up()
+(
+  learn_held = max(0, learn_held - 1);
+  learn_held == 0 ? keep_chord();
+);
+
 @serialize
 file_var(0, SINGLE[0]);
 file_mem(0, SINGLE + 1, MOST_NOTES);
@@ -220,6 +225,7 @@ sliders_back(8);
 life_is_over() ? end_all(0);
 slider7 != was_learning ? (
   was_learning = slider7;
+  slider7 == 0 ? keep_chord();
   learn_key = -1;
   learn_held = 0;
   NEW_CHORD[0] = 0;

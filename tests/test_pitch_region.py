@@ -66,6 +66,20 @@ def voice(path, notes=NOTES, dur=DUR, sr=44100):
     return path
 
 
+def two_voices(path, notes=NOTES):
+    """a stereo file: these notes at the left, another singer at the right. Gives the notes of that one"""
+    other = [(0.1, 1.1, 50.2), (1.5, 2.4, 52.3), (3.0, 3.9, 48.7)]
+    sides = []
+    for sung in (notes, other):
+        with wave.open(voice(path + ".mono", sung)) as f:
+            sides.append(f.readframes(f.getnframes()))
+    with wave.open(path, "wb") as f:
+        f.setparams((2, 2, 44100, 0, "NONE", ""))
+        left, right = sides
+        f.writeframes(b"".join(left[i : i + 2] + right[i : i + 2] for i in range(0, len(left), 2)))
+    return other
+
+
 LUA = (
     """local r=reaper local S=r.GetResourcePath().."/%s/" local F=dofile(S.."reapertino_flex_engine.lua") local E=dofile(S.."reapertino_pitch_engine.lua") local ear=dofile(S.."reapertino_pitch_ear.lua") local R=dofile(S.."reapertino_pitch_region.lua")(E,F)
 local function I(i) return r.GetMediaItem(0,i-1) end local function K(i) return r.GetActiveTake(I(i)) end local floor,abs=math.floor,math.abs
@@ -565,6 +579,33 @@ def looped(T, r):
     corrected()
     g(part + "L.toggle_loop() L.loops_to_regions() " + longer)
     sounds("loops made into regions, the last one longer", 7, [60, 61, 66] + want[1:])
+
+    # made longer without the key L, as with the mouse: the helper repeats what is behind the end of the file
+    def pull(length):
+        g(
+            f'r.Undo_BeginBlock2(0) r.SetMediaItemInfo_Value(I(1),"D_LENGTH",{length}) r.Undo_EndBlock2(0,"Longer",4)'
+        )
+
+    LOOPED = 'r.SetMediaItemInfo_Value(I(1),"B_LOOPSRC",1) '
+    corrected()
+    g(LOOPED)
+    pull(8.4)
+    points = lambda: g(
+        "return r.CountEnvelopePoints(r.TakeFX_GetEnvelope(K(1),0,1,false))..r.Undo_CanUndo2(0)"
+    )
+    T.until("two rounds", lambda: int(points()[:-6]) > 50, points)
+    sounds("pulled out behind the end of the file", 8.4, want * 2)
+    longer_points = points()
+    g("r.Undo_DoUndo2(0)")
+    T.until("Undo: short again, one step", lambda: points().endswith("pitch"), points)
+    g("r.Undo_DoRedo2(0)")
+    T.until("Redo: two rounds again", lambda: points() == longer_points, points)
+    corrected()
+    g(part + "L.toggle_loop()")
+    pull(5.8)
+    time.sleep(0.5)
+    sounds("a part looped, then pulled out", 5.8, ([60, 61, 66] * 4)[:-1])
+    is_same("pulled out")
 
 
 def turned(T, r):

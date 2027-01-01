@@ -102,9 +102,11 @@ F.base = members.time_of
 -- its speed. Second value: true when they play a piece of it backwards
 -- F.source_at(map, start, place): a place in the region -> seconds in the source. start: D_STARTOFFS
 -- F.place_of(map, start, source): and back
+-- F.channels_of(take): the channels of its file that it plays, a list. nil: all
 F.markers = maps.read_take
 F.source_at = maps.source_at
 F.place_of = maps.place_of
+F.channels_of = maps.channels_of
 
 -- Microphones of one take, or several players? set: one of F.sets. lists: for each of its regions
 -- what F.hits gives. Gives a list of sets, {set} itself when all is one take; one with `maybe` (a
