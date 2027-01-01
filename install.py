@@ -72,7 +72,6 @@ import traceback
 import zipfile
 
 from installer.merge import (
-    BEGIN,
     CALL,
     KINDS,
     OLD_BEGIN,
@@ -82,6 +81,7 @@ from installer.merge import (
     Keys,
     Menus,
     Note,
+    Settings,
     Startup,
     is_our_script,
     kb_parse,
@@ -143,7 +143,7 @@ except ImportError:
     fcntl = None  # Windows
 
 # Not needed here, but the tests reach these through this file
-from installer.merge import END  # noqa: E402, F401
+from installer.merge import BEGIN, END  # noqa: E402, F401
 from installer.older_reaper import older  # noqa: E402, F401
 from installer.running import elsewhere, listed  # noqa: E402, F401
 
@@ -196,15 +196,14 @@ def options(manifest):
         return {"variant": "classic", "logic": "11.2", **dict.fromkeys(OPTIONS, True)}
     # the records of earlier versions do not name the parts, but their files tell them
     records = {f["kind"]: f["record"] for f in manifest["files"] if f["path"] != INI_FILE}
-    keys = records.get("keys") or {"mine": ()}
-    not_ours = keys.get("extra", [])
+    keys = Keys.of_project([records["keys"]] if "keys" in records else [])
     chosen = {
         "variant": manifest["variant"] if manifest["variant"] in VARIANTS else "classic",
         "logic": "11.2",
         "panels": True,
         "prefs": True,
         "menus": "menus" in records,
-        "keys": any(name.startswith("KEY") and name not in not_ours for name in keys["mine"]),
+        "keys": any(entry.startswith("KEY") for entry in keys),
         "mouse": "settings" in records,
         "startup": "startup" in records,
     }
@@ -964,18 +963,14 @@ def undo(folder, manifest):
 def undo_all(folder, olds):
     """undo() for these manifests, newest first. An interrupted change of the variant leaves two
     installations: both have to go"""
-    our_keys = set()
-    for manifest in olds:
-        for f in manifest["files"]:
-            if f["kind"] == "keys":
-                our_keys |= set(f["record"]["mine"].items())
+    key_records = records_of_keys(olds)
     notes = {}
     for manifest in olds:
         for place_of_note, (note, _) in undo(folder, manifest).items():
             if note.text.startswith(STAYS):
                 continue
             # what looks changed to one of the manifests can come from the other one
-            if (place_of_note[1], note.value) in our_keys:
+            if any(Keys.has_put(record, note) for record in key_records):
                 continue
             if note.text == SWITCHED and len(olds) > 1:
                 continue
@@ -989,29 +984,26 @@ def undo_all(folder, olds):
     return notes
 
 
+def records_of_keys(olds):
+    return [f["record"] for manifest in olds for f in manifest["files"] if f["kind"] == "keys"]
+
+
 def undo_mistaken_values(folder, olds):
-    """Up to 1.0.7 a value of ours that REAPER had written in its own form, see same_setting(), was
-    taken for one of the user, so an update recorded it as the value before. The records of the
-    installations before that update still have the real one"""
-    corrected = set()  # (path, section)
+    """values of ours that versions up to 1.0.7 took for the user's, see Settings.take_mistaken().
+    The installations before an update have the real ones"""
+    corrected = {}  # path -> its sections
     for earlier in updated_ones(folder.root, olds):
         for f in earlier["files"]:
             if f["kind"] != "settings":
                 continue
-            ini = Ini(folder.read(f["path"]))
-            for section, key, ours, before, *_ in f["record"]:
-                now = ini.get(section, key)
-                if now not in (None, ours, before) and same_setting(key, now, ours):
-                    ini.set(section, key, before)
-                    corrected.add((f["path"], section))
-                    name = key if section == "reaper" else f"[{section}] {key}"
-                    forget_message(olds, f"{f['path']}: {name}={now} ")
-            for section, _, _, _, _, had_section, *_ in f["record"]:
-                if not had_section and (f["path"], section) in corrected:
-                    ini.drop_empty(section)
-            content = ini.bytes()
-            if content != (folder.read(f["path"]) or b""):
-                folder.write(f["path"], content if content.strip() or f["before"] else None)
+            rel = f["path"]
+            current = folder.read(rel) or b""
+            sections = corrected.setdefault(rel, set())
+            content, mistaken = Settings.take_mistaken(current, f["record"], sections)
+            for value in mistaken:
+                forget_message(olds, f"{rel}: {value} ")
+            if content != current:
+                folder.write(rel, content if content.strip() or f["before"] else None)
 
 
 def updated_ones(root, olds):
@@ -1245,12 +1237,11 @@ class Merged:
             self.ours.add((rel, ""))
         else:
             if kind == "keys":
-                data += extra_keys
-            new, record, notes = KINDS[kind].put(old, data)
+                new, record, notes = Keys.put(old, data, extra_keys)
+            else:
+                new, record, notes = KINDS[kind].put(old, data)
             self.notes.update({(rel, note.entry): note for note in notes})
             self.ours |= {(rel, entry) for entry in KINDS[kind].ids(record)}
-            if kind == "keys":
-                record["extra"] = [f"KEY {kb_parse(line)[1]}" for line in lines(extra_keys)]
         self.before[rel] = old
         self.folder.write(rel, new)
         self.files.append(file_entry(rel, kind, old, new, self.folder.disk(rel), record))
@@ -1364,9 +1355,7 @@ def own_keys(folder, olds, want):
     if new_map is None or not olds:
         return b""
     new = key_entries(new_map)
-    records = [f["record"] for m in olds for f in m["files"] if f["kind"] == "keys"]
-    ours = {entry for record in records for entry in record["mine"]}
-    ours -= {entry for record in records for entry in record.get("extra", [])}
+    ours = Keys.of_project(records_of_keys(olds))
     result = []
     for line in lines(folder.disk(KEY_FILE) or b""):
         kind, name, command = kb_parse(line)
@@ -1673,9 +1662,9 @@ class Cleaner:
                 *(source(f"dist/KeyMaps/{keymap}.ReaperKeyMap") for keymap in shipped),
             ):
                 if some_map:
-                    maps.append(key_entries(some_map))
-        best = max(maps, key=lambda entries: len(present & entries.items()), default={})
-        return Keys.take(content, {"mine": best, "gone": []})
+                    maps.append(some_map)
+        best = max(maps, key=lambda keys: len(present & key_entries(keys).items()), default=b"")
+        return Keys.take(content, Keys.assumed_record(best))
 
     def without_our_menus(self, content):
         """ours are those that look like one of ours, from this version or an earlier one. Others
@@ -1690,15 +1679,9 @@ class Cleaner:
                 for name, menu in Menus.split(older_menus(menus, reaper)):
                     if name:
                         marks.add(Menus.mark(menu))
-        ours = [
-            [name, "".join(menu)] for menus in shipped for name, menu in Menus.split(menus) if name
-        ]
-        ours += [
-            [name, "".join(menu)]
-            for name, menu in Menus.split(content)
-            if name and Menus.mark(menu) in marks
-        ]
-        return Menus.take(content, {"mine": ours, "gone": []})
+        ours = [section for menus in shipped for section in Menus.split(menus)]
+        ours += [[name, menu] for name, menu in Menus.split(content) if Menus.mark(menu) in marks]
+        return Menus.take(content, Menus.assumed_record(ours))
 
     def without_our_settings(self, content):
         ini = Ini(content)
@@ -1858,7 +1841,7 @@ def print_status(root, manifest, interrupted):
 
 def difference(root, f):
     """what is different in this file since the installation, '' when our part of it is as it was"""
-    rel, kind, record = f["path"], f["kind"], f["record"]
+    rel, kind = f["path"], f["kind"]
     current = read_file(os.path.join(root, rel))
     if sha(current) == f["after"]:
         return ""
@@ -1866,30 +1849,8 @@ def difference(root, f):
         return f"{rel} is missing"
     if kind == "file":
         return f"{rel} was changed"
-    if kind == "settings":
-        ini = Ini(current)
-        changed = []
-        for section, key, ours, *_ in record:
-            value = ini.get(section, key)
-            if not same_setting(key, value, ours):
-                changed.append(f"{key}={value} (installed: {ours})")
-        return f"{rel}: {', '.join(changed)}" if changed else ""
-    if kind == "keys":
-        present = key_entries(current)
-        # "-": not there. The command of a script is None
-        count = sum(present.get(entry, "-") != command for entry, command in record["mine"].items())
-        return f"{rel}: {count} entries were changed or removed" if count else ""
-    if kind == "menus":
-        present = {name.lower(): menu for name, menu in Menus.split(current) if name}
-        changed = [
-            name
-            for name, ours in record["mine"]
-            if not Menus.same(present.get(name.lower(), []), ours.splitlines())
-        ]
-        return f"{rel}: changed: {', '.join(changed)}" if changed else ""
-    if kind == "startup" and BEGIN.encode() not in current and OLD_BEGIN.encode() not in current:
-        return f"{rel}: the start block is gone"
-    return ""
+    changed = KINDS[kind].difference(current, f["record"])
+    return f"{rel}: {changed}" if changed else ""
 
 
 # ---------------- The command line ----------------

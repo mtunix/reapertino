@@ -291,6 +291,68 @@ def test_files():
             and "reapertino_stop.lua" in o,
             o,
         )
+    with world(BASE) as d:  # the words of status for each kind of file
+        run(d, "install")
+
+        def changes():
+            return re.findall(r"(?m)^  - (.*)", run(d, "status")[1])
+
+        menus, start = rd(d, "reaper-menu.ini"), rd(d, "Scripts/__startup.lua")
+        own = b"\n[Floating toolbar 10]\nitem_0=9 z\n"
+        edit(d, "reaper-menu.ini", lambda b: b.replace(b"\n\n", b"\n") + own)
+        edit(d, "Scripts/__startup.lua", lambda b: b + b"\n-- later\n")
+        T("status: our part is there, the rest is the user's", changes() == [], changes())
+        edit(
+            d,
+            "Scripts/__startup.lua",
+            lambda b: b.replace(I.BEGIN.encode(), I.OLD_BEGIN.encode()),
+        )
+        T("status: a start block under the old name is one too", changes() == [], changes())
+        edit(d, "Scripts/__startup.lua", lambda b: START.encode())
+        T(
+            "status: a missing start block",
+            changes() == ["Scripts/__startup.lua: the start block is gone"],
+            changes(),
+        )
+        open(d + "/Scripts/__startup.lua", "wb").write(start)
+        one, other = [name for name, _ in I.Menus.split(menus) if name][-2:]
+        gone = "".join("".join(menu) for name, menu in I.Menus.split(menus) if name == one)
+        edit(
+            d,
+            "reaper-menu.ini",
+            lambda b: menus.replace(gone.encode("latin-1"), b"").replace(
+                f"[{other}]\n".encode(), f"[{other.upper()}]\nitem_99=40044 mine\n".encode()
+            ),
+        )
+        T(
+            "status: a menu that is gone and a changed one",
+            changes() == [f"reaper-menu.ini: changed: {one}, {other}"],
+            changes(),
+        )
+        open(d + "/reaper-menu.ini", "wb").write(menus)
+        edit(
+            d,
+            "reaper.ini",
+            lambda b: b.replace(b"leftpanewid=408", b"leftpanewid=500").replace(
+                b"toppane=50\n", b""
+            ),
+        )
+        edit(
+            d,
+            "reaper-kb.ini",
+            lambda b: re.sub(rb"(?m)^(KEY 1 81 _RSREAPERTINO_QUANTIZE|SCR .*_STOP ).*\n", b"", b),
+        )
+        T(
+            "status: changed settings and keys",
+            changes()
+            == [
+                "reaper-kb.ini: 2 entries were changed or removed",
+                "reaper.ini: leftpanewid=500 (installed: 408), toppane=None (installed: 50)",
+            ],
+            changes(),
+        )
+        os.remove(d + "/reaper-menu.ini")
+        T("status: a missing file", "reaper-menu.ini is missing" in changes(), changes())
     with world(BASE) as d:  # interrupted at every possible place
         base = tree(d)
         write = I.write_file
@@ -3497,7 +3559,7 @@ def test_rewritten():
     piano roll with the height 9 when the piano roll was open. That is no change by the user"""
     rep = Report("installer rewritten")
     T = rep.check
-    import installer.merge, installer.messages
+    import installer.merge
 
     get = lambda d, p, s, k: I.Ini(rd(d, p)).get(s, k) if os.path.exists(d + "/" + p) else None
     lane = lambda d: get(d, "reaper.ini", "midiedit", "lane0")
@@ -3511,15 +3573,12 @@ def test_rewritten():
     @contextlib.contextmanager
     def up_to_1_0_7():
         """compares as these versions did"""
-        places = installer.merge, installer.messages, I
-        now = I.same_setting
-        for place in places:
-            place.same_setting = lambda key, a, b: a == b
+        now = installer.merge.same_setting
+        installer.merge.same_setting = lambda key, a, b: a == b
         try:
             yield
         finally:
-            for place in places:
-                place.same_setting = now
+            installer.merge.same_setting = now
 
     mine = {**BASE, "reaper.ini": INI.encode() + b"\n[midiedit]\nlane0=53 -1 0\nnumlanes=1\n"}
     for name, w in (("typical", BASE), ("own lane", mine), *list(WORLDS.items())[:3:2]):

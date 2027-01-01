@@ -18,8 +18,7 @@ def menu_edits(folder, olds):
     for manifest in olds:
         for f in manifest["files"]:
             if f["kind"] == "menus":
-                ours = {name.lower(): text for name, text in f["record"]["mine"]}
-                replaced = {name.lower(): text for name, text in f["record"]["gone"]}
+                ours, replaced = Menus.texts(f["record"])
                 records.append((ours, replaced, manifest.get("edited", {})))
     edits = {}
     for name, menu in Menus.split(folder.read(MENU_FILE)):

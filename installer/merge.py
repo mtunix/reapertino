@@ -3,14 +3,18 @@ again.
 
 There is a class for each kind of file: Keys, Menus, Settings and Startup. Each has
 
-    put(old content, data)    -> (new content, record, notes)
-    take(content now, record) -> (content without our part, notes)
-    ids(record)               -> the names of the entries that are ours
+    put(old content, data)          -> (new content, record, notes)
+    take(content now, record)       -> (content without our part, notes)
+    difference(content now, record) -> what is no longer as we put it there, for status. Empty when
+                                       only the user's part changed
+    ids(record)                     -> the names of the entries that are ours
 
-The record goes into manifest.json of the backup. It says what is ours and what it replaced. take is
-only used when the file was changed after the installation, otherwise the old file comes back as a
-whole. Taking the same record out twice does no harm. Backups of earlier versions hold the same
-records, so their form must not change.
+The record goes into manifest.json of the backup. It says what is ours and what it replaced. Its form
+is known only here: all others keep it, hand it back and ask the class about it. Backups of earlier
+versions hold the same records, so their form must not change.
+
+take is only used when the file was changed after the installation, otherwise the old file comes back
+as a whole. Taking the same record out twice does no harm.
 """
 
 import re
@@ -113,17 +117,37 @@ def is_our_script(script_id):
 
 
 class Keys:
-    """record: {"mine": {entry: command}, "gone": [[entry, line of the user that we replaced]]}"""
+    """record: {"mine": {entry: command}, "gone": [[entry, line of the user that we replaced]],
+    "extra": [entry]}. extra: those of "mine" that are the user's own shortcuts. Older records may
+    not have it"""
 
     @staticmethod
     def ids(record):
         return set(record["mine"])
 
     @staticmethod
-    def put(old, data):
+    def of_project(records):
+        """the entries that came from this project, without the user's own shortcuts to its
+        scripts"""
+        ours = {entry for record in records for entry in record["mine"]}
+        return ours - {entry for record in records for entry in record.get("extra", [])}
+
+    @staticmethod
+    def has_put(record, note):
+        """is the key that this note of take() is about one that we put there?"""
+        return (note.entry, note.value) in record["mine"].items()
+
+    @staticmethod
+    def assumed_record(keymap):
+        """for take() when no backup holds a record: ours are the entries of this key map"""
+        return {"mine": key_entries(keymap), "gone": []}
+
+    @staticmethod
+    def put(old, data, own=b""):
+        """own: shortcuts of the user to our scripts, as lines of a key map. They come along"""
         old_lines = lines(old or b"")
         line_end = eol(old_lines)
-        new = [line.rstrip("\r\n") for line in lines(data) if line.strip()]
+        new = [line.rstrip("\r\n") for line in lines(data + own) if line.strip()]
         mine = {}
         for line in new:
             kind, name, command = kb_parse(line)
@@ -142,7 +166,8 @@ class Keys:
                 what = f"your key {key_name(line)} -> {command}"
                 notes.append(Note(entry, what, "is replaced (kept in the backup)"))
         content = join(closed(kept) + [line + line_end for line in new])
-        return content, {"mine": mine, "gone": gone}, notes
+        extra = [f"KEY {kb_parse(line)[1]}" for line in lines(own)]
+        return content, {"mine": mine, "gone": gone, "extra": extra}, notes
 
     @staticmethod
     def take(current, record):
@@ -182,6 +207,13 @@ class Keys:
             closed(kept)
         return join(kept + back), notes
 
+    @staticmethod
+    def difference(current, record):
+        present = key_entries(current)
+        # "-": not there. The command of a script is None
+        count = sum(present.get(entry, "-") != command for entry, command in record["mine"].items())
+        return f"{count} entries were changed or removed" if count else ""
+
 
 # ---------------- Menus and toolbars: reaper-menu.ini ----------------
 
@@ -193,6 +225,19 @@ class Menus:
     @staticmethod
     def ids(record):
         return {name.lower() for name, _ in record["mine"]}
+
+    @staticmethod
+    def texts(record):
+        """({name: our text}, {name: text of the user that we replaced}), names in small letters"""
+        mine = {name.lower(): text for name, text in record["mine"]}
+        gone = {name.lower(): text for name, text in record["gone"]}
+        return mine, gone
+
+    @staticmethod
+    def assumed_record(sections):
+        """for take() when no backup holds a record: ours are these sections, as split() returns
+        them"""
+        return {"mine": [[name, "".join(menu)] for name, menu in sections if name], "gone": []}
 
     @staticmethod
     def split(content):
@@ -260,8 +305,7 @@ class Menus:
 
     @staticmethod
     def take(current, record):
-        gone = {name.lower(): text for name, text in record["gone"]}
-        mine = {name.lower(): text for name, text in record["mine"]}
+        mine, gone = Menus.texts(record)
         result = []
         notes = []
         seen = set()
@@ -287,6 +331,16 @@ class Menus:
             notes.append(Note(name.lower(), Menus.word(name), "was missing, your old one is back"))
         return join(result), notes
 
+    @staticmethod
+    def difference(current, record):
+        present = {name.lower(): menu for name, menu in Menus.split(current) if name}
+        changed = [
+            name
+            for name, ours in record["mine"]
+            if not Menus.same(present.get(name.lower(), []), ours.splitlines())
+        ]
+        return f"changed: {', '.join(changed)}" if changed else ""
+
 
 # ---------------- Settings: reaper.ini and reaper-mouse.ini ----------------
 
@@ -305,6 +359,10 @@ def is_signed_number(text):
 # A lane of the piano roll that is this low is closed, see HIGHEST_CLOSED_LANE in
 # scripts/reapertino_core_notes.lua
 HIGHEST_CLOSED_LANE = 20
+
+# REAPER writes this into reaper-mouse.ini at its first start, so it is nobody's own mouse action:
+# [(section, key, value)]
+WRITTEN_BY_REAPER = [("MM_CTX_MIDI_NOTE_CLK", "mm_4", "2 m")]
 
 
 def same_setting(key, value, other):
@@ -333,6 +391,30 @@ class Settings:
     @staticmethod
     def ids(record):
         return {f"{section}/{key}" for section, key, *_ in record}
+
+    @staticmethod
+    def title(section, key):
+        """what a message calls it"""
+        return key if section == "reaper" else f"[{section}] {key}"
+
+    @staticmethod
+    def replaced(record):
+        """[(entry, "name=value of the user -> ours")] of the values that the user had chosen and
+        that we replaced. Without the theme: that one is meant to be another"""
+        result = []
+        for section, key, ours, before, bits_on, _, *bits_off in record:
+            if not (before or "").strip() or key == "lastthemefn5":
+                continue
+            if same_setting(key, before.strip(), ours):
+                continue
+            if (section, key, before.strip()) in WRITTEN_BY_REAPER:
+                continue
+            # switching single bits is no replacement
+            if bits_on or bits_off:
+                continue
+            change = f"{Settings.title(section, key)}={before} -> {ours}"
+            result.append((f"{section}/{key}", change))
+        return result
 
     @staticmethod
     def put(old, data):
@@ -368,7 +450,7 @@ class Settings:
         for section, key, ours, before, bits_on, _, *rest in record:
             bits_off = sum(rest)
             entry = f"{section}/{key}"
-            name = key if section == "reaper" else f"[{section}] {key}"
+            name = Settings.title(section, key)
             now = ini.get(section, key)
             if key == "custommenu" and Settings._our_toolbar_is_shown(now, before):
                 # that toolbar is gone now
@@ -394,6 +476,37 @@ class Settings:
         }:
             ini.drop_empty(section)
         return ini.bytes(), notes
+
+    @staticmethod
+    def take_mistaken(current, record, corrected):
+        """Up to 1.0.7 a value of ours that REAPER had written in its own form, see same_setting(),
+        was taken for one of the user, so an update recorded it as the value before. record: of an
+        installation before that update, it still has the real one.
+
+        Returns (content with the real values, ["name=mistaken value"]). corrected: a set that
+        collects the sections where that happened, the same one for all records of a file"""
+        ini = Ini(current)
+        mistaken = []
+        for section, key, ours, before, *_ in record:
+            now = ini.get(section, key)
+            if now not in (None, ours, before) and same_setting(key, now, ours):
+                ini.set(section, key, before)
+                corrected.add(section)
+                mistaken.append(f"{Settings.title(section, key)}={now}")
+        for section, _, _, _, _, had_section, *_ in record:
+            if not had_section and section in corrected:
+                ini.drop_empty(section)
+        return ini.bytes(), mistaken
+
+    @staticmethod
+    def difference(current, record):
+        ini = Ini(current)
+        changed = []
+        for section, key, ours, *_ in record:
+            value = ini.get(section, key)
+            if not same_setting(key, value, ours):
+                changed.append(f"{key}={value} (installed: {ours})")
+        return ", ".join(changed)
 
     @staticmethod
     def _our_toolbar_is_shown(now, before):
@@ -438,7 +551,7 @@ def cut_bom(some_lines):
 
 class Startup:
     """The block stands at the top: a file may end with "return" in many ways, and nothing may
-    follow that."""
+    follow that. record: {}, the block looks the same everywhere"""
 
     @staticmethod
     def ids(record):
@@ -459,6 +572,11 @@ class Startup:
     def take(current, record):
         rest, notes = Startup.cut(lines(current))
         return join(rest), notes
+
+    @staticmethod
+    def difference(current, record):
+        is_there = BEGIN.encode() in current or OLD_BEGIN.encode() in current
+        return "" if is_there else "the start block is gone"
 
     @staticmethod
     def cut(some_lines):

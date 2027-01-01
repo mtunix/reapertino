@@ -7,14 +7,9 @@ folder is always the Folder of install.py, the resource folder with the changes 
 import os
 import re
 
-from installer.merge import STAYS, SWITCHED, Note, key_entries, same_setting
+from installer.merge import STAYS, SWITCHED, Note, Settings, key_entries
 from installer.names import FILE, INI_FILE, KEY_FILE, MOUSE_FILE
 from installer.text import Ini
-
-
-# REAPER writes this into reaper-mouse.ini at its first start, so it is nobody's own mouse action:
-# [(section, key, value)]
-WRITTEN_BY_REAPER = [("MM_CTX_MIDI_NOTE_CLK", "mm_4", "2 m")]
 
 
 def text(rel, note):
@@ -80,20 +75,11 @@ def note_of_user_change(folder, rel, note, is_ours):
 
 def replaced_settings(f, messages):
     """one note for all preferences of the user that are replaced. f: a file of the manifest"""
-    replaced = []
-    for section, key, ours, before, bits_on, _, *bits_off in f["record"]:
-        if not (before or "").strip() or key == "lastthemefn5":
-            continue
-        if same_setting(key, before.strip(), ours):
-            continue
-        if (section, key, before.strip()) in WRITTEN_BY_REAPER:
-            continue
-        # switching single bits is no replacement
-        if bits_on or bits_off:
-            continue
-        if (f["path"], f"{section}/{key}") not in messages:
-            name = key if section == "reaper" else f"[{section}] {key}"
-            replaced.append(f"{name}={before} -> {ours}")
+    replaced = [
+        change
+        for entry, change in Settings.replaced(f["record"])
+        if (f["path"], entry) not in messages
+    ]
     if not replaced:
         return None
     what = "settings" if f["path"] == INI_FILE else "mouse actions"

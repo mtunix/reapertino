@@ -8,4 +8,5 @@ in between would be lost. The old file comes back as a whole only when nothing i
 ## Consequences
 
 - People uninstall with backups that old versions wrote, so the form of these records must not change.
-- A new kind of file needs both ways, `put` and `take`, in `installer/merge.py`.
+- A new kind of file needs both ways, `put` and `take`, in `installer/merge.py`. Only that file knows the form of the records; the
+  others ask it what a record says.
