@@ -444,6 +444,18 @@ def restart(r, between=None):
     r.close_about()
 
 
+def tell_messages(r):
+    """the panels of this lab that are opened from now on also write their messages (U.say) into the ExtState "MessagesTest" "last", "" when it is taken away"""
+    path = f"{r.dir}/{SCR_DIR}/reapertino_ui.lua"
+    with open(path) as f:
+        text = f.read()
+    line = "function U.say(text, bad, seconds)\n"
+    assert text.count(line) == 1
+    tell = '  r.SetExtState("MessagesTest", "last", text or "", false)\n'
+    with open(path, "w") as f:
+        f.write(text.replace(line, line + tell))
+
+
 def wait(f, timeout=8, step=0.05):
     end = time.time() + timeout
     while True:

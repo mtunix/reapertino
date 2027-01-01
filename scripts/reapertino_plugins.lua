@@ -710,13 +710,36 @@ local function keep_only_audio_effects(track, first_new)
   delete_plugins(track, first_new, first_effect - 1)
 end
 
+-- Does delete_plugins take automation away with these plug-ins, points or automation items? For a
+-- plug-in inside of a container REAPER tells the place of the container
+local function have_automation(track, first, last)
+  for i = 0, r.CountTrackEnvelopes(track) - 1 do
+    local envelope = r.GetTrackEnvelope(track, i)
+    local _, plugin = r.Envelope_GetParentTrack(envelope)
+    local has_points = r.CountEnvelopePoints(envelope) > 0 or r.CountAutomationItems(envelope) > 0
+    if
+      has_points
+      and plugin >= first
+      and plugin <= last
+      and not P.slots.is_live_loops(track, plugin)
+    then
+      return true
+    end
+  end
+  return false
+end
+
+local AUTOMATION_IS_GONE =
+  "The automation of the replaced plug-ins was deleted too. Undo brings it back."
+
 -- Puts the plug-ins of a setting on a track. how:
 --   nil        a setting with an instrument takes the place of all plug-ins. One without leaves the
 --              instrument of the track, and what stands in front of it
 --   "effects"  only its Audio FX, in the place of those of the track
 --   "all"      in the place of all plug-ins
 --   "add"      behind the plug-ins of the track
--- Returns false when REAPER cannot read it, else true and whether the instrument of the track stayed
+-- Returns false when REAPER cannot read it. Else true, whether the instrument of the track stayed, and
+-- a hint for the user when automation went with the old plug-ins
 function P.load(track, file, how)
   if P.frozen(track) then
     return false
@@ -733,17 +756,20 @@ function P.load(track, file, how)
   local instrument = find_instrument(track, 0, old_count - 1)
   local has_new_instrument = find_instrument(track, old_count, r.TrackFX_GetCount(track) - 1)
   local keeps_instrument = instrument ~= nil and how ~= "all" and not has_new_instrument
+  local loses_automation = false
   if how == "add" then
     keeps_instrument = instrument ~= nil
   elseif keeps_instrument then
+    loses_automation = have_automation(track, instrument + 1, old_count - 1)
     replace_audio_effects(track, instrument, old_count)
   else
+    loses_automation = have_automation(track, 0, old_count - 1)
     delete_plugins(track, 0, old_count - 1)
   end
   local name = file:gsub("^.*/", ""):gsub("%.[^.]*$", "")
   note_setting(track, name, file)
   P.slots.settle(track)
-  return true, keeps_instrument
+  return true, keeps_instrument, loses_automation and AUTOMATION_IS_GONE or nil
 end
 
 -- lines of the FX chain of a track that belong to its window, not to a setting: SHOW, LASTSEL,

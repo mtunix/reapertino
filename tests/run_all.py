@@ -126,7 +126,7 @@ PARTS = [
     ),
     *(
         (f"library {n}", f"test_library.py {n}")
-        for n in ("files", "lab", "save", "look", "look classic", "dexed", "plugins")
+        for n in ("files", "lab", "save", "settings", "look", "look classic", "dexed", "plugins")
     ),
     *(
         (f"live {n}", f"test_live.py {n}")

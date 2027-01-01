@@ -219,9 +219,12 @@ function L.step_setting(direction)
   local place = place_of_setting(track, settings, plugins) or (direction > 0 and 0 or 1)
   local setting = settings[(place - 1 + direction) % #settings + 1]
   core.undo_step("Channel strip setting " .. setting.name, function()
-    local loaded = plugins.load(track, setting.file)
+    local loaded, _, hint = plugins.load(track, setting.file)
     if not loaded then
-      core.show_hint("REAPER cannot read the setting " .. setting.name)
+      hint = "REAPER cannot read the setting " .. setting.name
+    end
+    if hint then
+      core.show_hint(hint)
     end
     return loaded
   end)

@@ -447,11 +447,14 @@ return function(inspector)
     if not can_change_plugins(track) then
       return
     end
-    local loaded
+    local loaded, _, hint
     U.change("Channel strip setting " .. setting.name, function()
-      loaded = plugins.load(track, setting.file, how)
+      loaded, _, hint = plugins.load(track, setting.file, how)
       return loaded
     end)
+    if hint then
+      U.say(hint, false, 6)
+    end
     if not loaded then
       local message = "REAPER cannot read this setting:\n" .. setting.file
       r.MB(message, "Channel Strip Setting", MB_OK)
