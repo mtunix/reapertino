@@ -1131,7 +1131,7 @@ def test_paint(T, variant="dark13", scale="1"):
         with open(path + file, "w") as f:
             f.write(text)
 
-    # T_PAGES and T_PARTS count, T_DO "hold": the levels stay, "page": and the whole page is drawn
+    # T_PAGES, T_PARTS and T_TURNS (of the script) count, T_DO "hold": the levels stay, "page": and the whole page is drawn
     count = 'local n="{0}" r.SetExtState("T",n,tostring((tonumber(r.GetExtState("T",n)) or 0)+1),false) '
     patch(
         "reapertino_panel_smart.lua",
@@ -1139,7 +1139,9 @@ def test_paint(T, variant="dark13", scale="1"):
         ("local function draw()\n", "local function draw()\n" + count.format("pages")),
         (
             "  Panel.step_analyzer()\n",
-            '  local order=r.GetExtState("T","do") if order=="" then Panel.step_analyzer() elseif order=="page" then U.dirty=true r.SetExtState("T","do","hold",false) end\n',
+            '  local order=r.GetExtState("T","do") if order=="" then '
+            + count.format("turns")
+            + 'Panel.step_analyzer() elseif order=="page" then U.dirty=true r.SetExtState("T","do","hold",false) end\n',
         ),
     )
     patch(
@@ -1148,7 +1150,9 @@ def test_paint(T, variant="dark13", scale="1"):
     )
     counted = lambda: [
         int(x)
-        for x in L('return r.GetExtState("T","pages").." "..r.GetExtState("T","parts")').split()
+        for x in L(
+            'return r.GetExtState("T","pages").." "..r.GetExtState("T","parts").." "..r.GetExtState("T","turns")'
+        ).split()
     ]
     panel = lambda: (
         Image.open(r.dir + "/shot.png")
@@ -1168,11 +1172,13 @@ def test_paint(T, variant="dark13", scale="1"):
         time.sleep(1)
         L("r.SetEditCurPos(0,false,true) r.OnPlayButton()")
         time.sleep(1.5)
-        pages, parts = counted()
+        before = counted()
         time.sleep(3)
-        pages, parts = (b - a for a, b in zip((pages, parts), counted()))
+        pages, parts, turns = (b - a for a, b in zip(before, counted()))
         T.check("the page is not drawn again and again", pages <= 3, pages)
-        T.check("the picture moves, no more than 36 times a second", 30 <= parts <= 110, parts)
+        T.check("the picture moves, no more than 36 times a second", 5 <= parts <= 110, parts)
+        # a busy computer gives the script fewer turns, which is not its fault
+        T.check("... in most turns of the script", parts >= 0.6 * turns, (parts, turns))
         for round_ in (1, 2):
             L('r.SetExtState("T","do","hold",false)')
             time.sleep(0.4)
@@ -1191,7 +1197,7 @@ def test_paint(T, variant="dark13", scale="1"):
         time.sleep(1.5)
         T.check(
             "after Stop, when all has fallen, nothing is painted",
-            counted() == before,
+            counted()[:2] == before[:2],
             (before, counted()),
         )
         L("r.TrackFX_SetParam(T(1),0,1,.2)")
