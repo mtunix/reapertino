@@ -107,10 +107,12 @@ PREFS = [
     ("[midiedit]snapflags", 1, "set", "a dragged note lands on the grid with its start"),
     ("[midiedit]lastspac", "0.25000000", "new", "the grid is 1/16"),
     #
-    # ---- sizes. Those of dockers grow with the scale of the screen, see scaled_value()
+    # ---- sizes. Some of them grow with the scale of the screen, see scaled_value()
     ("dock_mini_tab_size", 2000, "set", "a docker with a single window has no tab strip"),
     ("dockheight_l", 235, "new", "width of the inspector"),
     ("dockheight_r", 300, "new", "width of the library"),
+    # REAPER takes 32, which cuts "Final" off at 200 %
+    ("lanenamewid", 40, "new", "room for the names of shown track alternatives"),
 ]
 
 # Which part of the installation a setting belongs to: --no-prefs and so on leave these alone. All
@@ -179,6 +181,6 @@ def screen_scale(ini):
 
 
 def scaled_value(key, value, scale):
-    """the width of a docker counts pixels of the screen; all other values are the same
-    everywhere"""
-    return round(value * scale) if key.startswith("dockheight") else value
+    """the widths of dockers and of the names of lanes count pixels of the screen; all other values
+    are the same everywhere"""
+    return round(value * scale) if key.startswith(("dockheight", "lanenamewid")) else value

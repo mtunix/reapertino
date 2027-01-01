@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Rare states in which something in the track headers or in the mixer was cut off, hidden or could not be read: stereo and dual pan,
-bright track colours, a narrow track list, heights of the mixer between two rows, and Stereo Out in narrow and wide strips.
+bright track colours, a narrow track list, track alternatives, the curve of the Velocity Processor, heights of the mixer between two rows, and
+Stereo Out in narrow and wide strips.
   python3 tests/test_look_corners.py [classic|dark13] [1|1.25|1.5|2]"""
 
 from common import *
@@ -8,6 +9,7 @@ from PIL import Image
 
 LOOK = (sys.argv + ["dark13"])[1]
 SCALE = float((sys.argv + ["", "1"])[2] or 1)
+WINDOW = (2000, 1300)
 ACTION_SHOW_MIXER = 40078
 ACTION_DOCK_MIXER = 40083
 ACTION_SHOW_MASTER_TRACK = 40075
@@ -109,6 +111,11 @@ def light(colour):
     return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
 
 
+def contrast(a, b):
+    a, b = light(a), light(b)
+    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+
+
 def check_numbers(stage):
     """the number of a track can be read on every track colour"""
     stage.track_heights(44)
@@ -116,10 +123,9 @@ def check_numbers(stage):
     for track, (colour, _) in enumerate(TRACKS, 1):
         left, top, right, bottom = stage.places(track, "tcp.trackidx")["tcp.trackidx"]
         field = image.crop((left, top, right, bottom))
-        ground = light(field.getpixel((field.width - 2, 1)))
-        ink = [light(c) for _, c in field.getcolors(10000)]
-        contrast = max((max(v, ground) + 0.05) / (min(v, ground) + 0.05) for v in ink)
-        stage.report.check(f"the number on the colour {colour}", contrast >= 4, round(contrast, 1))
+        ground = field.getpixel((field.width - 2, 1))
+        clear = max(contrast(ink, ground) for _, ink in field.getcolors(10000))
+        stage.report.check(f"the number on the colour {colour}", clear >= 4, round(clear, 1))
 
 
 def check_narrow_list(stage):
@@ -138,6 +144,89 @@ def check_narrow_list(stage):
             stage.report.check(f"{what}: Make a stack lies on nothing", not hidden, hidden)
             there = bool(folder) == (width >= 240)
             stage.report.check(f"{what}: Make a stack is there or not", there, folder)
+
+
+ALTERNATIVES = """
+r.SetOnlyTrackSelected(T(NUMBER))
+r.CreateNewMIDIItemInProj(T(NUMBER), 10, 1000)
+for _, command in ipairs { "DUPLICATE", "SHOW" } do
+  r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_ALTERNATIVE_" .. command), 0)
+end
+r.GetSet_ArrangeView2(0, true, 0, 0, 0, 20)
+r.SelectAllMediaItems(0, false)
+r.UpdateArrange()
+"""
+# where the inactive one of a track can be seen: the middle of its rows
+INACTIVE = """
+local first, last
+for y = TOP, BOTTOM do
+  local item = r.GetItemFromPoint(X, y, true)
+  if item and r.GetMediaItemInfo_Value(item, "C_LANEPLAYS") == 0 then
+    first, last = first or y, y
+  end
+end
+return first and (first + last) // 2 or 0
+"""
+
+
+def lane_name_begin(stage, name, right, y):
+    """the first x of this name of the first lane, which ends at a button"""
+    stage.run(f'r.GetSetMediaTrackInfo_String(T(4), "P_LANENAME:0", "{name}", true)')
+    stage.run("r.TrackList_AdjustWindows(false)")  # REAPER 7.18 does not draw it on its own
+    time.sleep(0.5)
+    image = stage.picture()
+    left, button, half = right - round(75 * SCALE), right - round(24 * SCALE), round(8 * SCALE)
+    ground = light(image.getpixel((button, y)))
+    for x in range(left, button):
+        if any(abs(light(image.getpixel((x, y + i))) - ground) > 0.05 for i in range(-half, half)):
+            return x
+    return None
+
+
+def check_alternatives(stage):
+    """shown track alternatives: the inactive ones can be seen on tracks of every colour, and so can their names"""
+    stage.track_heights(66)
+    list_right = stage.places(4, "tcp.size")["tcp.size"][2]
+    stage.run('r.SetMediaTrackInfo_Value(T(4), "I_CUSTOMCOLOR", 0)')
+    for track, colour in ((3, "a dark"), (4, "no")):
+        stage.run(ALTERNATIVES.replace("NUMBER", str(track)))
+        time.sleep(1)
+        at = stage.places(track, "tcp.size", "tcp.pan", "tcp.custom.letter_do")
+        _, top, _, bottom = at["tcp.size"]
+        # the region begins in the middle of the tracks area
+        before_region, x = list_right + (WINDOW[0] - list_right) // 4, WINDOW[0] - 60
+        find = INACTIVE.replace("X", str(x)).replace("TOP", str(top))
+        y = int(stage.run(find.replace("BOTTOM", str(bottom))))
+        image = stage.picture()
+        clear = contrast(image.getpixel((x, y)), image.getpixel((before_region, y)))
+        what = f"an inactive alternative on a track with {colour} colour"
+        stage.report.check(f"{what} can be seen", y > 0 and clear >= 1.6, (y, round(clear, 2)))
+        above = at["tcp.custom.letter_do"][3] < at["tcp.pan"][1]
+        stage.report.check("... its letter does not touch the knob", above, at)
+    first_lane = top + (bottom - top) // 4
+    border = lane_name_begin(stage, "WWWWWWWWWWWW", list_right, first_lane)
+    name = lane_name_begin(stage, "Final", list_right, first_lane)
+    whole = border and name and name > border + 1
+    stage.report.check("a name of five letters is whole", whole, (border, name))
+
+
+def check_velocity_grid(stage):
+    """the lines behind the curve of the Velocity Processor"""
+    folder = "panels-dark13" if LOOK == "dark13" else "panels"
+    with open(f"{ROOT}/dist/{folder}/reapertino_midi_colours.jsfx-inc") as f:
+        colours = dict(re.findall(r"(look_\w+) = 0x(\w+);", f.read()))
+    line, field = (tuple(bytes.fromhex(colours[name])) for name in ("look_grid", "look_field"))
+    if LOOK == "dark13":
+        clear = contrast(line, field)
+        stage.report.check("the grid can be seen on its field", clear >= 1.3, round(clear, 2))
+    stage.run(
+        """local effect = r.TrackFX_AddByName(T(1), "JS: Velocity Processor (ReaPertino)", false, -1)
+        r.TrackFX_Show(T(1), effect, 3)"""
+    )
+    time.sleep(1.5)
+    count = sum(pixel == line for pixel in stage.picture().getdata())
+    stage.report.check("the Velocity Processor draws it", count > 1000, count)
+    stage.run("r.TrackFX_Delete(T(1), 0)")
 
 
 def check_mixer(stage):
@@ -246,7 +335,7 @@ def check_master_name(stage):
 def main():
     report = Report(f"look corners {LOOK} {SCALE:g}")
     scaled = {"scale": SCALE} if SCALE != 1 else {}
-    with installed(0, variant=LOOK, size=(2000, 1300), **scaled) as reaper:
+    with installed(0, variant=LOOK, size=WINDOW, **scaled) as reaper:
         reaper.close_about()
         stage = Stage(reaper, report)
         rows = ", ".join("{ %d, %d, %d, %d }" % (*colour, mode) for colour, mode in TRACKS)
@@ -256,6 +345,8 @@ def main():
         check_numbers(stage)
         check_narrow_list(stage)
         check_master_name(stage)
+        check_alternatives(stage)
+        check_velocity_grid(stage)
         check_mixer(stage)
         check_master(stage)
     return report.end()

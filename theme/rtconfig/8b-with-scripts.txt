@@ -101,7 +101,9 @@ endmacro
 macro alternativeButton
 	setPixels letterButton 18
 	setPixels letterHeight 17
-	set letterPlace		?showLetter{0} + [nameRight namePlace{1} letterButton letterHeight] * scale [4] [0]
+	setPixels letterRise 1
+	set letterTop		?showPan{0} height100{0}<44 namePlace{1} - namePlace{1} letterRise namePlace{1}		; it does not touch the pan knob below it
+	set letterPlace		?showLetter{0} + [nameRight letterTop letterButton letterHeight] * scale [4] [0]
 	alternativeLetter tcp.custom.letter_a reapertino_letter_a 1
 	alternativeLetter tcp.custom.letter_b reapertino_letter_b 2
 	alternativeLetter tcp.custom.letter_c reapertino_letter_c 3

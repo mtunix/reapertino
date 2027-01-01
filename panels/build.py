@@ -39,7 +39,7 @@ VARIANTS = {"classic": "panels", "dark13": "panels-dark13"}  # look: folder
 EFFECT_COLOURS_FILE = "reapertino_midi_colours.jsfx-inc"
 # the colours of all panels that the windows of the MIDI effects use
 EFFECT_COLOURS = (
-    "panel card line field text dim faint groove knob button button_text on on_text accent"
+    "panel card line field grid text dim faint groove knob button button_text on on_text accent"
 ).split()
 
 

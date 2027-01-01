@@ -28,6 +28,7 @@ COLOURS = {
     "card": ("#1A1B1C", "#545454"),
     "row": ("#27282A", "#4A4A4A"),
     "field": ("#0F0F10", "#383838"),
+    "grid": ("#2C2D2F", "#303030"),  # lines on a field
     "text": "mixer.text",
     "dim": ("#A0A0A2", "#D0D0D0"),
     "faint": ("#8A8A8C", "#BEBEBE"),

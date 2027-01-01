@@ -99,8 +99,8 @@ function draw_curve(x, y, size)
   round_box(x, y, size, size, 4, look_field);
   i = 1;
   loop(3,
-    box(x + size * i / 4, y + 2, 1, size - 4, look_line);
-    box(x + 2, y + size * i / 4, size - 4, 1, look_line);
+    box(x + size * i / 4, y + 2, 1, size - 4, look_grid);
+    box(x + 2, y + size * i / 4, size - 4, 1, look_grid);
     i += 1;
   );
   // as it came in

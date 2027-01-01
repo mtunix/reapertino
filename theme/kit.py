@@ -137,7 +137,6 @@ def shade(colour, state, lighter=0.14, darker=0.18):
 ADD = 1
 MULTIPLY = 3
 OVERLAY = 4
-HUE_SATURATION_VALUE = 5  # the "colour" changes these three, 128 = as it is
 
 
 def draw_mode(opacity, blend=0):

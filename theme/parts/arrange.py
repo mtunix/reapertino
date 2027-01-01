@@ -11,7 +11,6 @@ import kit
 from kit import (
     BLACK,
     CLEAR,
-    HUE_SATURATION_VALUE,
     PINK,
     WHITE,
     Pen,
@@ -287,13 +286,14 @@ def items_in_detail(c):
 
 def muted_and_locked(c):
     # Muted tracks: one overlay for the lane and its regions. The colour of the lane half over it keeps the lane as it is, and the
-    # regions get dark in their own colour. Grey ones as in Logic (HUE_SATURATION_VALUE) come only with a black lane, and dark track
-    # colours vanish in it
+    # regions get dark in their own colour. Grey ones as in Logic (blend mode 5: hue, saturation, value) come only with a black lane,
+    # and dark track colours vanish in it
     c.color("mute_overlay_col", c.p["arrange"])
     c.raw("mute_overlay_mode", draw_mode(0.55))
-    # Logic shows unused takes in grey: no saturation, and darker
-    c.color("inactive_take_overlay_col", (128, 0, 76))
-    c.raw("inactive_take_overlay_mode", draw_mode(1, HUE_SATURATION_VALUE))
+    # Logic shows unused takes and inactive track alternatives in grey. A grey over them, not blend mode 5: that makes every
+    # colour darker by the same amount, so regions of dark tracks, and of those without a colour, were black
+    c.color("inactive_take_overlay_col", (104, 104, 104))
+    c.raw("inactive_take_overlay_mode", draw_mode(0.75))
     c.color("locked_overlay_col", BLACK)
     c.raw("locked_overlay_mode", draw_mode(0.12))
     c.color("auto_item_unsel", (120, 120, 120))

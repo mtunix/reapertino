@@ -3461,6 +3461,7 @@ def test_again():
     with world({**BASE, "reaper.ini": b"[.swell]\nui_scale=2.0\n[reaper]\nfoo=1\n"}) as d:
         run(d, "install")
         T("widths follow the scale of the screen", get(d, "dockheight_l") == "470")
+        T("... also that of lane names", get(d, "lanenamewid") == "80", get(d, "lanenamewid"))
         edit(d, "reaper.ini", lambda b: b.replace(b"midieditor=197121", b"midieditor=197129"))
         shutil.rmtree(d + "/" + I.BACKUPS)
         run(d, "uninstall", "--without-backup")
@@ -3475,7 +3476,7 @@ def test_again():
             )
         T(
             "--without-backup: no width is left, and the piano roll is as in REAPER",
-            get(d, "dockheight_l") is get(d, "dockheight_r") is None
+            get(d, "dockheight_l") is get(d, "dockheight_r") is get(d, "lanenamewid") is None
             and get(d, "midieditor") == "198281",
             rd(d, "reaper.ini"),
         )
