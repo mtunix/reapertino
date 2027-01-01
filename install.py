@@ -112,6 +112,7 @@ from installer.names import (
     Before,
     is_our_command,
     known_without_keys,
+    menus_of_look,
     renamed,
 )
 from installer.older_reaper import NEW, advice, older_keys, older_menus, version
@@ -504,6 +505,7 @@ def add_menus(parts, args):
     if menus is None:
         parts.skip(menu_file, "toolbars skipped")
         return False
+    menus = menus_of_look(menus, args.variant)
     parts.add(MENU_FILE, "menus", older_menus(menus, parts.reaper))
     return True
 
@@ -1286,7 +1288,7 @@ def install(args):
         merged.add(rel, kind, data, extra_keys)
     merged.add_leftovers()
     take_over_state(folder)
-    messages, kept = install_messages(folder, merged, undone, extra_keys, olds)
+    messages, kept = install_messages(folder, merged, undone, extra_keys, olds, args.variant)
 
     if not folder.changes() and same_options and len(olds) == 1 and old["state"] == "installed":
         if not args.dry_run:
@@ -1680,7 +1682,13 @@ class Cleaner:
                     if name:
                         marks.add(Menus.mark(menu))
         ours = [section for menus in shipped for section in Menus.split(menus)]
-        ours += [[name, menu] for name, menu in Menus.split(content) if Menus.mark(menu) in marks]
+        # the marks are those of the classic look
+        plain = Menus.split(menus_of_look(content, "classic"))
+        ours += [
+            section
+            for section, (_, menu) in zip(Menus.split(content), plain)
+            if Menus.mark(menu) in marks
+        ]
         return Menus.take(content, Menus.assumed_record(ours))
 
     def without_our_settings(self, content):

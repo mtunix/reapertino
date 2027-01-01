@@ -271,6 +271,8 @@ def test_pages():
                 seen() == [0, 0] and about().endswith("Logic 13"),
                 (seen(), about()),
             )
+            panels = str(w.part_texts["panels"].cget("text"))
+            C("... and the library is the Browser", panels.startswith("Browser,"), panels)
             size = w.w.winfo_reqwidth(), w.w.winfo_reqheight()
             pick("Classic")
             w.w.update()
@@ -282,6 +284,8 @@ def test_pages():
                 and about() == "About 365 keys",
                 (seen(), about()),
             )
+            panels = str(w.part_texts["panels"].cget("text"))
+            C("... and the library is the Library", panels.startswith("Library,"), panels)
             C(
                 "... in the same window size",
                 (w.w.winfo_reqwidth(), w.w.winfo_reqheight()) == size,
@@ -295,9 +299,11 @@ def test_pages():
                     and q.winfo_rootx() + q.winfo_width() <= w.canvas.winfo_rootx()
                     for q in b
                 )
-                and w.keys_text.winfo_rootx() + w.keys_text.winfo_reqwidth() + 40
+                and w.part_texts["keys"].winfo_rootx() + w.part_texts["keys"].winfo_reqwidth() + 40
                 <= b[0].winfo_rootx(),
-                b[0].winfo_rootx() - w.keys_text.winfo_rootx() - w.keys_text.winfo_reqwidth(),
+                b[0].winfo_rootx()
+                - w.part_texts["keys"].winfo_rootx()
+                - w.part_texts["keys"].winfo_reqwidth(),
             )
             pick("Logic 12.3")
             w.w.update()

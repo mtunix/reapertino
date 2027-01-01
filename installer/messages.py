@@ -8,7 +8,7 @@ import os
 import re
 
 from installer.merge import STAYS, SWITCHED, Note, Settings, key_entries
-from installer.names import FILE, INI_FILE, KEY_FILE, MOUSE_FILE
+from installer.names import FILE, INI_FILE, KEY_FILE, LIBRARY, MOUSE_FILE
 from installer.text import Ini
 
 
@@ -17,7 +17,7 @@ def text(rel, note):
     return str(note) if note.what == rel else f"{rel}: {note}"
 
 
-def install_messages(folder, merged, undone, extra_keys, olds):
+def install_messages(folder, merged, undone, extra_keys, olds, variant):
     """(one line for each entry: what happens to it in the end; [[message, path]] of versions of the
     user that are only in a backup)"""
     messages = {place: text(place[0], note) for place, note in merged.notes.items()}
@@ -43,7 +43,7 @@ def install_messages(folder, merged, undone, extra_keys, olds):
             note = replaced_settings(f, messages)
             if note:
                 messages[f["path"], note.entry] = text(f["path"], note)
-    for note in moved_dockers(folder):
+    for note in moved_dockers(folder, variant):
         messages[INI_FILE, note.entry] = text(INI_FILE, note)
     return messages.values(), kept
 
@@ -92,7 +92,7 @@ def replaced_settings(f, messages):
     )
 
 
-def moved_dockers(folder):
+def moved_dockers(folder, variant):
     """notes when the user has windows of his own in the dockers that become the inspector and the
     library"""
     now, new = Ini(folder.disk(INI_FILE)), Ini(folder.read(INI_FILE))
@@ -100,7 +100,8 @@ def moved_dockers(folder):
     if not places:
         return []
     notes = []
-    for docker, side, panel in ((1, "left", "the inspector"), (2, "right", "the library")):
+    library = LIBRARY[variant].lower()
+    for docker, side, panel in ((1, "left", "the inspector"), (2, "right", f"the {library}")):
         key = f"dockermode{docker}"
         if now.get("reaper", key) == new.get("reaper", key):
             continue

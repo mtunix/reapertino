@@ -282,7 +282,7 @@ COLOURS = {
     "grid_on": ("#202020", "#181818"),
     "out": ("#1C1C1C", "#1E1E1E"),
     # Buttons that are switched on
-    "blue": ("#0068B5", "#3F6896"),
+    "blue": ("#0068B5", "#346EB6"),
     "green": ("#007E2E", "#2C8042"),
     "red": ("#BE2824", "#B4302A"),
     "amber": ("#C88200", "#B87A14"),

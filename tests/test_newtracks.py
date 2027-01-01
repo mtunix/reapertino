@@ -392,7 +392,8 @@ def load():
     ck = T.check
     with project_lab(only=("one",)) as p:
         L = lambda c, **k: p.lua(KITN + c, **k)
-        L(FAKE + f'NT=dofile("{MOD}")')
+        # the installed one, it knows what the library is called in this look
+        L(FAKE + f'NT=dofile("{p.r.dir}/{SCR_DIR}/reapertino_newtracks.lua")')
 
         def begin(inst, n, at=5):
             p.load("one")
@@ -542,7 +543,7 @@ def load():
         ck(
             "a favorite",
             q
-            == "Warm Pad/Warm Pad/1|Warm Pad is no longer in the Library. Nothing was created.|Its samples are missing. Nothing was created.|14",
+            == "Warm Pad/Warm Pad/1|Warm Pad is no longer in the Browser. Nothing was created.|Its samples are missing. Nothing was created.|14",
             q,
         )
         q = L(
@@ -1676,7 +1677,7 @@ def library(var="dark13"):
         )
         lamps = lambda: L('return ts(ids"LIBRARY").." "..ts(ids"LOOPS")')
         front = lambda: L(
-            'local h=find("Library") return tostring(h~=nil and r.BR_Win32_IsWindowVisible(h))'
+            'local h=find("Browser") return tostring(h~=nil and r.BR_Win32_IsWindowVisible(h))'
         )
 
         def shut():
@@ -1729,7 +1730,7 @@ def library(var="dark13"):
                 L('return r.GetExtState("ReaPertinoLive","LibrarySounds")') == "",
             )
             c = L(
-                'return r.GetCursorContext2(true)..(find("Library")==r.BR_Win32_GetFocus() and "library" or "")'
+                'return r.GetCursorContext2(true)..(find("Browser")==r.BR_Win32_GetFocus() and "library" or "")'
             )
             ck("... the keyboard stays with the tracks", "library" not in c, c)
             ck(
@@ -1812,7 +1813,7 @@ def library(var="dark13"):
         for page in ("sounds", "loops"):
             for how in HOW:
                 view(page)
-                ck("(it floats)", L('return r.DockIsChildOfDock(find("Library"))') == "-1")
+                ck("(it floats)", L('return r.DockIsChildOfDock(find("Browser"))') == "-1")
                 good(f"floating, {page}", how)
         shut()
         L(f'r.SetExtState("ReaPertino","place_library","{place}",true)')

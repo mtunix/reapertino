@@ -2609,7 +2609,10 @@ def test_menubar():
                 get(d),
             )
             run(d, "install", "--keys", "--variant", "dark13")
-            T(n + ": and with keys again", rd(d, "reaper-menu.ini") == m and get(d) == value)
+            T(
+                n + ": and with keys again",
+                rd(d, "reaper-menu.ini") == I.menus_of_look(m, "dark13") and get(d) == value,
+            )
             c, o = run(d, "uninstall")
             T(n + ": every byte back", tree(d) == a, o)
             run(d, "install")
@@ -3215,7 +3218,7 @@ def test_again():
         T(
             "a docker of yours that moves is named with its windows",
             len(l) == 1
-            and "docker 1 moves to the left" in l[0]
+            and "docker 1 moves to the left for the inspector" in l[0]
             and "mixer" in l[0]
             and "explorer" not in l[0],
             o,
@@ -3245,6 +3248,23 @@ def test_again():
             and "Floating toolbar 4" not in o,
             o,
         )
+        # the View menu has another word in each look
+        for look, name in (("dark13", b"Browser"), ("classic", b"Library")):
+            for keys in ((), ("--no-keys",)):
+                case = " ".join((look, *keys))
+                run(d, "install", "--variant", look, *keys)
+                entry = b"_RSREAPERTINO_LIBRARY " + name
+                T(f"{case}: View > {name.decode()}", entry + b"\n" in rd(d, "reaper-menu.ini"))
+                shutil.rmtree(f"{d}/{I.BACKUPS}")
+                c, o = run(d, "uninstall", "--without-backup")
+                left = [
+                    section for section, _ in I.Menus.split(rd(d, "reaper-menu.ini")) if section
+                ]
+                T(
+                    f"{case}: --without-backup knows this menu",
+                    c == 0 and set(left) <= {"Main item context", "Floating toolbar 9"},
+                    left,
+                )
         now = {
             I.Menus.mark(l) for f in I.MENUS.values() for n, l in I.Menus.split(rd(ROOT, f)) if n
         } | set(I.OLD_MENUS)

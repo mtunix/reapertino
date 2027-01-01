@@ -153,12 +153,6 @@ QUESTIONS = (
         'T.find() T.tell("bar", 1) find("bar").value = 5 return answers(T.tell("bar", 1), value("bar"))',
         "true 1",
     ),
-    (
-        "with trust in the memory only a new value is told",
-        """T = parameters.of({ "bar" }, true) T.find() local first = T.tell("bar", 7) T.tell("bar", 1) find("bar").value = 5
-        return answers(first, T.tell("bar", 1), value("bar"), T.tell("bar", 2), value("bar"))""",
-        "false false 5 true 2",
-    ),
 )
 GROUPS = ("lgMixer", "lgIcon0", "lgLetter0", "lgSlots3", "lgLevel0", "lgLevelMaster", "lgPeak31")
 
@@ -169,6 +163,66 @@ def check_module(report, reaper):
     for what, code, expected in QUESTIONS:
         found = reaper.lua(MODULE + code)
         report.check(what, found == expected, (found, expected))
+
+
+# The colours of the cycle strip and of the area that Skip Cycle leaves out. The cycle is off at first
+COLOURS = """local r = reaper
+return r.GetThemeColor("col_tl_bgsel2", 0) .. " " .. r.GetThemeColor("col_tl_bgsel", 0)"""
+COUNT_COLOURS = """
+local r = reaper
+local set = r.SetThemeColor
+colours_set = 0
+r.SetThemeColor = function(...) colours_set = colours_set + 1 return set(...) end
+"""
+SKIP = """
+local r = reaper
+r.GetSet_LoopTimeRange2(0, true, true, 4, 8, false)
+r.GetSetRepeat(1)
+r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_SKIP_CYCLE"), 0)
+"""
+GAMMA = -1000  # the place of one of REAPER's own colour controls, which work for every theme
+
+
+def check_same_theme(report, reaper):
+    """loading the theme that is in use sets its parameters to 0 and brings its colours back"""
+
+    def state():
+        return reaper.lua("return told(real_values())") + " " + reaper.lua(COLOURS)
+
+    load = "reaper.OpenColorThemeFile(reaper.GetLastColorThemeFile())"
+    lost = "return told(real_values()) .. ' ' .. reaper.GetThemeColor('col_tl_bgsel2', 0)"
+
+    def check(what):
+        before = state()
+        # in one go, so that the helper cannot repair it in between
+        right_after = reaper.lua(f"{load} {lost}")
+        report.check(f"{what}: REAPER forgets the values", "=" not in right_after, right_after)
+        good = wait(lambda: state() == before, 3)
+        differ = sorted(set(before.split()) ^ set(state().split()))[:12]
+        report.check(f"{what}: all is as before", good, differ)
+
+    reaper.lua("reaper.GetSetRepeat(0)")
+    time.sleep(0.5)
+    check("the same theme again")
+    reaper.lua(SKIP)
+    time.sleep(1)
+    check("... with Skip Cycle")
+    # REAPER answers with other numbers than it got
+    reaper.lua(
+        f"reaper.ThemeLayout_SetParameter({GAMMA}, 1500, false) reaper.ThemeLayout_RefreshAll()"
+    )
+    time.sleep(1)
+    reaper.lua(COUNT_COLOURS)
+    time.sleep(1.5)
+    times = reaper.lua("return colours_set")
+    report.check(
+        "with a gamma of its own the colours are not set again and again", times == "0", times
+    )
+    reaper.lua(
+        f"reaper.ThemeLayout_SetParameter({GAMMA}, 1000, false) reaper.ThemeLayout_RefreshAll()"
+    )
+    reaper.lua("reaper.GetSetRepeat(0)")
+    time.sleep(0.5)
 
 
 def check_helper(report, reaper):
@@ -184,6 +238,8 @@ def check_helper(report, reaper):
     expected = reaper.lua("return told(real_values())")
     for name in GROUPS:
         report.check(f"{name} is told", f"{name}=" in expected, expected[:300])
+    check_same_theme(report, reaper)
+    expected = reaper.lua("return told(real_values())")
 
     reaper.lua("theme.list = other_places() use_fake_theme()")
     good = wait(lambda: values() == expected, 5)
@@ -195,9 +251,7 @@ def check_helper(report, reaper):
     written = reaper.lua("return theme.written")
     report.check("nothing is written while nothing changes", written == "0", written)
 
-    # the levels are told too often to ask the theme each time, all others come back
-    others = ("lgMixer", "lgIcon0", "lgLetter0", "lgSlots3")
-    for name in others:
+    for name in GROUPS:
         reaper.lua(f'find("{name}").value = 0')
     good = wait(lambda: values() == expected, 5)
     report.check("values that somebody else has changed come back", good, differ())

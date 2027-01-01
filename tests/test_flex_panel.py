@@ -21,6 +21,7 @@ at which the hits are heard after REAPER has stretched the region.
   python3 tests/test_flex_panel.py playing             the playhead, Catch, a change while it plays"""
 
 import math, re, struct, wave
+from collections import Counter
 from common import *
 from test_steps import MENU, picture, unlike
 
@@ -1489,7 +1490,17 @@ def look(T):
             OUT and i.save(f"{OUT}/{tag}-{name}.png")
             return i
 
-        shot("played")
+        played = shot("played")
+        if SCALE == 1:
+            # Time and the buttons that are on, in the bar at the top
+            bar = played.crop((X0, Y0, 1920, Y0 + 36))
+            blues = Counter(c for c in bar.getdata() if c[2] > c[0] + 60)
+            blue = (52, 110, 182) if VAR == "classic" else (0, 104, 181)
+            T.check(
+                "what is on has the blue of the other panels",
+                blues and blues.most_common(1)[0][0] == blue,
+                blues.most_common(3),
+            )
         # on the screen, not only as a text for the toolkit: it has to come although nothing is
         # drawn while the mouse rests
         if SCALE == 1:

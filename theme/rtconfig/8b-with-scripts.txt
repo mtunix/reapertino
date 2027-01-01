@@ -276,7 +276,7 @@ endmacro
 
 macro controlBar
 	groupPlate trans.custom.viewsGroup viewsLeft viewCount showOuter
-	barButton trans.custom.library cb_library _RSREAPERTINO_LIBRARY 'Library: sounds, plug-ins, channel strip settings' lgLibrary viewsLeft 0 showOuter
+	barButton trans.custom.library cb_library _RSREAPERTINO_LIBRARY '@library: sounds, plug-ins, channel strip settings' lgLibrary viewsLeft 0 showOuter
 	barButton trans.custom.inspector cb_inspector _RSREAPERTINO_INSPECTOR 'Inspector: region, track and channel strips' lgInspector viewsLeft 1 showOuter
 	barButton trans.custom.help cb_help 40605 'Action list, key commands' lgActions viewsLeft 2 showOuter
 	barButton trans.custom.toolbar cb_toolbar 41297 'Show or hide the toolbar' lgToolbar viewsLeft 3 showOuter

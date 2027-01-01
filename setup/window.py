@@ -34,7 +34,6 @@ from choices import (  # noqa: E402
     ACROSS,
     BEHIND,
     CHANGES,
-    CLASSIC_KEYS,
     LEVELS,
     LOOKS,
     PARTS,
@@ -44,6 +43,7 @@ from choices import (  # noqa: E402
     meaning,
     picture_of,
     set_of,
+    text_of_part,
 )
 from drawings import drawing, round_corners, volume_slider  # noqa: E402
 from style import (  # noqa: E402
@@ -460,7 +460,9 @@ class Window:
         """a card with one line for each part: a check box, its name, what it does"""
         card, inside = self.card(on, 14, 5)
         inside.columnconfigure(0, weight=1)
-        for number, (part, name, description) in enumerate(PARTS):
+        # {part: the label that says what it does}, show_choice() writes it
+        self.part_texts = {}
+        for number, (part, name, _) in enumerate(PARTS):
             # beside the keys stands the choice of the version of Logic
             columns = 1 if part == "keys" else 2
             if number:
@@ -480,7 +482,7 @@ class Window:
                 sticky="we",
                 pady=(self.px(5), 0),
             )
-            text = self.ttk.Label(inside, text=description, style="Card.Small.TLabel")
+            text = self.ttk.Label(inside, style="Card.Small.TLabel")
             text.grid(
                 row=3 * number + 1,
                 column=0,
@@ -492,8 +494,8 @@ class Window:
             # the description belongs to the check box
             text.bind("<Button-1>", lambda event, check_box=check_box: check_box.invoke())
             self.light_up(text, check_box)
+            self.part_texts[part] = text
             if part == "keys":
-                self.keys_text = text
                 self.logic_choice = self.new_logic_choice(inside)
                 self.logic_choice.grid(row=3 * number, column=1, rowspan=2, sticky="e")
         return card
@@ -625,9 +627,10 @@ class Window:
             {"panels", "keys", "mouse"},
             {"panels", "keys", "mouse", "menus", "prefs"},
         ):
-            self.meaning_text.configure(text=meaning(parts)[2])
-            self.w.update_idletasks()
-            heights.append(self.meaning_text.winfo_reqheight())
+            for look in LOOKS:
+                self.meaning_text.configure(text=meaning(parts, look)[2])
+                self.w.update_idletasks()
+                heights.append(self.meaning_text.winfo_reqheight())
         return max(heights)
 
     def add_main_buttons(self, page, problem):
@@ -699,23 +702,24 @@ class Window:
     def show_choice(self, message=None):
         """message: in place of what the choice means, see meaning()"""
         parts = self.chosen()
+        look = self.variant.get()
         self.set.set(set_of(parts))
         self.mark_chosen(self.look_cards, self.variant)
         self.mark_chosen(self.set_cards, self.set)
         self.show_logic_choice("keys" in parts)
-        warning, title, text = message or meaning(parts)
+        for part, label in self.part_texts.items():
+            label.configure(text=text_of_part(part, look))
+        warning, title, text = message or meaning(parts, look)
         self.meaning_sign.configure(image=self.signs[warning])
         self.meaning_title.configure(text=title, foreground=AMBER if warning else TEXT)
         self.meaning_text.configure(text=text)
-        self.show_preview(self.variant.get(), picture_of(parts))
+        self.show_preview(look, picture_of(parts))
 
     def show_logic_choice(self, with_keys):
         """only classic has it"""
         if self.variant.get() == "classic":
-            self.keys_text.configure(text=CLASSIC_KEYS)
             self.logic_choice.grid()
         else:
-            self.keys_text.configure(text=next(text for part, _, text in PARTS if part == "keys"))
             self.logic_choice.grid_remove()
         for button in self.logic_choice.winfo_children():
             button.state(["!disabled" if with_keys else "disabled"])

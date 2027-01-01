@@ -264,7 +264,7 @@ local function instrument_menu()
   }
   local favorites = favorites_menu()
   if #favorites > 0 then
-    menu[#menu + 1] = { "Library Favorites", sub = favorites }
+    menu[#menu + 1] = { UI.look.library .. " Favorites", sub = favorites }
     menu[#menu + 1] = SEPARATOR
   end
   local all_instruments = plugins.menu(true, function(plugin)
@@ -570,7 +570,7 @@ local function draw_audio_details(left, right, y)
   local has_input = choices.input >= 0
   draw_checkbox("input_up", "Ascending", left, y + px(ROW1_Y), has_input and track_count() > 1)
   draw_input_range(left, y + px(ROW1_Y))
-  draw_checkbox("audio_library", "Open Library", left, y + px(ROW2_Y))
+  draw_checkbox("audio_library", "Open " .. UI.look.library, left, y + px(ROW2_Y))
   draw_checkbox("monitor", "Input Monitoring", left, y + px(ROW3_Y), has_input)
   draw_checkbox("arm", "Record Enable", left, y + px(ROW4_Y), has_input)
   draw_output_column(right, y)
@@ -594,7 +594,7 @@ local function draw_instrument_details(left, right, y)
   draw_label("Instrument:", left, y + px(LABEL_Y))
   local instrument = choices.inst == "" and "Empty Channel Strip" or choices.inst_name
   draw_popup("inst", instrument, left, y + px(FIELD_Y), px(COLUMN_WIDTH), instrument_menu)
-  draw_checkbox("library", "Open Library", left, y + px(ROW1_Y))
+  draw_checkbox("library", "Open " .. UI.look.library, left, y + px(ROW1_Y))
   draw_output_column(right, y)
 end
 

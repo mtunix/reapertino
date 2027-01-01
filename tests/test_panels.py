@@ -6,7 +6,7 @@ from common import *
 
 PANELS = (
     ("inspector", "Inspector", "lgInspector"),
-    ("library", "Library", "lgLibrary"),
+    ("library", "Browser", "lgLibrary"),
     ("lists", "List Editors", "lgLists"),
     ("smart", "Smart Controls", "lgSmart"),
     ("steps", "Step Sequencer", None),
@@ -152,7 +152,7 @@ def main():
                 there("List Editors")
                 and there("Step Sequencer")
                 and not there("Smart Controls")
-                and not there("Library")
+                and not there("Browser")
             ),
             lambda: [t for _, t, _ in PANELS if there(t)],
             15,

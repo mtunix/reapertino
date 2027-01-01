@@ -135,6 +135,23 @@ def check_one_place(T):
         T(f"{what}: only {home} knows it", found == {home}, sorted(found))
 
 
+def check_library_name(T):
+    """Browser in the look of Logic 13, else Library: no script writes it by itself. The panel has a
+    head of its own for each look, the menus get it while they are shown"""
+    for file in glob.glob(ROOT + "/scripts/*.lua"):
+        name = os.path.basename(file)
+        if name in ("reapertino_panel_library_bars.lua", "reapertino_menus.lua"):
+            continue
+        code = re.sub(r"(?m)^\s*--.*|\s--\s.*", "", open(file, encoding="utf-8").read())
+        found = [
+            text
+            for text in re.findall(r'"([^"\n]*)"', code)
+            if "/Library/" not in text
+            and re.search(r"^Library$|(?i:\blibrary\b.* |.* \blibrary\b)", text)
+        ]
+        T(f"{name}: the name of the library comes from panels/look.lua", not found, found)
+
+
 def main():
     rep = Report("mapping")
     T = rep.check
@@ -222,6 +239,7 @@ def main():
     check_logic_versions(T, rows)
     check_numbers_in_texts(T, rows)
     check_one_place(T)
+    check_library_name(T)
     i3 = i3_keys()
     extra = {r["chord"]: r["extra"] for r in B.load("extra-keys.tsv")}
     for v in B.VARIANTS:

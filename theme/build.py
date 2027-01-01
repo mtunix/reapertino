@@ -28,7 +28,10 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+sys.path.insert(1, ROOT)
 import kit
+
+from installer.names import LIBRARY  # noqa: E402
 
 NAMES = {"classic": "ReaPertinoClassic", "dark13": "ReaPertinoDark13"}
 LOOKS = {"classic": "Classic", "dark13": "Dark 13"}
@@ -49,12 +52,14 @@ def layout_files(variant, scripts=True, alone=False):
 
 def layout_values(c):
     """what stands for the @names in theme/rtconfig: @header is a colour of the section [colors] in the
-    palette, @track.line one of [track], and @mixer.strip one of [mixer]"""
+    palette, @track.line one of [track], and @mixer.strip one of [mixer]. @look and @library are
+    names"""
     colours = dict(c.p)
     colours.update({f"track.{name}": colour for name, colour in c.track.items()})
     colours.update({f"mixer.{name}": colour for name, colour in c.mixer.items()})
     values = {name: " ".join(map(str, colour)) for name, colour in colours.items()}
     values["look"] = LOOKS[c.variant]
+    values["library"] = LIBRARY[c.variant]
     return values
 
 

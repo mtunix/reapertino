@@ -75,7 +75,7 @@ columns = [
 ]
 
 [[page]]
-title = "Piano roll and Library"
+title = "Piano roll and sounds"
 about = "After a click into the editor or panel"
 columns = [
   ["notes_select"],
@@ -163,7 +163,8 @@ columns = [["reaper_tracks"], ["reaper_notes"], ["good_to_know", "second_keys"]]
 "Show/Hide List Editors" = "List Editors"
 "Show/Hide Flex Pitch/Time" = "Flex (1.1)"
 "Join Regions per Tracks / Fill Cell" = "Join per track"
-"@library" = "Library"
+"Show/Hide Browser" = "Browser"
+"Show/Hide Library" = "Library"
 "Show/Hide Loop Browser" = "Loops"
 "Show/Hide Browsers" = "Media Explorer"
 "@loop_region" = "Loop on / off"
@@ -232,7 +233,7 @@ columns = [["reaper_tracks"], ["reaper_notes"], ["good_to_know", "second_keys"]]
 "Select Similar Regions/Events" = "Select similar"
 "New Track with Duplicate Settings" = "Duplicate track"
 "Deselect All" = "Deselect all"
-"Search in Browser" = "Search Library"
+"Search in Browser" = "Search Browser"
 "Show/Hide Flex Pitch/Time" = "Flex (1.1)"
 "Select All Following" = "Select following"
 "Toggle Snap to Grid" = "Snap to grid"
@@ -400,7 +401,7 @@ title = "Sound and mixer"
 color = "grass"
 rows = [
   ["Mixer", "Show/Hide Mixer"],
-  ["[dark13] Library (Browser)", "@library"],
+  ["[dark13] Browser", "@library"],
   ["[classic] Library", "@library"],
   ["Smart Controls", "@smart"],
   ["Add a plug-in", "Search and Add Plug-in"],
@@ -845,8 +846,8 @@ title = "Panels and windows"
 color = "blue"
 rows = [
   ["Inspector", "Show/Hide Inspector"],
-  ["[dark13] Library (Browser)", "@library"],
-  ["[dark13] Search in the Library", "@library_search"],
+  ["[dark13] Browser", "@library"],
+  ["[dark13] Search in the Browser", "@library_search"],
   ["[classic] Library", "@library"],
   ["[classic] Loops", "@loops"],
   ["[classic] Media Explorer", "Show/Hide Browsers"],
@@ -1119,7 +1120,7 @@ rows = [
 
 # scripts/reapertino_panel_library.lua
 [by_hand.boxes.library]
-title = "Library and Loops"
+title = "Sounds and loops"
 color = "yellow"
 rows = [
   ["Previous / next, and hear it", "up", "down"],

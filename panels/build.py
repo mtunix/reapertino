@@ -3,7 +3,8 @@
 
   -> dist/panels/ (Classic), dist/panels-dark13/
 
-  look.lua       the colours of this look, and where each picture stands in the sheets
+  look.lua       the colours of this look, where each picture stands in the sheets, and what the
+                 library is called
   sheet-100.png  all pictures for 100 % (sheet-150.png, sheet-200.png). A panel loads only the sheet
                  of its scale
   reapertino_midi_colours.jsfx-inc
@@ -24,6 +25,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
 sys.path.insert(0, ROOT + "/theme")
 sys.path.append(HERE)
 sys.dont_write_bytecode = True
@@ -33,6 +35,8 @@ import kit  # noqa: E402
 from kit import SCALES, Ctx  # noqa: E402
 from parts import mcp, symbols  # noqa: E402
 from PIL import Image  # noqa: E402
+
+from installer.names import LIBRARY  # noqa: E402
 
 SHEET_WIDTH = 1024  # at 100 %
 VARIANTS = {"classic": "panels", "dark13": "panels-dark13"}  # look: folder
@@ -251,7 +255,7 @@ def build(variant, folder):
     rgb = {name: colour[:3] for name, colour in colours(context).items()}
     look = [
         "-- Colours and pictures of the panels. Written by panels/build.py, do not edit.",
-        f'return {{variant="{variant}",',
+        f'return {{variant="{variant}",library="{LIBRARY[variant]}",',
         f"colour={{{lua_table(rgb)}}},",
         "art={",
     ]

@@ -2,13 +2,14 @@
 the first page."""
 
 import install as I
+from installer.names import LIBRARY
 
 # After Logic 13, and after Logic 11 and 12
 LOOKS = {"dark13": "Dark 13", "classic": "Classic"}
 
-# (option of install.py, name, what it does)
+# (option of install.py, name, what it does: see text_of_part())
 PARTS = [
-    ("panels", "Buttons and panels", "Library, Inspector, Smart Controls, Step Sequencer ..."),
+    ("panels", "Buttons and panels", "{library}, Inspector, Smart Controls, Step Sequencer ..."),
     ("keys", "Key commands", "About 365 keys as in Logic 13"),
     ("mouse", "Mouse actions", "Clicking and dragging as in Logic"),
     ("menus", "Menus and toolbars", "Sorted as in Logic"),
@@ -17,6 +18,15 @@ PARTS = [
 
 # The description of the keys for the classic look: there the version of Logic can be chosen
 CLASSIC_KEYS = "About 365 keys"
+
+
+def text_of_part(part, look):
+    """what a part does, in this look"""
+    if part == "keys" and look == "classic":
+        return CLASSIC_KEYS
+    text = next(text for option, _, text in PARTS if option == part)
+    return text.format(library=LIBRARY[look])
+
 
 # The three starting points: (id, name, the parts that are on)
 SETS = [
@@ -33,7 +43,7 @@ LEVELS = [
         BEHIND,
         "Behind the round thumb",
         "As in Logic. ReaPertino draws the level itself, which takes more processing power while "
-        "many tracks sound.",
+        "tracks sound.",
     ),
     (
         ACROSS,
@@ -123,13 +133,13 @@ def about_keys(logic):
     return False, f"Keys as in Logic {logic}", f"Only six differ from Logic {other}: {differ}."
 
 
-def meaning(parts):
-    """what this choice means: (is it a warning, a title, a text)"""
+def meaning(parts, look):
+    """what this choice means in this look: (is it a warning, a title, a text)"""
     if "panels" not in parts:
         text = (
-            "Library, Inspector, Smart Controls, the lists, the menus and the freeze button need "
-            "scripts, so they are left out. All other buttons work, but they do not light up when "
-            "something is on."
+            f"{LIBRARY[look]}, Inspector, Smart Controls, the lists, the menus and the freeze "
+            "button need scripts, so they are left out. All other buttons work, but they do not "
+            "light up when something is on."
         )
         return True, "Part of the control bar disappears", text
     names = {"keys": "keys", "mouse": "mouse actions", "menus": "menus", "prefs": "settings"}
