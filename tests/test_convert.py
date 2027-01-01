@@ -5,7 +5,8 @@
 drums: which notes come from which hits, for regions with an offset, a speed, a loop, stretch markers, a gain; sampler: the song sounds the same before and after; windows: keys and mouse."""
 
 from project import *
-from test_bounce import KITB, differ, installed_, loud, sound
+from rendering import render
+from test_bounce import KITB, differ, installed_, loud
 from array import array
 import math, wave
 
@@ -93,18 +94,10 @@ def convert_lab():
         drums(r.dir + "/drums.wav")
         ringing(r.dir + "/ringing.wav")
         sides(r.dir + "/sides.wav")
-        os.makedirs(r.dir + "/mix", exist_ok=True)
         p = Project(r)
         lua = p.lua
         p.lua = lambda c, timeout=60: lua(KIT_HERE + c, timeout)
-        p.n = 0
-
-        def mix():
-            p.n += 1
-            p.lua(f'mix("m{p.n}")')
-            return sound(f"{r.dir}/mix/m{p.n}.wav")
-
-        p.mix = mix
+        p.mix = lambda: render(r, (0, 12))
         yield p
 
 

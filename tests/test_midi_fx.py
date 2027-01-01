@@ -11,6 +11,7 @@ python3 tests/test_midi_fx.py held       held notes over a pause, a key that beg
 
 import math, random
 from common import *
+from rendering import render_file
 
 PART = (sys.argv + ["arp"])[1]
 SEED = int(sys.argv[2]) if sys.argv[2:] and sys.argv[2].isdigit() else 1
@@ -372,13 +373,8 @@ class Midi:
     def render(s, end, start=0):
         """beats"""
         s.clear()
-        if os.path.exists(s.r.dir + "/out.wav"):
-            os.remove(s.r.dir + "/out.wav")
-        s.L(
-            f"""for k,v in pairs{{RENDER_SETTINGS=0,RENDER_BOUNDSFLAG=0,RENDER_STARTPOS=r.TimeMap2_QNToTime(0,{start}),RENDER_ENDPOS=r.TimeMap2_QNToTime(0,{end}),RENDER_SRATE={s.sr},RENDER_CHANNELS=2,RENDER_TAILFLAG=0,RENDER_ADDTOPROJ=0}} do r.GetSetProjectInfo(0,k,v,true) end
-          r.GetSetProjectInfo_String(0,"RENDER_FILE",[[{s.r.dir}]],true) r.GetSetProjectInfo_String(0,"RENDER_PATTERN","out",true) r.Main_OnCommand(42230,0)""",
-            120,
-        )
+        place = "r.TimeMap2_QNToTime(0,%s)"
+        render_file(s.r, (place % start, place % end), s.sr)
         # REAPER goes on for some blocks behind the end, how many depends on the computer
         last = round(float(s.L(f"return r.TimeMap2_QNToTime(0,{end})")) * s.sr)
         return [

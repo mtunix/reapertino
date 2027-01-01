@@ -9,6 +9,7 @@ effect must still get the right shift.
 
 import math, struct, sys, wave
 from common import *
+from rendering import TIME_SELECTION, Sound, render_file
 
 PART = (sys.argv + ["write"])[1]
 NOTES = [
@@ -320,26 +321,16 @@ def later(T, r):
     )
 
 
-COUNT = [0]
-
-
 def render(r, code, sec=4.2):
-    """the project as REAPER plays it: the file, and its notes as our ear hears them. A new name each time, REAPER keeps the peaks of a file that is overwritten"""
-    COUNT[0] += 1
-    f = f"heard{os.getpid()}-{COUNT[0]}-{int(time.time() * 10) % 10**6}"
+    """the project as REAPER plays it: its notes as our ear hears them, and the samples as whole numbers of 16 bits"""
+    r.lua(LUA + code + f" r.GetSet_LoopTimeRange2(0,true,false,1,1+{sec},false)", 90)
+    path = render_file(r, TIME_SELECTION, 44100, 1, "wav16")
     v = r.lua(
         LUA
-        + code
-        + f''' r.GetSet_LoopTimeRange2(0,true,false,1,1+{sec},false) for k,v in pairs{{RENDER_SRATE=44100,RENDER_CHANNELS=1,RENDER_BOUNDSFLAG=2,RENDER_SETTINGS=0,RENDER_ADDTOPROJ=0,RENDER_TAILFLAG=0}} do r.GetSetProjectInfo(0,k,v,true) end
-      r.GetSetProjectInfo_String(0,"RENDER_FILE",r.GetResourcePath(),true) r.GetSetProjectInfo_String(0,"RENDER_PATTERN","{f}",true) r.GetSetProjectInfo_String(0,"RENDER_FORMAT","ZXZhdxAAAA==",true) r.Main_OnCommand(42230,0)
-      local j=ear.job(r.PCM_Source_CreateFromFile(r.GetResourcePath().."/{f}.wav")) while not j.done and not j.fault do j:step(1) end local o={{}} for _,n in ipairs(j.notes) do o[#o+1]=string.format("%.3f:%.3f:%.3f",n.s0,n.s1,n.p) end return table.concat(o," ")''',
+        + f"""local j=ear.job(r.PCM_Source_CreateFromFile("{path}")) while not j.done and not j.fault do j:step(1) end local o={{}} for _,n in ipairs(j.notes) do o[#o+1]=string.format("%.3f:%.3f:%.3f",n.s0,n.s1,n.p) end return table.concat(o," ")""",
         90,
     )
-    w = wave.open(f"{r.dir}/{f}.wav")
-    d = struct.unpack("<%dh" % (w.getnframes() * w.getnchannels()), w.readframes(w.getnframes()))[
-        :: w.getnchannels()
-    ]
-    w.close()
+    d = [round(x * 32768) for x in Sound(path).channels[0]]
     return [tuple(map(float, q.split(":"))) for q in v.split()], d
 
 

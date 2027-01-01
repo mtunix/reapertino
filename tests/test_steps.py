@@ -23,6 +23,7 @@ python3 tests/test_steps.py big          large patterns: work of an edit, painti
 import random, re
 from fractions import Fraction as F
 from common import *
+import rendering
 import pattern_oracle as O
 
 PART = (sys.argv + ["engine"])[1]
@@ -3310,8 +3311,6 @@ def menus(T):
 
 def render(T):
     """what is heard: patterns are rendered with ReaSynth and the beginnings and ends of the notes measured in the file. The times are worked out by hand"""
-    import wave, array
-
     sw = lambda x: (
         x // 480 * 480 + ((x % 480) * 1.32 if x % 480 < 240 else 316.8 + (x % 480 - 240) * 0.68)
     )
@@ -3477,26 +3476,8 @@ def render(T):
         at += 6
         L(code + " r.UpdateArrange()")
         qn = lambda q: q * 0.5 if q <= slow else slow * 0.5 + (q - slow) * 0.8
-        L(
-            f'r.GetSetProjectInfo_String(0,"RENDER_FILE","{r.dir}/render",true) r.GetSetProjectInfo_String(0,"RENDER_PATTERN","steps",true) r.GetSetProjectInfo_String(0,"RENDER_FORMAT","ZXZhdxgAAA==",true) r.GetSetProjectInfo(0,"RENDER_SETTINGS",0,true) r.GetSetProjectInfo(0,"RENDER_BOUNDSFLAG",0,true) r.GetSetProjectInfo(0,"RENDER_STARTPOS",0,true) r.GetSetProjectInfo(0,"RENDER_ENDPOS",{qn(at)},true) r.GetSetProjectInfo(0,"RENDER_SRATE",48000,true) r.GetSetProjectInfo(0,"RENDER_CHANNELS",1,true) r.GetSetProjectInfo(0,"RENDER_TAILFLAG",0,true) r.Main_OnCommand(42230,0)'
-        )
-        f = r.dir + "/render/steps.wav"
-        T.until(
-            "the file is there",
-            lambda: os.path.exists(f) and "'Rendering" not in str(r.windows()),
-            lambda: r.windows(),
-            60,
-        )
-        time.sleep(0.5)
-        with wave.open(f) as w:
-            size = w.getsampwidth()
-            ch = w.getnchannels()
-            b = w.readframes(w.getnframes())
-            rate = w.getframerate()
-        s = [
-            int.from_bytes(b[i : i + size], "little", signed=True) / (1 << 8 * size - 1)
-            for i in range(0, len(b), size * ch)
-        ]
+        sound = rendering.render(r, (0, qn(at)), 48000, 1)
+        s, rate = sound.channels[0], sound.rate
         top = max(s)
         # a note is where the sine (2637 Hz, 18 samples) is louder than a tenth
         heard = []

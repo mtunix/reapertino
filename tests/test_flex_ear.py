@@ -8,10 +8,11 @@ python3 tests/test_flex_ear.py steps     small steps, speed, an hour, only a par
 python3 tests/test_flex_ear.py wave      the waveform against the samples at every zoom, without peaks, over the ends
 python3 tests/test_flex_ear.py rules     sense and merging, worked out by hand"""
 
-import array, math, os, random, re, struct, sys, time, wave
+import array, math, os, random, re, struct, sys, wave
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
+from rendering import render_file
 
 PART = (sys.argv[1:] + ["drums"])[0]
 SR = 48000
@@ -699,29 +700,12 @@ def files_(T):
             v,
         )
         # what REAPER writes itself
-        for name, fmt in (
-            ("flac", "Y2FsZhAAAAAFAAAA"),
-            ("mp3", "bDNwbUABAAABAAAACgAAAP////8EAAAAQAEAAAAAAAA="),
-            ("ogg", "dmdnbwAAAD8AgAAAAIAAAAAgAAAAAAEAAA=="),
-        ):
+        for name in ("flac", "mp3", "ogg"):
             E.L(
-                f'r.Main_OnCommand(40859,0) r.InsertTrackAtIndex(0,true) local it=r.AddMediaItemToTrack(r.GetTrack(0,0)) local k=r.AddTakeToMediaItem(it) r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile([[{d}/st.wav]])) r.SetMediaItemInfo_Value(it,"D_LENGTH",3) r.SetMediaItemInfo_Value(it,"D_FADEINLEN",0) r.SetMediaItemInfo_Value(it,"D_FADEOUTLEN",0) '
-                f'for a,b in pairs{{RENDER_FILE=[[{d}/out]],RENDER_PATTERN="{name}",RENDER_FORMAT="{fmt}"}} do r.GetSetProjectInfo_String(0,a,b,true) end for a,b in pairs{{RENDER_SETTINGS=0,RENDER_BOUNDSFLAG=0,RENDER_STARTPOS=0,RENDER_ENDPOS=3,RENDER_SRATE=48000,RENDER_CHANNELS=2}} do r.GetSetProjectInfo(0,a,b,true) end r.defer(function() r.Main_OnCommand(42230,0) end)'
+                f'r.Main_OnCommand(40859,0) r.InsertTrackAtIndex(0,true) local it=r.AddMediaItemToTrack(r.GetTrack(0,0)) local k=r.AddTakeToMediaItem(it) r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile([[{d}/st.wav]])) r.SetMediaItemInfo_Value(it,"D_LENGTH",3) r.SetMediaItemInfo_Value(it,"D_FADEINLEN",0) r.SetMediaItemInfo_Value(it,"D_FADEOUTLEN",0)'
             )
-            f = d + f"/out/{name}.{name}"
-            if not T.until(
-                f"{name}: the file is written",
-                lambda: (
-                    os.path.exists(f)
-                    and os.path.getsize(f) > 5000
-                    and "'Rendering" not in str(r.windows())
-                ),
-                lambda: (r.windows(), os.listdir(d)),
-                30,
-            ):
-                continue
+            f = render_file(r, (0, 3), form=name)
             # OGG smears a hit to the front, that is in the file
-            time.sleep(0.5)
             same(name, E.hits(f), 0.004 if name == "ogg" else 0.0025, 0.08)
 
 

@@ -4,6 +4,7 @@ without it are the same sample for sample, no latency), hear (the levels and the
 offline, several equalizers), paint [variant scale] (only the picture is painted while it moves), lists (the Inspector, settings, the menus and the Library do not count it as a plug-in), without (its projects on a computer without ReaPertino), look [variant scale]"""
 
 from common import *
+from rendering import render
 import array, math, tempfile, wave
 
 ANALYZER = ROOT + "/scripts/reapertino_analyzer.lua"
@@ -572,35 +573,15 @@ def noise(seed=1, level=0.4):
 def test_sound(T):
     """64-bit renders with and without the Analyzer, also while it listens. Nothing may differ"""
     r, L = begin()
-    file = r.dir + "/ren/x.wav"
     try:
         sound_file(r.dir + "/n2.wav", noise())
         sound_file(r.dir + "/n4.wav", noise(2), channels=4)
-        # evaw and 64: WAV with 64-bit floating point, no dither
-        L(
-            f'for k,v in pairs{{RENDER_FILE="{r.dir}/ren",RENDER_PATTERN="x",RENDER_FORMAT="ZXZhd0AAAA=="}} do r.GetSetProjectInfo_String(0,k,v,true) end for k,v in pairs{{RENDER_BOUNDSFLAG=0,RENDER_STARTPOS=0,RENDER_ENDPOS=4.5,RENDER_SETTINGS=0,RENDER_ADDTOPROJ=0,RENDER_TAILFLAG=0,RENDER_DITHER=0,RENDER_NORMALIZE=0}} do r.GetSetProjectInfo(0,k,v,true) end'
-        )
 
-        def render(rate, channels):
-            if os.path.exists(file):
-                os.remove(file)
-            # the last thing before the render: somebody asks every Analyzer, so the first second is heard by it
-            L(
-                f'r.GetSetProjectInfo(0,"RENDER_SRATE",{rate},true) r.GetSetProjectInfo(0,"RENDER_CHANNELS",{channels},true) r.gmem_attach("ReaPertinoAnalyzer") for i=0,r.CountTracks(0) do for f=0,r.TrackFX_GetCount(T(i))-1 do if A.is_ours(T(i),f) then local n=r.TrackFX_GetParam(T(i),f,0) local p=16+(n%100)*4096 r.gmem_write(p,n) r.gmem_write(p+1,r.gmem_read(p+1)+1) end end end r.Main_OnCommand(42230,0)',
-                120,
-            )
-            if not wait(lambda: os.path.exists(file) and os.path.getsize(file) > 100000, 60, 0.05):
-                raise RuntimeError("nothing was rendered: " + str(r.windows()))
-            time.sleep(0.2)
-            data = open(file, "rb").read()
-            at = data.index(b"data")
-            size = int.from_bytes(data[at + 4 : at + 8], "little")
-            return data[at + 8 : at + 8 + size]
+        # the last thing before the render: somebody asks every Analyzer, so the first second is heard by it
+        ASK = 'r.gmem_attach("ReaPertinoAnalyzer") for i=0,r.CountTracks(0) do for f=0,r.TrackFX_GetCount(T(i))-1 do if A.is_ours(T(i),f) then local n=r.TrackFX_GetParam(T(i),f,0) local p=16+(n%100)*4096 r.gmem_write(p,n) r.gmem_write(p+1,r.gmem_read(p+1)+1) end end end'
 
-        def frames(data):
-            v = array.array("d")
-            v.frombytes(data)
-            return v
+        def rendered(rate, channels):
+            return render(r, (0, 4.5), rate, channels, "wav64", LUA + ASK)
 
         def item(track, name):
             L(
@@ -615,10 +596,10 @@ def test_sound(T):
         def compare(what, switch, channels=2, rates=(44100, 48000, 96000)):
             """switch: Lua for "on" and "off" as a list of {track, ReaEQ}"""
             for rate in rates:
-                without = render(rate, channels)
+                without = rendered(rate, channels)
                 T.check(
                     f"{what}, {rate} Hz: two renders without it are the same",
-                    render(rate, channels) == without,
+                    rendered(rate, channels).data == without.data,
                 )
                 L(
                     f"for _,x in ipairs{{{switch}}} do assert(A.switch_on(T(x[1]),at(T(x[1]),x[2]))) end"
@@ -627,22 +608,23 @@ def test_sound(T):
                 count = L(
                     "local n=0 for i=0,r.CountTracks(0) do for f=0,r.TrackFX_GetCount(T(i))-1 do if A.is_ours(T(i),f) then n=n+1 end end end return n"
                 )
-                with_it = render(rate, channels)
+                with_it = rendered(rate, channels)
                 latency = L(
                     'local o={} for i=0,r.CountTracks(0) do for f=0,r.TrackFX_GetCount(T(i))-1 do if A.is_ours(T(i),f) then local _,v=r.TrackFX_GetNamedConfigParm(T(i),f,"pdc") o[#o+1]=v end end end return table.concat(o," ")'
                 )
                 L(f"for _,x in ipairs{{{switch}}} do A.switch_off(T(x[1]),at(T(x[1]),x[2])) end")
-                loudest = max(map(abs, frames(without)[: 8 * rate]))
+                # the first 8 * rate numbers of the file
+                seconds = 8 // channels
+                loudest = max(max(map(abs, c[: seconds * rate])) for c in without.channels)
                 T.check(f"{what}, {rate} Hz: something is heard", loudest > 0.01, loudest)
-                differ = (
-                    sum(a != b for a, b in zip(frames(without), frames(with_it)))
-                    if without != with_it
-                    else 0
-                )
+                apart = []
+                if without.data != with_it.data:
+                    for one, other in zip(without.channels, with_it.channels):
+                        apart += [abs(a - b) for a, b in zip(one, other) if a != b]
                 T.check(
-                    f"{what}, {rate} Hz: every sample is the same, {len(without) // 8} of them",
-                    without == with_it,
-                    f"{len(without)} and {len(with_it)} bytes, {differ} samples differ by up to {max(abs(a - b) for a, b in zip(frames(without), frames(with_it)))}",
+                    f"{what}, {rate} Hz: every sample is the same, {len(without.data) // 8} of them",
+                    without.data == with_it.data,
+                    f"{len(without.data)} and {len(with_it.data)} bytes, {len(apart)} samples differ by up to {max(apart, default=0)}",
                 )
                 T.check(
                     f"{what}, {rate} Hz: no latency",
@@ -1364,15 +1346,9 @@ def test_without(T):
     """the project of somebody who uses the Analyzer, opened where ReaPertino is not installed"""
     r, L = begin()
     folder = tempfile.mkdtemp(prefix="analyzer-")
-    render = f'for k,v in pairs{{RENDER_FILE="{folder}",RENDER_PATTERN="NAME",RENDER_FORMAT="ZXZhd0AAAA=="}} do r.GetSetProjectInfo_String(0,k,v,true) end for k,v in pairs{{RENDER_BOUNDSFLAG=0,RENDER_STARTPOS=0,RENDER_ENDPOS=3,RENDER_SETTINGS=0,RENDER_ADDTOPROJ=0,RENDER_TAILFLAG=0,RENDER_DITHER=0,RENDER_NORMALIZE=0,RENDER_SRATE=48000,RENDER_CHANNELS=2}} do r.GetSetProjectInfo(0,k,v,true) end r.Main_OnCommand(42230,0)'
 
-    def sound(name):
-        path = f"{folder}/{name}.wav"
-        if not wait(lambda: os.path.exists(path) and os.path.getsize(path) > 100000, 60, 0.05):
-            raise RuntimeError("nothing was rendered")
-        time.sleep(0.3)
-        data = open(path, "rb").read()
-        return data[data.index(b"data") + 8 :][: 3 * 48000 * 16]
+    def sound(lab):
+        return render(lab, (0, 3), form="wav64").data
 
     bare = None
     try:
@@ -1381,8 +1357,8 @@ def test_without(T):
             EARS.replace('os.getenv("RP_OUT")', f'"{folder}"')
             + 'clear() r.InsertTrackAtIndex(0,false) add(T(1),"C E1 a D") add(T(0),"E2 a") r.TrackFX_SetParam(T(1),1,1,.6) r.TrackFX_SetParam(T(0),0,4,.1) item(1,"noise.wav")'
         )
-        L(f'r.Main_SaveProjectEx(0,"{folder}/song.rpp",0) ' + render.replace("NAME", "with"))
-        with_it = sound("with")
+        L(f'r.Main_SaveProjectEx(0,"{folder}/song.rpp",0)')
+        with_it = sound(r)
         r.stop()
         bare = lab(ini={"undomaxmem": 100})
         with bare:
@@ -1411,8 +1387,7 @@ def test_without(T):
                 )
                 == "4 2",
             )
-            B(render.replace("NAME", "bare"))
-            T.check("it sounds the same, sample for sample", sound("bare") == with_it)
+            T.check("it sounds the same, sample for sample", sound(bare) == with_it)
             ours = B(
                 f'local A=dofile("{ANALYZER}") return tostring(A.is_ours(r.GetTrack(0,0),2))..tostring(A.is_ours(r.GetTrack(0,0),1))'
             )

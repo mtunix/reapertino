@@ -6,10 +6,11 @@ moves and tempo (more of the engine), times (bars, cycles, time signatures), tak
 The tracks are recorded while the project plays. Cells in which every sample says where it comes from (lab/live_loops.py) show which one is heard and at which place."""
 
 from common import *
+from rendering import TIME_SELECTION, Sound, render
 import array, math, struct
 import live_loops as LL
 import test_loops
-from test_loops import acid, clicks, library, put, samples, wav
+from test_loops import acid, clicks, library, put, wav
 
 SCRIPTS = ROOT + "/scripts/"
 RATE = LL.RATE
@@ -1068,15 +1069,8 @@ def test_window(T):
 
 
 def left_side(path):
-    """the left samples of a file of 24 bits or of 32 bits with a point, as LL.cell_at needs them"""
-    with open(path, "rb") as f:
-        data = f.read()
-    if struct.unpack("<H", data[data.index(b"fmt ") + 22 :][:2])[0] == 24:
-        return LL.recorded(path)[0]
-    body = data[data.index(b"data") + 8 :]
-    left = array.array("f")
-    left.frombytes(body[: len(body) // 8 * 8])
-    return [round(x * 2**31) for x in left[0::2]]
+    """the left samples of a file, as LL.cell_at needs them"""
+    return [round(x * 2**31) for x in Sound(path).channels[0]]
 
 
 def test_render(T):
@@ -1087,21 +1081,12 @@ def test_render(T):
         s = Stage(r, 1)
         L = s.L
         L(f"""PUT(1,1,3) r.SetMediaTrackInfo_Value(TRACK[1],"B_MAINSEND",1) r.DeleteTrack(RECORDER[1])
-          local it=r.AddMediaItemToTrack(TRACK[1]) local tk=r.AddTakeToMediaItem(it) r.SetMediaItemTake_Source(tk,r.PCM_Source_CreateFromFile("{r.dir}/cells/7.wav")) r.SetMediaItemInfo_Value(it,"D_LENGTH",8) r.SetMediaItemInfo_Value(it,"D_FADEINLEN",0) r.SetMediaItemInfo_Value(it,"D_FADEOUTLEN",0)
-          r.GetSetProjectInfo_String(0,"RENDER_FILE","{r.dir}",true) r.GetSetProjectInfo_String(0,"RENDER_FORMAT","ZXZhdyAAAA==",true) r.GetSetProjectInfo(0,"RENDER_BOUNDSFLAG",0,true) r.GetSetProjectInfo(0,"RENDER_STARTPOS",0,true) r.GetSetProjectInfo(0,"RENDER_ENDPOS",8,true) r.GetSetProjectInfo(0,"RENDER_SRATE",{RATE},true) r.GetSetProjectInfo(0,"RENDER_CHANNELS",2,true)""")
+          local it=r.AddMediaItemToTrack(TRACK[1]) local tk=r.AddTakeToMediaItem(it) r.SetMediaItemTake_Source(tk,r.PCM_Source_CreateFromFile("{r.dir}/cells/7.wav")) r.SetMediaItemInfo_Value(it,"D_LENGTH",8) r.SetMediaItemInfo_Value(it,"D_FADEINLEN",0) r.SetMediaItemInfo_Value(it,"D_FADEOUTLEN",0)""")
 
-        def render(name):
-            L(
-                f'r.GetSetProjectInfo_String(0,"RENDER_PATTERN","{name}",true) r.Main_OnCommand(42230,0)',
-                120,
-            )
-            wait(lambda: os.path.exists(f"{r.dir}/{name}.wav"), 20)
-            time.sleep(0.5)
-            with open(f"{r.dir}/{name}.wav", "rb") as f:
-                data = f.read()
-            return data[data.index(b"data") + 8 :]
+        def rendered(span=(0, 8)):
+            return render(r, span, RATE, form="wav32").data
 
-        still = render("still")
+        still = rendered()
         C(
             "the arrangement alone is heard in the file",
             len(still) > 8 * RATE and len(set(still[:60000])) > 50,
@@ -1109,7 +1094,7 @@ def test_render(T):
         )
         L("r.SetEditCurPos(0,false,false) E.start(TRACK[1],1)")
         T.until("a cell plays", lambda: s.states()[0] == "playing", s.states, 9)
-        during = render("during")
+        during = rendered()
         C(
             "rendered while a cell plays: the same file, to the byte",
             during == still,
@@ -1127,17 +1112,16 @@ def test_render(T):
         L("E.quantize='4 Bars' E.start(TRACK[1],2)")
         time.sleep(0.4)
         C("the next one waits", s.states()[1] == "waiting", s.states())
-        C("rendered now: the same file", render("waiting") == still)
+        C("rendered now: the same file", rendered() == still)
         L("r.OnStopButton() E.quantize='1 Bar' " + play)
         T.until("it plays", lambda: s.states()[0] == "playing", s.states, 9)
         L("r.OnPauseButton()")
         time.sleep(0.5)
-        C("rendered in a pause: the same file", render("pause") == still)
-        part = 'r.GetSetProjectInfo(0,"RENDER_BOUNDSFLAG",2,true) r.GetSet_LoopTimeRange2(0,true,false,2,6,false) '
-        L("r.OnStopButton() " + part + play)
+        C("rendered in a pause: the same file", rendered() == still)
+        L("r.OnStopButton() r.GetSet_LoopTimeRange2(0,true,false,2,6,false) " + play)
         T.until("it plays", lambda: s.states()[0] == "playing", s.states, 9)
         time.sleep(0.3)
-        got = render("part")
+        got = rendered(TIME_SELECTION)
         C(
             "a part of the project, from bar 2",
             len(got) == 4 * RATE * (len(still) // (8 * RATE))
@@ -1145,7 +1129,7 @@ def test_render(T):
             len(got),
         )
         # moved to the beginning by the user: the cell is there again after a moment
-        L('r.GetSetProjectInfo(0,"RENDER_BOUNDSFLAG",0,true) r.OnStopButton() ' + play)
+        L("r.OnStopButton() " + play)
         T.until("it plays", lambda: s.states()[0] == "playing", s.states, 9)
         L("r.SetEditCurPos(0,true,true)")
         time.sleep(0.6)

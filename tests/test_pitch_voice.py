@@ -10,9 +10,10 @@ python3 tests/test_pitch_voice.py rates      44.1 and 96 kHz, a slower region, o
 python3 tests/test_pitch_voice.py odd        noise, silence, sides against each other, wrong pitches, the longest and shortest periods: never loud, never stuck
 python3 tests/test_pitch_voice.py play       playing gives the same as rendering, also in a loop"""
 
-import base64, math, random, struct
+import math, random, struct
 from array import array
 from common import *
+from rendering import Sound, render
 
 PART = (sys.argv + ["pass"])[1]
 FX = (
@@ -101,28 +102,6 @@ def save(path, x, sr=48000, right=None):
             + struct.pack("<I", len(b))
             + b
         )
-
-
-def load(path):
-    b = open(path, "rb").read()
-    i = 12
-    while b[i : i + 4] != b"data":
-        if b[i : i + 4] == b"fmt ":
-            c, sr, bits = struct.unpack("<HI", b[i + 10 : i + 16]) + struct.unpack(
-                "<H", b[i + 22 : i + 24]
-            )
-        i += 8 + struct.unpack("<I", b[i + 4 : i + 8])[0]
-    n = struct.unpack("<I", b[i + 4 : i + 8])[0]
-    d = b[i + 8 : i + 8 + n]
-    if bits == 24:
-        a = [
-            int.from_bytes(d[k : k + 3], "little", signed=True) / 8388608
-            for k in range(0, len(d) // 3 * 3, 3)
-        ]
-    else:
-        a = array("f")
-        a.frombytes(d[: len(d) // 4 * 4])
-    return [list(a[k::c]) for k in range(c)]
 
 
 def lines(x, sr, f, at, cycles=6, top=5000):
@@ -259,15 +238,7 @@ class Voice:
         s.len = L
 
     def render(s, a=0, b=None):
-        o = s.r.dir + "/out.wav"
-        if os.path.exists(o):
-            os.remove(o)
-        s.L(
-            f'''for k,v in pairs{{RENDER_SETTINGS=0,RENDER_BOUNDSFLAG=0,RENDER_STARTPOS={a},RENDER_ENDPOS={b or s.len},RENDER_SRATE={s.sr},RENDER_CHANNELS=2,RENDER_TAILFLAG=0,RENDER_ADDTOPROJ=0,RENDER_DITHER=0,RENDER_NORMALIZE=0}} do r.GetSetProjectInfo(0,k,v,true) end
-          for k,v in pairs{{RENDER_FILE=[[{s.r.dir}]],RENDER_PATTERN="out",RENDER_FORMAT="{base64.b64encode(b"evaw" + bytes([32, 0, 0])).decode()}"}} do r.GetSetProjectInfo_String(0,k,v,true) end r.Main_OnCommand(42230,0)''',
-            120,
-        )
-        return load(o)
+        return render(s.r, (a, b or s.len), s.sr, form="wav32").channels
 
     def heard(s, x, **k):
         s.scene(x, **k)
@@ -675,7 +646,7 @@ def play(T):
             f = v.L(
                 """r.Main_OnCommand(40667,0) r.GetSetRepeat(0) local it=r.GetTrackMediaItem(r.GetTrack(0,1),0) if not it then return "" end return r.GetMediaSourceFileName(r.GetMediaItemTake_Source(r.GetTake(it,0)),"")"""
             )
-            return load(f)[0] if f else []
+            return Sound(f).channels[0] if f else []
 
         o = recorded(0, 1.5)
         n = min(len(o), 60000)

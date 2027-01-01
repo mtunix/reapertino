@@ -7,6 +7,7 @@ project is as before; window: every field with mouse and keys; modal: the keyboa
 a hidden display and with its own configuration (skipped without i3); bare: without SWS"""
 
 from project import *
+from rendering import Sound, render
 from array import array
 from PIL import Image
 import json, math, re, shutil, struct, subprocess, threading, wave
@@ -34,38 +35,29 @@ def tone(path, freq, seconds, amp=0.3, ch=2):
 
 
 def sound(path):
-    """(left, right) as floats, length in seconds, bits"""
-    with wave.open(path) as f:
-        n, c, b, sr = f.getnframes(), f.getnchannels(), f.getsampwidth(), f.getframerate()
-        d = f.readframes(n)
-    assert b == 3 and c == 2, (b, c)
-    q = bytearray(n * 8)
-    [q.__setitem__(slice(k + 1, None, 4), d[k::3]) for k in range(3)]
-    a = array("i")
-    a.frombytes(bytes(q))
-    return a[0::2], a[1::2], n / sr, b * 8, sr
-
-
-FULL = 2**31
+    """a file as Bounce in Place writes it: stereo, 24 bits"""
+    x = Sound(path)
+    assert x.bits == 24 and len(x.channels) == 2, (x.bits, len(x.channels))
+    return x
 
 
 def differ(x, y, start=0, end=99):
     """the largest difference of two files between two times, and where it is"""
     best, at = 0, 0
-    for p, q in zip(x[:2], y[:2]):
+    for p, q in zip(x.channels, y.channels):
         for i in range(int(start * SR), min(int(end * SR), max(len(p), len(q))), SR // 10):
             a, b = p[i : i + SR // 10], q[i : i + SR // 10]
             if a == b:
                 continue
-            m = max((abs(u - v) for u, v in zip(a, b)), default=0) if len(a) == len(b) else FULL
+            m = max((abs(u - v) for u, v in zip(a, b)), default=0) if len(a) == len(b) else 1
             if m > best:
                 best, at = m, i / SR
-    return best / FULL, at
+    return best, at
 
 
 def loud(x, a=0, b=None):
-    i, j = int(a * x[4]), int((b if b is not None else x[2]) * x[4])
-    return max((max(map(abs, c[i:j]), default=0) for c in x[:2]), default=0) / FULL
+    i, j = int(a * x.rate), int((b if b is not None else x.seconds) * x.rate)
+    return max((max(map(abs, c[i:j]), default=0) for c in x.channels), default=0)
 
 
 KITB = r"""
@@ -76,8 +68,6 @@ local function midi(t,a,b,name) local it=r.CreateNewMIDIItemInProj(t,a,b,false) 
 local function tr(n) for i=0,r.CountTracks(0)-1 do local t=r.GetTrack(0,i) if select(2,r.GetTrackName(t))==n then return t end end end
 local function it(n,i) return r.GetTrackMediaItem(tr(n),i-1) end
 local function pick(...) r.SelectAllMediaItems(0,false) r.Main_OnCommand(40297,0) for _,x in ipairs{...} do local i=it(x[1],x[2]) r.SetMediaItemSelected(i,true) r.SetTrackSelected(r.GetMediaItem_Track(i),true) end end
-local function mix(name) local old={} for k,v in pairs{RENDER_SRATE=48000,RENDER_CHANNELS=2,RENDER_ADDTOPROJ=0,RENDER_BOUNDSFLAG=0,RENDER_STARTPOS=0,RENDER_ENDPOS=12,RENDER_TAILFLAG=0,RENDER_TAILMS=0,RENDER_NORMALIZE=0,RENDER_SETTINGS=0,RENDER_DITHER=0} do old[k]=r.GetSetProjectInfo(0,k,0,false) r.GetSetProjectInfo(0,k,v,true) end
-  local s={} for k,v in pairs{RENDER_FILE=os.getenv("RP_OUT").."/mix",RENDER_PATTERN=name,RENDER_FORMAT="ZXZhdxgAAQ=="} do s[k]=select(2,r.GetSetProjectInfo_String(0,k,"",false)) r.GetSetProjectInfo_String(0,k,v,true) end r.Main_OnCommand(42230,0) for k,v in pairs(old) do r.GetSetProjectInfo(0,k,v,true) end for k,v in pairs(s) do r.GetSetProjectInfo_String(0,k,v,true) end end
 local function go(o,name) local e=BN.normal() e.tail_region=true e.normalize="off" for k,v in pairs(o) do e[k]=v end BN.raw=nil local ok,why=BN.go(e,name or "") return tostring(ok).."|"..tostring(why)..(BN.raw and " "..tostring(BN.raw) or "") end
 local function list() local o={} for i=0,r.CountTracks(0)-1 do local t=r.GetTrack(0,i) local q={} for k=0,r.CountTrackMediaItems(t)-1 do local x=r.GetTrackMediaItem(t,k) q[#q+1]=("%s%s%.3f-%.3f"):format(r.GetMediaItemInfo_Value(x,"B_MUTE")>0 and "(m)" or "",r.IsMediaItemSelected(x) and "*" or "",r.GetMediaItemInfo_Value(x,"D_POSITION"),r.GetMediaItemInfo_Value(x,"D_POSITION")+r.GetMediaItemInfo_Value(x,"D_LENGTH")) end
   o[#o+1]=(r.IsTrackSelected(t) and "*" or "")..select(2,r.GetTrackName(t)).."/"..math.floor(r.GetMediaTrackInfo_Value(t,"I_FOLDERDEPTH")).."["..table.concat(q," ").."]" end return table.concat(o,"\n") end
@@ -116,8 +106,6 @@ def song_lab(offset=0, **k):
         p = Song(r)
         for n, q, s in (("a", 220, 4), ("b", 330, 4), ("c", 523, 4)):
             tone(f"{r.dir}/{n}.wav", q, s)
-        os.makedirs(r.dir + "/mix", exist_ok=True)
-        p.n = 0
         p.lua(f'BN=dofile("{MOD}")')
         p.lua(SONG, 60)
         p.load("song")
@@ -129,9 +117,7 @@ class Song(Project):
         return super().lua(KITB + c, timeout)
 
     def mix(s):
-        s.n += 1
-        s.lua(f'mix("m{s.n}")', 60)
-        return sound(f"{s.r.dir}/mix/m{s.n}.wav")
+        return render(s.r, (0, 12))
 
     def files(s):
         d = s.r.dir + "/Audio"
@@ -626,14 +612,14 @@ def options():
         ck(
             "a tail is in the region, until it is silent",
             3 < float(l[2][:-1].split("-")[-1]) - 1 < 12
-            and abs(x[2] - (float(l[2][:-1].split("-")[-1]) - 1)) < 0.002
-            and loud(x, x[2] - 0.04) < 1e-4,
-            (l[2], x[2]),
+            and abs(x.seconds - (float(l[2][:-1].split("-")[-1]) - 1)) < 0.002
+            and loud(x, x.seconds - 0.04) < 1e-4,
+            (l[2], x.seconds),
         )
         ck(
             "one file, its name, 24 bits, the rate of the project",
-            f == ["Riff_bip.wav"] and x[3:] == (24, 48000),
-            (f, x[2:]),
+            f == ["Riff_bip.wav"] and (x.bits, x.rate) == (24, 48000),
+            (f, x.seconds, x.bits, x.rate),
         )
         ck(
             "the new track: fader at 0, the sends, no plug-ins",
@@ -645,8 +631,8 @@ def options():
         x = sound(f"{d}/Audio/{f[0]}")
         ck(
             "a tail in the file only: the region is as long as before",
-            l[2] == "*Riff_bip/0[*1.000-3.000]" and x[2] > 3,
-            (l[2], x[2]),
+            l[2] == "*Riff_bip/0[*1.000-3.000]" and x.seconds > 3,
+            (l[2], x.seconds),
         )
         ck(
             "... and it does not click at its end",
@@ -657,7 +643,11 @@ def options():
         )
         l, f = make(G, "{tail=false}")
         x = sound(f"{d}/Audio/{f[0]}")
-        ck("no tail", l[2] == "*Riff_bip/0[*1.000-3.000]" and abs(x[2] - 2) < 1e-3, (l[2], x[2]))
+        ck(
+            "no tail",
+            l[2] == "*Riff_bip/0[*1.000-3.000]" and abs(x.seconds - 2) < 1e-3,
+            (l[2], x.seconds),
+        )
         l, f = make(G, '{source="leave",tail=false}')
         ck("left alone", l[1].startswith("Guitar/0[1.000-3.000 "), l[1])
         l, f = make(G, '{source="delete",tail=false}')
@@ -736,7 +726,7 @@ def options():
         ):
             l, f = make(G, f'{{normalize="{o}",tail=false}}', x_)
             x = sound(f"{d}/Audio/{f[0]}")
-            n = sum(1 for v in x[0] if abs(v) >= FULL - 600)
+            n = sum(1 for v in x.channels[0] if abs(v) >= 1 - 600 / 2**31)
             ck(
                 f"level {o}, {'too loud' if x_ == LOUD else 'soft'}: {w}",
                 w[0] <= loud(x) <= w[1] and (n > 1000) == (o == "off" and x_ == LOUD),
@@ -882,7 +872,7 @@ def marquee():
         def roughness(x, at):
             """the sharpest bend of the wave around this second"""
             i = int(at * 48000)
-            v = x[0][i - 500 : i + 500]
+            v = x.channels[0][i - 500 : i + 500]
             return max(abs(a - 2 * b + c) for a, b, c in zip(v, v[1:], v[2:]))
 
         for what, shifted in (("transposed", transposed), ("transposed by an envelope", envelope)):
@@ -1244,7 +1234,7 @@ def files_():
             'local _,rate=r.GetAudioDeviceInfo("SRATE","") pick({"Guitar",1},{"Guitar",2},{"Guitar",3}) return go({files="region"},"Rate").." "..rate',
             60,
         )
-        rates = [sound(d + "/" + x)[4] for x in p.files()]
+        rates = [sound(d + "/" + x).rate for x in p.files()]
         ck(
             "a project without a sample rate: all files have that of the device",
             f == "true|nil 48000" and rates == [48000] * 3,
@@ -1479,8 +1469,8 @@ def safe():
             ck(f"with the song at speed {v}", f == f"true|nil {float(v)}", f)
         ck(
             "... the sound is the same",
-            x[0][2] == x[1][2] and differ(*x)[0] < SAME,
-            (x[0][2], x[1][2], differ(*x)),
+            x[0].seconds == x[1].seconds and differ(*x)[0] < SAME,
+            (x[0].seconds, x[1].seconds, differ(*x)),
         )
         L("r.CSurf_OnPlayRateChange(1)")
         time.sleep(2)  # REAPER writes its step for that a moment later

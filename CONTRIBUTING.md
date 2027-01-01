@@ -111,6 +111,7 @@ with four REAPERs (`-j 4`). Useful parts:
 | `inspector`, `library`, `loops`, `smart`, `analyzer`, `steps`, `flex`, `pitch`, `bounce`, `lists`, `transform`, `new tracks`, `convert` | one panel each |
 | `installer`, `setup` | installing, updating and removing |
 
+A test that has to hear the project renders it with `tests/rendering.py`, which also reads the samples of audio files.
 `tests/test_sessions.py random --seed 1` works at random,
 `tests/coverage.py` shows the lines that no test runs, and `tests/mutate.py` puts small mistakes into a copy and shows which ones no
 test notices. For the look, `python3 ci/same.py OLD_DIST dist` compares two builds picture by picture.

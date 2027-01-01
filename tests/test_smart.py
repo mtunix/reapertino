@@ -6,6 +6,7 @@ installed), late [name ...] (plug-ins that tell REAPER old values), heard [name 
 The real plug-ins see your home folder read-only, with a copy of ~/.u-he in its place: some of them find it without HOME and write there."""
 
 from common import *
+from rendering import render_file
 import re, shutil, struct
 
 REAL = os.path.expanduser("~")
@@ -1999,10 +2000,6 @@ class Ear:
         s.r = r
         s.L = lambda c, t=60: r.lua(LUA + c, timeout=t)
         r.lua(f'E=dofile("{ENGINE}")')
-        s.f = r.dir + "/ren/x.wav"
-        s.L(
-            f'for k,v in pairs{{RENDER_FILE="{r.dir}/ren",RENDER_PATTERN="x",RENDER_FORMAT="evaw"}} do r.GetSetProjectInfo_String(0,k,v,true) end for k,v in pairs{{RENDER_BOUNDSFLAG=0,RENDER_STARTPOS=0,RENDER_ENDPOS=2.6,RENDER_SETTINGS=0,RENDER_SRATE=44100,RENDER_CHANNELS=2,RENDER_ADDTOPROJ=0,RENDER_TAILFLAG=0}} do r.GetSetProjectInfo(0,k,v,true) end'
-        )
 
     def new(s, plug):
         x = s.L(
@@ -2016,13 +2013,8 @@ class Ear:
         return [sum(q) / times for q in zip(*l)]
 
     def one(s):
-        if os.path.exists(s.f):
-            os.remove(s.f)
-        s.L("r.Main_OnCommand(42230,0)")
-        if not wait(lambda: os.path.exists(s.f) and os.path.getsize(s.f) > 200000, 30, 0.03):
-            raise RuntimeError("nothing was rendered: " + str(s.r.windows()))
-        time.sleep(0.05)
-        return [float(x) for x in s.L(PIC + f'return pic("{s.f}")').split()]
+        path = render_file(s.r, (0, 2.6), 44100)
+        return [float(x) for x in s.L(PIC + f'return pic("{path}")').split()]
 
     @staticmethod
     def diff(a, b):

@@ -6,6 +6,7 @@ with mouse and keyboard), hands (Return, clicks and drops while it plays, the ke
 All loops are made here: clicks on every beat with a known tempo, so that a rendered file shows whether they land on the beats of the project. Nothing of yours is read."""
 
 from common import *
+from rendering import Sound, render
 from common import panel_double as double
 import array, ctypes, json, math, re, shutil, struct, subprocess, wave
 
@@ -595,46 +596,22 @@ def test_many(T):
         C("a search takes less than 150 ms", q < 150, q)
 
 
-def onsets(p, low=0.12):
-    """where the clicks begin in a rendered file, in seconds"""
-    b = open(p, "rb").read()
-    at = 12
-    F = None
-    while at + 8 <= len(b):
-        i, n = b[at : at + 4], struct.unpack("<I", b[at + 4 : at + 8])[0]
-        if i == b"fmt ":
-            F = struct.unpack("<HHIIHH", b[at + 8 : at + 24])
-        if i == b"data":
-            d = b[at + 8 : at + 8 + n]
-        at += 8 + n + (n & 1)
-    ch, sr, w = F[1], F[2], F[5] // 8
-    v = [
-        abs(int.from_bytes(d[k : k + w], "little", signed=True)) / (1 << (8 * w - 1))
-        for k in range(0, len(d) - w + 1, ch * w)
-    ]
+def onsets(sound, low=0.12):
+    """when something begins in the first channel, and how long the sound is (seconds)"""
     o = []
     last = -9
-    for k, x in enumerate(v):
-        if x > low and k / sr - last > 0.06:
-            o.append(k / sr)
+    for k, x in enumerate(map(abs, sound.channels[0])):
+        t = k / sound.rate
+        if x > low and t - last > 0.06:
+            o.append(t)
         if x > low:
-            last = k / sr
-    return o, len(v) / sr
+            last = t
+    return o, sound.seconds
 
 
-def render(r, a, b, name="out"):
-    f = f"{r.dir}/render/{name}.wav"
-    os.makedirs(os.path.dirname(f), exist_ok=True)
-    if os.path.exists(f):
-        os.remove(f)
-    r.lua(
-        f'''local r=reaper r.GetSetProjectInfo_String(0,"RENDER_FILE","{r.dir}/render",true) r.GetSetProjectInfo_String(0,"RENDER_PATTERN","{name}",true) r.GetSetProjectInfo_String(0,"RENDER_FORMAT","ZXZhdxgAAA==",true)
-      r.GetSetProjectInfo(0,"RENDER_SETTINGS",0,true) r.GetSetProjectInfo(0,"RENDER_BOUNDSFLAG",0,true) r.GetSetProjectInfo(0,"RENDER_STARTPOS",{a},true) r.GetSetProjectInfo(0,"RENDER_ENDPOS",{b},true) r.GetSetProjectInfo(0,"RENDER_SRATE",44100,true) r.GetSetProjectInfo(0,"RENDER_CHANNELS",1,true) r.Main_OnCommand(42230,0)''',
-        timeout=60,
-    )
-    wait(lambda: os.path.exists(f) and os.path.getsize(f) > 1000, 20)
-    time.sleep(0.3)
-    return onsets(f)
+def clicks_in(r, a, b, low=0.12):
+    """when something begins in the project between two times"""
+    return onsets(render(r, (a, b), 44100, 1), low)[0]
 
 
 STATE = """local o={} for i=0,r.CountTracks(0)-1 do local t=r.GetTrack(0,i) local _,n=r.GetTrackName(t) local l={} for j=0,r.CountTrackMediaItems(t)-1 do local it=r.GetTrackMediaItem(t,j) local k=r.GetActiveTake(it) local v=function(x) return r.GetMediaItemInfo_Value(it,x) end
@@ -670,7 +647,7 @@ def test_place(T):
                 f'r.SetCurrentBPM(0,{bpm},false) local it,t=PUT("{name}",nil,{at}) if not it then return t end return r.GetMediaItemInfo_Value(it,"D_LENGTH")'
             )
             want = [at + b * 60 / bpm for b in range(beats)]
-            o, _ = render(r, 0, at + beats * 60 / bpm + 1.5)
+            o = clicks_in(r, 0, at + beats * 60 / bpm + 1.5)
             C(
                 what + ": exact length",
                 q.replace(".", "", 1).isdigit() and abs(float(q) - beats * 60 / bpm) < 1e-6,
@@ -707,7 +684,7 @@ def test_place(T):
             == d + "/Drums/Beat One.wav",
         )
         L("r.SetCurrentBPM(0,90,true)")
-        o, _ = render(r, 0, 9)
+        o = clicks_in(r, 0, 9)
         want = [4 * 60 / 90 + b * 60 / 90 for b in range(8)]
         C(
             "another tempo later: still on the beats",
@@ -1023,7 +1000,7 @@ def test_sound(T):
         C("what a region is", q == "Beat One|8|120.000|true|drums", q)
         p = out("My Beat", '"drums"', 14)
         C("in the folder of its kind", p == h + "/Documents/My Loops/Drums/My Beat.wav", p)
-        o, n = onsets(p)
+        o, n = onsets(Sound(p))
         C(
             "its clicks at the new tempo",
             len(o) == 8
@@ -1108,24 +1085,12 @@ def engine(r):
     return L
 
 
-def samples(p):
-    """a WAV file as whole numbers: values one after the other, largest possible value, channels, rate"""
-    b = open(p, "rb").read()
-    at = 12
-    while at + 8 <= len(b):
-        i, n = b[at : at + 4], struct.unpack("<I", b[at + 4 : at + 8])[0]
-        if i == b"fmt ":
-            F = struct.unpack("<HHIIHH", b[at + 8 : at + 24])
-        if i == b"data":
-            d = b[at + 8 : at + 8 + n]
-        at += 8 + n + (n & 1)
-    w = F[5] // 8
-    return (
-        [int.from_bytes(d[k : k + w], "little", signed=True) for k in range(0, len(d) - w + 1, w)],
-        1 << (8 * w - 1),
-        F[1],
-        F[2],
-    )
+def loudness(sound):
+    """the loudest sample of each 441"""
+    size, last = 441, sound.frames - 441
+    return [
+        max(max(map(abs, c[i : i + size])) for c in sound.channels) for i in range(0, last, size)
+    ]
 
 
 def test_tempo(T):
@@ -1156,8 +1121,7 @@ def test_tempo(T):
                     f'local o={{}} for b=0,{n - 1} do o[#o+1]=Q({q}+b) end return table.concat(o," ")'
                 ).split()
             )
-            render(r, 0, g[-1] + 0.6)
-            o, _ = onsets(r.dir + "/render/out.wav", low)
+            o = clicks_in(r, 0, g[-1] + 0.6, low)
             w = max([abs(a - b) for a, b in zip(o, g)] or [9])
             C(
                 f"{what}: every click on its beat ({w * 1000:.0f} ms)",
@@ -1250,7 +1214,7 @@ def test_tempo(T):
             + JUMP
             + 'LB.opt.tempo=false IT=PUT("House 124bpm",TR,2) LB.opt.tempo=true r.UpdateTimeline()'
         )
-        o, _ = render(r, 0, 11)
+        o = clicks_in(r, 0, 11)
         C(
             "in its own tempo: as it is",
             len(o) == 16 and max(abs(x - 2 - i * 60 / 124) for i, x in enumerate(o)) < 0.004,
@@ -1353,7 +1317,7 @@ def test_heard(T):
 
         def rounds(what, name, beats, bpm, sec, tol=0.001, more="", bar=4, synth=False):
             """every click on a beat of the project, none missing, the first one of the loop on a bar; own tempo of the loop: bpm is that one"""
-            o, _ = onsets(heard(name, sec, bpm, 1, synth, more), 0.12 if not synth else 0.02)
+            o, _ = onsets(Sound(heard(name, sec, bpm, 1, synth, more)), 0.12 if not synth else 0.02)
             b = 60 / bpm
             k = [round(x / b) for x in o]
             off = [round((x - i * b) * 1000, 1) for x, i in zip(o, k)]
@@ -1372,7 +1336,7 @@ def test_heard(T):
         rounds("a file that is too short", "Short 120bpm", 4, 120, 8)
         rounds("a tempo far away", "Four 100bpm", 4, 73, 12)
         rounds("MIDI at another tempo", "Quarters 110bpm", 4, 132, 8, synth=True)
-        o, _ = onsets(heard("Four 100bpm", 11, 120, more="LB.opt.tempo=false "))
+        o, _ = onsets(Sound(heard("Four 100bpm", 11, 120, more="LB.opt.tempo=false ")))
         w = [round((x - o[0] - i * 0.6) * 1000, 1) for i, x in enumerate(o)]
         C(
             "its own tempo in a project at 120: without a gap",
@@ -1386,28 +1350,22 @@ def test_heard(T):
         rounds("MIDI in 3/4", "Quarters 110bpm", 4, 132, 11, 0.003, "AT(0,132,false,3,4) ", 3, True)
 
         # the seam of a tone: no hole and no jump that the placed region does not have
-        def holes(f):
-            v, m, ch, sr = samples(f)
-            v = [abs(x) / m for x in v[::ch]]
+        def holes(sound):
+            v = [abs(x) for x in sound.channels[0]]
             k = [max(v[i : i + 220]) for i in range(0, len(v) - 220, 220)]
             on = [i for i, x in enumerate(k) if x > 0.05]
             return min(k[on[0] + 40 : on[-1] - 4]), max(k[on[0] + 40 : on[-1] - 4])
 
-        q = holes(heard("Tone 120bpm", 9, 135))
+        q = holes(Sound(heard("Tone 120bpm", 9, 135)))
         L('EMPTY() r.SetCurrentBPM(0,135,false) for i=0,3 do PUT("Tone 120bpm",nil,Q(i*4)) end')
-        render(r, 0, 6)
-        u = holes(r.dir + "/render/out.wav")
+        u = holes(render(r, (0, 6), 44100, 1))
         C(
             "a tone goes through the seam as evenly as in placed regions",
             q[0] >= u[0] * 0.85 and q[1] <= u[1] * 1.1,
             (q, u),
         )
         # MIDI: the pause at its end belongs to it
-        v, m, ch, sr = samples(heard("Late", 11, 120, 1, True))
-        k = [
-            max(abs(x) for x in v[i : i + ch * 441]) / m
-            for i in range(0, len(v) - ch * 441, ch * 441)
-        ]
+        k = loudness(Sound(heard("Late", 11, 120, 1, True)))
         on = [i for i in range(1, len(k)) if k[i] > 0.02 and max(k[max(0, i - 8) : i]) <= 0.02]
         w = [(x - on[0]) / 100 for x in on]
         want = [4 * (i // 3) + (i % 3) for i in range(len(w))]
@@ -1416,12 +1374,7 @@ def test_heard(T):
             len(w) >= 7 and max(abs(a - b) for a, b in zip(w, want)) < 0.04,
             w,
         )
-        f = heard("Legato 110bpm", 9, 132, 1, True)
-        v, m, ch, sr = samples(f)
-        k = [
-            max(abs(x) for x in v[i : i + ch * 441]) / m
-            for i in range(0, len(v) - ch * 441, ch * 441)
-        ]
+        k = loudness(Sound(heard("Legato 110bpm", 9, 132, 1, True)))
         on = next(i for i, x in enumerate(k) if x > 0.02)
         g = [i - on for i in range(on, len(k) - 12) if max(k[i : i + 4]) < 0.02]
         C("MIDI: held notes sound to their ends in every round", not g, g[:9])
@@ -1553,24 +1506,18 @@ def test_saved(T):
             L(
                 'for i=0,r.CountMediaItems(0)-1 do local it=r.GetMediaItem(0,i) if it~=IT then r.SetMediaItemInfo_Value(it,"B_MUTE",1) end end'
             )
-            os.path.exists(r.dir + "/render/s.wav") and os.remove(r.dir + "/render/s.wav")
-            L(
-                f'r.GetSetProjectInfo_String(0,"RENDER_FILE","{r.dir}/render",true) r.GetSetProjectInfo_String(0,"RENDER_PATTERN","s",true) r.GetSetProjectInfo_String(0,"RENDER_FORMAT","ZXZhdxgAAA==",true) r.GetSetProjectInfo(0,"RENDER_SETTINGS",0,true) r.GetSetProjectInfo(0,"RENDER_BOUNDSFLAG",0,true) r.GetSetProjectInfo(0,"RENDER_STARTPOS",{a},true) r.GetSetProjectInfo(0,"RENDER_ENDPOS",{b},true) r.GetSetProjectInfo(0,"RENDER_SRATE",44100,true) r.GetSetProjectInfo(0,"RENDER_CHANNELS",2,true) r.Main_OnCommand(42230,0)',
-                60,
-            )
-            wait(lambda: os.path.exists(r.dir + "/render/s.wav"), 20)
-            time.sleep(0.3)
-            x, m, c1, _ = samples(p)
-            y, k, c2, _ = samples(r.dir + "/render/s.wav")
-            if c1 == 1:
-                x = [v for v in x for _ in (0, 1)]
-            w = max((abs(a / m - b / k) for a, b in zip(x, y)), default=9)
-            i = max(range(min(len(x), len(y))), key=lambda i: abs(x[i] / m - y[i] / k), default=0)
-            loud = max(map(abs, y)) / k
+            x, y = Sound(p).channels, render(r, (a, b), 44100).channels
+            size, long = len(x[0]), len(y[0])
+            # a loop of one channel is on both sides of the region
+            off = [
+                (abs(u - v), i) for k in (0, 1) for i, (u, v) in enumerate(zip(x[k % len(x)], y[k]))
+            ]
+            w, i = max(off, default=(9, 0))
+            loud = max(max(map(abs, c)) for c in y)
             C(
                 f"{what}: the saved loop sounds like the region (beside it by at most {w:.5f})",
-                abs(len(x) - len(y)) <= 4 and w < tol and loud > 0.05,
-                (len(x), len(y), round(w, 4), "at", round(i / 2 / SR, 3)),
+                abs(size - long) <= 2 and w < tol and loud > 0.05,
+                (size, long, round(w, 4), "at", round(i / SR, 3)),
             )
             os.remove(p)
 

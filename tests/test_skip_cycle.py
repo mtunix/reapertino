@@ -5,6 +5,7 @@ projects, recording, rendering), signs (key, menu, button, ruler, the dark area)
 Each sample of the test sound is its own number, so the sound that arrives at the Stereo Out says from which place of the project it comes. An effect there writes it down."""
 
 from common import *
+from rendering import PROJECT, render
 import array, io, wave
 
 SR = 44100
@@ -438,21 +439,12 @@ def project(T):
         s.L("r.DeleteTrack(r.GetTrack(0,1))")
         # a mix of the whole project
         s.reset()
-        s.L(
-            f'for k,v in pairs{{RENDER_SETTINGS=0,RENDER_BOUNDSFLAG=1,RENDER_SRATE={SR},RENDER_CHANNELS=1,RENDER_ADDTOPROJ=0}} do r.GetSetProjectInfo(0,k,v,true) end r.GetSetProjectInfo_String(0,"RENDER_FILE","{r.dir}/out",true) r.GetSetProjectInfo_String(0,"RENDER_PATTERN","mix",true) r.GetSetProjectInfo_String(0,"RENDER_FORMAT","ZXZhdxgAAA==",true)'
+        mix = render(r, PROJECT, SR, 1)
+        T.check(
+            "the project is rendered whole, as Logic bounces it",
+            abs(mix.frames - SECONDS * SR) < 10,
+            mix.frames,
         )
-        s.L("A(42230)")
-        T.until(
-            "the project is rendered",
-            lambda: os.path.exists(r.dir + "/out/mix.wav") and "Render" not in str(r.windows()),
-            timeout=40,
-        )
-        with wave.open(r.dir + "/out/mix.wav") as w:
-            T.check(
-                "... whole, as Logic bounces it",
-                abs(w.getnframes() - SECONDS * SR) < 10,
-                w.getnframes(),
-            )
         # saved with the project
         s.reset()
         p = r.dir + "/song.rpp"
