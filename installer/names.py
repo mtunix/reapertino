@@ -57,15 +57,18 @@ class Before:
 # The themes that are ours, also those of earlier versions
 THEMES = {f"{name}.ReaperThemeZip" for name in (*VARIANTS.values(), *Before.VARIANTS)}
 
-# Scripts of the control bar and the menus. REAPER has to know them without our keys too. These are
-# the beginnings of their names behind RSREAPERTINO_, a space ends a name.
-ALWAYS = (
-    "ICONS_|INSPECTOR |LIBRARY |SMART |STEPS |FLEX |LISTS|LOOPS |LIVE_LOOPS |NEW_TRACKS |"
-    "BOUNCE_REGIONS |TRANSFORM |SAMPLER_TRACK |DRUM_REPLACE |AUTOMATION_VIEW |FOLLOW_STACKS |REPLACE |TUNER |"
-    "FREEZE_|ALTERNATIVE|TOOL_POINTER |"
-    "WAVEFORM_ZOOM |LCD_|"
-    "TIMEBASE_|MENU_|MARKER_LIST |PROJECT_BAY |PLAY_ONLY |STOP |RECORD |REWIND |FORWARD "
+# The scripts of the control bar and the menus: REAPER has to know them without our keys too, see
+# known_without_keys(). These are their names behind RSREAPERTINO_
+WITHOUT_KEYS = set(
+    """
+    AUTOMATION_VIEW BOUNCE_REGIONS DRUM_REPLACE FLEX INSPECTOR LIBRARY LIVE_LOOPS LOOPS MARKER_LIST
+    NEW_TRACKS PROJECT_BAY SAMPLER_TRACK SMART STEPS TRANSFORM
+    FORWARD PLAY_ONLY RECORD REPLACE REWIND STOP TUNER
+    FOLLOW_STACKS TOOL_POINTER WAVEFORM_ZOOM
+    """.split()
 )
+# ... and how the names of all others begin
+FAMILIES_WITHOUT_KEYS = ("ALTERNATIVE", "FREEZE_", "ICONS_", "LCD_", "LISTS", "MENU_", "TIMEBASE_")
 
 
 def renamed(text):
@@ -77,3 +80,12 @@ def renamed(text):
 def is_our_command(command):
     """is this command of a key one of our scripts?"""
     return bool(command) and command.startswith(tuple("_" + name for name in ID))
+
+
+def known_without_keys(command):
+    """does REAPER know the script of this command in an installation without our keys too?"""
+    prefix = f"_{ID[0]}_"
+    name = command.removeprefix(prefix)
+    return command.startswith(prefix) and (
+        name in WITHOUT_KEYS or name.startswith(FAMILIES_WITHOUT_KEYS)
+    )

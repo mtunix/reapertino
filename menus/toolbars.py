@@ -6,8 +6,8 @@ An action is written in one of these ways:
   40012          number of an action of REAPER, see keymap/reaper-7.86-actions.tsv
   @cut/40059     runs scripts/reapertino_cut.lua, so that REAPER shows the key of this script beside
                  the entry. An installation without our keys gets the action behind the slash
-  @loops/-       only our script. Without our keys the entry is left out, unless the script is in the
-                 list ALWAYS in menus/build.py
+  @loops/-       only our script. Without our keys the entry is left out, unless REAPER knows
+                 the script without them too, see known_without_keys() in installer/names.py
 
 A toolbar is a list of groups. The buttons of a group are drawn as one connected control, like
 Logic's segmented buttons.

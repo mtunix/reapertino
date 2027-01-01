@@ -38,6 +38,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
 sys.path.insert(0, ROOT + "/theme")
 sys.path.append(HERE)
 
@@ -62,70 +63,7 @@ from parts.toolbar import S as BUTTON_SIZE  # noqa: E402
 from PIL import Image  # noqa: E402
 from toolbars import MENUS, SECTIONS  # noqa: E402
 
-# Scripts that are registered without our keys too, so that the control bar and the menus work.
-# tests/check_menus.py has the same list
-ALWAYS = {
-    # panels
-    "automation_view",
-    "flex",
-    "live_loops",
-    "inspector",
-    "library",
-    "lists",
-    "lists_marker",
-    "lists_tempo",
-    "loops",
-    "marker_list",
-    "new_tracks",
-    "bounce_regions",
-    "transform",
-    "sampler_track",
-    "drum_replace",
-    "project_bay",
-    "smart",
-    "steps",
-    # transport
-    "forward",
-    "lcd_divisions",
-    "lcd_key",
-    "play_only",
-    "record",
-    "replace",
-    "rewind",
-    "stop",
-    "tuner",
-    # tracks and regions
-    "follow_stacks",
-    "alternative_delete",
-    "alternative_delete_inactive",
-    "alternative_duplicate",
-    "alternative_new",
-    "alternative_next",
-    "alternative_prev",
-    "alternative_rename",
-    "alternative_rename_by_region",
-    "alternative_show",
-    "alternatives_click",
-    "alternatives_menu",
-    "freeze_click",
-    "freeze_off",
-    "freeze_on",
-    "icons_by_name",
-    "icons_choose",
-    "icons_selected",
-    "timebase_beats",
-    "timebase_time",
-    "tool_pointer",
-    "waveform_zoom",
-    # menus of the buttons
-    "menu_drag",
-    "menu_edit",
-    "menu_functions",
-    "menu_lcd",
-    "menu_snap",
-    "menu_tempo",
-    "menu_view",
-}
+from installer.names import known_without_keys  # noqa: E402
 
 # In REAPER's own menus: action -> script that does it with the key
 KEYED = {
@@ -213,8 +151,9 @@ def command(action, section, known, own, keys):
     name = script[1:]
     if script[0] != "@" or name not in own:
         raise ValueError(f"script {script} does not exist")
-    if keys or name in ALWAYS:
-        return command_of_script(name, section)
+    own_command = command_of_script(name, section)
+    if keys or known_without_keys(own_command):
+        return own_command
     return number
 
 

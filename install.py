@@ -90,14 +90,12 @@ from installer.merge import (
 )
 from installer.messages import install_messages, text
 from installer.names import (
-    ALWAYS,
     BACKUPS,
     CLASSIC_KEY_MAPS,
     DATA,
     EFFECTS,
     FILE,
     HELPER,
-    ID,
     INI_FILE,
     KEY_FILE,
     MENU_FILE,
@@ -113,6 +111,7 @@ from installer.names import (
     VOICE,
     Before,
     is_our_command,
+    known_without_keys,
     renamed,
 )
 from installer.older_reaper import NEW, advice, older_keys, older_menus, version
@@ -548,13 +547,14 @@ def add_keys(parts, args):
 def scripts_without_keys(keymap, with_mouse):
     """the lines of a key map that make scripts known to REAPER: those in our menus and those of the
     mouse actions"""
-    names = [ALWAYS]
-    if with_mouse:
-        prefix = f"_{ID[0]}_"
-        actions = [action for _, _, action, _ in mouse()]
-        names += [a.removeprefix(prefix) + " " for a in actions if a.startswith(prefix)]
-    needed = re.compile(rf"SCR .* {ID[0]}_({'|'.join(names)})")
-    return join([line for line in lines(keymap) if needed.match(line)])
+    of_the_mouse = {action for _, _, action, _ in mouse()} if with_mouse else set()
+    needed = []
+    for line in lines(keymap):
+        script = re.match(r"SCR \d+ \d+ (\S+)", line)
+        command = "_" + script[1] if script else ""
+        if known_without_keys(command) or command in of_the_mouse:
+            needed.append(line)
+    return join(needed)
 
 
 # ---------------- The resource folder ----------------

@@ -8,12 +8,6 @@ import difflib, re
 sys.path.insert(0, ROOT)
 import install as I
 
-# scripts that are registered without our keys too
-FREE = {
-    x[len(I.ID[0]) + 1 :].strip().lower()
-    for x in open(ROOT + "/dist/KeyMaps/ReaPertinoClassic.ReaperKeyMap").read().split()
-    if re.match("RSREAPERTINO_(" + I.ALWAYS.replace(" ", "$") + ")", x)
-}
 MAIN_MENUS = [f"Floating toolbar {i}" for i in range(2, 7)]
 MIDI_MENUS = [f"Floating MIDI toolbar {i}" for i in range(1, 6)]
 # menu entries that have no key in Logic's key set nor in REAPER's: every other entry has to show one
@@ -293,7 +287,7 @@ def test_files():
                 f"without keys: {n}: {t}: an action of REAPER, or a script that is registered without keys too",
                 a == "-1"
                 or (sec_of(n), a) in acts
-                or a[14:].lower() in FREE
+                or I.known_without_keys(a)
                 and a[1:] in own["classic"],
                 a,
             )
@@ -373,7 +367,7 @@ def test_files():
                     or a[:5] == "_S&M_"
                     or a[1:] in own["classic"]
                     and a[1:] in own["dark13"]
-                    and (m == "with keys" or a[14:].lower() in FREE),
+                    and (m == "with keys" or I.known_without_keys(a)),
                     a,
                 )
                 if m == "with keys":
@@ -433,8 +427,8 @@ def test_files():
         )
     T(
         "menus and scripts of the control bar are registered without our keys too",
-        all(a[14:].lower() in FREE for a in BARS) and M2.ALWAYS == FREE,
-        (sorted(FREE ^ M2.ALWAYS), sorted(BARS)),
+        all(I.known_without_keys(a) and all(a[1:] in own[v] for v in own) for a in BARS),
+        sorted(BARS),
     )
     for n in ("menu_lcd", "menu_tempo"):
         for x in M2.entries(M2.MENUS[n][1], 0, M2.actions(), M2.scripts(), both=True):
@@ -449,7 +443,7 @@ def test_files():
     T(
         "without our keys every script in a menu is there itself, has a command of REAPER instead, or is left out",
         all(
-            x[0][14:].lower() in FREE or x[2] != x[0]
+            I.known_without_keys(x[0]) or x[2] != x[0]
             for n, b in M2.MENUS.items()
             for x in M2.entries(b[1], b[0], M2.actions(), M2.scripts(), both=True)
             if x and x[0][0] == "_"
