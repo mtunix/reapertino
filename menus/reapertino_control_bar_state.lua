@@ -384,6 +384,9 @@ local STRIP_SKIP = r.ColorToNative(226, 112, 46)
 local SHADE_COLOUR = r.ColorToNative(0, 0, 0)
 local SHADE_MODE = 0x20000 | 115 << 8 -- as the theme writes it: normal, 115 of 256
 local strip_colour, area_is_dark
+-- what REAPER answered right after they were set. With its own colour controls for the theme that is
+-- another number than the one it got
+local strip_answer, area_answer
 
 local function colour_cycle_strip()
   local colour = COLOUR_OF_THEME
@@ -396,14 +399,20 @@ local function colour_cycle_strip()
       colour = STRIP_OFF
     end
   end
-  if colour ~= strip_colour then
+  -- loading the same theme again brings its colours back
+  local strip_is_lost = colour ~= COLOUR_OF_THEME
+    and r.GetThemeColor("col_tl_bgsel2", 0) ~= strip_answer
+  if colour ~= strip_colour or strip_is_lost then
     strip_colour = colour
     r.SetThemeColor("col_tl_bgsel2", colour, 0)
+    strip_answer = r.GetThemeColor("col_tl_bgsel2", 0)
     r.UpdateTimeline()
   end
-  if skip ~= area_is_dark then
+  local shade_is_lost = skip and r.GetThemeColor("col_tl_bgsel", 0) ~= area_answer
+  if skip ~= area_is_dark or shade_is_lost then
     area_is_dark = skip
     r.SetThemeColor("col_tl_bgsel", skip and SHADE_COLOUR or COLOUR_OF_THEME, 0)
+    area_answer = r.GetThemeColor("col_tl_bgsel", 0)
     r.SetThemeColor("timesel_drawmode", skip and SHADE_MODE or COLOUR_OF_THEME, 0)
     r.UpdateArrange()
     r.UpdateTimeline()
