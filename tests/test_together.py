@@ -21,7 +21,7 @@ PATTERN = "1|len=16;rate=240;mode=fwd;swing=50;div=240;ch=1;seed=5;ids=20|id=1;k
 class Desk:
     """an installed REAPER with a big docker, and what the parts have in common"""
 
-    KEYS = {"Smart Controls": "y", "Step Sequencer": "cmd+3", "List Editors": "d", "Library": "b"}
+    KEYS = {"Smart Controls": "y", "Step Sequencer": "cmd+3", "List Editors": "d", "Browser": "b"}
 
     def __init__(s, T, variant="dark13", fill=None):
         s.T = T
@@ -98,7 +98,7 @@ class Desk:
         # moved in for this click
         push = lambda x: (
             STRIP
-            and t == "Library"
+            and t == "Browser"
             and (
                 s.L(f'r.BR_Win32_SetWindowPos(r.GetMainHwnd(),"",{x},0,{1920 + 2 * STRIP},1080,4)'),
                 time.sleep(0.5),
@@ -106,7 +106,7 @@ class Desk:
         )
         push(-2 * STRIP)
         # REAPER sorts the tabs, the other place belongs to the panel in front
-        for at in {"Smart Controls": ((355, 1072), (470, 1072)), "Library": ((1912, 1040),)}[t]:
+        for at in {"Smart Controls": ((355, 1072), (470, 1072)), "Browser": ((1912, 1040),)}[t]:
             if not ok:
                 s.k.click(*at)
                 ok = wait(lambda: s.shown(t), 4)
@@ -171,11 +171,11 @@ def covered(T):
         L("r.OnStopButton()")
         # the list behind the Library
         d.project()
-        d.see("Library")
+        d.see("Browser")
         d.see("List Editors")
         k.click(1765, 340)
         time.sleep(0.5)
-        T.check("the tab of the Library", d.tab("Library"), d.rect("Library"))
+        T.check("the tab of the Library", d.tab("Browser"), d.rect("Browser"))
         full = state()
         k.click(1849, 117)
         time.sleep(0.6)

@@ -379,7 +379,7 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | F | Show/Hide Browsers *(Classic)* | ≈ Media Explorer |
 | O | Show/Hide Loop Browser *(Classic)* | a view of the library |
 | Y | Show/Hide Library *(Classic)* |  |
-| B | Show/Hide Browser *(Dark 13)* | the Library |
+| B | Show/Hide Browser *(Dark 13)* |  |
 | Y | Show/Hide Smart Controls *(Dark 13)* |  |
 | B | Show/Hide Smart Controls *(Classic)* |  |
 | Ctrl+3 | Open Step Sequencer |  |
@@ -388,7 +388,7 @@ Print this page from a Markdown viewer, or press **Shift+/** in REAPER for the f
 | F | Show/Hide Flex Pitch/Time *(Dark 13)* | ≈ in a panel at the bottom, not in the tracks |
 | Ctrl+F | Show/Hide Flex Pitch/Time *(Classic)* | ≈ in a panel at the bottom, not in the tracks |
 | Alt+Shift+T | Open Tempo List |  |
-| Ctrl+F | Search in Browser *(Dark 13)* | ≈ opens the library and types into its search field |
+| Ctrl+F | Search in Browser *(Dark 13)* | ≈ opens the Browser and types into its search field |
 | O | Show/Hide Project Files *(Dark 13)* | ≈ project bay |
 | Ctrl+8 | Open Project Audio | ≈ project bay |
 | Ctrl+9 | Open Transform | notes only |

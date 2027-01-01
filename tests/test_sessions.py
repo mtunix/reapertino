@@ -34,8 +34,8 @@ function lamps()                       -- the control bar against REAPER, asked 
   for n=-1,r.CountTracks(0)-1 do local t=n<0 and r.GetMasterTrack(0) or r.GetTrack(0,n) for i=0,r.CountTrackEnvelopes(t)-1 do if vis(r.GetTrackEnvelope(t,i))=="1" then line=true end end end
   local b,o=function(x) return x and 1 or 0 end,{}
   local function same(n,want,what) if v[n] and v[n]~=want then o[#o+1]=n.." shows "..tostring(v[n])..", "..what.." is "..want end end
-  same("lgInspector",b(find"Inspector"),"the window") same("lgLibrary",b(find"Library"),"the window") same("lgMixer",b(seen(r.BR_Win32_GetMixerHwnd())),"the mixer") same("lgEditor",b(seen(ed)),"the piano roll")
-  for n,c in pairs{INSPECTOR="Inspector",LIBRARY="Library",LISTS="List Editors",SMART="Smart Controls",STEPS="Step Sequencer"} do if math.max(0,ts(ids(n)))~=b(find(c)) then o[#o+1]="command "..n.." says "..ts(ids(n))..", the window is "..b(find(c)) end end
+  same("lgInspector",b(find"Inspector"),"the window") same("lgLibrary",b(find"Browser"),"the window") same("lgMixer",b(seen(r.BR_Win32_GetMixerHwnd())),"the mixer") same("lgEditor",b(seen(ed)),"the piano roll")
+  for n,c in pairs{INSPECTOR="Inspector",LIBRARY="Browser",LISTS="List Editors",SMART="Smart Controls",STEPS="Step Sequencer"} do if math.max(0,ts(ids(n)))~=b(find(c)) then o[#o+1]="command "..n.." says "..ts(ids(n))..", the window is "..b(find(c)) end end
   same("lgSolo",b(solos()~=""),"solo") same("lgAutomation",b(line),"a visible line") same("lgPaused",r.GetPlayState()>>1&1,"pause")
   for n,c in pairs{lgMetronome=40364,lgReplace=41186,lgCatch=40036,lgSnap=1157,lgToolbar=41297,lgBay=41157,lgCrossfade=40041,lgMarquee=42616,lgRazor=42618} do same(n,math.max(0,ts(c)),"command "..c) end
   return table.concat(o,"; ")
@@ -44,7 +44,7 @@ function geo()                         -- where things are on the screen, one pe
   local o={} local function put(...) o[#o+1]=table.concat({...}," ") end local main=r.GetMainHwnd() local arr,rul={}
   kids(main,function(c) local id=r.BR_Win32_GetWindowLong(c,-12) if id==1000 then arr[#arr+1]=area(c) elseif id==1005 then rul=rul or area(c) end end) put("ruler",rul)
   for _,a in ipairs(arr) do if a:match("^%S+ (%S+)")==rul:match("%S+$") or #arr==1 then put("arrange",a) break end end          -- another window may have the same number; the arrange window begins where the ruler ends
-  for n,h in pairs{mixer=r.BR_Win32_GetMixerHwnd(),inspector=find"Inspector" or false,library=find"Library" or false,editor=r.MIDIEditor_GetActive() or false,smart=find"Smart Controls" or false,steps=find"Step Sequencer" or false,lists=find"List Editors" or false,flex=find"Flex" or false,live=find"Live Loops" or false,transform=find"MIDI Transform" or false} do if h and seen(h) then put(n,area(h)) end end
+  for n,h in pairs{mixer=r.BR_Win32_GetMixerHwnd(),inspector=find"Inspector" or false,library=find"Browser" or false,editor=r.MIDIEditor_GetActive() or false,smart=find"Smart Controls" or false,steps=find"Step Sequencer" or false,lists=find"List Editors" or false,flex=find"Flex" or false,live=find"Live Loops" or false,transform=find"MIDI Transform" or false} do if h and seen(h) then put(n,area(h)) end end
   local ed=r.MIDIEditor_GetActive() if ed and seen(ed) then kids(ed,function(c) if r.BR_Win32_GetWindowLong(c,-12)==1001 and seen(c) then put("notes",area(c)) end end) end
   local a,b=r.GetSet_ArrangeView2(0,false,0,0,0,0) local z=r.GetHZoomLevel() put("view",a,z)
   for i=1,r.CountTracks(0) do local t=T(i) local y,h=tv(i,"I_TCPY"),tv(i,"I_TCPH")

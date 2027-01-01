@@ -654,7 +654,7 @@ local function load_instrument(job, track)
   end
   local sound = job.sounds and job.sounds.find(sound_id)
   if not sound then
-    return false, choices.inst_name .. " is no longer in the Library."
+    return false, choices.inst_name .. " is no longer in the " .. Core.library_name() .. "."
   end
   job.sound_name = sound.name -- like New Track with Patch in the Library
   return job.sounds.load(track, sound)

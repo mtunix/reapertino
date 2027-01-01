@@ -10,6 +10,9 @@ VARIANTS = {"classic": "ReaPertinoClassic", "dark13": "ReaPertinoDark13"}
 # The classic look can have the keys of two versions of Logic: version -> its key map in
 # dist/KeyMaps. Both are installed under the name of the look, so only one can be there
 CLASSIC_KEY_MAPS = {"11.2": "ReaPertinoClassic", "12.3": "ReaPertinoClassic12"}
+# What the user calls the panel with the sounds: Logic 13 has no Library any more, its sounds are in
+# the Browser. The scripts read it in panels/look.lua, where panels/build.py writes it
+LIBRARY = {"classic": "Library", "dark13": "Browser"}
 
 # In the resource folder of REAPER
 INI_FILE = "reaper.ini"
@@ -81,6 +84,13 @@ def renamed(text):
 def is_our_command(command):
     """is this command of a key one of our scripts?"""
     return bool(command) and command.startswith(tuple("_" + name for name in ID))
+
+
+def menus_of_look(content, variant):
+    """the bytes of a menu file with the name that the library has in this look. Those in dist/ have
+    the one of the classic look"""
+    entry = rf"(\b_{ID[0]}_LIBRARY )(?:{'|'.join(LIBRARY.values())})\b".encode()
+    return re.sub(entry, lambda found: found[1] + LIBRARY[variant].encode(), content)
 
 
 def known_without_keys(command):

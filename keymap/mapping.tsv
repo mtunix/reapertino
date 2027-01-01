@@ -326,7 +326,7 @@ both	main	Windows	Global Commands	Show/Hide Event Float	Option-E	alt+e	41589	Ite
 classic	main	Windows	Main Window Tracks	Show/Hide Browsers	F	f	50124	Media explorer: Show/hide media explorer	close	Media Explorer
 classic	main	Windows	Global Commands	Show/Hide Loop Browser	O	o	@loops	ReaPertino: Show/hide loops	same	a view of the library
 classic	main	Windows	Global Commands	Show/Hide Library	Y	y	@library	ReaPertino: Show/hide library	same	
-dark13	main	Windows	Global Commands	Show/Hide Browser	B	b	@library	ReaPertino: Show/hide library	same	the Library
+dark13	main	Windows	Global Commands	Show/Hide Browser	B	b	@library	ReaPertino: Show/hide library	same	
 dark13	main	Windows	Global Commands	Show/Hide Smart Controls	Y	y	@smart	ReaPertino: Show/hide Smart Controls	same	
 classic	main	Windows	Global Commands	Show/Hide Smart Controls	B	b	@smart	ReaPertino: Show/hide Smart Controls	same	
 both	main	Windows	Global Commands	Open Step Sequencer	Command-3	cmd+3	@steps	ReaPertino: Show/hide Step Sequencer	same	
@@ -337,7 +337,7 @@ classic	main	Windows	Main Window Tracks	Show/Hide Flex Pitch/Time	Command-F	cmd+
 dark13	main	Regions: edit	Main Windows Tracks and Various Editors	Flex On/Off	Control-F	ctrl+f	@flex_power	ReaPertino: Flex on/off	close	opens the Flex panel first when it is closed
 classic	main	Regions: edit	Main Windows Tracks and Various Editors	Flex/Follow Tempo On/Off	Control-F	ctrl+f	@flex_power	ReaPertino: Flex on/off	close	opens the Flex panel first when it is closed; the tempo part is missing
 both	main	Windows	Global Commands	Open Tempo List	Option-Shift-T	alt+shift+t	@lists_tempo	ReaPertino: Open tempo list	same	
-dark13	main	Windows	Global Commands	Search in Browser	Command-F	cmd+f	@library_search	ReaPertino: Search in the library	close	opens the library and types into its search field
+dark13	main	Windows	Global Commands	Search in Browser	Command-F	cmd+f	@library_search	ReaPertino: Search in the library	close	opens the Browser and types into its search field
 dark13	main	Windows	Main Window Tracks	Show/Hide Project Files	O	o	@project_bay	ReaPertino: Show/hide project bay	close	project bay
 both	main	Windows	Global Commands	Open Project Audio	Command-8	cmd+8	@project_bay	ReaPertino: Show/hide project bay	close	project bay
 both	main	Windows	Global Commands	Open Transform	Command-9	cmd+9	@transform	ReaPertino: Show/hide MIDI Transform	same	notes only

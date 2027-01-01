@@ -207,7 +207,8 @@ function L.step_setting(direction)
   local plugins = core.load_script("reapertino_plugins.lua")
   local settings = add_settings(plugins.settings(), {})
   if #settings == 0 then
-    core.show_hint("There are no channel strip settings yet. The library saves them")
+    local library = L.library_name()
+    core.show_hint("There are no channel strip settings yet. The " .. library .. " saves them")
     return
   end
   local why_not = plugins.frozen(track)

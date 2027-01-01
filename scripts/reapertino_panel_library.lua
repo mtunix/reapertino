@@ -699,7 +699,7 @@ Library.read_effects()
 Sounds.scan(true)
 ui.run({
   name = "library",
-  title = "Library",
+  title = ui.look.library,
   command = "LIBRARY",
   w = 264,
   h = 900,

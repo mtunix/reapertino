@@ -9,7 +9,7 @@ from test_newtracks import I3
 # name of the panel: its command, its title, a place without a button in a window of 700x420
 PANELS = {
     "inspector": ("INSPECTOR", "Inspector", (300, 8)),
-    "library": ("LIBRARY", "Library", (300, 395)),
+    "library": ("LIBRARY", "Browser", (300, 395)),
     "smart": ("SMART", "Smart Controls", (300, 8)),
     "steps": ("STEPS", "Step Sequencer", (300, 350)),
     "flex": ("FLEX", "Flex", (300, 8)),

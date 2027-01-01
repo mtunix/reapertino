@@ -137,9 +137,9 @@ Opens at the left with REAPER. `I` or the button in the control bar closes and o
 
 ## Library
 
-`Y` opens it at the right, with the Logic 13 keys `B`. The button at the left of the control bar and View > Library do the same.
+`Y` opens it at the right, with the Logic 13 keys `B`. The button at the left of the control bar and the View menu do the same.
 
-In Dark 13 it is the Browser of Logic 13, in Classic the Library of Logic 11.
+In Dark 13 it is the Browser of Logic 13, in Classic the Library of Logic 11. Its window, the menus and all texts on the screen use the name of your look. This manual says Library for both.
 
 - **Click a sound** and the selected track plays it. The arrow keys go to the next one, left and right change the column. Effects, sends and volume stay, Undo brings the old sound back.
 - It finds the sounds of Surge XT, Diva, Hive, Dexed, Decent Sampler, sfizz, Vital and Six Sines, sorted by kind. All other instruments are listed under Instruments. When several sounds have the same name, the right side shows the author, bank or folder. Dexed 1.1.0 cannot take sounds from here and says so, older and newer versions can.
@@ -332,7 +332,7 @@ Not as in Logic: there is no slicing. The lines are in the panel, not on the tra
 - **By keys**: the left and right arrows choose the kind, a digit sets the number, `Enter` creates, `Esc` or `Ctrl+Alt+N` closes. `Tab` walks through the fields, `Space` presses the one with the blue ring.
 - All tracks are one step for Undo. They stand below the selected track, the first one is selected. Names and colours are those of New Audio Track and New Software Instrument Track.
 - **Instrument**: an empty channel strip, one of your instruments, or one of your Library favorites. The instrument is loaded into each new track. For several slow ones a bar shows how far it is, and Stop takes all of them away again. You can go on working meanwhile. After a change of yours Stop keeps the tracks that are ready and says so. In another project tab the window waits until its project is in front again.
-- **Open Library** shows the instruments, also when the Library is open with the loops or behind another tab. The loops keep their search for later. For an audio track it shows the effects.
+- **Open Library** (*Open Browser* in Dark 13) shows the instruments, also when the Library is open with the loops or behind another tab. The loops keep their search for later. For an audio track it shows the effects.
 - **Audio**: mono or stereo, the input, and Ascending, which gives each track the next input. When there are not enough inputs, an orange line says how many tracks get one, the others get No Input.
 - **Output**: Stereo Out (or the stack), none, or a hardware output.
 - **External MIDI**: the output and channel of your synthesizer. Its sound comes back over an audio track of its own.

@@ -105,8 +105,9 @@ _Avoid_: razor edit, time selection
 ### Sounds
 
 **Library**:
-The panel that finds sounds and effects. Users of Classic see this name, as in Logic 11 and 12. In Dark 13 its title is **Browser**, as in Logic
-13, where the Library is gone: say Browser to those users, and Library in code, issues and documents for both.
+The panel that finds sounds and effects. Users of Classic see this name, as in Logic 11 and 12. In Dark 13 it is the **Browser**, as in Logic
+13, where the Library is gone: say Browser to those users, and Library in code, issues and documents for both. `LIBRARY` in
+`installer/names.py` has both names, a panel gets the right one from `ui.look.library`.
 _Avoid_: Media Explorer (that is REAPER's own)
 
 **Loop Browser**:

@@ -126,7 +126,9 @@ local function draw_view(x, y, w, h)
       w,
       h,
       "No plug-ins on “" .. Panel.name_of(Panel.strip) .. "”",
-      "Choose a sound in the Library or insert a plug-in. Its most important knobs appear here.",
+      "Choose a sound in the "
+        .. U.look.library
+        .. " or insert a plug-in. Its most important knobs appear here.",
       "Insert Plug-in",
       insert_menu
     )

@@ -1462,6 +1462,65 @@ def test_plugins(T):
         T.check("refused: sound and bypass as before", q == "false true " + done[-1], q)
 
 
+def test_name(T):
+    """Logic 13 calls it Browser, Logic 11 and 12 Library: menus, tooltip, window and hints"""
+    import zipfile
+
+    for look, name, theme in (
+        ("dark13", "Browser", "ReaPertinoDark13"),
+        ("classic", "Library", "ReaPertinoClassic"),
+    ):
+        # the menus without our keys are REAPER's own
+        with installed(variant=look, more=["--no-keys"]) as r:
+
+            def check(what, good, info="", look=look):
+                T.check(f"{look}: {what}", good, info)
+
+            with open(r.dir + "/reaper-menu.ini", encoding="utf-8") as f:
+                entries = re.findall(r"=_RSREAPERTINO_LIBRARY (.*)", f.read())
+            check("the View menu of REAPER", entries == [name], entries)
+            with zipfile.ZipFile(f"{r.dir}/ColorThemes/{theme}.ReaperThemeZip") as z:
+                layout = z.read(theme + "/rtconfig.txt").decode()
+            tooltip = re.search(r"_RSREAPERTINO_LIBRARY '(\w+): sounds", layout)
+            check("the tooltip of its button", tooltip and tooltip[1] == name, tooltip)
+
+            r.close_about()
+            code = f"""
+            local r = reaper
+            local L = dofile(r.GetResourcePath() .. "/{SCR_DIR}/reapertino_core.lua")
+            local showmenu, tooltip = gfx.showmenu, r.TrackCtl_SetToolTip
+            local menu, hint = "", ""
+            gfx.showmenu = function(text) menu = text return 0 end
+            r.TrackCtl_SetToolTip = function(text) if text ~= "" then hint = text end end
+            L.toolbar_menu("menu_view")
+            r.InsertTrackAtIndex(0, false)
+            r.SetOnlyTrackSelected(r.GetTrack(0, 0))
+            L.step_setting(1)
+            gfx.showmenu, r.TrackCtl_SetToolTip = showmenu, tooltip
+            return menu:match("Inspector[^|]*|[!#]?([^|\\t]*)") .. "/" .. hint"""
+            menu, hint = r.lua(code).split("/", 1)
+            check("the View menu of our own", menu == name, menu)
+            check("the hint about channel strip settings", f"The {name} saves" in hint, hint)
+            r.lua('reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_LIBRARY"), 0)')
+            is_open = FIND_WINDOW.replace("NAME", name)
+            check("its window", wait(lambda: r.lua(is_open) == "true"))
+
+
+# a docked window is no child of the screen
+FIND_WINDOW = """
+local r = reaper
+local function is_there(window)
+  while window do
+    if select(2, r.BR_Win32_GetWindowText(window)) == "NAME" then return true end
+    local child = r.BR_Win32_GetWindow(window, 5)
+    if child and is_there(child) then return true end
+    window = r.BR_Win32_GetWindow(window, 2)
+  end
+  return false
+end
+return tostring(is_there(r.BR_Win32_GetWindow(r.GetMainHwnd(), 0)))"""
+
+
 if __name__ == "__main__":
     n = sys.argv[1]
     T = Report("library " + " ".join(sys.argv[1:]))

@@ -71,6 +71,12 @@ function L.loops()
   open_panel("LIBRARY")
 end
 
+-- what the user calls it: Browser in the look of Logic 13, else Library. Panels have it in
+-- ui.look.library
+function L.library_name()
+  return core.load_script("panels/look.lua").library
+end
+
 -- with the instruments in front, whatever it shows now. view "fx": with the effects
 function L.open_library(view)
   if own_action("LIBRARY") == 0 then
@@ -355,6 +361,8 @@ local function build_menu(entries, section_id)
     end
     if text == "Undo" or text == "Redo" then
       text, is_possible = undo_menu_text(text)
+    elseif entry[1] == "_RSREAPERTINO_LIBRARY" then
+      text = L.library_name()
     end
     local mark = ""
     if not is_possible then

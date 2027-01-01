@@ -88,7 +88,7 @@ end
 
 local function remove_entry(folder)
   return {
-    "Remove from the Library",
+    "Remove from the " .. ui.look.library,
     function()
       remove_folder(folder)
     end,
