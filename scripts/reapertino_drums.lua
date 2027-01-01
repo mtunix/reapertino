@@ -237,7 +237,8 @@ function Drums.go(selection, hits, options)
       if #all[i] > 0 then
         r.SetMediaItemSelected(add_region(track, item, all[i], options), true)
       end
-      if is_replacement then
+      -- nothing replaces a region that could not be heard
+      if is_replacement and not hits[i].fault then
         r.SetMediaItemInfo_Value(item, "B_MUTE", 1)
       end
     end

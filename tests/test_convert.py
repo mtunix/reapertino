@@ -311,6 +311,21 @@ def test_drums():
                 x == f"Drums Snare 1 true {muted} 4",
                 x,
             )
+        # what the new track does not replace goes on sounding
+        p.lua(
+            'wipe() local t=add("Drums",0) drum(t,0,3) iset(drum(t,8,11),"D_VOL",.01) again() wav(find_track("Drums"),"not there.wav",4,7) r.UpdateTimeline() r.Undo_BeginBlock() pick_track("Drums") base()'
+        )
+        A = state(p)
+        x = p.lua(
+            """local s=D.look() local l=D.Hits.listen(s.items) while not l:step(.05) do end local done=D.go(s,l.hits,D.normal()) local o={tostring(done)}
+            for i=0,2 do o[#o+1]=math.floor(r.GetMediaItemInfo_Value(r.GetTrackMediaItem(r.GetTrack(0,0),i),"B_MUTE")) end return table.concat(o," ").." "..notes(r.GetTrack(0,1))"""
+        )
+        T(
+            "replace: a region whose file is missing is not muted, one that is too soft is",
+            x.startswith("true 1 0 1 0.000+3.000") and "|" not in x,
+            x,
+        )
+        T("... one Undo gives back everything", not undone(p, A), changed(A, state(p))[:6])
         x = p.lua(
             """wipe() local t=add("Drums",0) drum(t,0,3) r.SetMediaTrackInfo_Value(t,"I_PLAY_OFFSET_FLAG",0) r.SetMediaTrackInfo_Value(t,"D_PLAY_OFFSET",.03) pick_track("Drums") base()
             local s=D.look() local l=D.Hits.listen(s.items) while not l:step(.05) do end local o=D.normal() o.mode="double" D.go(s,l.hits,o) local new=r.GetTrack(0,1) return ("%.3f %d"):format(r.GetMediaTrackInfo_Value(new,"D_PLAY_OFFSET"),r.GetMediaTrackInfo_Value(new,"I_PLAY_OFFSET_FLAG"))"""

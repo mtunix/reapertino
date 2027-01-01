@@ -481,6 +481,7 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 - **Trigger Note**: Auto takes C1 for a kick, D1 for a snare, A1 for a tom and C3 for other sounds.
 - **Timing Offset**: moves all notes, for a sound that comes in early or late.
 - Louder hits give higher velocities. Muted and locked regions are left out.
+- A region that cannot be heard, for example because its file is missing, gets no notes, and Replacement does not mute it. The window says how many there are.
 - In Logic the window has a Preview button and the new track a drum sound at once. Here you choose the sound after OK.
 
 ## Good to know
