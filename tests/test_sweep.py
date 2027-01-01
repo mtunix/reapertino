@@ -185,7 +185,9 @@ LATE = (
     "live_loops",
 )
 # three times the limit: a panel reads its files first, REAPER writes an audio file
-LONG = LATE + ("join", "flatten_merge", "freeze_on", "freeze_off")
+LONG = LATE + ("freeze_on", "freeze_off")
+# four times: REAPER's own "Glue items" takes 146 to 158 ms of their 155, measured inside Join
+GLUES = ("join", "flatten_merge")
 CLEAN = {
     "autopunch": "r.Main_OnCommand(40252,0)",
     "replace": "r.Main_OnCommand(40252,0) if ts(41186)==1 then r.Main_OnCommand(41330,0) end",
@@ -1314,7 +1316,8 @@ def main():
         """a case with its judgement: [(rule, message, None or 'right' or the number of a known mistake)]"""
         x = s.run(n, st, prep)
         looks.append(float(x["B"]["at"].split()[2]))
-        limit = SLOWER * sorted(looks[-50:])[len(looks[-50:]) // 2] * (3 if n in LONG else 1)
+        limit = SLOWER * sorted(looks[-50:])[len(looks[-50:]) // 2]
+        limit *= 4 if n in GLUES else 3 if n in LONG else 1
         for _ in range(2):  # the best of three, the machine may have been busy
             if x["ms"] > limit and not x["asked"] and not x["bad"]:
                 x["ms"] = min(x["ms"], s.run(n, st, prep)["ms"])
