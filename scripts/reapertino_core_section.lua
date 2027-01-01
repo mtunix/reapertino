@@ -1151,7 +1151,7 @@ function L.repeat_section()
   if right <= left then
     return
   end
-  undo_step("Repeat section between locators", function()
+  core.undo_step_keeping_marquee("Repeat section between locators", function()
     if not core.project_goes_on(left) then
       return false
     end
