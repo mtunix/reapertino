@@ -243,24 +243,26 @@ end
 
 -- ---------------- Opening again ----------------
 
--- Makes `item` the only selected one. Returns a function that brings the old selection back
-local function select_alone(item)
+-- Makes these items the only selected ones. Returns a function that brings the old selection back
+local function select_only(items)
   local selected = {}
   for i = 0, r.CountSelectedMediaItems(0) - 1 do
     selected[#selected + 1] = r.GetSelectedMediaItem(0, i)
   end
-  if #selected == 1 and selected[1] == item then
+  if #selected == 1 and #items == 1 and selected[1] == items[1] then
     return function() end
   end
-  for _, other in ipairs(selected) do
-    r.SetMediaItemSelected(other, other == item)
-  end
-  r.SetMediaItemSelected(item, true)
-  return function()
-    r.SetMediaItemSelected(item, false)
-    for _, other in ipairs(selected) do
-      r.SetMediaItemSelected(other, true)
+  local function exchange(old, new)
+    for _, item in ipairs(old) do
+      r.SetMediaItemSelected(item, false)
     end
+    for _, item in ipairs(new) do
+      r.SetMediaItemSelected(item, true)
+    end
+  end
+  exchange(selected, items)
+  return function()
+    exchange(items, selected)
   end
 end
 
@@ -282,12 +284,16 @@ local function hold_focus()
   end
 end
 
--- Takes all regions but the active one out of the editor. REAPER does that at the moment when the
--- visibility is linked, but selected regions would stay
-local function show_one(editor, take)
+-- Takes all regions out of the editor but those of `takes`, a set with the active one. REAPER does
+-- that at the moment when the visibility is linked: the active region and the selected ones stay
+local function show_only(editor, takes)
   local settings = get_setting("midieditor") & EDITOR_BITS
+  local items = {}
+  for take in pairs(takes) do
+    items[#items + 1] = r.GetMediaItemTake_Item(take)
+  end
   r.PreventUIRefresh(1)
-  local restore_selection = select_alone(r.GetMediaItemTake_Item(take))
+  local restore_selection = select_only(items)
   set_bits("midieditor", EDITOR_BITS, EDITOR_WITH_ONE | VISIBILITY_NOT_LINKED, IN_MEMORY)
   r.MIDIEditor_OnCommand(editor, EDITOR_LINK_VISIBILITY)
   -- that action has written the settings into the file
@@ -300,21 +306,32 @@ local function show_one(editor, take)
   r.PreventUIRefresh(-1)
 end
 
--- Opens the active region again, with the others of its track. are_locked: no other region can be
--- edited now. Those that can have to be taken out first, else they stay as they are. This happens
--- when the piano roll is opened with several selected regions
-local function show_all_of_track(editor, take, are_locked)
+-- REAPER before 7.23 does not know ONLY_LANES_THAT_PLAY and opens every region of the track
+local function take_out_unheard(editor, heard)
+  for take in pairs((shown_takes(editor, false))) do
+    if not heard[take] then
+      show_only(editor, heard)
+      return
+    end
+  end
+end
+
+-- Opens the active region again, with the others of its track: `heard`, a set with the active one.
+-- are_locked: no other region can be edited now. Those that can have to be taken out first, else
+-- they stay as they are. This happens when the piano roll is opened with several selected regions
+local function show_all_of_track(editor, take, heard, are_locked)
   local is_tied = r.GetToggleCommandStateEx(SECTION_MIDI_EDITOR, EDITOR_TIED_TO_ARRANGE) == 1
   local view = not is_tied and Other.editor_view(take)
   local arrange_from, arrange_to = r.GetSet_ArrangeView2(0, false, 0, 0, 0, 0)
 
   r.PreventUIRefresh(1)
   local restore_focus = hold_focus()
-  local restore_selection = select_alone(r.GetMediaItemTake_Item(take))
+  local restore_selection = select_only({ r.GetMediaItemTake_Item(take) })
   if not are_locked then
-    show_one(editor, take)
+    show_only(editor, { [take] = true })
   end
   r.Main_OnCommand(ACTION_OPEN_IN_MIDI_EDITOR, 0)
+  take_out_unheard(editor, heard)
   restore_selection()
   if view then
     restore_view(editor, take, view)
@@ -396,9 +413,9 @@ function Other.refresh()
   end
   last_try = { take = take, changes = changes, wanted = wanted_count }
   if with_others then
-    show_all_of_track(editor, take, are_locked)
+    show_all_of_track(editor, take, wanted, are_locked)
   else
-    show_one(editor, take)
+    show_only(editor, wanted)
   end
 end
 
@@ -455,7 +472,7 @@ local function open_instead(editor, take, item, overlaps)
 
   r.PreventUIRefresh(1)
   local restore_focus = hold_focus()
-  local restore_selection = select_alone(item)
+  local restore_selection = select_only({ item })
   r.Main_OnCommand(ACTION_OPEN_IN_MIDI_EDITOR, 0)
   restore_selection()
   if view then
@@ -489,7 +506,7 @@ function Other.leave_hidden()
     -- when several regions were open, REAPER keeps them beside the new one
     for other in pairs(take and shown_takes(editor, false) or {}) do
       if is_take_hidden(other) then
-        show_one(editor, take)
+        show_only(editor, { [take] = true })
         break
       end
     end

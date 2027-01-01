@@ -577,6 +577,7 @@ OLD = (
     "freeze act",
     "alternatives safe",
     "alternatives act",
+    "other regions views",
     "lists events",
     "lists places",
     "lists tempo",

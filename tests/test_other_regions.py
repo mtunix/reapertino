@@ -675,6 +675,30 @@ def views(T):
         active, shown, editable = s.shown()
         T.check("fixed lanes: one can be edited", editable == active, s.shown())
         T.check("... and the one that is not heard is not shown", "0.2" not in shown.split(), shown)
+        T.check("... and the others are", shown == "0.0 0.1 new", shown)
+        # REAPER before 7.23 opens it too, and it is taken out again: nobody may notice
+        s.lua(
+            'STEP("one") STEP("two") r.Undo_DoUndo2(0) SELECT("0.0","0.1","1.0") r.SetMediaItemInfo_Value(REGION(0,"late",10,2,60),"I_FIXEDLANE",0) r.UpdateArrange()'
+        )
+        picked = 'local o={} for i=0,r.CountMediaItems(0)-1 do local it=r.GetMediaItem(0,i) if r.IsMediaItemSelected(it) then o[#o+1]=NAME(r.GetActiveTake(it)) end end return table.concat(o," ")'
+        active = s.shown()[0]
+        s.shows(
+            "a new region in the lane that is heard", active, "0.0 0.1 late new".replace(active, "")
+        )
+        T.check("... the selection stays", s.lua(picked) == "0.0 0.1 1.0", s.lua(picked))
+
+        def quiet():
+            return s.lua('return STEPS().." "..VIEW().." "..BITS("midieditor")')
+
+        before = quiet()
+        r.rounds(60)
+        T.check("... then it is quiet, and Redo is there", quiet() == before, (before, quiet()))
+        T.check("... with Redo", "/two/" in before, before)
+        s.attack(
+            "fixed lanes, Select All and Delete",
+            active,
+            lambda: s.lua(f"DO({SELECT_ALL},{DELETE})"),
+        )
 
 
 def tabs(T):
