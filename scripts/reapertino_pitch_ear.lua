@@ -215,8 +215,10 @@ function Job:step(seconds)
   if self.done then
     return true
   end
-  self.done = true -- this stays when an error comes out of the listening
+  -- these stay when an error comes out of the listening
+  self.done, self.fault = true, Reader.FAILED
   local is_heard, fault = self.reader:step(seconds or STEP)
+  self.fault = nil
   if fault then
     fail(self, fault)
   elseif is_heard then

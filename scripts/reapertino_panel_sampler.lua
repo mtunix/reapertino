@@ -88,10 +88,15 @@ local function describe(zones)
     return ("%d zones, but only %d notes in the range"):format(#zones, room), true
   end
   local last = dialog.note_name(options.low + #zones - 1)
+  local text = ("%d zones: %s to %s"):format(#zones, dialog.note_name(options.low), last)
   if #zones == 1 then
-    return "1 zone: " .. last
+    text = "1 zone: " .. last
   end
-  return ("%d zones: %s to %s"):format(#zones, dialog.note_name(options.low), last)
+  if options.zones == "transients" then
+    local _, why = listener:not_heard()
+    text = why and text .. ". " .. why or text
+  end
+  return text
 end
 
 local function draw()

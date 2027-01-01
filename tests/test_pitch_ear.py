@@ -13,7 +13,8 @@ import math, os, random, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
-from test_flex_ear import kick, snare, hat, crash, string, mix, write, floats, CHUNK
+from test_flex_ear import kick, snare, hat, crash, string, mix, write, floats, wide
+from test_flex_ear import BROKEN_OFF, CHUNK
 
 PART = (sys.argv[1:] + ["voices"])[0]
 SR = 48000
@@ -1192,6 +1193,23 @@ def files_(T):
             "sides that cancel each other out", E.hear(write(d + "/anti.wav", [x, [-v for v in x]]))
         )
         same("six channels, sound in the last", E.hear(write(d + "/six.wav", [zero] * 5 + [x])))
+        # so many that REAPER cannot give all samples of a stretch at once
+        for sr in (SR, 96000):
+            sides = [sing(song, sr, seed=30)[0]] * 2
+            pair = E.hear(wide(d + f"/pair{sr}.wav", sides, 2, sr))
+            for channels in (64, 128):
+                many = E.hear(wide(d + f"/{channels} at {sr}.wav", sides, channels, sr))
+                T.check(
+                    f"{channels} channels at {sr} Hz, sound in the last two: the same as in stereo",
+                    many == pair and len(pair["notes"]) == len(want),
+                    many["notes"],
+                )
+        v = E.L(BROKEN_OFF % (d + "/a.wav"))
+        T.check(
+            "an error while it listens is no file without notes",
+            v == "false true Listening to the audio failed",
+            v,
+        )
         # another singer beside this one, each region plays one of them
         other = sing([N(48, 0.5), N(50, 0.6, "t"), N(45, 0.6)], seed=31)[0][: len(x)]
         other += zero[len(other) :]

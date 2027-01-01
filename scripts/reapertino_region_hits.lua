@@ -4,10 +4,11 @@
 --
 --   local listener = Hits.listen(items)
 --   while not listener:step(0.02) do ... end      -- about that many seconds of work each time
---   listener.hits[i]                              -- of items[i], in order: {{time, loud}, ...}
+--   listener.hits[i]                              -- of items[i], in order: {{time, loud}, ..., fault}
 --
 --   time   seconds in the song
 --   loud   dB, what the hit adds to the sound before it, with the volume of the region
+--   fault  why the region could not be heard, a text. nil: it was heard, even when it has no hits
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local ear = dofile(HERE .. "reapertino_flex_ear.lua")
@@ -146,7 +147,8 @@ local function in_the_song(region)
   return found
 end
 
--- true when everything was heard. A file that is missing has no hits, nor has a region that is gone
+-- true when everything was heard. A file that is missing has no hits but a fault, a region that is gone
+-- has neither
 function Listener:step(seconds)
   local stop = r.time_precise() + seconds
   for i, region in ipairs(self.regions) do
@@ -157,10 +159,22 @@ function Listener:step(seconds)
         return false
       end
       self.hits[i] = can_be_heard and in_the_song(region) or {}
+      self.hits[i].fault = can_be_heard and region.job.fault or nil
     end
   end
   self.done = true
   return true
+end
+
+-- how many regions could not be heard, and why the first of them
+function Listener:not_heard()
+  local count, why = 0, nil
+  for _, hits in pairs(self.hits) do
+    if hits.fault then
+      count, why = count + 1, why or hits.fault
+    end
+  end
+  return count, why
 end
 
 -- 0 to 1

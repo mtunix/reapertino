@@ -823,8 +823,10 @@ function Job:step(seconds)
   if self.done then
     return true
   end
-  self.done = true -- this stays when an error comes out of the listening
+  -- these stay when an error comes out of the listening
+  self.done, self.fault = true, Reader.FAILED
   local is_heard, fault = self.reader:step(seconds or STEP)
+  self.fault = nil
   if fault then
     fail(self, fault)
   elseif is_heard then
@@ -911,7 +913,8 @@ end
 
 -- ---------------- The waveform ----------------
 -- REAPER's own peaks are used where they are fine enough, else the samples. Until a file has some,
--- a wide view of it is empty.
+-- a wide view of it is empty. Close up, a wide window over a file with very many channels asks for more
+-- samples than an array holds: it gets the peaks that REAPER takes from them.
 local pictures = {} -- the last ones: [name] = {highs, lows, time}
 local picture_buffer -- one for all calls, it only grows
 
@@ -1082,8 +1085,10 @@ function ear.wave(source, from, to, count, picked)
     count = count,
     column = (to - from) / count, -- seconds
   }
+  local samples = (to - from) * reader.rate + 5 -- with those beside the picture
+  local has_room = samples * reader.channels * 2 <= Reader.LARGEST_ARRAY
   local done = true
-  if view.column * reader.rate < 6 then
+  if view.column * reader.rate < 6 and has_room then
     columns_from_samples(view, highs, lows)
   else
     done = columns_from_peaks(view, highs, lows)

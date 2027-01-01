@@ -8,7 +8,7 @@ from project import *
 from rendering import render
 from test_bounce import KITB, differ, installed_, loud
 from array import array
-import math, wave
+import math, shutil, wave
 
 SR = 48000
 SCRIPTS = ROOT + "/scripts/"
@@ -65,6 +65,17 @@ def drums(path):
         f.writeframes(array("h", [int(32767 * max(-1, min(1, v))) for v in a]).tobytes())
 
 
+def many_channels(path, mono):
+    """the same sound in the last of 64 channels, the others are silent"""
+    with wave.open(mono) as f:
+        one = array("h", f.readframes(f.getnframes()))
+    a = array("h", bytes(2 * 64 * len(one)))
+    a[63::64] = one
+    with wave.open(path, "wb") as f:
+        f.setparams((64, 2, SR, 0, "NONE", ""))
+        f.writeframes(a.tobytes())
+
+
 KIT_HERE = (
     KITB
     + r"""
@@ -94,6 +105,7 @@ def convert_lab():
         drums(r.dir + "/drums.wav")
         ringing(r.dir + "/ringing.wav")
         sides(r.dir + "/sides.wav")
+        many_channels(r.dir + "/many.wav", r.dir + "/drums.wav")
         p = Project(r)
         lua = p.lua
         p.lua = lambda c, timeout=60: lua(KIT_HERE + c, timeout)
@@ -268,6 +280,11 @@ def test_drums():
                 f'tset(wav(t,"sides.wav",0,3,0,"Sides"),"I_CHANMODE",{mode})',
                 "0.000+3.000 " + want,
             )
+        go(
+            "a file with 64 channels",
+            'wav(t,"many.wav",0,3.2,0,"Many")',
+            "0.000+3.200 0.50:36/127 1.00:36/90 1.50:36/127 2.25:36/64 3.00:36/127",
+        )
         go("only silence", "drum(t,0,.4)", None)
         go("no audio regions", "midi(t,0,2,'x')", None)
         # muted or not, and where the track goes
@@ -298,6 +315,21 @@ def test_drums():
             for i=1,2000 do if l:step(.05) then break end end local tops,lows,ready=D.Hits.wave(gone,0,1,10) return tostring(l.done).." "..#l.hits[1].." "..tostring(#l.hits[2]>0).." "..#tops..tostring(ready)"""
         )
         T("a region that is gone has no hits, the other one has", x == "true 0 true 0true", x)
+        # a region that cannot be heard is not one without hits: a missing file, and an error while the ear
+        # listens, which comes out once
+        shutil.copy(p.r.dir + "/drums.wav", p.r.dir + "/tired.wav")
+        x = p.lua(
+            """wipe() local t=add("Drums",0) drum(t,0,3) wav(t,"not there.wav",4,7) wav(t,"tired.wav",8,11) drum(t,12,12.3) pick_track("Drums")
+            local l,peaks=D.Hits.listen(D.look().items),r.PCM_Source_GetPeaks r.PCM_Source_GetPeaks=function(source,...) if source==l.regions[3].source then error("REAPER is tired") end return peaks(source,...) end
+            local errors=0 for i=1,2000 do local ok,ready=pcall(l.step,l,.05) if not ok then errors=errors+1 elseif ready then break end end r.PCM_Source_GetPeaks=peaks
+            local o={} for i,h in ipairs(l.hits) do o[i]=#h..": "..tostring(h.fault) end local count,why=l:not_heard() return table.concat(o,", ")..". "..count.." "..why.." "..errors"""
+        )
+        T(
+            "regions that cannot be heard say why, one that is silent has no hits",
+            x
+            == "4: nil, 0: The file is missing or offline, 0: Listening to the audio failed, 0: nil. 2 The file is missing or offline 1",
+            x,
+        )
         # the picture in the window
         for what, song in (
             ("a region with an offset", "drum(t,1,5,.4)"),
