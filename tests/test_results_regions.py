@@ -2863,6 +2863,27 @@ case(
     "insert_section",
     also='r.DeleteExtState("ReaPertinoLive","Section",false)',
 )
+# the own regions of a frozen track would come back at their old places
+COPY = 'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_COPY_SECTION"),0) '
+for name, command, before in (
+    ("Cut Section", "cut_section", ""),
+    ("Copy Section", "copy_section", ""),
+    ("Insert Section", "insert_section", COPY),
+    ("Repeat Section", "repeat_section", ""),
+    ("Insert Silence", "insert_silence", ""),
+):
+    case(
+        SE,
+        f"{name}: a frozen track, nothing changes and a hint names it",
+        command,
+        LEFT_OVER
+        + "cursor(3) "
+        + before
+        + """r.SetOnlyTrackSelected(T(3)) r.Main_OnCommand(41223,0)
+          if r.GetMediaTrackInfo_Value(T(3),"I_FREEZECOUNT")~=1 then error("not frozen",0) end
+          r.SetExtState("ReaPertinoLive","Tip","",false) """,
+        check='return r.GetExtState("ReaPertinoLive","Tip")=="" and "no hint" or ""',
+    )
 case(
     SE,
     "Insert Section: a copied section on all tracks, regions at the playhead are divided, what follows moves on",

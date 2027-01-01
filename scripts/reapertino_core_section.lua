@@ -1100,25 +1100,49 @@ end
 
 -- ---------------- The commands ----------------
 
+-- The regions of a frozen track wait where no command reaches them, and would come back at their old
+-- places. true, with a hint, when there is such a track
+local function is_held_by_frozen_track()
+  local first, count = nil, 0
+  for _, track in ipairs(core.all_tracks()) do
+    if r.GetMediaTrackInfo_Value(track, "I_FREEZECOUNT") > 0 then
+      first = first or track
+      count = count + 1
+    end
+  end
+  if count == 0 then
+    return false
+  end
+  local _, name = r.GetTrackName(first)
+  local others = count == 2 and " and one more track" or " and " .. count - 1 .. " more tracks"
+  show_hint(("Unfreeze “%s”%s first"):format(name, count > 1 and others or ""))
+  return true
+end
+
 -- everything between the locators goes, on all tracks, what follows moves up
 function L.cut_section()
   local left, right = core.locators()
-  if right > left then
-    -- in the same step: reading cuts copies of regions
-    undo_step("Cut section between locators", function()
-      remember(read_section(left, right))
-      if not core.project_goes_on(left) then
-        return false
-      end
-      cut_out(left, right)
-    end)
+  if right <= left or is_held_by_frozen_track() then
+    return
   end
+  -- in the same step: reading cuts copies of regions
+  undo_step("Cut section between locators", function()
+    remember(read_section(left, right))
+    if not core.project_goes_on(left) then
+      return false
+    end
+    cut_out(left, right)
+  end)
 end
 
 function L.copy_section()
   local left, right = core.locators()
   if right <= left then
     show_hint("Set the locators around a section first")
+    return
+  end
+  -- else the sound of the frozen track would be inserted and go through its plug-ins once more
+  if is_held_by_frozen_track() then
     return
   end
   core.without_undo_step(function()
@@ -1129,7 +1153,7 @@ end
 -- between the locators: what follows moves on, on all tracks
 function L.insert_silence()
   local left, right = core.locators()
-  if right <= left then
+  if right <= left or is_held_by_frozen_track() then
     return
   end
   undo_step("Insert silence between locators", function()
@@ -1148,7 +1172,7 @@ end
 -- tempo
 function L.repeat_section()
   local left, right = core.locators()
-  if right <= left then
+  if right <= left or is_held_by_frozen_track() then
     return
   end
   core.undo_step_keeping_marquee("Repeat section between locators", function()
@@ -1170,6 +1194,9 @@ function L.insert_section()
   local tracks = tracks_by_guid()
   if has_lost_its_tracks(section, tracks) then
     show_hint("The tracks of this section are not in this project")
+    return
+  end
+  if is_held_by_frozen_track() then
     return
   end
   undo_step("Insert section at playhead", function()
