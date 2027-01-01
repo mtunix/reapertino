@@ -3360,7 +3360,23 @@ def points(rep, p):
     )
 
 
-EXTRA = {"rest": [menus, rename], "held": [held, points]}
+def copy_while_playing(rep, p):
+    """Copy Section while it plays, again and again: REAPER 7.42 crashed now and then when it began to play the copies of the regions"""
+    TIMES = 25
+    try:
+        for _ in range(TIMES):
+            p.lua(
+                'r.OnStopButton() r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/r_song.rpp") setloc(6,12) cursor(3) r.OnPlayButton() state() snap() '
+                + go("copy_section")
+            )
+        alive = p.lua("return r.GetPlayState()") == "1"
+    except RuntimeError as e:
+        alive = str(e)
+    rep.check("Copy Section while it plays, again and again", alive is True, alive)
+    p.lua("r.OnStopButton()")
+
+
+EXTRA = {"rest": [menus, rename], "held": [held, points], "section": [copy_while_playing]}
 CASES["held"] = []
 
 

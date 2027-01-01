@@ -263,6 +263,9 @@ local function read_part(copied, item, left, right, copies)
     local count = r.CountTracks(0)
     r.InsertTrackAtIndex(count, false)
     copies.track = r.GetTrack(0, count)
+    -- Muted: nobody may hear the copies while the project plays, and REAPER 7.42 often crashed when it
+    -- began to play them
+    r.SetMediaTrackInfo_Value(copies.track, "B_MUTE", 1)
   end
   local spare = copies.track
   local copy = r.AddMediaItemToTrack(spare)
