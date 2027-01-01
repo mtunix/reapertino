@@ -318,6 +318,14 @@ def quick(T):
                 (seconds, count),
             )
 
+        # quantized notes are written one by one, but only as long as that is quick
+        s.lua(
+            "r.MIDI_SetAllEvts(t,many) r.MIDIEditor_OnCommand(E(),40469) r.MIDI_SelectAll(t,false) r.MIDI_SetNote(t,0,true) return 1"
+        )
+        for name in ("FOLLOWING", "TRANSPOSE_UP", "NUDGE_RIGHT"):
+            seconds = float(s.lua(f'return DO("{name}")'))
+            T.check(f"{name} with {MANY_NOTES} quantized notes", seconds < 1.5, seconds)
+
 
 def unquantize(T):
     """after quantizing REAPER knows where the notes were. Our commands keep that for all notes that they do not move"""
@@ -357,6 +365,41 @@ def unquantize(T):
                 s.lua("return NOTES()") == want,
                 s.lua("return NOTES()"),
             )
+
+        # over another one of its pitch and back: all have their length again, as in a region without quantized notes
+        s.lua(
+            't=r.GetActiveTake(FIND("b")) r.MIDI_SetAllEvts(t,string.pack("i4Bs4",3840,0,"\\xB0\\x7B\\x00")) for i,n in ipairs{{20,400},{490,700}} do r.MIDI_InsertNote(t,true,false,n[1],n[2],0,60,90,true) end r.MIDI_Sort(t) r.MIDIEditor_OnCommand(E(),40469) r.MIDI_SetNote(t,1,false) return 1'
+        )
+        r.rounds(3)
+        quantized = s.lua("return NOTES()")
+        for name in ("RIGHT", "RIGHT", "LEFT", "LEFT"):
+            s.lua(
+                f'r.MIDIEditor_OnCommand(E(),r.NamedCommandLookup("_RSREAPERTINO_MIDI_NUDGE_{name}_MIDI")) return 1'
+            )
+            r.rounds(3)
+        T.check(
+            "a quantized note nudged over another one and back",
+            s.lua("return NOTES()") == quantized and quantized.startswith("0-"),
+            (quantized, s.lua("return NOTES()")),
+        )
+
+        # a controller with a bent curve is two events in the text of the notes, but one for MIDI_SetEvt
+        s.lua(
+            't=r.GetActiveTake(FIND("b")) r.MIDI_SetAllEvts(t,string.pack("i4Bs4",3840,0,"\\xB0\\x7B\\x00")) r.MIDI_InsertCC(t,false,false,0,0xB0,0,1,55) r.MIDI_InsertCC(t,false,false,120,0xB0,0,1,95) r.MIDI_SetCCShape(t,0,5,.4,false) for i,n in ipairs{{250,400},{700,990}} do r.MIDI_InsertNote(t,true,false,n[1],n[2],0,60+2*i,90,true) end r.MIDI_Sort(t) r.MIDIEditor_OnCommand(E(),40469) r.MIDI_SetNote(t,1,false) return 1'
+        )
+        r.rounds(3)
+        s.lua(
+            'r.MIDIEditor_OnCommand(E(),r.NamedCommandLookup("_RSREAPERTINO_MIDI_NUDGE_RIGHT_MIDI")) return 1'
+        )
+        r.rounds(3)
+        controllers = s.lua(
+            'local o={} for i=0,select(3,r.MIDI_CountEvts(t))-1 do local _,_,_,at,_,_,_,v=r.MIDI_GetCC(t,i) o[#o+1]=string.format("%d:%d",at,v) end return table.concat(o," ")'
+        )
+        T.check(
+            "a quantized note nudged behind a bent controller: only the note moves",
+            s.lua("return NOTES()") == "480-630 720-1010" and controllers == "0:55 120:95",
+            (s.lua("return NOTES()"), controllers),
+        )
 
         # legato moves only the ends
         s.lua(
@@ -401,9 +444,10 @@ def follow(T):
                 state,
             )
             T.check("... no undo step", s.lua("return HISTORY()") == history)
-        for command, want in (("SELECT_LAST", "c"), ("SELECT_FIRST", "a")):
+        for command, want in (("SELECT_INSIDE", "c"), ("SELECT_LAST", "c"), ("SELECT_FIRST", "a")):
             s.click(3)
             s.click(20)
+            s.lua("r.GetSet_LoopTimeRange2(0,true,true,4.5,5.5,false) return 1")
             s.lua(f'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_{command}"),0)')
             T.until(f"{command}: selected and shown", lambda: state() == f"{want}|{want}", state)
         # one after the other, without an empty moment

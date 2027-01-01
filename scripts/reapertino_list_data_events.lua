@@ -8,6 +8,7 @@ local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local Places = dofile(HERE .. "reapertino_list_data_places.lua")
 local Stream = dofile(HERE .. "reapertino_list_data_stream.lua")
 local Regions = dofile(HERE .. "reapertino_list_data_regions.lua")
+local NotePlaces = dofile(HERE .. "reapertino_note_places.lua")
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local Events = {}
 
@@ -277,7 +278,7 @@ Events.build = Stream.build
 -- No MIDI_Sort: the text is sorted, and REAPER would put selected controllers in front of all
 -- others at their place, which tears an RPN apart when one part of it is selected.
 function Events.write(take, text)
-  return r.MIDI_SetAllEvts(take, text)
+  return NotePlaces.write_text(take, text)
 end
 
 -- Does the region refer to a .mid file? REAPER neither undoes nor saves changes of its notes, so
@@ -459,7 +460,7 @@ function Events.write_selection(events)
     return false
   end
   events.project_text = events.text
-  r.MIDI_SetAllEvts(events.take, events.text)
+  Events.write(events.take, events.text)
   return true
 end
 

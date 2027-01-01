@@ -44,4 +44,18 @@ function M.selected(most)
   return items
 end
 
+-- What a track holds: the take of its first region. Hidden ones say it only when no region is shown
+function M.first_take(track)
+  local first_hidden
+  for i = 0, r.CountTrackMediaItems(track) - 1 do
+    local item = r.GetTrackMediaItem(track, i)
+    local take = r.GetActiveTake(item)
+    if take and not M.is_hidden(item) then
+      return take
+    end
+    first_hidden = first_hidden or take
+  end
+  return first_hidden
+end
+
 return M

@@ -55,6 +55,8 @@ local LOADED_WHEN_CALLED = {
   cut_section = "section",
   copy_section = "section",
   insert_section = "section",
+  insert_silence = "section",
+  repeat_section = "section",
 }
 for command, part in pairs(LOADED_WHEN_CALLED) do
   L[command] = function(...)

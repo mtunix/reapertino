@@ -24,7 +24,6 @@ local ACTION_RECORDING_TRIMS_ITEMS = 41186 -- "tape mode"
 local ACTION_RECORDING_ADDS_TAKES = 41330
 local ACTION_LINK_LOOP_TO_TIME_SELECTION = 40621
 local ACTION_STRETCH_TO_TIME_SELECTION = 41206
-local ACTION_INSERT_SILENCE = 40200
 
 -- ---------------- Playing ----------------
 
@@ -455,9 +454,6 @@ function L.cycle_command(action, step, marquee_first)
   -- the others may also change only automation or markers
   local changes_places = marquee_first or action == ACTION_STRETCH_TO_TIME_SELECTION
   local function run()
-    if action == ACTION_INSERT_SILENCE and not core.project_goes_on((core.locators())) then
-      return false
-    end
     local before = changes_places and places_of_all_items()
     if marquee_first and marquee_range() then
       if not marquee_cuts_something() then

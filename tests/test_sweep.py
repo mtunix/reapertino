@@ -970,7 +970,7 @@ RIGHT = [
     ),
     ("unlock", "locked", "", "LOCK", "this is what it is for"),
     (
-        " ".join(FROM_CYCLE + FROM_PLAYHEAD),
+        " ".join(c for c in FROM_CYCLE + FROM_PLAYHEAD if c != "repeat_section"),
         "locked",
         "",
         "",

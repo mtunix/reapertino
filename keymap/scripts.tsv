@@ -96,7 +96,7 @@ take_delete	delete_take()	Delete take
 cut_section	cut_section()	Cut section between locators
 copy_section	copy_section()	Copy section between locators
 insert_section	insert_section()	Insert section at playhead
-insert_silence	cycle_command(40200, "Insert silence between locators")	Insert silence between locators
+insert_silence	insert_silence()	Insert silence between locators
 stretch_to_locators	cycle_command(41206, "Time stretch regions to locators")	Time stretch region length to locators
 zoom_locators	cycle_command(40031)	Zoom to fit locators
 loop_region	toggle_loop()	Loop regions on/off

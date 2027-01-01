@@ -260,8 +260,7 @@ function Library.follow_track()
     show_view("sounds")
     return
   end
-  local item = r.GetTrackMediaItem(track, 0)
-  local take = item and r.GetActiveTake(item)
+  local take = ui.hidden_regions.first_take(track)
   if take then
     show_view(r.TakeIsMIDI(take) and "sounds" or "fx")
   end

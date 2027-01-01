@@ -207,6 +207,8 @@ def parts(t):
     d["project"] = re.sub(r"(?m)^\s*LANEREC -1 -1 -1 0\n", "", d["project"])
     d["project"] = re.sub(r"(?m)^(\s*FADE(?:IN|OUT) \S+ \S+) -1 ", r"\1 0 ", d["project"])
     d["project"] = re.sub(r"\S+e-1\d\b", "0", d["project"])
+    # the colour of aliases: older versions choose a new one after Undo
+    d["project"] = re.sub(r"(?m)^\s*POOLCOLOR .*\n", "", d["project"])
     return d
 
 
@@ -1775,6 +1777,20 @@ for q, w in ((1, "linked to"), (0, "apart from")):
         also=f"if ts(40621)~={q} then r.Main_OnCommand(40621,0) end setloc(6,12)",
         check='local a,b=loc() local s="Snare "..P(I(6,1))..", "..a.." "..b if ts(40621)==1 then r.Main_OnCommand(40621,0) end return near(a,6) and near(b,12) and "" or s',
     )
+case(
+    R_,
+    "Repeat Section: regions of a group with a locked one are divided too, the new ones are a group of their own",
+    "repeat_section",
+    'for _,x in ipairs{I(1,3),I(2,2),I(5,2)} do S(x,"I_GROUPID",7) end S(I(1,3),"C_LOCK",1) setloc(10,12) sel()',
+    {
+        "Keys": J(m(2), m(8), m(12, 2, 10), m(16, more="grpA lock")),
+        "Pad": J(m(2), m(8, more="grpA"), m(12, 2, 10, more="grpB")),
+        "Vox": J(V(2), V(8, off=2), V(12, 2, 4), V(16, off=4)),
+        "Kick": J(m(2), m(8, more="grpA"), m(12, 2, 10, more="grpB")),
+        "Snare": J(m(8), m(12, 2, 10)),
+    },
+    "Repeat section between locators",
+)
 case(R_, "Repeat Section: no locators", "repeat_section")
 case(
     R_,
@@ -2165,6 +2181,12 @@ pick(
 pick("Last: an empty track", "select_last", FT(7) + "sel()", "")
 pick("All", "select_all", "sel(I(1,1))", ALL)
 pick("Inverted", "select_invert", "sel(I(1,1),I(3,2))", "1:8 1:14 2:2 2:8 3:2 3:14 5:2 5:8 6:8 8:4")
+pick(
+    "Invert: not what is on a hidden track",
+    "select_invert",
+    HIDE % 5 + "sel(I(1,1))",
+    "1:8 1:14 2:2 2:8 3:2 3:8 3:14 6:8 8:4",
+)
 pick("Muted", "select_muted", 'S(I(1,2),"B_MUTE",1) S(I(5,1),"B_MUTE",1) sel(I(1,1))', "1:8 5:2")
 pick("Muted: none", "select_muted", "sel(I(1,1))", "")
 pick(
@@ -2199,6 +2221,14 @@ pick(
     "setloc(7,9)",
     "1:8 2:8 3:8 5:8 6:8 8:4",
     more={"range": "7 9"},
+)
+pick(
+    "Inside the locators: a region was changed without a step",
+    "select_inside",
+    "setloc(8,12) sel(I(1,1))",
+    "1:8 2:8 3:8 5:8 6:8",
+    more={"range": "8 12"},
+    also='S(I(8,1),"D_VOL",.5)',
 )
 pick(
     "Overlapped: touching is no overlap, the middle one of three counts once",
@@ -3013,6 +3043,81 @@ for kind, tempo in TEMPO_CHANGES.items():
         )
 case(
     SE,
+    "Repeat Section: a looped region over a change of tempo plays the same notes, in the section and behind it",
+    "repeat_section",
+    TEMPO_READER
+    + """r.SetTempoTimeSigMarker(0,-1,10,-1,-1,75,3,4,false) r.UpdateTimeline() r.DeleteTrackMediaItem(T(1),I(1,3)) S(I(1,2),"C_BEATATTACHMODE",0) S(I(1,2),"B_LOOPSRC",1) S(I(1,2),"D_LENGTH",14)
+      sel() setloc(10.5,12) SECTION,BEHIND=notes_of(1,10.5,12),notes_of(1,12,13)""",
+    {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "tempo")},
+    "Repeat section between locators",
+    check="""return #SECTION+#BEHIND<2 and "no notes" or same_notes(SECTION,notes_of(1,12,13.5)) or same_notes(BEHIND,notes_of(1,13.5,14.5)) or "" """,
+)
+# What follows keeps its tempo, its bars and its notes. start: the first time of the old song that is
+# looked at, now: where it is afterwards
+STAYS_BEHIND = (
+    "sel() setloc({left},{right}) OLD_TEMPO,OLD_NOTES=tempo_of({start},20),notes_of(1,{start},20) ",
+    """local from,to={now},{now}+20-{start} local bad=same_tempo(OLD_TEMPO,tempo_of(from,to)) or same_notes(OLD_NOTES,notes_of(1,from,to)) return bad and "behind "..bad or "" """,
+)
+for kind, tempo in TEMPO_CHANGES.items():
+    for where, left, right in (
+        ("from the start of the project", 0, 9.3),
+        ("inside of a MIDI region", 8.5, 9.7),
+        ("over several changes", 5.5, 12.5),
+    ):
+        for command, name in (("cut_section", "Cut Section"), ("insert_silence", "Insert Silence")):
+            is_cut = command == "cut_section"
+            place = dict(left=left, right=right)
+            place.update(start=right if is_cut else left, now=left if is_cut else right)
+            case(
+                SE,
+                f"{name} {where}, a song {kind}: what follows keeps tempo, bars and notes",
+                command,
+                tempo + "r.UpdateTimeline() " + TEMPO_READER + STAYS_BEHIND[0].format(**place),
+                {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "tempo")},
+                "Cut section between locators" if is_cut else "Insert silence between locators",
+                check=STAYS_BEHIND[1].format(**place),
+            )
+# REAPER counts the start of the content in seconds. Here it reaches back over the change of tempo
+for command, name, undo, place, now in (
+    ("cut_section", "Cut Section", "Cut section between locators", 9.2, 8.15),
+    ("insert_silence", "Insert Silence", "Insert silence between locators", 7.95, 9),
+):
+    case(
+        SE,
+        f"{name} right behind the last change of tempo: a looped region that begins later in its content plays the same notes",
+        command,
+        TEMPO_READER
+        + f"""r.SetTempoTimeSigMarker(0,-1,7.9,-1,-1,75,0,0,false) r.UpdateTimeline() local it=I(1,2) S(it,"C_BEATATTACHMODE",0) S(it,"B_LOOPSRC",1) S(it,"D_POSITION",{place}) K(it,"D_STARTOFFS",1.2) S(it,"D_LENGTH",4)
+          sel() setloc(7.95,9) OLD_NOTES=notes_of(1,{place},{place}+4)""",
+        {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr")},
+        undo,
+        check=f"""return #OLD_NOTES<2 and "no notes" or same_notes(OLD_NOTES,notes_of(1,{now},{now}+4)) or "" """,
+    )
+# the second region of the first track once more on the track "Empty", with the same notes
+ALIAS = """local _,text=r.GetItemStateChunk(I(1,2),"",false) local alias=r.AddMediaItemToTrack(T(7)) r.SetItemStateChunk(alias,(text:gsub("(\\n%s*I?GUID )%b{}",function(word) return word..r.genGuid("") end)),false) """
+case(
+    SE,
+    "Insert Section: an alias in the section keeps its notes when a locator cuts another one",
+    "copy_section insert_section",
+    ALIAS + 'S(alias,"D_POSITION",11) sel() setloc(7,13) cursor(20)',
+    {
+        **{k: ANY for k in ("Pad", "Vox", "Kick", "Snare", "Gtr")},
+        "Keys": J(m(2), m(8), m(14), m("*21")),
+        "Empty": J(m(11, more='"Keys"'), m("*24", 2, more='"Keys"')),
+    },
+    "Insert section at playhead",
+)
+case(
+    SE,
+    "Cut and Insert Section at the start of the project: the first moment has the value of the section, not of what follows",
+    "cut_section insert_section",
+    "trackenv(1,{0,1},{3,.3},{9,.8}) sel() setloc(0,2) cursor(0) ",
+    {k: ANY for k in ("Keys", "Pad", "Vox", "Kick", "Snare", "Gtr", "Volume Keys")},
+    "Insert section at playhead",
+    check="""local e=env(1,"Volume") local value=r.ScaleFromEnvelopeMode(r.GetEnvelopeScalingMode(e),(select(2,r.Envelope_Evaluate(e,0,0,0)))) return near(value,1,.001) and "" or value""",
+)
+case(
+    SE,
     "Insert Section: markers and the locators stay at their place when the tempo changes",
     "copy_section insert_section",
     'sel() setloc(2,6) r.AddProjectMarker2(0,false,13,0,"in",-1,0) r.AddProjectMarker2(0,true,14,18,"Verse",-1,0) cursor(12+2/3)',
@@ -3255,7 +3360,23 @@ def points(rep, p):
     )
 
 
-EXTRA = {"rest": [menus, rename], "held": [held, points]}
+def copy_while_playing(rep, p):
+    """Copy Section while it plays, again and again: REAPER 7.42 crashed now and then when it began to play the copies of the regions"""
+    TIMES = 25
+    try:
+        for _ in range(TIMES):
+            p.lua(
+                'r.OnStopButton() r.Main_openProject("noprompt:"..os.getenv("RP_OUT").."/r_song.rpp") setloc(6,12) cursor(3) r.OnPlayButton() state() snap() '
+                + go("copy_section")
+            )
+        alive = p.lua("return r.GetPlayState()") == "1"
+    except RuntimeError as e:
+        alive = str(e)
+    rep.check("Copy Section while it plays, again and again", alive is True, alive)
+    p.lua("r.OnStopButton()")
+
+
+EXTRA = {"rest": [menus, rename], "held": [held, points], "section": [copy_while_playing]}
 CASES["held"] = []
 
 

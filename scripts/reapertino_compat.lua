@@ -30,7 +30,6 @@ local ACTION_INSERT_TRACK = 40001
 local ACTION_SPLIT_ITEMS = 40012 -- at the edit cursor
 local ACTION_SPLIT_ITEMS_AT_TIME_SELECTION = 40061
 local ACTION_TRIM_ITEMS_TO_SELECTED_AREA = 40508
-local ACTION_SELECT_ITEMS_IN_TIME_SELECTION = 40717
 local ACTION_SHOW_TEMPO_ENVELOPE = 41046
 
 -- ---------------- 7.78: notes and undo ----------------
@@ -206,26 +205,12 @@ local function before_7_62()
   end
 end
 
--- ---------------- 7.50: selecting regions, showing envelopes ----------------
-
--- REAPER's own "select what lies between the locators" made an undo step
-local function select_items_in_time_selection()
-  local from, to = r.GetSet_LoopTimeRange2(0, false, false, 0, 0, false)
-  if to <= from then
-    return
-  end
-  for i = 0, r.CountMediaItems(0) - 1 do
-    local item = r.GetMediaItem(0, i)
-    local start = r.GetMediaItemInfo_Value(item, "D_POSITION")
-    local length = r.GetMediaItemInfo_Value(item, "D_LENGTH")
-    r.SetMediaItemSelected(item, start < to and start + length > from)
-  end
-end
+-- ---------------- 7.50: showing envelopes ----------------
 
 -- It made no undo step when a line was shown, hidden, switched on or off with
 -- GetSetEnvelopeInfo_String, and before 7.19 that function did not know these settings at all.
 -- Written into the text of the line it makes one
-local function switch_envelopes_by_their_text()
+local function before_7_50()
   local word_in_text = { VISIBLE = "VIS", ACTIVE = "ACT", ARM = "ARM" }
   local get_set_info = r.GetSetEnvelopeInfo_String
   function r.GetSetEnvelopeInfo_String(envelope, key, value, set)
@@ -248,18 +233,6 @@ local function switch_envelopes_by_their_text()
     end
     return true, present
   end
-end
-
-local function before_7_50()
-  local run_action = r.Main_OnCommand
-  function r.Main_OnCommand(action, flag)
-    if action ~= ACTION_SELECT_ITEMS_IN_TIME_SELECTION then
-      return run_action(action, flag)
-    end
-    select_items_in_time_selection()
-  end
-
-  switch_envelopes_by_their_text()
 end
 
 -- ---------------- 7.46: points of automation items ----------------
