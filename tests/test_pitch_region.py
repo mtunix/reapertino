@@ -323,8 +323,9 @@ def later(T, r):
 
 def render(r, code, sec=4.2):
     """the project as REAPER plays it: its notes as our ear hears them, and the samples as whole numbers of 16 bits"""
-    r.lua(LUA + code + f" r.GetSet_LoopTimeRange2(0,true,false,1,1+{sec},false)", 90)
-    path = render_file(r, TIME_SELECTION, 44100, 1, "wav16")
+    # in one go: what was just written must be heard without a pause for REAPER
+    write = LUA + code + f" r.GetSet_LoopTimeRange2(0,true,false,1,1+{sec},false)"
+    path = render_file(r, TIME_SELECTION, 44100, 1, "wav16", write)
     v = r.lua(
         LUA
         + f"""local j=ear.job(r.PCM_Source_CreateFromFile("{path}")) while not j.done and not j.fault do j:step(1) end local o={{}} for _,n in ipairs(j.notes) do o[#o+1]=string.format("%.3f:%.3f:%.3f",n.s0,n.s1,n.p) end return table.concat(o," ")""",
