@@ -675,6 +675,44 @@ def views(T):
         active, shown, editable = s.shown()
         T.check("fixed lanes: one can be edited", editable == active, s.shown())
         T.check("... and the one that is not heard is not shown", "0.2" not in shown.split(), shown)
+        T.check("... and the others are", shown == "0.0 0.1 new", shown)
+        # REAPER before 7.23 opens it too, and it is taken out again: nobody may notice
+        s.lua(
+            'STEP("one") STEP("two") r.Undo_DoUndo2(0) SELECT("0.0","0.1","1.0") r.SetMediaItemInfo_Value(REGION(0,"late",10,2,60),"I_FIXEDLANE",0) r.UpdateArrange()'
+        )
+        picked = 'local o={} for i=0,r.CountMediaItems(0)-1 do local it=r.GetMediaItem(0,i) if r.IsMediaItemSelected(it) then o[#o+1]=NAME(r.GetActiveTake(it)) end end return table.concat(o," ")'
+        active = s.shown()[0]
+        s.shows(
+            "a new region in the lane that is heard", active, "0.0 0.1 late new".replace(active, "")
+        )
+        T.check("... the selection stays", s.lua(picked) == "0.0 0.1 1.0", s.lua(picked))
+
+        def quiet():
+            return s.lua('return STEPS().." "..VIEW().." "..BITS("midieditor")')
+
+        before = quiet()
+        r.rounds(60)
+        T.check("... then it is quiet, and Redo is there", quiet() == before, (before, quiet()))
+        T.check("... with Redo", "/two/" in before, before)
+        s.attack(
+            "fixed lanes, Select All and Delete",
+            active,
+            lambda: s.lua(f"DO({SELECT_ALL},{DELETE})"),
+        )
+        # Undo brings as many regions as there were, but not the same ones. A moment before, the helper has found the old ones
+        s.lua(f"{SONG} if not E() then r.Main_OnCommand({OPEN},0) end")
+        s.shows("the song again", "0.1", "0.0 0.2")
+        kept = []
+        for i in range(8):
+            s.lua(
+                'SELECT("0.1","1.0") r.Undo_OnStateChangeEx2(0,"selected",-1,-1) r.Undo_BeginBlock2(0) r.DeleteTrackMediaItem(T(0),FIND("0.0")) REGION(0,"0.0",0,2,60) r.Undo_EndBlock2(0,"another region",-1)'
+            )
+            time.sleep(0.5 + i * 0.017)
+            s.lua("r.Undo_DoUndo2(0)")
+            time.sleep(0.5)
+            kept.append((s.lua(picked), s.shown()))
+        want = ("0.1 1.0", ("0.1", "0.0 0.1 0.2", "0.1"))
+        T.check("Undo of another region: the selection stays", kept == [want] * 8, kept)
 
 
 def tabs(T):

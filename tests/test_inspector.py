@@ -1188,6 +1188,18 @@ def test_loading(T):
             """the plug-ins in this order; "MIDI Arp" is Arp"""
             return L("return plugins(t)").replace("MIDI ", "") == want
 
+        def automate(slot):
+            L(
+                f"local e=r.GetFXEnvelope(t,{slot},0,true) for i=1,3 do r.InsertEnvelopePoint(e,i,i*.2,0,0,false,true) end r.Envelope_SortPoints(e)"
+            )
+
+        def points():
+            return int(
+                L(
+                    "local n=0 for i=0,r.CountTrackEnvelopes(t)-1 do local e=r.GetTrackEnvelope(t,i) if select(2,r.Envelope_GetParentTrack(e))>=0 then n=n+r.CountEnvelopePoints(e) end end return n"
+                )
+            )
+
         now = lambda: L('return plugins(t).." | "..(r.Undo_CanUndo2(0) or "")')
         sound = lambda: L(
             'local i=r.TrackFX_GetInstrument(t) return i<0 and "" or ("%.2f"):format((r.TrackFX_GetParam(t,i,0)))'
@@ -1237,6 +1249,24 @@ def test_loading(T):
                 q.startswith("true") and has(want) and volume in (None, sound()),
                 (q, now(), sound()),
             )
+        # automation goes with its plug-in, and load says so: nothing is said as long as none is lost
+        for what, how, slot, setting, left, hint in (
+            ("of an effect that goes", "nil", 2, "1 Effects", 0, True),
+            ("of a MIDI effect that goes", "nil", 0, "2 Instrument", 0, True),
+            ("of an instrument that goes", '"all"', 1, "1 Effects", 0, True),
+            ("of an instrument that stays", "nil", 1, "1 Effects", 4, False),
+            ("of a MIDI effect that stays", '"effects"', 0, "2 Instrument", 4, False),
+            ("with a setting behind the others", '"add"', 2, "1 Effects", 4, False),
+        ):
+            track("Arp ReaSynth ReaComp")
+            automate(slot)
+            before = points()
+            q = L(f'return tostring((select(3,P.load(t,"{setting}.RfxChain",{how}))))')
+            T.check(
+                f"automation {what}: {'a hint' if hint else 'no hint'}",
+                before == 4 and points() == left and ("automation" in q) == hint,
+                (before, points(), q),
+            )
         # an instrument that is offline is one, too
         track("ReaSynth ReaComp")
         L('r.TrackFX_SetOffline(t,0,true) P.load(t,"1 Effects.RfxChain")')
@@ -1245,6 +1275,12 @@ def test_loading(T):
         k = Keys(r.d, r)
         for n in ("3 Arp", "4 Box", "5 Synth"):
             os.remove(f"{r.dir}/FXChains/{n}.RfxChain")
+        tell_messages(r)
+        L('for i=1,2 do r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_INSPECTOR"),0) end')
+
+        def message():
+            return L('return r.GetExtState("MessagesTest","last")')
+
         for what, keys, want in (
             ("a click on a setting", ("down",), "Arp ReaSynth ReaEQ ReaDelay"),
             ("a setting with an instrument", ("down", "down"), "Chord ReaSynth ReaEQ"),
@@ -1275,6 +1311,19 @@ def test_loading(T):
                 now,
                 3,
             )
+        T.check("without automation nothing was said", message() == "", message())
+        automate(2)
+        L('r.Undo_OnStateChangeEx2(0,"automated",-1,-1)')
+        k.click(57, 481)
+        time.sleep(0.4)
+        [k.press(c) for c in ("down", "enter")]
+        T.until(
+            "menu, automation is lost: a hint",
+            lambda: has("Arp ReaSynth ReaEQ ReaDelay") and "automation" in message(),
+            lambda: (now(), message()),
+        )
+        L("r.Undo_DoUndo2(0)")
+        T.until("... Undo brings it back", lambda: points() == 4, points)
 
 
 def test_parts(T):

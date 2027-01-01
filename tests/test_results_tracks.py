@@ -79,6 +79,14 @@ SETTINGS = (
   for _,n in ipairs{"A","Deep/B","C"} do r.TrackFX_AddByName(x,"JS: utility/volume",false,-1) assert(P.save(x,n:match("%w$"))) if #n>1 then os.rename(at.."/B.RfxChain",at.."/Deep/B.RfxChain") end end
   for i=r.TrackFX_GetCount(T(3))-1,0,-1 do r.TrackFX_Delete(T(3),i) end """
 )
+# track 3 with ReaSynth, a volume plug-in and ReaEQ. line(): automation of a parameter, lines(): how many
+# parameters of plug-ins have some
+AUTOMATED = (
+    SETTINGS
+    + """touch(3) for _,n in ipairs{"ReaSynth","JS: utility/volume","ReaEQ"} do r.TrackFX_AddByName(T(3),n,false,-1) end
+  line=function(fx,p) local e=r.GetFXEnvelope(T(3),fx,p,true) for i=1,3 do r.InsertEnvelopePoint(e,i*2,i*.1,0,0,false,true) end r.Envelope_SortPoints(e) return e end
+  lines=function() local n=0 for i=0,r.CountTrackEnvelopes(T(3))-1 do if select(2,r.Envelope_GetParentTrack(r.GetTrackEnvelope(T(3),i)))>=0 then n=n+1 end end return n end """
+)
 CASES = {}
 CASES["cut"] = [
     (
@@ -1302,6 +1310,61 @@ CASES["tracks"] = [
         'eq(tv(3,"D_VOL"),.5) eq(r.TrackFX_GetInstrument(T(3)),0) eq(r.TrackFX_GetCount(T(3)),4)',
         "Channel strip setting C",
         "3",
+    ),
+    *(
+        (
+            f"Next channel strip setting, {what}: {'a hint' if hint == 'true' else 'no hint'}",
+            "one",
+            AUTOMATED + prep + ' r.SetExtState("ReaPertinoLive","Tip","",false)',
+            command,
+            f'eq(r.GetExtState("ReaPertinoLive","Tip")~="",{hint}) {check}',
+            f"Channel strip setting {name}",
+            "3",
+        )
+        for what, prep, command, hint, check, name in (
+            # the first step replaces REAPER's volume plug-in and ReaEQ, the next one only ours
+            (
+                "automation of an effect",
+                "line(2,0) line(2,1)",
+                "SETTING_NEXT",
+                "true",
+                "eq(lines(),0)",
+                "B",
+            ),
+            (
+                "the automation is gone already",
+                'line(2,0) run"SETTING_NEXT"',
+                "SETTING_NEXT",
+                "false",
+                "eq(lines(),0)",
+                "A",
+            ),
+            (
+                "an automation item without other points",
+                "local e=line(1,0) r.DeleteEnvelopePointRange(e,-1,99) r.InsertAutomationItem(e,-1,8,6)",
+                "SETTING_NEXT",
+                "true",
+                "eq(lines(),0)",
+                "B",
+            ),
+            (
+                "an effect inside of a container",
+                'local c=r.TrackFX_AddByName(T(3),"Container",false,-1) local n=r.TrackFX_GetCount(T(3)) r.TrackFX_CopyToTrack(T(3),2,T(3),0x2000000+c+1+n+1,true) line(0x2000000+c+n,0)',
+                "SETTING_NEXT",
+                "true",
+                "eq(lines(),0)",
+                "B",
+            ),
+            (
+                "automation of the volume",
+                "r.Main_OnCommand(40406,0) vol(3,2,.4) vol(3,5,.8) W=curve(3,0,9)",
+                "SETTING_NEXT",
+                "false",
+                "eq(curve(3,0,9),W)",
+                "B",
+            ),
+            ("no automation", "", "SETTING_NEXT", "false", "", "B"),
+        )
     ),
     (
         "Next channel strip setting: a frozen track stays",

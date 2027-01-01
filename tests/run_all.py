@@ -18,6 +18,7 @@ PARTS = [
     *((f"layout warnings {v}", f"test_layout_warnings.py {v}") for v in ("classic", "dark13")),
     ("tools", "test_tools.py"),
     ("panels", "test_panels.py"),
+    *((f"panels again {v}", f"test_panels.py again {v}") for v in ("dark13", "classic")),
     ("older REAPER", "test_old.py"),
     ("saved files", "test_files.py"),
     ("event text", "test_event_text.py"),
@@ -126,7 +127,17 @@ PARTS = [
     ),
     *(
         (f"library {n}", f"test_library.py {n}")
-        for n in ("files", "name", "lab", "save", "look", "look classic", "dexed", "plugins")
+        for n in (
+            "files",
+            "name",
+            "lab",
+            "save",
+            "settings",
+            "look",
+            "look classic",
+            "dexed",
+            "plugins",
+        )
     ),
     *(
         (f"live {n}", f"test_live.py {n}")
@@ -578,6 +589,7 @@ OLD = (
     "freeze act",
     "alternatives safe",
     "alternatives act",
+    "other regions views",
     "lists events",
     "lists places",
     "lists tempo",

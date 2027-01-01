@@ -520,6 +520,7 @@ local function set_loops_lamp(value)
 end
 r.atexit(function()
   set_loops_lamp(0)
+  Library.setting("last_page", state.page)
 end)
 
 local shown_loops_version = -1

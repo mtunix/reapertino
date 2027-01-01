@@ -62,6 +62,10 @@ end
 -- through the list loads the last sound only and leaves one undo step.
 local wanted -- {entry, track, time, how, is_shown}
 
+-- What a setting has cost is said for some seconds, also when the next one is chosen at once
+local HINT_TIME = 4
+local hint_until = 0
+
 -- how: for a setting, see Plugins.load
 function Library.want(entry, delay, how)
   local track = state.track
@@ -80,7 +84,9 @@ function Library.want(entry, delay, how)
   local time = r.time_precise() + (delay or CLICK_DELAY)
   wanted = { entry = entry, track = track, time = time, how = how }
   Library.view().chosen = entry.id
-  say()
+  if r.time_precise() > hint_until then
+    say()
+  end
 end
 
 function Library.forget_wanted()
@@ -95,13 +101,13 @@ function Library.loading()
 end
 
 -- Puts a sound or setting onto a track, in one undo step. how: for a setting, see Plugins.load.
--- Returns true, or false and why.
+-- Returns true and, when there is something to tell, a hint; or false and why.
 local function put_on_track(track, entry, how)
   local why = Sounds.why_not(track, entry.file)
   if why then
     return false, why
   end
-  local ok = false
+  local ok, hint = false, nil
   local what = entry.file and "Channel strip setting " or "Sound "
   ui.change(what .. entry.name, function()
     if not entry.file then
@@ -109,7 +115,7 @@ local function put_on_track(track, entry, how)
       return ok
     end
     local keeps_instrument
-    ok, keeps_instrument = Plugins.load(track, entry.file, how)
+    ok, keeps_instrument, hint = Plugins.load(track, entry.file, how)
     if ok then
       if not keeps_instrument then
         Sounds.mark(track, nil)
@@ -122,7 +128,7 @@ local function put_on_track(track, entry, how)
     end
     return ok
   end)
-  return ok, why
+  return ok, not ok and why or hint
 end
 
 -- The entry that was used last, and until when: the second click of a double click may come when
@@ -146,13 +152,17 @@ local function load_wanted()
     return
   end
   local had_keyboard = ui.focused
-  local ok, why = put_on_track(track, entry, how)
+  local ok, message = put_on_track(track, entry, how)
   remember_use(entry)
   if had_keyboard then
     regain_until = r.time_precise() + REGAIN_TIME
   end
   if not ok then
-    say(entry.name .. ": " .. (why or "this sound cannot be loaded."), true)
+    say(entry.name .. ": " .. (message or "this sound cannot be loaded."), true)
+    hint_until = 0
+  elseif message then
+    say(message, false, HINT_TIME)
+    hint_until = r.time_precise() + HINT_TIME
   end
   if track == state.track then
     read_sound()

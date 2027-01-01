@@ -15,8 +15,8 @@
 --    (reapertino_track_stacks.lua).
 -- 4. It notes the place of the mouse and of the playhead for the commands (reapertino_core_*.lua).
 -- 5. It keeps every Analyzer right behind its ReaEQ, also when REAPER itself moves plug-ins.
--- 6. At the start it opens the panels that were open when REAPER was closed, and starts
---    reapertino_track_icons.lua, which finds the symbols for the tracks.
+-- 6. At the start it opens the panels that were open when REAPER was closed, with the same ones in
+--    front, and starts reapertino_track_icons.lua, which finds the symbols for the tracks.
 -- 7. It ends the notes of a MIDI effect of ours that is bypassed: reapertino_midi_quiet.lua.
 -- 8. It tells the theme the levels of the tracks: reapertino_header_level.lua.
 -- 9. It corrects the new part of a region with Flex Pitch that was made longer, also with the mouse:
@@ -1017,21 +1017,57 @@ local PANELS = {
   { "live", false, "LIVE_LOOPS" },
 }
 
--- once per session: a copy of this script that is started later must not close them again
-local function open_panels()
-  if r.GetExtState(LIVE, "PanelsOpened") ~= "" then
-    return
-  end
-  r.SetExtState(LIVE, "PanelsOpened", "1", false)
+-- opens the panels that were open when REAPER was closed. covered: those that were behind another
+-- tab of their docker then, or the others
+local function open_panels_again(covered)
   for _, panel in ipairs(PANELS) do
     local name, open_by_default = panel[1], panel[2]
     local panel_command = own_action(panel[3] or name:upper())
     local saved = r.GetExtState(SAVED, "panel_" .. name)
     local should_be_open = saved == "1" or saved == "" and open_by_default
-    if panel_command ~= 0 and should_be_open and not is_on(panel_command) then
+    local was_covered = r.GetExtState(SAVED, "covered_" .. name) == "1"
+    if
+      panel_command ~= 0
+      and should_be_open
+      and was_covered == covered
+      and not is_on(panel_command)
+    then
       r.Main_OnCommand(panel_command, 0)
     end
   end
+end
+
+local function is_docked(window)
+  return window ~= nil and r.DockIsChildOfDock(window) >= 0
+end
+
+-- A window that covers another tab has taken the keyboard, and in the library the arrow keys would put
+-- a sound onto the track. before: the window that had it
+local function return_keyboard(before)
+  if r.BR_Win32_GetFocus and is_docked(r.BR_Win32_GetFocus()) then
+    r.BR_Win32_SetFocus(before and not is_docked(before) and before or main_window)
+  end
+end
+
+-- once per session: a copy of this script that is started later must not close them again. Each
+-- panel comes to the front of its docker when it opens, so those that were in front come last
+local function open_panels()
+  if r.GetExtState(LIVE, "PanelsOpened") ~= "" then
+    return
+  end
+  r.SetExtState(LIVE, "PanelsOpened", "1", false)
+  -- the library asks for it: only now it shows the loops again
+  r.SetExtState(LIVE, "PanelsOpening", "1", false)
+  local focus = r.BR_Win32_GetFocus and r.BR_Win32_GetFocus()
+  -- REAPER has opened the mixer already. Behind another tab its action is off, and brings it back
+  local mixer_was_seen = is_on(ACTION_MIXER)
+  open_panels_again(true)
+  if mixer_was_seen and not is_on(ACTION_MIXER) then
+    r.Main_OnCommand(ACTION_MIXER, 0)
+  end
+  open_panels_again(false)
+  r.DeleteExtState(LIVE, "PanelsOpening", false)
+  return_keyboard(focus)
 end
 
 -- ---------------- Names in the mixer ----------------

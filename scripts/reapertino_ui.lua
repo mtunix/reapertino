@@ -1210,6 +1210,8 @@ local function at_exit()
   end
   if window.place and not panel.dialog then
     r.SetExtState(SETTINGS, "place_" .. panel.name, window.place, true)
+    -- for the next start of REAPER, see open_panels in reapertino_control_bar_state.lua
+    r.SetExtState(SETTINGS, "covered_" .. panel.name, window.behind and "1" or "0", true)
   end
   r.TrackCtl_SetToolTip("", 0, 0, true)
   set_button(false)

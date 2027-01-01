@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The library: test_library.py files (finding, sorting, searching, with small made-up files), lab (the panel with mouse and keyboard, only REAPER's own instruments),
-save (a channel strip setting: its file, and that none is replaced without a yes), look [classic] (places, colours and centred text after Logic's
+save (a channel strip setting: its file, and that none is replaced without a yes), settings (choosing channel strip settings, and the hint when automation
+is lost), look [classic] (places, colours and centred text after Logic's
 browser, its buttons, columns, filters), plugins (loads sounds into the real Surge XT, Dexed, DecentSampler, sfizz, Vital; each is skipped when it is not in ~/.vst3)
 
 The plug-ins get a private HOME with made-up or copied sounds, nothing of yours is opened for writing. The panel is docked at the right of a window of 1920x1080."""
@@ -814,6 +815,74 @@ def test_save(T):
         time.sleep(0.5)
         T.check("... writes nothing", files() == third and undo() == "before the last", undo())
         T.check("no fault", "ReaScript" not in str(r.windows()), r.windows())
+    finally:
+        r.stop()
+
+
+def test_settings(T):
+    """a click and the arrow keys load channel strip settings. Automation of the plug-ins that they replace is lost: the panel says so, and only then"""
+    r = installed(ini={"diskcheck": 0})
+    r.start()
+    r.close_about()
+    tell_messages(r)
+    k = Keys(r.d, r)
+
+    def L(c):
+        return r.lua(
+            f'local r=reaper P=P or dofile("{ROOT}/scripts/reapertino_plugins.lua") local t=r.GetTrack(0,0) '
+            + c
+        )
+
+    def message():
+        return L('return r.GetExtState("MessagesTest","last")')
+
+    def undo():
+        return L("return tostring(r.Undo_CanUndo2(0))")
+
+    def points():
+        return L(
+            "local n=0 for i=0,r.CountTrackEnvelopes(t)-1 do n=n+r.CountEnvelopePoints(r.GetTrackEnvelope(t,i)) end return n"
+        )
+
+    def step(name):
+        return f"ReaPertino: Channel strip setting {name}"
+
+    AUTOMATE = 'local e=r.GetFXEnvelope(t,0,0,true) for i=1,3 do r.InsertEnvelopePoint(e,i,i*.2,0,0,false,true) end r.Envelope_SortPoints(e) r.Undo_OnStateChangeEx2(0,"automated",-1,-1)'
+    try:
+        L("r.InsertTrackAtIndex(0,false) r.SetOnlyTrackSelected(r.GetTrack(0,0))")
+        for name, plugin in (("One", "ReaEQ"), ("Two", "ReaDelay"), ("Three", "ReaComp")):
+            L(f'r.TrackFX_AddByName(t,"{plugin}",false,-1) assert(P.save(t,"{name}"))')
+            L("r.TrackFX_Delete(t,0)")
+        L(f'P.load(t,"One.RfxChain") {AUTOMATE}')
+        L('r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_LIBRARY"),0)')
+        time.sleep(2)
+        k.click(1800, 150)
+        for c in "strip":
+            k.press(c, 0.02, seen=False)
+        time.sleep(0.5)
+        T.check("before: four points, nothing is said", (points(), message()) == ("4", ""))
+        # One, Three, Two
+        k.press("down")
+        T.until("the first one", lambda: undo() == step("One"), undo)
+        T.until("... says that automation is lost", lambda: "automation" in message(), message)
+        T.check("... it is", points() == "0", points())
+        k.press("down")
+        T.until("the next one at once", lambda: undo() == step("Three"), undo)
+        T.check("... the hint can still be read", "automation" in message(), message())
+        T.until("... and goes after some seconds", lambda: message() == "", message, 8)
+        k.press("down")
+        T.until("a setting on a track without automation", lambda: undo() == step("Two"), undo)
+        r.rounds(20)
+        T.check("... says nothing", message() == "", message())
+        L("for i=1,3 do r.Undo_DoUndo2(0) end")
+        T.until("Undo brings the automation back", lambda: points() == "4", points)
+        # with the mouse, on the third row
+        time.sleep(1.2)
+        k.click(1750, 209 + 2 * 19)
+        T.until("a click", lambda: undo() == step("Two"), undo)
+        T.until("... says it too", lambda: "automation" in message(), message)
+        L("r.Undo_DoUndo2(0)")
+        T.until("... one Undo brings it back", lambda: points() == "4", points)
     finally:
         r.stop()
 

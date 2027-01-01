@@ -100,12 +100,22 @@ local function read_number(name, default, lowest, highest)
   return min(highest, max(lowest, tonumber(setting(name)) or default))
 end
 
+-- The key of the library opens one of these views, never the loops, which have their own key. But
+-- when REAPER starts, the panel shows the loops again if it did when REAPER was closed
+local function first_page()
+  local opens_with_reaper = r.GetExtState("ReaPertinoLive", "PanelsOpening") ~= ""
+  if opens_with_reaper and setting("last_page") == "loops" then
+    return "loops"
+  end
+  return read_choice("page", { "sounds", "fx", "all" })
+end
+
 -- ---------------- What is shown ----------------
 
 local state = {
   -- The view: "sounds" (instruments), "fx" (effects), "loops", "all", or "loc" for one folder of
   -- the user, which is then state.folder. Only the first, second and fourth are remembered.
-  page = read_choice("page", { "sounds", "fx", "all" }),
+  page = first_page(),
   folder = nil,
   -- Link to Selection: the view follows the selected track
   link = read_switch("link", true),
