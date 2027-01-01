@@ -588,7 +588,8 @@ def main(v, only="", entry=""):
         else f"{ROOT}/dist/ColorThemes/{n}.ReaperThemeZip"
     )
     ini = {a: b for a, b, how, _ in I.PREFS if a[0] != "[" and "-" not in how}
-    ini.update(custommenu=12, undomaxmem=256)
+    # a low mixer: below the twelve tracks there has to be an empty place to click at
+    ini.update(custommenu=12, undomaxmem=256, dockheight=80)
     fs = {
         **files(v),
         "reaper-menu.ini": menu_file(),
