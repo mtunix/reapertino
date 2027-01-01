@@ -6,10 +6,6 @@ units.FRAME = 0.005 -- seconds from one frame to the next
 units.BLOCK = 1024 -- frames that are heard and remembered together, about 5 s
 units.SEEN = 6 -- the partials are looked at in each sixth frame only
 
--- A file of floating point numbers can hold broken samples: no number at all, infinite, or absurdly
--- large. What is beyond this counts as silence
-units.BROKEN = 64
-
 -- a power p is DECIBEL * log(p) dB
 units.DECIBEL = 10 / log(10)
 -- a frequency that is x times higher is OCTAVE * log(x) semitones higher

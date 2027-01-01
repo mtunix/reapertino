@@ -14,7 +14,11 @@
 --
 -- All that a hit depends on lies within a few seconds around it. So the ear can listen to any part
 -- of a long file, in small steps, and always comes to the same result.
+--
+-- How a source is opened and read says reapertino_ear_reader.lua.
 local r = reaper
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local Reader = dofile(HERE .. "reapertino_ear_reader.lua")
 local ear = {}
 local floor, ceil, max, min, abs = math.floor, math.ceil, math.max, math.min, math.abs
 local log, exp, huge = math.log, math.exp, math.huge
@@ -41,13 +45,13 @@ local SAME_HIT = 0.012 -- seconds: hits closer than this are one
 local SAME_HIT_LOUDER = 0.018 -- also up to here, when one of the two is louder by
 local MUCH_LOUDER = 12 -- dB
 
--- A file of floating point numbers can hold broken samples: no number at all, infinite, or absurdly
--- large. What is beyond this counts as silence
-local BROKEN = 64
+local STEP = 0.008 -- seconds a step takes when nothing else is said
+local PEAKS_PER_SECOND = 1000 -- so closely is looked how loud a second is
+
+local BROKEN = Reader.BROKEN -- samples beyond this are broken
 
 -- the memory of what was heard: files, and hits of all files together
 local MOST_FILES, MOST_HITS = 60, 400000
-local MOST_PEAKS = 500 -- sources whose peaks are known to be there
 local MOST_PICTURES = 12 -- waveforms that are kept
 local PICTURE_LIFE = 2 -- seconds: then a file that was written again is seen
 
@@ -90,145 +94,13 @@ function ear.forget()
   end
 end
 
--- ---------------- Sources ----------------
-local function is_valid(source)
-  return source and r.ValidatePtr2(0, source, "PCM_source*")
-end
-
--- A name for a source object, only good while REAPER runs. Which part of the file it is and which way
--- round belongs to it: after Reverse the new source may stand where the old one stood
-local function source_name(source, length, channels)
-  local file = r.GetMediaSourceFileName(source, "")
-  local _, from, _, is_reversed = r.PCM_Source_GetSectionInfo(source)
-  return ("%s %s %.9f %d %.9f %s"):format(
-    tostring(source),
-    file,
-    length,
-    channels,
-    from or 0,
-    is_reversed
-  )
-end
-
--- the channels that are listened to, as text. nil: all
-local function channels_name(picked)
-  return picked and "only " .. table.concat(picked, "+") or ""
-end
-
--- REAPER's peaks. A file that has none yet, or only those of what it was before, gets them here, a
--- little with each call. Asking for them also makes REAPER read a changed file anew: without that
--- even the samples may be the old ones.
--- [source_name] = true when they are there, false while they are being made
-local peaks_known, peaks_asked = {}, 0
-
--- works on the peaks for about that many seconds; true when they are there
-local function build_peaks(source, name, seconds)
-  local done = peaks_known[name]
-  if done == nil then
-    if peaks_asked > MOST_PEAKS then
-      peaks_known, peaks_asked = {}, 0
-    end
-    done = r.PCM_Source_BuildPeaks(source, 0) == 0
-    peaks_asked = peaks_asked + 1
-  end
-  if not done then
-    local stop = r.time_precise() + seconds
-    repeat
-      done = r.PCM_Source_BuildPeaks(source, 1) == 0
-    until done or r.time_precise() > stop
-    if done then
-      r.PCM_Source_BuildPeaks(source, 2)
-    end
-  end
-  peaks_known[name] = done
-  return done
-end
-
--- a sum over about a second of samples from all of the source: a file may be rendered again with
--- the same length
-local function checksum(source, length, channels)
-  local sum = 0
-  local buffer = r.new_array(512 * channels * 2)
-  for i = 0, 7 do
-    local got = r.PCM_Source_GetPeaks(source, 4000, length * i / 8, channels, 512, 0, buffer)
-      & COUNT_BITS
-    if got > 0 then
-      for _, v in ipairs(buffer.table(1, got * channels)) do
-        local number = v > -BROKEN and v < BROKEN and floor(v * 1e6) or 7
-        sum = (sum * 31 + number) & 0xFFFFFFFFFFFF
-      end
-    end
-  end
-  return sum
-end
-
--- a name for the sound of a source: which channels and which part of it, its file, how long it is,
--- and the checksum
-local function sound_name(source, length, rate, channels, picked)
-  local words = { channels_name(picked) }
-  local root = source
-  while root do
-    local is_section, from, section_length, reversed = r.PCM_Source_GetSectionInfo(root)
-    if is_section then
-      words[#words + 1] = ("section %.9f %.9f %s"):format(from, section_length, reversed)
-    end
-    local parent = r.GetMediaSourceParent(root)
-    if not parent then
-      break
-    end
-    root = parent
-  end
-  local file = r.GetMediaSourceFileName(root, "")
-  words[#words + 1] = file ~= "" and file or tostring(source)
-  words[#words + 1] = ("%.9f %d %d"):format(length, rate, channels)
-  words[#words + 1] = tostring(checksum(source, length, channels))
-  return table.concat(words, "\n")
-end
-
 -- ---------------- Reading samples ----------------
--- REAPER fills no reaper.array for a call out of a coroutine, and the listening is one. So it hands
--- such a call to Job:step, which makes it and goes on. Gives how many samples came
-local function read_peaks(job, rate, start, channels, count)
-  local got = coroutine.yield(function()
-    return r.PCM_Source_GetPeaks(job.source, rate, start, channels, count, 0, job.raw)
-  end)
-  return (got or 0) & COUNT_BITS
-end
-
--- more than two channels are added up to two: the odd ones left, the even ones right
-local function fold_to_stereo(raw, channels, count)
-  local samples, folded = raw.table(1, count * channels), {}
-  for i = 0, count - 1 do
-    local left, right = 0, 0
-    local before = i * channels
-    for c = 1, channels, 2 do
-      left = left + samples[before + c]
-      if c < channels then
-        right = right + samples[before + c + 1]
-      end
-    end
-    folded[2 * i + 1], folded[2 * i + 2] = left, right
-  end
-  raw.copy(folded, 1, 2 * count, 1)
-end
-
--- of all channels only the picked ones stay
-local function pick_channels(raw, channels, count, picked)
-  local samples, left = raw.table(1, count * channels), {}
-  for i = 0, count - 1 do
-    for n, channel in ipairs(picked) do
-      left[i * #picked + n] = samples[i * channels + channel]
-    end
-  end
-  raw.copy(left, 1, count * #picked, 1)
-end
-
 -- Do the two sides cancel each other out? A few places are enough to see that
-local function sides_cancel(raw, count)
+local function sides_cancel(samples, count)
   local both, single = 0, 0
   for i = 0, 15 do
     local first = count * i // 16
-    local pairs_here = raw.table(2 * first + 1, 2 * min(32, count - first))
+    local pairs_here = samples.table(2 * first + 1, 2 * min(32, count - first))
     for k = 1, #pairs_here, 2 do
       local left, right = pairs_here[k], pairs_here[k + 1]
       local energy = left * left + right * right
@@ -242,109 +114,14 @@ local function sides_cancel(raw, count)
 end
 
 -- Brings `count` samples from sample `first` on into job.samples_buffer and tells how many there
--- were. One channel stays as it is, two are pairs. job.right_gain: what the right side counts when
--- both become one signal, 0 where it would only cancel the left one out
+-- were. job.right_gain: what the right side counts when both become one signal, 0 where it would
+-- only cancel the left one out
 local function read_samples(job, first, count)
-  if count <= 0 then
-    return 0
+  local got = job.reader:read(first, count, job.samples_buffer)
+  if got > 0 and job.width > 1 then
+    job.right_gain = sides_cancel(job.samples_buffer, got) and 0 or 1
   end
-  local channels, raw = job.channels, job.raw
-  local got = read_peaks(job, job.rate, first / job.rate, channels, count)
-  if got == 0 then
-    return 0
-  end
-  if job.picked then
-    pick_channels(raw, channels, got, job.picked)
-  elseif channels > 2 then
-    fold_to_stereo(raw, channels, got)
-  end
-  if job.width > 1 then
-    job.right_gain = sides_cancel(raw, got) and 0 or 1
-  end
-  job.samples_buffer.copy(raw, 1, got * job.width, 1)
   return got
-end
-
--- Puts silence where samples in the buffer are broken. To look at each one costs time, so this is
--- only called when a result cannot be right
-local function silence_broken(job, count, rest)
-  local buffer = job.samples_buffer
-  local size = count * job.width
-  for first = 1, size, 4096 do
-    local samples = buffer.table(first, min(4096, size - first + 1))
-    for i = 1, #samples do
-      local v = samples[i]
-      if not (v > -BROKEN and v < BROKEN) then
-        buffer[first + i - 1] = 0
-      end
-    end
-    rest()
-  end
-end
-
--- the loudest sample in one second of the source: half the way from the lowest to the highest one,
--- because a recording may lie beside zero
-local function loudest_sample(job, second)
-  if second < 0 or second >= job.length then
-    return 0
-  end
-  local picked = job.picked
-  local channels = picked and picked[#picked] or min(job.channels, 64)
-  local count = 1000
-  local got = read_peaks(job, count, second, channels, count)
-  if got == 0 then
-    return 0
-  end
-  -- REAPER gives all maxima, then all minima
-  local peaks = job.raw.table(1, count * channels * 2)
-  local loudest = 0
-  for n = 1, picked and #picked or channels do
-    local c = picked and picked[n] or n
-    local highest, lowest = -huge, huge
-    for i = 0, got - 1 do
-      local up, down = peaks[i * channels + c], peaks[(count + i) * channels + c]
-      if up > highest and up < BROKEN then
-        highest = up
-      end
-      if down < lowest and down > -BROKEN then
-        lowest = down
-      end
-    end
-    loudest = max(loudest, (highest - lowest) / 2)
-  end
-  return loudest
-end
-
--- the same in dB, remembered
-local function second_level(job, second)
-  local level = job.second_levels[second]
-  if not level then
-    level = 2 * DB * log(max(loudest_sample(job, second), 3e-5))
-    job.second_levels[second] = level
-  end
-  return level
-end
-
--- The loudest of the seconds around a time, in dB. It glides from one second to the next, without
--- steps. The last pair of seconds is kept: this is asked for each frame
-local function level_around(job, time)
-  time = time - 0.5
-  local second = floor(time)
-  local pair = job.level_pair
-  if pair.second ~= second then
-    local here, next_one = -huge, -huge
-    for i = second - 3, second + 4 do
-      local level = second_level(job, i)
-      if i < second + 4 and level > here then
-        here = level
-      end
-      if i > second - 3 and level > next_one then
-        next_one = level
-      end
-    end
-    pair.second, pair.here, pair.next_one = second, here, next_one
-  end
-  return pair.here + (pair.next_one - pair.here) * (time - second)
 end
 
 -- ---------------- The start of a hit ----------------
@@ -666,7 +443,7 @@ local function frame_levels(pass, frame)
 
   local edges = pass.edges
   local lines = spectrum.table(2 * edges[1] + 1, 2 * (edges[BANDS + 1] - edges[1]))
-  local base = exp((level_around(job, frame * job.hop / job.rate) - FLOOR) / DB)
+  local base = exp((job.reader:level_around(frame * job.hop / job.rate) - FLOOR) / DB)
   local levels, i, sum = {}, 1, 0
   for k = 1, BANDS do
     -- of the wide bands every second or fourth line is enough (a line is two numbers)
@@ -695,7 +472,7 @@ local function measure_levels(pass, from, to)
     -- written like this because a broken sum may be no number
     if not (highest_band < 1) and not mended then
       mended = true
-      silence_broken(pass.job, pass.read_count, pass.rest)
+      pass.job.reader:silence_broken(pass.job.samples_buffer, pass.read_count, pass.rest)
       -- the frames before may have the broken sample at their soft end
       for i = from, frame do
         levels = frame_levels(pass, i)
@@ -806,7 +583,7 @@ local function energy_from(pass, first, count, thin, differences)
   local at, size = (first - 1 - pass.read_from) * width + 1, (count * thin + 1) * width + 1
   local energy = sum_energy(job, job.samples_buffer.table(at, size), count, thin, differences)
   if not (energy[count] < BROKEN * BROKEN * 8 * thin * thin) then
-    silence_broken(job, pass.read_count, pass.rest)
+    job.reader:silence_broken(job.samples_buffer, pass.read_count, pass.rest)
     energy = sum_energy(job, job.samples_buffer.table(at, size), count, thin, differences)
   end
   return energy
@@ -861,7 +638,7 @@ local function locate(pass, frame)
   if abs(place - (start - first) // thin - 1) > 2 * ms // thin then
     start = first + (place - 1) * thin
   end
-  local level = DB * log(loud / (2 * ms / thin) / thin ^ 2) - level_around(job, centre / rate)
+  local level = DB * log(loud / (2 * ms / thin) / thin ^ 2) - job.reader:level_around(centre / rate)
   return start, level
 end
 
@@ -941,7 +718,7 @@ local function finish(job)
   job.hits = collect_hits(job)
   job.done = true
   job.progress = 1
-  job.raw, job.samples_buffer, job.spectrum, job.thread = nil, nil, nil, nil
+  job.reader, job.samples_buffer, job.spectrum = nil, nil, nil
   forget_least_used()
 end
 
@@ -951,7 +728,7 @@ local function fail(job, why)
   job.hits = {}
 end
 
--- runs as a coroutine, see Job:step
+-- the listening, see reapertino_ear_reader.lua
 local function hear_blocks(job, rest)
   local memory = job.memory
   for block = job.first_block, job.last_block do
@@ -989,8 +766,6 @@ end
 
 local function make_buffers(job)
   local most_samples = PART * job.hop + job.frame_size + 2 * ceil(MARGIN * job.rate) + 8
-  job.raw = r.new_array(max(most_samples * job.channels * 2, 2000 * job.channels) + 8)
-  job.width = min(job.picked and #job.picked or job.channels, 2)
   job.samples_buffer = r.new_array(most_samples * job.width + 8)
   job.spectrum = r.new_array(job.frame_size * job.width)
 end
@@ -999,58 +774,34 @@ end
 -- two channels, only these are listened to, nil: all. From the memory when this source was heard
 -- already
 function ear.job(source, from, to, picked)
-  local job = setmetatable({ source = source, hits = {}, progress = 0, done = false }, Job)
-  if not is_valid(source) then
-    fail(job, "The audio is not there any more")
+  local job = setmetatable({ hits = {}, progress = 0, done = false }, Job)
+  local reader, fault = Reader.open(source, picked, PEAKS_PER_SECOND)
+  if not reader then
+    fail(job, fault)
     return job
   end
-  local kind = r.GetMediaSourceType(source, "")
-  local length, in_beats = r.GetMediaSourceLength(source)
-  local rate = floor(r.GetMediaSourceSampleRate(source) + 0.5)
-  local channels = r.GetMediaSourceNumChannels(source)
-  if kind == "MIDI" or kind == "MIDIPOOL" or in_beats then
-    fail(job, "This is not audio")
-    return job
-  end
-  if rate <= 0 or length <= 0 or channels <= 0 then
-    fail(job, "The file is missing or offline")
-    return job
-  end
-
-  if picked and #picked == 0 then
+  if reader.width == 0 then
     job.done, job.progress = true, 1 -- silence
     return job
   end
 
-  job.length, job.rate, job.channels, job.picked = length, rate, channels, picked
-  job.sample_count = floor(length * rate + 0.5)
+  local rate = reader.rate
+  job.reader, job.rate, job.width = reader, rate, reader.width
+  job.sample_count = reader.samples
   job.frame_size = frame_size_for(rate)
   job.hop = job.frame_size // 4
   -- a frame that hangs over the end would hear the cut as a hit
   job.frame_count = max(1, (job.sample_count - job.frame_size // 2) // job.hop + 1)
-  job.second_levels, job.level_pair = {}, {}
-  make_buffers(job)
-  local first_samples =
-    r.PCM_Source_GetPeaks(source, rate, 0, channels, min(64, job.sample_count), 0, job.raw)
-  if first_samples & COUNT_BITS == 0 then
-    fail(job, "The file cannot be read")
-    return job
-  end
 
-  -- this makes REAPER look at the file again, before its sound gets a name
-  job.name = source_name(source, length, channels)
-  peaks_known[job.name] = nil
-  build_peaks(source, job.name, 0)
-  local key = sound_name(source, length, rate, channels, picked)
-  local memory = heard[key]
+  local memory = heard[reader.name]
   if not memory then
     memory = { blocks = {}, count = 0 }
-    heard[key] = memory
+    heard[reader.name] = memory
   end
   job.memory = memory
   mark_used(memory)
 
-  job.from, job.to = max(0, from or 0), min(length, to or length)
+  job.from, job.to = max(0, from or 0), min(reader.length, to or reader.length)
   local blocks_per_second = rate / job.hop
   job.first_block = max(0, floor((job.from - 0.05) * blocks_per_second / BLOCK))
   job.last_block =
@@ -1058,7 +809,12 @@ function ear.job(source, from, to, picked)
   job.next_block = job.first_block
   if all_blocks_heard(job) then
     finish(job)
+    return job
   end
+  make_buffers(job)
+  reader:begin(function(rest)
+    hear_blocks(job, rest)
+  end)
   return job
 end
 
@@ -1067,45 +823,17 @@ function Job:step(seconds)
   if self.done then
     return true
   end
-  if not is_valid(self.source) then
-    fail(self, "The audio is not there any more")
-    return true
-  end
-  local stop = r.time_precise() + (seconds or 0.008)
-  if not self.thread then
-    if not build_peaks(self.source, self.name, seconds or 0.008) then
-      return false
-    end
-    self.thread = coroutine.create(function()
-      hear_blocks(self, function()
-        if r.time_precise() >= self.stop then
-          coroutine.yield()
-        end
-      end)
-    end)
-  end
-  self.stop = stop
-  -- call: what the coroutine wants to have called for it, see read_peaks. It may have been left
-  -- over when the time was up
-  local ok, call = true, self.call
-  repeat
-    if call then
-      ok, call = coroutine.resume(self.thread, call())
-    else
-      ok, call = coroutine.resume(self.thread)
-    end
-  until not call or not ok or r.time_precise() >= stop
-  if not ok then
-    self.done = true
-    error(call, 0)
-  end
-  self.call = call
-  if coroutine.status(self.thread) == "dead" then
+  self.done = true -- this stays when an error comes out of the listening
+  local is_heard, fault = self.reader:step(seconds or STEP)
+  if fault then
+    fail(self, fault)
+  elseif is_heard then
     finish(self)
-    return true
+  else
+    self.done = false
+    self.progress = (self.next_block - self.first_block) / (self.last_block - self.first_block + 1)
   end
-  self.progress = (self.next_block - self.first_block) / (self.last_block - self.first_block + 1)
-  return false
+  return self.done
 end
 
 -- ---------------- Which hits count ----------------
@@ -1204,33 +932,35 @@ local function mend_for_picture(samples)
 end
 
 -- fills the buffer with samples or peaks; tells how many came
-local function read_for_picture(source, rate, start, channels, count)
-  local size = count * channels * 2
+local function read_for_picture(reader, rate, start, count)
+  local size = count * reader.channels * 2
   if not picture_buffer or #picture_buffer < size then
     picture_buffer = r.new_array(max(size, 16384))
   end
-  local got = r.PCM_Source_GetPeaks(source, rate, start, channels, count, 0, picture_buffer)
+  local got =
+    r.PCM_Source_GetPeaks(reader.source, rate, start, reader.channels, count, 0, picture_buffer)
   return (got or 0) & COUNT_BITS
 end
 
 -- Close up: the samples themselves. Between two of them the line goes straight, and a column has
 -- all that the line passes in it
 local function columns_from_samples(view, highs, lows)
-  local rate, channels = view.rate, view.channels
+  local reader = view.reader
+  local rate, channels, picked = reader.rate, reader.channels, reader.picked
   local first = max(0, floor(view.from * rate) - 1)
   local count = ceil(view.to * rate) + 2 - first
-  if count <= 0 or first >= view.length * rate then
+  if count <= 0 or first >= reader.length * rate then
     return
   end
-  local got = read_for_picture(view.source, rate, first / rate, channels, count)
+  local got = read_for_picture(reader, rate, first / rate, count)
   if got == 0 then
     return
   end
   local samples = picture_buffer.table(1, got * channels)
   local step = view.column * rate -- samples of a column
   mend_for_picture(samples)
-  for n = 1, view.picked and #view.picked or channels do
-    local c = view.picked and view.picked[n] or n
+  for n = 1, picked and #picked or channels do
+    local c = picked and picked[n] or n
     for i = 1, view.count do
       -- the sides of the column, in samples from the first one that was read
       local x1, x2 = view.from * rate + (i - 1) * step - first, view.from * rate + i * step - first
@@ -1268,29 +998,30 @@ end
 
 -- From further away: REAPER's peaks. False while they are not there yet
 local function columns_from_peaks(view, highs, lows)
-  local column, channels = view.column, view.channels
+  local reader, column = view.reader, view.column
+  local channels, picked = reader.channels, reader.picked
   -- The columns before the source, and how many lie in it. Where the source begins inside a column,
   -- the columns are moved by up to half of one: else its first hit would be lost
   local before = max(0, floor(-view.from / column + 0.5))
   local start = max(0, view.from + before * column)
-  local count = min(view.count - before, ceil((view.length - start) / column - 1e-9))
+  local count = min(view.count - before, ceil((reader.length - start) / column - 1e-9))
   if count <= 0 then
     return true
   end
   -- so many a second REAPER takes from the samples at once
   local from_samples = 1 / column >= 500
-  if not from_samples and not build_peaks(view.source, view.name, 0.003) then
+  if not from_samples and not reader:has_peaks(0.003) then
     return false
   end
-  local got = read_for_picture(view.source, 1 / column, start, channels, count)
+  local got = read_for_picture(reader, 1 / column, start, count)
   if got == 0 then
     return true
   end
   -- all maxima, then all minima
   local peaks, minima = picture_buffer.table(1, count * channels * 2), count * channels
   mend_for_picture(peaks)
-  for n = 1, view.picked and #view.picked or channels do
-    local c = view.picked and view.picked[n] or n
+  for n = 1, picked and #picked or channels do
+    local c = picked and picked[n] or n
     for i = 1, got do
       local k = (i - 1) * channels + c
       local high, low = peaks[k], peaks[minima + k]
@@ -1328,17 +1059,16 @@ function ear.wave(source, from, to, count, picked)
   for i = 1, count do
     highs[i], lows[i] = 0, 0
   end
-  if count < 1 or not (to > from) or not is_valid(source) then
-    return highs, lows, true
+  local reader
+  if count >= 1 and to > from then
+    reader = Reader.look(source, picked)
   end
-  local length, in_beats = r.GetMediaSourceLength(source)
-  local rate, channels = r.GetMediaSourceSampleRate(source), r.GetMediaSourceNumChannels(source)
-  if in_beats or rate <= 0 or channels <= 0 or length <= 0 then
+  if not reader then
     return highs, lows, true
   end
 
-  local name = source_name(source, length, channels)
-  local key = ("%s %.12g %.12g %d %s"):format(name, from, to, count, channels_name(picked))
+  local channels = picked and table.concat(picked, "+") or "all"
+  local key = ("%s %.12g %.12g %d %s"):format(reader.object, from, to, count, channels)
   local now = r.time_precise()
   local known = pictures[key]
   if known and now - known.time < PICTURE_LIFE then
@@ -1346,19 +1076,14 @@ function ear.wave(source, from, to, count, picked)
   end
 
   local view = {
-    source = source,
-    name = name,
-    length = length,
-    rate = rate,
-    channels = channels,
-    picked = picked,
+    reader = reader,
     from = from,
     to = to,
     count = count,
     column = (to - from) / count, -- seconds
   }
   local done = true
-  if view.column * rate < 6 then
+  if view.column * reader.rate < 6 then
     columns_from_samples(view, highs, lows)
   else
     done = columns_from_peaks(view, highs, lows)

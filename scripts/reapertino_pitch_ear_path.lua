@@ -110,7 +110,7 @@ local function find_candidates(listener, first, last, start, rest)
     local dB = DECIBEL * log(power + 1e-10)
     loudness[j], brightness[j] = dB, -120
 
-    local below = sound.loudest_around(listener, time) - 3 - dB
+    local below = listener.reader:level_around(time) - 3 - dB
     local list = {}
     if below < TOO_QUIET and dB > SILENCE then
       local sample = floor((time - start) * listener.low_rate + 0.5)

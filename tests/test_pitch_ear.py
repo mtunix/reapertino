@@ -1393,6 +1393,28 @@ def steps(T):
             f"local s=r.PCM_Source_CreateFromFile([[{d}/m1.wav]]) local j=hear(s) if #j.notes>0 then j.notes[1].p=1 end return tostring(#j.notes==0 or hear(s).notes[1].p~=1)"
         )
         T.check("who changes his notes does not change those of the next one", v == "true", v)
+        # a file that is rendered again. REAPER reads it anew when it was offline
+        g = write(d + "/again.wav", [sing([N(57, 0.6)], seed=30)[0]])
+        E.L(
+            f"r.InsertTrackAtIndex(0,true) local k=r.AddTakeToMediaItem(r.AddMediaItemToTrack(r.GetTrack(0,0))) r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile([[{g}]])) return 1"
+        )
+        take = "local j=hear(r.GetMediaItemTake_Source(r.GetActiveTake(r.GetMediaItem(0,0)))) return j.fault or #j.notes..' '..math.floor(j.notes[1].p+.5)"
+        first = E.L(take)
+        E.L("r.Main_OnCommand(40100,0) return 1")
+        off = E.L(take)
+        write(g, [sing([N(64, 0.6)], seed=30)[0]])
+        E.L("r.Main_OnCommand(40101,0) return 1")
+        again = E.L(take)
+        T.check(
+            "a file written again with the same length is heard again",
+            (first, again) == ("1 57", "1 64"),
+            (first, again),
+        )
+        T.check(
+            "offline: a fault, no notes",
+            off in ("The file is missing or offline", "The file cannot be read"),
+            off,
+        )
 
 
 def main():

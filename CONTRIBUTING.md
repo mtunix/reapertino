@@ -78,6 +78,8 @@ are heard says `hidden_regions`, no other script reads `C_LANEPLAYS` of a region
   The same helper calls it. The setup can leave it out, then the theme shows REAPER's own meters.
 - **Skip Cycle** is `reapertino_core_skip.lua`; what REAPER can do there, with numbers: [skip-cycle.md](docs/development/skip-cycle.md).
 - **`reapertino_event_text.lua`** takes apart and writes what `MIDI_GetAllEvts` gives. Whoever works with all events of a MIDI region uses it.
+- **`reapertino_ear_reader.lua`** opens an audio source for the ears of Flex Time and Flex Pitch and hands out its samples. What REAPER demands for that
+  stands only there.
 - **`reapertino_ui.lua`** is the toolkit that all panels draw with: window, mouse, keys, menus, buttons.
 - **`reapertino_compat.lua`** adds what older versions of REAPER 7 lack.
 - **`reapertino_files.lua`** writes the files of the user (favourites, patterns, settings), each one whole or not at all.

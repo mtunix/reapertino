@@ -17,6 +17,7 @@ drag a bar to another note, pull it to perfect pitch, straighten a drift, take a
 | File | What |
 |---|---|
 | `scripts/reapertino_pitch_ear.lua` | listens: pitch curve, voicing, loudness, notes. Knows nothing about regions. This file has the jobs, the work is done by its parts, see below |
+| `scripts/reapertino_ear_reader.lua` | opens a source for this ear and that of Flex Time: its peaks, a name for its sound, clean samples of the channels that play, how loud it is around a time |
 | `scripts/reapertino_pitch_engine.lua` | notes and edits -> curves, the text a take remembers. Knows nothing about REAPER. This file is only the list of what others may call |
 | `scripts/reapertino_pitch_region.lua` | which regions; reads them, writes effect, envelopes and memory; follows Flex Time. Also only a list |
 | `scripts/reapertino_pitch_effect.lua` | the effect on a take: finds it, adds it, its sliders and envelopes. For the region and for `tune` |
@@ -46,8 +47,8 @@ In the order in which a sound goes through them. `reapertino_pitch_ear.lua` load
 | `scripts/reapertino_pitch_ear_...` | What |
 |---|---|
 | `units.lua` | frames, decibels, semitones |
-| `memory.lua` | what was heard before, and the names of sounds |
-| `sound.lua` | reads the samples and brings them to a lower rate |
+| `memory.lua` | what was heard before |
+| `sound.lua` | brings the samples to a lower rate |
 | `frames.lua` | one frame: which pitches can it have? Do its partials belong to two notes? |
 | `path.lua` | the best path through the candidates of all frames, and how a block is remembered |
 | `judge.lua` | several voices? What hums, thuds or echoes? |

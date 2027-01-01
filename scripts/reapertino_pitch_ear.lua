@@ -15,16 +15,17 @@
 --
 -- This file has the jobs. The parts are, in the order in which a sound goes through them:
 --   reapertino_pitch_ear_units.lua    frames, decibels, semitones
---   reapertino_pitch_ear_memory.lua   what was heard before, and the names of sounds
---   reapertino_pitch_ear_sound.lua    reads the samples and brings them to a lower rate
+--   reapertino_pitch_ear_memory.lua   what was heard before
+--   reapertino_pitch_ear_sound.lua    brings the samples to a lower rate
 --   reapertino_pitch_ear_frames.lua   one frame: which pitches can it have?
 --   reapertino_pitch_ear_path.lua     the best path through the candidates of all frames
 --   reapertino_pitch_ear_judge.lua    several voices? What hums, thuds or echoes?
 --   reapertino_pitch_ear_vibrato.lua  the pitch without its vibrato, the centre of a note
 --   reapertino_pitch_ear_notes.lua    where notes begin and end
-local r = reaper
+-- How a source is opened and read says reapertino_ear_reader.lua.
 local floor, max, min = math.floor, math.max, math.min
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local Reader = dofile(HERE .. "reapertino_ear_reader.lua")
 local E = {}
 
 -- Each part is loaded once, and gets this function to load others
@@ -48,6 +49,7 @@ local FRAME, BLOCK = units.FRAME, units.BLOCK
 -- seconds beside the wished part that are heard as well: a note may reach beyond it
 local BESIDE = 1
 local STEP = 0.008 -- seconds a step takes when nothing else is said
+local PEAKS_PER_SECOND = 500 -- so closely is looked how loud a second is
 -- so much is done when all is heard: the rest is the notes
 local HEARD = 0.98
 
@@ -71,16 +73,15 @@ E.measure = vibrato.measure
 --   forced           they would be, but somebody said that it is one voice
 --   odd              how much speaks for several notes, 0 to 1
 -- Only the ear uses:
---   source, name     name: see memory.source_name
+--   reader           of the source, see reapertino_ear_reader.lua
 --   from, to         the wished part, seconds
 --   alone            somebody said that this is one voice
 --   memory           what is remembered of this sound
 --   first, last      blocks to be heard
 --   next_block       the one that comes next
 --   frames           how many the source has
---   listener         see sound.listener. It has the large arrays and is only there while it is needed
---   routine, call    the listening, and a call it waits for
---   stop             when this step has to end
+--   listener         see sound.listener. Reader and listener have the large arrays and are only there
+--                    while they are needed
 local Job = {}
 Job.__index = Job
 
@@ -139,7 +140,7 @@ local function finish(job)
   end
   job.done, job.progress = true, 1
   memory.clean()
-  job.listener, job.routine = nil, nil
+  job.reader, job.listener = nil, nil
 end
 
 -- there is nothing to hear
@@ -153,7 +154,6 @@ end
 local function fail(job, why)
   job.fault = why
   be_silent(job)
-  return true
 end
 
 -- the blocks that must be heard for the wished part
@@ -182,49 +182,31 @@ end
 -- notes all the same, and job.forced is true. For all else nothing changes.
 -- picked: a list of one or two channels, only these are heard, nil: all.
 function E.job(source, from, to, alone, picked)
-  local job = setmetatable(
-    { source = source, progress = 0, done = false, alone = alone and true or false },
-    Job
-  )
-  if not memory.is_there(source) then
-    fail(job, "The audio is not there any more")
+  local job = setmetatable({ progress = 0, done = false, alone = alone and true or false }, Job)
+  local reader, fault = Reader.open(source, picked, PEAKS_PER_SECOND)
+  if not reader then
+    fail(job, fault)
     return job
   end
-  local kind = r.GetMediaSourceType(source, "")
-  local length, is_in_beats = r.GetMediaSourceLength(source)
-  local rate = floor(r.GetMediaSourceSampleRate(source) + 0.5)
-  local channels = r.GetMediaSourceNumChannels(source)
-  if kind == "MIDI" or kind == "MIDIPOOL" or is_in_beats then
-    fail(job, "This is not audio")
-    return job
-  end
-  if rate <= 0 or length <= 0 or channels <= 0 then
-    fail(job, "The file is missing or offline")
-    return job
-  end
-  if picked and #picked == 0 then
+  if reader.width == 0 then
     be_silent(job)
     job.progress = 1
     return job
   end
-  job.frames = max(1, floor(length / FRAME))
-  job.listener = sound.listener(source, length, rate, channels, picked)
-  if not sound.can_read(job.listener) then
-    job.listener = nil
-    fail(job, "The file cannot be read")
-    return job
-  end
-
-  job.name = memory.source_name(source, length, channels)
-  memory.ask_for_peaks(source, job.name)
-  job.memory = memory.of(source, length, rate, channels, picked)
-  job.from, job.to = max(0, from or 0), min(length, to or length)
+  job.reader = reader
+  job.frames = max(1, floor(reader.length / FRAME))
+  job.memory = memory.of(reader.name)
+  job.from, job.to = max(0, from or 0), min(reader.length, to or reader.length)
   find_blocks(job)
   if is_known(job) then
     finish(job)
     return job
   end
+  job.listener = sound.listener(reader)
   path.prepare(job.listener)
+  reader:begin(function(rest)
+    listen(job, rest)
+  end)
   return job
 end
 
@@ -233,44 +215,17 @@ function Job:step(seconds)
   if self.done then
     return true
   end
-  if not memory.is_there(self.source) then
-    return fail(self, "The audio is not there any more")
-  end
-  seconds = seconds or STEP
-  local stop = r.time_precise() + seconds
-  if not self.routine then
-    if not memory.has_peaks(self.source, self.name, seconds) then
-      return false
-    end
-    self.routine = coroutine.create(function()
-      listen(self, function()
-        if r.time_precise() >= self.stop then
-          coroutine.yield()
-        end
-      end)
-    end)
-  end
-  self.stop = stop
-  -- A call the listening cannot make itself is made here, see reapertino_pitch_ear_sound.lua
-  local ok, call = true, self.call
-  repeat
-    if call then
-      ok, call = coroutine.resume(self.routine, call())
-    else
-      ok, call = coroutine.resume(self.routine)
-    end
-  until not call or not ok or r.time_precise() >= stop
-  if not ok then
-    self.done = true
-    error(call, 0)
-  end
-  self.call = call
-  if coroutine.status(self.routine) == "dead" then
+  self.done = true -- this stays when an error comes out of the listening
+  local is_heard, fault = self.reader:step(seconds or STEP)
+  if fault then
+    fail(self, fault)
+  elseif is_heard then
     finish(self)
-    return true
+  else
+    self.done = false
+    self.progress = (self.next_block - self.first) / (self.last - self.first + 1) * HEARD
   end
-  self.progress = (self.next_block - self.first) / (self.last - self.first + 1) * HEARD
-  return false
+  return self.done
 end
 
 return E

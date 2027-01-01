@@ -7,7 +7,8 @@ REAPER stretch markers, so a project opens without this project too.
 
 | File | What |
 |---|---|
-| `scripts/reapertino_flex_ear.lua` | listens: reads the source, finds the hits, gives the waveform. Knows nothing about regions or markers |
+| `scripts/reapertino_flex_ear.lua` | listens: finds the hits, gives the waveform. Knows nothing about regions or markers |
+| `scripts/reapertino_ear_reader.lua` | opens a source for this ear and that of Flex Pitch: its peaks, a name for its sound, clean samples of the channels that play, how loud it is around a time |
 | `scripts/reapertino_flex_engine.lua` | the engine: regions, markers, the grid, the plan, writing, memory in the take. Knows nothing about the window. This file is only the list of what others may call; the work is done by its parts, see below |
 | `scripts/reapertino_panel_flex.lua` | the window, drawn with `reapertino_ui.lua`. This file has the layout, the keys and what happens in each round; the rest is in its parts, see below |
 | `scripts/reapertino_flex.lua`, `scripts/reapertino_flex_power.lua` | only the commands: open the panel, Flex on and off |
