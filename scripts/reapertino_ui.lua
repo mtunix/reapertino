@@ -1280,6 +1280,9 @@ local function dialog_key(key)
 end
 
 local function answer_key(key)
+  if not U.edit then
+    key = Shortcuts.key_of(key, M)
+  end
   if window.behind then
     -- covered, but the keyboard was left here: nothing in this panel, and no key for deleting goes on
     if key ~= KEY.delete and key ~= KEY.backspace then

@@ -5,9 +5,13 @@
 -- own shortcut (virtual key and modifiers) and sent to the main window, with a function of the SWS
 -- extension. Signs like "." cannot be sent that way: for them the action with that shortcut is
 -- looked up and run.
+--
+-- On a Mac a key with Option arrives as the character it types: Option+L is "¬", on a German keyboard
+-- "@". Shortcuts.without_option() makes the key of it again.
 local r = reaper
 local floor = math.floor
 local Shortcuts = {}
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 
 -- ---------------- Keys and modifiers ----------------
 
@@ -111,6 +115,86 @@ local function letter_of(key)
   elseif key >= 97 and key <= 122 then -- small letter
     return key - 32
   end
+end
+
+-- ---------------- Option on a Mac ----------------
+
+local IS_MAC = (os.getenv("REAPERTINO_OS") or r.GetOS()):lower():find("^%a*os") ~= nil
+local LAYOUT_COUNTS = 5 -- seconds until macOS is asked again which keyboard layout is chosen
+local layout, layout_at
+local layouts -- {name of the layout = four tables {character that arrives = character of the key}}
+
+-- "com.apple.keylayout.SwissGerman" or "Swiss German" -> "swissgerman"
+local function layout_name(text)
+  local name = text:match("keylayout%.(.+)") or text
+  return (name:lower():gsub("[^a-z0-9]", ""))
+end
+
+-- what "defaults read com.apple.HIToolbox" says about the layout -> its name, or nil
+function Shortcuts.layout_in(settings)
+  local id = settings:match('AppleCurrentKeyboardLayoutInputSourceID%s*=%s*"?([^";\n]+)')
+  local selected = settings:match("AppleSelectedInputSources%s*=%s*(%b())") or ""
+  local name = id or selected:match('"KeyboardLayout Name"%s*=%s*"?([^";\n]+)')
+  return name and layout_name(name)
+end
+
+local function current_layout()
+  local now = r.time_precise()
+  if not layout or now - layout_at > LAYOUT_COUNTS then
+    local settings = r.ExecProcess("/usr/bin/defaults read com.apple.HIToolbox", 1000)
+    layout, layout_at = Shortcuts.layout_in(settings or "") or "us", now
+  end
+  return layout
+end
+
+local function keys_of_layout(name)
+  if not layouts then
+    layouts = dofile(HERE .. "reapertino_ui_mac_keys.lua")
+  end
+  local tables = layouts[name] or layouts.us -- "ABC" has the keys of "U.S."
+  for i, pairs_of_characters in ipairs(tables) do
+    if type(pairs_of_characters) == "string" then
+      local keys, arrives = {}, nil
+      for _, code in utf8.codes(pairs_of_characters) do
+        if arrives then
+          keys[arrives], arrives = code, nil
+        else
+          arrives = code
+        end
+      end
+      tables[i] = keys
+    end
+  end
+  return tables
+end
+
+-- A key with Option as it arrives on a Mac -> as it arrives on other systems: a letter as one with
+-- Alt, a sign as the sign on the key. Everything else stays as it is. Not for a key that is typed into
+-- a text. modifiers: like gfx.mouse_cap. name: of the layout, for the tests
+function Shortcuts.without_option(key, modifiers, name)
+  local code = key >> 24 == string.byte("u") and key & 0xFFFFFF or key
+  local is_character = code > 32 and code < 256 or code ~= key
+  if modifiers & ALT == 0 or not is_character then
+    return key
+  end
+  local tables = keys_of_layout(name or current_layout())
+  local shift = modifiers & SHIFT ~= 0 and 1 or 0
+  local with_command = modifiers & CTRL ~= 0 and tables[3 + shift][code]
+  local plain = with_command or tables[1 + shift][code]
+  if not plain then
+    return key
+  elseif plain < 97 or plain > 122 then
+    return plain
+  end
+  return modifiers & CTRL ~= 0 and plain + 160 or plain + 224 -- see letter_of
+end
+
+-- the key that gfx.getchar() gave, for everything but a text. mouse: U.mouse
+function Shortcuts.key_of(key, mouse)
+  if not IS_MAC then
+    return key
+  end
+  return Shortcuts.without_option(key, floor(gfx.mouse_cap) | (mouse.cap or 0))
 end
 
 -- ---------------- Which key is it? ----------------

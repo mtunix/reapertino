@@ -1945,6 +1945,63 @@ def session(rep):
             SENT % "{122,0},{90,8},{26,12}",
             "90:0 90:8 90:12",
         )
+        # on a Mac a key with Option arrives as the character that it types, in the layout of the
+        # keyboard. 16: Option, 4: Command, 8: Shift, 32: Control
+        ON_MAC = """(function()
+          local getenv, run, asked = os.getenv, reaper.ExecProcess, 0
+          os.getenv = function(n) if n == "REAPERTINO_OS" then return "macOS-arm64" end return getenv(n) end
+          local S = dofile(reaper.GetResourcePath() .. "/Scripts/ReaPertino/reapertino_ui_shortcuts.lua")
+          os.getenv = getenv
+          reaper.ExecProcess = function() asked = asked + 1 return [==[%s]==] end
+          local cap, o = gfx.mouse_cap, {}
+          for _, x in ipairs{%s} do
+            gfx.mouse_cap = x[2]
+            local key = type(x[1]) == "number" and x[1] or utf8.codepoint(x[1])
+            if key > 255 and key < 0x1000000 and type(x[1]) == "string" then key = key | 0x75000000 end
+            o[#o + 1] = ("%%d"):format(S.key_of(key, {cap = 0}))
+          end
+          gfx.mouse_cap, reaper.ExecProcess = cap, run
+          return table.concat(o, " ") .. " asked " .. asked
+        end)()"""
+        ABC = """0\n{
+    AppleCurrentKeyboardLayoutInputSourceID = "com.apple.keylayout.ABC";
+}"""
+        GERMAN = """0\n{
+    AppleEnabledInputSources =     (
+                {
+            InputSourceKind = "Keyboard Layout";
+            "KeyboardLayout ID" = 252;
+            "KeyboardLayout Name" = ABC;
+        }
+    );
+    AppleSelectedInputSources =     (
+                {
+            InputSourceKind = "Keyboard Layout";
+            "KeyboardLayout ID" = 3;
+            "KeyboardLayout Name" = German;
+        }
+    );
+}"""
+        T(
+            "a Mac: Option with L, B, Shift+A, Command+A and a comma is the key",
+            ON_MAC % (ABC, '{"¬",16},{"∫",16},{"Å",24},{"å",20},{"≤",16}'),
+            "332 322 321 257 44 asked 1",
+        )
+        T(
+            "... on a German keyboard L and G, and there Option+Y is that of Y",
+            ON_MAC % (GERMAN, '{"@",16},{"©",16},{"¥",16}'),
+            "332 327 345 asked 1",
+        )
+        T(
+            "... without settings as on an American one",
+            ON_MAC % ("1\n", '{"¬",16}'),
+            "332 asked 1",
+        )
+        T(
+            "... what comes without Option stays: @, ö, Return, an arrow, Command+F, F with Option",
+            ON_MAC % (GERMAN, '{"@",0},{"ö",0},{13,16},{1818584692,16},{6,4},{326,16}'),
+            "64 246 13 1818584692 6 326 asked 0",
+        )
         # a machine that needs long to load the files of the panel: it closed and opened again
         slow = r.dir + "/" + SCR_DIR + "/reapertino_sounds.lua"
         text = open(slow).read()
