@@ -411,6 +411,15 @@ function Other.refresh()
   if is_known and are_locked then
     return
   end
+  if with_others then
+    -- what was found a moment ago may be gone: Undo puts other regions in the place of some
+    found = {}
+    wanted, wanted_count = takes_of_track(take)
+    if are_locked and is_same_set(wanted, wanted_count, shown, shown_count) then
+      last_try = {}
+      return
+    end
+  end
   last_try = { take = take, changes = changes, wanted = wanted_count }
   if with_others then
     show_all_of_track(editor, take, wanted, are_locked)

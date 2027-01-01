@@ -699,6 +699,20 @@ def views(T):
             active,
             lambda: s.lua(f"DO({SELECT_ALL},{DELETE})"),
         )
+        # Undo brings as many regions as there were, but not the same ones. A moment before, the helper has found the old ones
+        s.lua(f"{SONG} if not E() then r.Main_OnCommand({OPEN},0) end")
+        s.shows("the song again", "0.1", "0.0 0.2")
+        kept = []
+        for i in range(8):
+            s.lua(
+                'SELECT("0.1","1.0") r.Undo_OnStateChangeEx2(0,"selected",-1,-1) r.Undo_BeginBlock2(0) r.DeleteTrackMediaItem(T(0),FIND("0.0")) REGION(0,"0.0",0,2,60) r.Undo_EndBlock2(0,"another region",-1)'
+            )
+            time.sleep(0.5 + i * 0.017)
+            s.lua("r.Undo_DoUndo2(0)")
+            time.sleep(0.5)
+            kept.append((s.lua(picked), s.shown()))
+        want = ("0.1 1.0", ("0.1", "0.0 0.1 0.2", "0.1"))
+        T.check("Undo of another region: the selection stays", kept == [want] * 8, kept)
 
 
 def tabs(T):
