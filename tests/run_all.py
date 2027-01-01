@@ -18,6 +18,7 @@ PARTS = [
     *((f"layout warnings {v}", f"test_layout_warnings.py {v}") for v in ("classic", "dark13")),
     ("tools", "test_tools.py"),
     ("panels", "test_panels.py"),
+    *((f"panels again {v}", f"test_panels.py again {v}") for v in ("dark13", "classic")),
     ("older REAPER", "test_old.py"),
     ("saved files", "test_files.py"),
     ("event text", "test_event_text.py"),
