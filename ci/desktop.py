@@ -440,26 +440,24 @@ def press_on_linux(key, cmd, ctrl, shift, alt):
 
 
 def press_on_mac(key, cmd, ctrl, shift, alt, to_main):
-    held = []
-    if cmd:
-        held.append("command down")
-    if ctrl:
-        held.append("control down")
-    if shift:
-        held.append("shift down")
-    if alt:
-        held.append("option down")
-    using = f" using {{{', '.join(held)}}}" if held else ""
+    """as long as a person does, see press_on_linux: "keystroke" alone lets go of Command at once, and
+    a panel with the keyboard takes Command+F for F"""
+    wanted = (("command", cmd), ("control", ctrl), ("shift", shift), ("option", alt))
+    held = [name for name, is_wanted in wanted if is_wanted]
+    using = f" using {{{', '.join(name + ' down' for name in held)}}}" if held else ""
     stroke = f"key code {NAMED_KEYS[key][0]}" if key in NAMED_KEYS else f'keystroke "{key}"'
     front = 'set frontmost of process "REAPER" to true\ndelay 0.3' if to_main else "delay 0.1"
-    result = apple_script(
-        f"""
-tell application "System Events"
-{front}
-{stroke}{using}
-end tell
-"""
-    )
+    down = "\n".join(f"key down {name}" for name in held)
+    up = "\n".join(f"key up {name}" for name in reversed(held))
+    lines = ['tell application "System Events"', front]
+    if held:
+        # whatever happens, no key stays down
+        lines += ["try", down, stroke + using, f"delay {HOLD_SECONDS}"]
+        lines += ["on error problem", up, "error problem", "end try", up]
+    else:
+        lines.append(stroke)
+    lines.append("end tell")
+    result = apple_script("\n".join(lines))
     if result.returncode:
         print("  key", key, result.stderr)
 
