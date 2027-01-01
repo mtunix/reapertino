@@ -439,27 +439,59 @@ def press_on_linux(key, cmd, ctrl, shift, alt):
     subprocess.run(["xdotool", "keyup", *reversed(names)], timeout=10)
 
 
+# the number of each key on the American keyboard, which the Macs at GitHub have
+MAC_KEYS = {
+    **dict(zip("asdfhgzxcv", range(10), strict=True)),
+    **dict(zip("bqweryt123465=97-80]ou[ip", range(11, 36), strict=True)),
+    **dict(zip("lj'k;\\,/nm.", range(37, 48), strict=True)),
+}
+# modifier: (number of its key, its flag in an event)
+MAC_MODIFIERS = {
+    "command": (55, 0x100000),
+    "shift": (56, 0x20000),
+    "option": (58, 0x80000),
+    "control": (59, 0x40000),
+}
+MAC_KEYBOARD = 1  # kCGEventSourceStateHIDSystemState
+MAC_SESSION = 0  # kCGEventSourceStateCombinedSessionState
+
+
 def press_on_mac(key, cmd, ctrl, shift, alt, to_main):
-    """as long as a person does, see press_on_linux: "keystroke" alone lets go of Command at once, and
-    a panel with the keyboard takes Command+F for F"""
+    """like a keyboard, and as long as a person does, see press_on_linux. A panel with the keyboard
+    asks macOS whether Command is down. With "keystroke" of AppleScript, also with "key down" before
+    it, Command+F was F there"""
+    if to_main:
+        front = 'tell application "System Events" to set frontmost of process "REAPER" to true'
+        result = apple_script(front)
+        if result.returncode:
+            print("  key", key, result.stderr)
+        time.sleep(0.3)
     wanted = (("command", cmd), ("control", ctrl), ("shift", shift), ("option", alt))
-    held = [name for name, is_wanted in wanted if is_wanted]
-    using = f" using {{{', '.join(name + ' down' for name in held)}}}" if held else ""
-    stroke = f"key code {NAMED_KEYS[key][0]}" if key in NAMED_KEYS else f'keystroke "{key}"'
-    front = 'set frontmost of process "REAPER" to true\ndelay 0.3' if to_main else "delay 0.1"
-    down = "\n".join(f"key down {name}" for name in held)
-    up = "\n".join(f"key up {name}" for name in reversed(held))
-    lines = ['tell application "System Events"', front]
-    if held:
-        # whatever happens, no key stays down
-        lines += ["try", down, stroke + using, f"delay {HOLD_SECONDS}"]
-        lines += ["on error problem", up, "error problem", "end try", up]
-    else:
-        lines.append(stroke)
-    lines.append("end tell")
-    result = apple_script("\n".join(lines))
-    if result.returncode:
-        print("  key", key, result.stderr)
+    held = [MAC_MODIFIERS[name] for name, is_wanted in wanted if is_wanted]
+    number = NAMED_KEYS[key][0] if key in NAMED_KEYS else MAC_KEYS[key]
+    graphics = mac_graphics()
+    source = graphics.CGEventSourceCreate(MAC_KEYBOARD)
+
+    def send(number, down, flags):
+        event = graphics.CGEventCreateKeyboardEvent(source, number, down)
+        graphics.CGEventSetFlags(event, flags)
+        graphics.CGEventPost(MAC_TO_ALL, event)
+        graphics.CFRelease(event)
+        time.sleep(0.02)
+
+    flags = 0
+    for modifier, flag in held:
+        flags |= flag
+        send(modifier, True, flags)
+    send(number, True, flags)
+    time.sleep(HOLD_SECONDS)
+    if graphics.CGEventSourceFlagsState(MAC_SESSION) & flags != flags:
+        print("  key", key, "- macOS does not know that Command, Option, Control or Shift is down")
+    send(number, False, flags)
+    for modifier, flag in reversed(held):
+        flags &= ~flag
+        send(modifier, False, flags)
+    graphics.CFRelease(source)
 
 
 def press_on_windows(key, cmd, shift, alt, to_main):
@@ -569,6 +601,13 @@ def mac_graphics():
     library.CGEventCreateMouseEvent.restype = pointer
     library.CGEventCreateMouseEvent.argtypes = [pointer, ctypes.c_uint32, MacPoint, ctypes.c_uint32]
     library.CGEventSetIntegerValueField.argtypes = [pointer, ctypes.c_uint32, ctypes.c_int64]
+    library.CGEventSourceCreate.restype = pointer
+    library.CGEventSourceCreate.argtypes = [ctypes.c_int32]
+    library.CGEventSourceFlagsState.restype = ctypes.c_uint64
+    library.CGEventSourceFlagsState.argtypes = [ctypes.c_int32]
+    library.CGEventCreateKeyboardEvent.restype = pointer
+    library.CGEventCreateKeyboardEvent.argtypes = [pointer, ctypes.c_uint16, ctypes.c_bool]
+    library.CGEventSetFlags.argtypes = [pointer, ctypes.c_uint64]
     library.CGEventPost.argtypes = [ctypes.c_uint32, pointer]
     library.CFRelease.argtypes = [pointer]
     return library
