@@ -54,7 +54,7 @@ return function(panel)
     for i, note in ipairs(job.notes) do
       found[i] = { a = note.s0, b = note.s1, p = note.p + doc.tune }
     end
-    entry.notes = doc.notes and E.merge(doc.notes, found) or found
+    entry.notes = doc.notes and R.merge(doc, found) or found
     entry.is_ready = true
     entry.tune, entry.key = E.listen(entry.notes)
     entry.is_refused = job.poly and not doc.notes

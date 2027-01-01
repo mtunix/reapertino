@@ -8,8 +8,9 @@
 --   tune.loop(item, one_round) after the region was looped: REAPER repeats the sound, but not the
 --                              envelopes
 --   tune.unloop(item)          after that was taken back
---   tune.follow_loops()        regions that were pulled out behind the end of their file. The helper
---                              reapertino_control_bar_state.lua calls it all the time
+--   tune.changed_items()       all regions with Flex Pitch, when something has changed in the project
+--   tune.fill_rounds(item)     after a looped region was pulled out behind the end of its file
+-- The last two are for reapertino_pitch_pulled.lua
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local effect = dofile(HERE .. "reapertino_pitch_effect.lua")
@@ -285,7 +286,10 @@ end
 -- [item]: its length and how many points there were at the last look
 local looked_at = {}
 
-local function fill_rounds(item)
+function tune.fill_rounds(item)
+  if r.GetMediaItemInfo_Value(item, "B_LOOPSRC") == 0 then
+    return
+  end
   local take, fx, length = find_voice(item)
   local envelope = take and effect.envelope(take, fx, effect.PITCH)
   if not envelope or r.CountEnvelopePoints(envelope) < 2 then
@@ -311,23 +315,24 @@ end
 
 local project_seen, changes_seen
 
--- No undo step of its own: Undo makes the region short again. REAPER has kept the step before this
--- was done, so it is done again when Undo or Redo come back to it
-function tune.follow_loops()
+-- A list of items, or nil: nothing has changed since the last call
+function tune.changed_items()
   local project, changes = r.EnumProjects(-1), r.GetProjectStateChangeCount(0)
   if project == project_seen and changes == changes_seen then
-    return
+    return nil
   end
   if project ~= project_seen then
     looked_at = {}
   end
   project_seen, changes_seen = project, changes
+  local items = {}
   for i = 0, r.CountMediaItems(0) - 1 do
     local item = r.GetMediaItem(0, i)
-    if r.GetMediaItemInfo_Value(item, "B_LOOPSRC") > 0 then
-      fill_rounds(item)
+    if find_voice(item) then
+      items[#items + 1] = item
     end
   end
+  return items
 end
 
 return tune

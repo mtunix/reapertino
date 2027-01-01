@@ -73,10 +73,12 @@ function effect.envelope(take, fx, control, make)
   return r.TakeFX_GetEnvelope(take, fx, control - 1, make or false)
 end
 
--- sets a control that has no envelope to rest
+-- sets a control that has no envelope to rest. Only when it is not there: half a second after a control
+-- was set REAPER adds an undo step of its own, "Edit FX parameter", unless the caller has made one
 function effect.set_to_rest(take, fx, control)
-  if effect.has_control(take, fx, control) then
-    r.TakeFX_SetParam(take, fx, control - 1, effect.CONTROLS[control].rest)
+  local rest = effect.CONTROLS[control].rest
+  if effect.has_control(take, fx, control) and r.TakeFX_GetParam(take, fx, control - 1) ~= rest then
+    r.TakeFX_SetParam(take, fx, control - 1, rest)
   end
 end
 

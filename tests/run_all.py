@@ -320,7 +320,7 @@ PARTS = [
     ),
     *(
         (f"pitch region {n}", f"test_pitch_region.py {n}")
-        for n in ("write", "later", "turned", "sound", "looped")
+        for n in ("write", "later", "turned", "sound", "looped", "pulled")
     ),
     *(
         (f"pitch panel {n}", f"test_pitch_panel.py {n}")

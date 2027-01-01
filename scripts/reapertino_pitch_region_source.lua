@@ -7,6 +7,10 @@ local sources = {}
 -- front, how the region was transposed and which part of the file it was
 sources.MEMORY = "P_EXT:reapertino_pitch"
 
+-- "1": the envelope of the pitch has a point at both ends of what was written, see write.is_short in
+-- reapertino_pitch_region_write.lua. What an older version has written does not have it
+sources.HAS_ENDS = "P_EXT:reapertino_pitch_ends"
+
 -- seconds: files whose length differs by more are not the same
 local SAME_LENGTH = 0.02
 

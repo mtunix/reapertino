@@ -316,6 +316,7 @@ Flex Pitch shows the notes of a singer, or of an instrument that plays one note 
 - Notes you moved by hand stay where you put them, whatever the Correct slider does.
 - **Several regions** selected: the settings change all of them, as one undo step.
 - **Time and Pitch** work on the same region, in any order.
+- **Pull an edge of the region out**, and the new part is corrected too, also while Flex is closed. A long piece takes a few seconds. Regions from before version 1.1 do this after the next change in Flex Pitch.
 - **Transpose and Reverse** take the corrected notes and the scale along. When something else has changed the region, for example a script or the item properties of REAPER, the panel says so and offers `Update`.
 - **Functions > Create MIDI Track from Notes** writes the notes as a MIDI region on a new track, for example to double a voice with a synth.
 - Flex Pitch cannot separate chords. The panel says so. A voice in a room with much echo can sound like several notes too: click **It is one voice: show its notes**. Look over the notes then, echo hides some and joins others. The drier the recording, the better.
