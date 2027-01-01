@@ -13,7 +13,7 @@ Everything is built from the sources below into `dist/`, and `install.py` copies
 |---|---|
 | a colour | `theme/palettes/dark13.toml` or `classic.toml` |
 | where something stands on tracks, in the mixer or in the control bar | `theme/rtconfig/`, one file for each part |
-| a button in the control bar or in the row below it | `theme/rtconfig/8b-with-scripts.txt`. `8b-without-scripts.txt` is for people who install only the look |
+| a button in the control bar or in the row below it | `theme/rtconfig/8b-with-scripts.txt`. `8b-without-scripts.txt` is for people who install only the look. A script that is new there has to be known without our keys too: `WITHOUT_KEYS` in `installer/names.py` |
 | the level in the track headers | its bars and the parameters: `theme/rtconfig/8b-with-scripts.txt`, who writes them: `scripts/reapertino_header_level.lua`, the thumb and REAPER's own meter: `theme/parts/tcp.py`. `tests/check_layout.py` compares the numbers they share |
 | how a button, fader or icon looks | `theme/parts/`, one file for each part |
 | a key | `keymap/mapping.tsv`, one line for each command. Its column `variant` says which looks and versions of Logic it is for (`KEY_MAPS_OF` in `keymap/build.py`). If other keys than now differ between Logic 11.2 and 12.3, the sentences about them in `install.py`, `setup/choices.py` and `MANUAL.md` change too. Afterwards make the cheat sheets again: `python3 site/cheat_sheets.py`, what stands on them is in `site/cheat_sheets.toml` |

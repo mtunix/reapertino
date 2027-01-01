@@ -499,6 +499,7 @@ PARTS = [
     ("mixer slots look 1.25", "test_mixer_slots.py look 1.25"),
     ("mixer slots look 2", "test_mixer_slots.py look 2"),
     ("mixer slots click classic", "test_mixer_slots.py click classic"),
+    ("mixer slots click without keys", "test_mixer_slots.py click without-keys"),
     *((f"theme only {v}", f"test_theme_only.py {v}") for v in ("classic", "dark13")),
     ("piano dark13", "test_piano.py dark13"),
     ("piano classic", "test_piano.py classic"),

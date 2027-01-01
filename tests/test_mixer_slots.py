@@ -2,10 +2,12 @@
 """The plug-ins in the mixer, used with the mouse.
   python3 tests/test_mixer_slots.py move|sort|live|old
   python3 tests/test_mixer_slots.py click|look [classic]
+  python3 tests/test_mixer_slots.py click without-keys
   python3 tests/test_mixer_slots.py look [classic] [1.5|2]
 move   the commands that move the plug-in under the mouse up and down
 sort   MIDI effects, instrument and Audio FX get their slots: order, settings, bypass, automation, Undo
-click  the names in the empty slots: a click opens our menu, a plug-in can be dropped on them
+click  the names in the empty slots: a click opens our menu, a plug-in can be dropped on them. without-keys: in an
+       installation that leaves our keys out
 live   the effect of Live Loops stays in front of all others
 old    what an older REAPER does
 look   the names stand only in empty slots and never on a plug-in, whatever the height and division of the lists"""
@@ -385,12 +387,19 @@ def click(m, T):
             m.run("r.Undo_DoUndo2(0)")
         m.run("r.Undo_DoUndo2(0)")
 
+    def sort_plugins():
+        """registers the script first, because only our keys bring its command"""
+        m.run(
+            'r.Main_OnCommand(r.AddRemoveReaScript(true,0,r.GetResourcePath().."/Scripts/ReaPertino/reapertino_plugins_sort.lua",true),0)'
+        )
+        m.r.rounds()
+
     close = "for t=1,4 do for k=0,r.TrackFX_GetCount(T(t))-1 do r.TrackFX_Show(T(t),k,2) end end "
 
     m.run(
         'for i=1,4 do midi_input(i,true) end fill(1,"ReaEQ ReaComp ReaDelay") fill(3,"ReaSynth") only(1)'
     )
-    m.command("PLUGINS_SORT")
+    sort_plugins()
     time.sleep(0.5)
     row = places(2)
     far = (1000, 700)
@@ -465,7 +474,7 @@ def click(m, T):
         eq(f"dropped on MIDI FX after {rest} s", slots(2), "ReaComp@0")
     drag(from_row[2], from_row[0], 0.5)
     eq("on a name of the same strip", slots(1), "ReaEQ@0 ReaComp@1 ReaDelay@2")
-    m.command("PLUGINS_SORT")
+    sort_plugins()
     m.run('fill(2,"")')
     time.sleep(0.5)
 
@@ -833,7 +842,8 @@ def main():
     scale = next((float(x) for x in options if x[0].isdigit()), None)
     variant = "classic" if "classic" in options else "dark13"
     big = {"scale": scale, "size": (int(1920 * scale), int(1080 * scale))} if scale else {}
-    with installed(0, variant=variant, **big) as r:
+    parts = ("--no-keys",) if "without-keys" in options else ()
+    with installed(0, variant=variant, more=parts, **big) as r:
         m = Mixer(r)
         m.scale, m.variant = scale or 1, variant
         {"move": move, "sort": sort, "live": live, "click": click, "look": look, "old": old}[PART](

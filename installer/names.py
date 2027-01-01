@@ -57,14 +57,15 @@ class Before:
 # The themes that are ours, also those of earlier versions
 THEMES = {f"{name}.ReaperThemeZip" for name in (*VARIANTS.values(), *Before.VARIANTS)}
 
-# The scripts of the control bar and the menus: REAPER has to know them without our keys too, see
-# known_without_keys(). These are their names behind RSREAPERTINO_
+# The scripts of the control bar, the mixer and the menus: REAPER has to know them without our keys
+# too, see known_without_keys(). These are their names behind RSREAPERTINO_
 WITHOUT_KEYS = set(
     """
     AUTOMATION_VIEW BOUNCE_REGIONS DRUM_REPLACE FLEX INSPECTOR LIBRARY LIVE_LOOPS LOOPS MARKER_LIST
     NEW_TRACKS PROJECT_BAY SAMPLER_TRACK SMART STEPS TRANSFORM
     FORWARD PLAY_ONLY RECORD REPLACE REWIND STOP TUNER
     FOLLOW_STACKS TOOL_POINTER WAVEFORM_ZOOM
+    SLOT_INSTRUMENT SLOT_MIDI
     """.split()
 )
 # ... and how the names of all others begin

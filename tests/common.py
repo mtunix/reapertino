@@ -296,6 +296,18 @@ def lab(offset=0, **k):
     return TestLab(DISPLAY + offset, **k)
 
 
+def commands_of_the_theme():
+    """{"_RSREAPERTINO_STOP", ...}: the scripts that the buttons of the theme run"""
+    import glob
+
+    files = glob.glob(ROOT + "/theme/rtconfig/*.txt")
+    return {
+        command
+        for file in files
+        for command in re.findall(r"\b_RSREAPERTINO_\w+", open(file, encoding="utf-8").read())
+    }
+
+
 def installed(offset=0, variant="dark13", more=(), ini=None, **k):
     """a lab with a real installation of this project, not started yet. REAPERTINO_TEST_PARTS="--no-keys --no-menus" leaves parts out"""
     import subprocess

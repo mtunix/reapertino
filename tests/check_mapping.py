@@ -209,13 +209,7 @@ def main():
                 + open(ROOT + "/menus/context_menus.py").read(),
             )
         )
-        | {
-            x.lower()
-            for x in re.findall(
-                r"\b_RSREAPERTINO_(\w+)", open(ROOT + "/theme/rtconfig/8b-with-scripts.txt").read()
-            )
-        }
-        | {"slot_midi", "slot_instrument"}  # theme/rtconfig/7b-slots-with-scripts.txt
+        | {x.removeprefix("_RSREAPERTINO_").lower() for x in commands_of_the_theme()}
         | {x.lower() for x in re.findall(r'"_RSREAPERTINO_(\w+)",\s*"', core)}
         | {
             x.lower()

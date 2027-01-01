@@ -199,11 +199,7 @@ def test_files():
     acts = B.actions()
     fac, _ = B.factory(acts)
     km = {v: B.keymap(v, acts) for v in B.VARIANTS}
-    BARS = set(
-        re.findall(
-            r"\b_RSREAPERTINO_\w+", open(ROOT + "/theme/rtconfig/8b-with-scripts.txt").read()
-        )
-    )
+    BARS = commands_of_the_theme()
     menu = sections(I.MENUS[True])
     plain = sections(I.MENUS[False])
     bar = {n: menu.pop(n) for n in BAR}
@@ -426,9 +422,9 @@ def test_files():
             q,
         )
     T(
-        "menus and scripts of the control bar are registered without our keys too",
+        "the scripts of the control bar and of the mixer are registered without our keys too",
         all(I.known_without_keys(a) and all(a[1:] in own[v] for v in own) for a in BARS),
-        sorted(BARS),
+        sorted(a for a in BARS if not I.known_without_keys(a) or a[1:] not in own["classic"]),
     )
     for n in ("menu_lcd", "menu_tempo"):
         for x in M2.entries(M2.MENUS[n][1], 0, M2.actions(), M2.scripts(), both=True):
