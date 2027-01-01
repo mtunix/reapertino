@@ -186,7 +186,7 @@ A grid of loops to try out ideas and to play with. `Alt+L` (`Alt+B` in the class
 - **Click a scene** at the bottom to start all its cells together. Tracks without a cell in it stop.
 - **Stop:** the square beside the name of a track, a click on an empty cell of the track, or Stop All. Stopping REAPER stops all cells at once. A pause keeps them.
 - Cells go through the plug-ins, the fader and the sends of their track. **While a cell plays, the regions of its track are silent.** When it stops they are heard again.
-- Loops follow the tempo of the project and keep their pitch. When you change the tempo while they play, the pitch follows for a moment, until the loops are ready for the new tempo.
+- Loops follow the tempo of the project and keep their pitch. The first start of a long loop at another tempo can take a moment, until its sound is ready: the triangle blinks, and the cell begins at the next bar after that. When you change the tempo while they play, the pitch follows for a moment, until the loops are ready for the new tempo.
 - With Cycle on, the cells play on in time. A loop that is longer than the cycle is still heard to its end.
 - The cells are saved in the project, and Undo takes changes back. Starting and stopping is no undo step. The sounds stay where they are, REAPER only copies them when it is set to copy imported media.
 - **Cells are not in a bounce.** They play only while the panel is open. Drag the loops into the tracks for the finished song.

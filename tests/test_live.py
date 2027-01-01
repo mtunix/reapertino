@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Live Loops: test_live.py sound (the round of a cell: length, beats, seam, pitch, volume), engine (what is heard, sample by sample: start, change, stop,
 scenes, cycle, a moved playhead, pause, tempo), grid (cells in the project, undo, saving, what becomes a cell),
-moves and tempo (more of the engine), times (bars, cycles, time signatures), taken (cells that go away), window (the panel with the mouse).
+making (REAPER's window while the sound of a long loop is made), moves and tempo (more of the engine), times (bars, cycles, time signatures), taken (cells that go away), window (the panel with the mouse).
 
 The tracks are recorded while the project plays. Cells in which every sample says where it comes from (lab/live_loops.py) show which one is heard and at which place."""
 
 from common import *
 from rendering import TIME_SELECTION, Sound, render
-import array, math, struct
+import array, math, os, struct, time
 import live_loops as LL
 import test_loops
 from test_loops import acid, clicks, library, put, wav
@@ -126,6 +126,13 @@ def test_sound(T):
             "... and its end meets its beginning",
             abs(left[-1] - left[0]) < 1.6 * largest,
             (left[-1], left[0], largest),
+        )
+        at_150, _ = make("tone.wav", 150, 8, 4.0)
+        peaks = [max(map(abs, at_150[i : i + 240])) for i in range(0, len(at_150) - 240, 240)]
+        C(
+            "... at 150 as well, where what follows the round used to be another sound",
+            min(peaks) > 0.9 * max(peaks),
+            (min(peaks), max(peaks)),
         )
         left, _ = make("tone.wav", 120, 8, 4.0, semitones=12)
         turns = sum(a < 0 <= b for a, b in zip(left, left[1:]))
@@ -1595,6 +1602,117 @@ def test_times(T):
         C("nothing went wrong", problem == "nil", problem)
 
 
+def test_making(T):
+    """the first start of long loops at another tempo: REAPER goes on, nothing of it is in the project, in Undo or in a saved file, and the cells begin on the bar"""
+    C = T.check
+    BEATS = 32
+
+    def in_work():
+        return L("return tostring(E.is_making())") == "true"
+
+    def cells_in_project():
+        return L("""local n=0 for i=0,r.CountMediaItems(0)-1 do local s=r.GetMediaSourceFileName(r.GetMediaItemTake_Source(r.GetActiveTake(r.GetMediaItem(0,i))))
+            if s:find("cells/",1,true) then n=n+1 end end return n""")  # fmt: skip
+
+    def files():
+        return sorted(os.listdir(r.dir + "/Data/ReaPertino/live"))
+
+    with live_lab() as r:
+        s = Stage(r)
+        L = s.L
+        for n in (1, 2, 3):
+            put(f"{r.dir}/cells/long{n}.wav", wav(clicks(BEATS, 90 + n)))
+        # the longest time between two rounds of the scripts: so long does the window stand still
+        L(f"""LONG=function(track,scene,n) E.grid.set(TRACK[track],scene,{{name="long"..n,path="{r.dir}/cells/long"..n..".wav",start=0,sound=99,length={BEATS}*60/(90+n),speed=1,beats={BEATS},semitones=0,gain=1}}) end
+          LAST,LONGEST,MADE=r.time_precise(),0,0 local function watch() local now=r.time_precise() LONGEST=math.max(LONGEST,now-LAST) LAST=now if E.is_making() then MADE=MADE+1 end r.defer(watch) end watch()""")  # fmt: skip
+
+        # a scene with two of them, while the project plays and records
+        L("LONG(1,1,1) LONG(2,1,2)")
+        time.sleep(0.5)
+        s.record()
+        s.wait_until(0.3)
+        L("LONGEST,MADE=0,0 E.start_scene(1)")
+        T.until("a scene is being made", in_work)
+        C("... no region of it lies in the project", cells_in_project() == "0", cells_in_project())
+        wait(lambda: not in_work(), 20)
+        longest, made = float(L("return LONGEST")), int(L("return MADE"))
+        C(
+            f"... in {made} rounds, REAPER stands still for {longest * 1000:.0f} ms at most",
+            made > 5 and longest < 0.2,
+            (longest, made),
+        )
+        T.until("... then both play", lambda: s.states(2)[0] == "playing", s.states, timeout=12)
+        time.sleep(1.5)
+        for track in s.stop():
+            at = [x + track.first for x in onsets(track.left)]
+            # stretched clicks are up to half a millisecond beside the beat
+            beside = [((x + BEAT // 2) % BEAT - BEAT // 2) / RATE * 1000 for x in at]
+            C(
+                "... from a bar line on, a click on each beat",
+                len(at) > 2
+                and min(x % BAR for x in (at[0], BAR - at[0] % BAR)) < 0.001 * RATE
+                and max(map(abs, beside)) < 1,
+                (at, beside),
+            )
+
+        # a hand that works meanwhile
+        for n in (1, 2):
+            s.L(f'r.SetMediaTrackInfo_Value(RECORDER[{n}],"I_RECARM",0)')
+        L("LONG(1,2,3) r.Undo_OnStateChange('before') E.start(TRACK[1],2)")
+        T.until("the next one is being made", in_work)
+        path = r.dir + "/meanwhile.rpp"
+        before = L("return r.CountMediaItems(0)")
+        L(f"""r.Main_SaveProjectEx(0,"{path}",0) r.Undo_BeginBlock() r.GetSetMediaTrackInfo_String(TRACK[2],"P_NAME","mine",true) r.Undo_EndBlock("mine",-1)""")  # fmt: skip
+        C("... and still is when the project was saved and changed", in_work())
+        with open(path) as f:
+            saved = f.read()
+        C(
+            "saved meanwhile: nothing of it is in the file",
+            "POSITION 100000" not in saved
+            and not [line for line in saved.split("\n") if "FILE " in line and "long3" in line],
+        )
+        C("one undo step, that of the user", L("return r.Undo_CanUndo2(0)") == "mine")
+        L("r.Undo_DoUndo2(0)")
+        C("... Undo takes it back", L("return r.Undo_CanUndo2(0)") == "before")
+        L("r.Undo_DoRedo2(0)")
+        C("... Redo brings it again", L("return r.Undo_CanUndo2(0)") == "mine")
+        C("the regions are the same", L("return r.CountMediaItems(0)") == before)
+        T.until(
+            "the cell begins all the same", lambda: s.states()[1] == "playing", s.states, timeout=12
+        )
+        L("r.OnStopButton()")
+        time.sleep(0.5)
+        C("playing made no undo step", L("return r.Undo_CanUndo2(0)") == "mine")
+
+        # nobody wants it any more
+        known = files()
+        L("LONG(1,3,3) r.SetCurrentBPM(0,131,false) E.click(TRACK[1],3)")
+        T.until("another tempo: it is being made", in_work)
+        C("... in a file", len(files()) == len(known) + 1, files())
+        L("E.click(TRACK[1],3)")
+        C("a second click: it does not wait any more", s.states() == ["-"] * 8, s.states())
+        T.until("... after a while nobody works on it", lambda: not in_work(), timeout=12)
+        C("... and nothing is left of it", files() == known, files())
+        L("E.click(TRACK[1],3)")
+        T.until("once more", in_work)
+        L("E.close()")
+        C(
+            "the window is closed: nothing is left of it",
+            files() == known and not in_work(),
+            files(),
+        )
+        L("E.click(TRACK[1],3)")
+        T.until("once more", in_work)
+        L("r.Main_OnCommand(40859,0)")
+        T.until("another project: nothing is left of it", lambda: files() == known, files)
+        L("r.Main_OnCommand(40860,0)")
+        C(
+            "nothing went wrong",
+            L("return tostring(E.problem)") == "nil",
+            L("return tostring(E.problem)"),
+        )
+
+
 def test_taken(T):
     """cells that are taken away, replaced, muted or cannot be played, while they wait or play"""
     C = T.check
@@ -1707,6 +1825,7 @@ PARTS = {
     "render": test_render,
     "sound": test_sound,
     "engine": test_engine,
+    "making": test_making,
     "moves": test_moves,
     "taken": test_taken,
     "tempo": test_tempo,
