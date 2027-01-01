@@ -186,7 +186,7 @@ A grid of loops to try out ideas and to play with. `Alt+L` (`Alt+B` in the class
 - **Click a scene** at the bottom to start all its cells together. Tracks without a cell in it stop.
 - **Stop:** the square beside the name of a track, a click on an empty cell of the track, or Stop All. Stopping REAPER stops all cells at once. A pause keeps them.
 - Cells go through the plug-ins, the fader and the sends of their track. **While a cell plays, the regions of its track are silent.** When it stops they are heard again.
-- Loops follow the tempo of the project and keep their pitch. When you change the tempo while they play, the pitch follows for a moment, until the loops are ready for the new tempo.
+- Loops follow the tempo of the project and keep their pitch. The first start of a long loop at another tempo can take a moment, until its sound is ready: the triangle blinks, and the cell begins at the next bar after that. When you change the tempo while they play, the pitch follows for a moment, until the loops are ready for the new tempo.
 - With Cycle on, the cells play on in time. A loop that is longer than the cycle is still heard to its end.
 - The cells are saved in the project, and Undo takes changes back. Starting and stopping is no undo step. The sounds stay where they are, REAPER only copies them when it is set to copy imported media.
 - **Cells are not in a bounce.** They play only while the panel is open. Drag the loops into the tracks for the finished song.
@@ -316,6 +316,7 @@ Flex Pitch shows the notes of a singer, or of an instrument that plays one note 
 - Notes you moved by hand stay where you put them, whatever the Correct slider does.
 - **Several regions** selected: the settings change all of them, as one undo step.
 - **Time and Pitch** work on the same region, in any order.
+- **Pull an edge of the region out**, and the new part is corrected too, also while Flex is closed. A long piece takes a few seconds.
 - **Transpose and Reverse** take the corrected notes and the scale along. When something else has changed the region, for example a script or the item properties of REAPER, the panel says so and offers `Update`.
 - **Functions > Create MIDI Track from Notes** writes the notes as a MIDI region on a new track, for example to double a voice with a synth.
 - Flex Pitch cannot separate chords. The panel says so. A voice in a room with much echo can sound like several notes too: click **It is one voice: show its notes**. Look over the notes then, echo hides some and joins others. The drier the recording, the better.
@@ -481,6 +482,7 @@ Logic does not have them there, so they are off at first. Right-click the empty 
 - **Trigger Note**: Auto takes C1 for a kick, D1 for a snare, A1 for a tom and C3 for other sounds.
 - **Timing Offset**: moves all notes, for a sound that comes in early or late.
 - Louder hits give higher velocities. Muted and locked regions are left out.
+- A region that cannot be heard, for example because its file is missing, gets no notes, and Replacement does not mute it. The window says how many there are.
 - In Logic the window has a Preview button and the new track a drum sound at once. Here you choose the sound after OK.
 
 ## Good to know

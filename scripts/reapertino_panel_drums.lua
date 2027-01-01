@@ -126,10 +126,17 @@ local function count_text()
     return ""
   elseif not picked then
     return ("Listening… %d %%"):format(floor(listener:progress() * 100))
-  elseif count == 0 then
-    return "No hits found"
   end
-  return count == 1 and "1 hit" or count .. " hits"
+  local not_heard, why = listener:not_heard()
+  if count == 0 then
+    return why or "No hits found"
+  end
+  local text = count == 1 and "1 hit" or count .. " hits"
+  if not_heard > 0 then
+    text = text .. ", " .. not_heard .. (not_heard == 1 and " region" or " regions")
+    text = text .. " cannot be heard"
+  end
+  return text
 end
 
 -- ---------------- The window ----------------

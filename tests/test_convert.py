@@ -8,7 +8,7 @@ from project import *
 from rendering import render
 from test_bounce import KITB, differ, installed_, loud
 from array import array
-import math, wave
+import math, shutil, wave
 
 SR = 48000
 SCRIPTS = ROOT + "/scripts/"
@@ -65,6 +65,17 @@ def drums(path):
         f.writeframes(array("h", [int(32767 * max(-1, min(1, v))) for v in a]).tobytes())
 
 
+def many_channels(path, mono):
+    """the same sound in the last of 64 channels, the others are silent"""
+    with wave.open(mono) as f:
+        one = array("h", f.readframes(f.getnframes()))
+    a = array("h", bytes(2 * 64 * len(one)))
+    a[63::64] = one
+    with wave.open(path, "wb") as f:
+        f.setparams((64, 2, SR, 0, "NONE", ""))
+        f.writeframes(a.tobytes())
+
+
 KIT_HERE = (
     KITB
     + r"""
@@ -94,6 +105,7 @@ def convert_lab():
         drums(r.dir + "/drums.wav")
         ringing(r.dir + "/ringing.wav")
         sides(r.dir + "/sides.wav")
+        many_channels(r.dir + "/many.wav", r.dir + "/drums.wav")
         p = Project(r)
         lua = p.lua
         p.lua = lambda c, timeout=60: lua(KIT_HERE + c, timeout)
@@ -253,6 +265,16 @@ def test_drums():
             "0.000+3.200 0.50:36/127 1.00:36/90 1.50:36/127 2.25:36/64 3.00:36/127 | 0.900+5.100 4.50:36/90",
         )
         go(
+            "the region that comes first is 12 dB softer: the louder hit gives the velocity",
+            'iset(drum(t,0,3.2),"D_VOL",.25) drum(t,.9,6,.9)',
+            "0.000+3.200 0.50:36/64 1.00:36/90 1.50:36/127 3.00:36/127 | 0.900+5.100 2.25:36/64 4.50:36/90",
+        )
+        go(
+            "the same with the louder one first",
+            'drum(t,0,3.2) iset(drum(t,.9,6,.9),"D_VOL",.25)',
+            "0.000+3.200 0.50:36/127 1.00:36/90 1.50:36/127 2.25:36/64 3.00:36/127 | 0.900+5.100 4.50:36/45",
+        )
+        go(
             "the regions of an alternative that is not shown stay out",
             "drum(t,0,1.2) alternative(t,drum(t,2,3))",
             "0.000+1.200 0.50:36/127 1.00:36/90",
@@ -268,6 +290,11 @@ def test_drums():
                 f'tset(wav(t,"sides.wav",0,3,0,"Sides"),"I_CHANMODE",{mode})',
                 "0.000+3.000 " + want,
             )
+        go(
+            "a file with 64 channels",
+            'wav(t,"many.wav",0,3.2,0,"Many")',
+            "0.000+3.200 0.50:36/127 1.00:36/90 1.50:36/127 2.25:36/64 3.00:36/127",
+        )
         go("only silence", "drum(t,0,.4)", None)
         go("no audio regions", "midi(t,0,2,'x')", None)
         # muted or not, and where the track goes
@@ -284,6 +311,21 @@ def test_drums():
                 x == f"Drums Snare 1 true {muted} 4",
                 x,
             )
+        # what the new track does not replace goes on sounding
+        p.lua(
+            'wipe() local t=add("Drums",0) drum(t,0,3) iset(drum(t,8,11),"D_VOL",.01) again() wav(find_track("Drums"),"not there.wav",4,7) r.UpdateTimeline() r.Undo_BeginBlock() pick_track("Drums") base()'
+        )
+        A = state(p)
+        x = p.lua(
+            """local s=D.look() local l=D.Hits.listen(s.items) while not l:step(.05) do end local done=D.go(s,l.hits,D.normal()) local o={tostring(done)}
+            for i=0,2 do o[#o+1]=math.floor(r.GetMediaItemInfo_Value(r.GetTrackMediaItem(r.GetTrack(0,0),i),"B_MUTE")) end return table.concat(o," ").." "..notes(r.GetTrack(0,1))"""
+        )
+        T(
+            "replace: a region whose file is missing is not muted, one that is too soft is",
+            x.startswith("true 1 0 1 0.000+3.000") and "|" not in x,
+            x,
+        )
+        T("... one Undo gives back everything", not undone(p, A), changed(A, state(p))[:6])
         x = p.lua(
             """wipe() local t=add("Drums",0) drum(t,0,3) r.SetMediaTrackInfo_Value(t,"I_PLAY_OFFSET_FLAG",0) r.SetMediaTrackInfo_Value(t,"D_PLAY_OFFSET",.03) pick_track("Drums") base()
             local s=D.look() local l=D.Hits.listen(s.items) while not l:step(.05) do end local o=D.normal() o.mode="double" D.go(s,l.hits,o) local new=r.GetTrack(0,1) return ("%.3f %d"):format(r.GetMediaTrackInfo_Value(new,"D_PLAY_OFFSET"),r.GetMediaTrackInfo_Value(new,"I_PLAY_OFFSET_FLAG"))"""
@@ -298,6 +340,21 @@ def test_drums():
             for i=1,2000 do if l:step(.05) then break end end local tops,lows,ready=D.Hits.wave(gone,0,1,10) return tostring(l.done).." "..#l.hits[1].." "..tostring(#l.hits[2]>0).." "..#tops..tostring(ready)"""
         )
         T("a region that is gone has no hits, the other one has", x == "true 0 true 0true", x)
+        # a region that cannot be heard is not one without hits: a missing file, and an error while the ear
+        # listens, which comes out once
+        shutil.copy(p.r.dir + "/drums.wav", p.r.dir + "/tired.wav")
+        x = p.lua(
+            """wipe() local t=add("Drums",0) drum(t,0,3) wav(t,"not there.wav",4,7) wav(t,"tired.wav",8,11) drum(t,12,12.3) pick_track("Drums")
+            local l,peaks=D.Hits.listen(D.look().items),r.PCM_Source_GetPeaks r.PCM_Source_GetPeaks=function(source,...) if source==l.regions[3].source then error("REAPER is tired") end return peaks(source,...) end
+            local errors=0 for i=1,2000 do local ok,ready=pcall(l.step,l,.05) if not ok then errors=errors+1 elseif ready then break end end r.PCM_Source_GetPeaks=peaks
+            local o={} for i,h in ipairs(l.hits) do o[i]=#h..": "..tostring(h.fault) end local count,why=l:not_heard() return table.concat(o,", ")..". "..count.." "..why.." "..errors"""
+        )
+        T(
+            "regions that cannot be heard say why, one that is silent has no hits",
+            x
+            == "4: nil, 0: The file is missing or offline, 0: Listening to the audio failed, 0: nil. 2 The file is missing or offline 1",
+            x,
+        )
         # the picture in the window
         for what, song in (
             ("a region with an offset", "drum(t,1,5,.4)"),

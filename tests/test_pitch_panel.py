@@ -11,7 +11,7 @@ python3 tests/test_pitch_panel.py look [classic|dark13] [scale]   the colours, a
 import math, os, re, struct, sys, time, wave
 from common import *
 from test_steps import picture, unlike
-from test_pitch_region import two_voices, voice, NOTES, SCR_DIR as _
+from test_pitch_region import two_voices, voice, NOTES, SONG, SONG_LENGTH, SCR_DIR as _
 
 PART = (sys.argv + ["hands"])[1]
 VAR = (sys.argv + [""] * 2)[2] or "dark13"
@@ -417,6 +417,38 @@ def regions(T, r):
         "the other side is chosen while the panel is open: only the other singer",
         lambda: sung() == [n[2] for n in other],
         sung,
+    )
+    # the edge is pulled out while the panel is open, but not so far that the ear has to hear more
+    song = voice(r.dir + "/song.wav", SONG, SONG_LENGTH)
+    p.region(
+        f'r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile([[{song}]])) r.SetMediaItemInfo_Value(it,"D_LENGTH",2.1)'
+    )
+
+    def shift(time):
+        return float(
+            r.lua(
+                f"local r=reaper local e=r.TakeFX_GetEnvelope(r.GetActiveTake(r.GetMediaItem(0,0)),0,0,false) return e and select(2,r.Envelope_Evaluate(e,{time},0,0)) or 0"
+            )
+        )
+
+    def pull(length):
+        r.lua(
+            f'local r=reaper r.Undo_BeginBlock() r.SetMediaItemInfo_Value(r.GetMediaItem(0,0),"D_LENGTH",{length}) r.UpdateArrange() r.Undo_EndBlock("Longer",-1)'
+        )
+        time.sleep(1.2)
+
+    k.click(X0 + 663 - 235, Y0 + 18)
+    T.until("a part of a song, corrected", lambda: abs(shift(0.6) + 0.3) < 0.02, lambda: shift(0.6))
+    pull(3.95)
+    k.click(X0 + 663 - 235, Y0 + 18)
+    T.until("pulled out, then Correct off", lambda: shift(0.6) == 0, lambda: shift(0.6))
+    k.click(X0 + 663 - 235, Y0 + 18)
+    T.until("... and on again", lambda: abs(shift(0.6) + 0.3) < 0.02, lambda: shift(0.6))
+    pull(5.9)
+    T.until(
+        "pulled out once more: the notes that were not heard before are corrected too",
+        lambda: abs(shift(5.1) - 0.3) < 0.02,
+        lambda: shift(5.1),
     )
 
 

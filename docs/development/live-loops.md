@@ -74,6 +74,15 @@ computer that other work kept busy too; macOS and Windows are open. The effect u
 only while a script runs, far behind the project. A round is read out of the middle of a repeated region and its end goes over into its beginning within 8 ms: by itself, REAPER's stretching is
 quieter in the first 30 ms, and the waves of two rounds do not meet.
 
+**Making a sound takes many rounds.** REAPER's stretching needs about 0.3 seconds for a loop of 8 bars, several times that on a busy computer, and
+the window must not stand still for so long. The region needs no longer than before: it is laid, opened with `CreateTakeAudioAccessor` and deleted in one go, so there is nothing of it
+in the project, in Undo or in a saved file when the script comes to its end. The accessor keeps all it needs and reads on without the region, sample for sample the same. That was measured with
+7.18, 7.42 and 7.86 on Linux, also while other regions come and go, when the project is saved, closed or opened anew, and when the audio device starts again. `Sound.begin` gives such a job,
+`Engine.step` works on it for `WORK_TIME` in each round, and the order goes out when all sounds of a group are there. `tests/test_live.py making` looks after it.
+
+In how many pieces a round is read changes its sound at two places: the time before the round has to be read in one piece, and the samples behind its end
+together with its last piece. Otherwise the ends of the round fit together much worse (a tone at its seam: 0.25 to 0.5 of its loudness instead of 0.9 and more).
+
 **Files are read in `@gfx`**, which REAPER calls some ten times a second on the main thread, also with the window closed (`options:gfx_idle`). Reading them
 where the sound is made would stop the sound. `@gfx` runs at the same time as `@sample`: functions of JSFX keep their local variables in one place, so none
 is called from both.

@@ -39,8 +39,13 @@ local DECIBEL = 10 / math.log(10) -- a power p is DECIBEL * log(p) dB
 -- the lowest 20 bits of what PCM_Source_GetPeaks returns: how many samples or peaks it gave
 local COUNT_BITS = 0xFFFFF
 local PORTION = 4096 -- samples that are taken out of an array at once
+local LARGEST_ARRAY = 4194303 -- numbers: reaper.new_array makes no longer one
+Reader.LARGEST_ARRAY = LARGEST_ARRAY
 
 local GONE = "The audio is not there any more"
+-- the fault of a job whose listening came to an error: it has heard nothing, which is not the same as
+-- a file without hits or notes
+Reader.FAILED = "Listening to the audio failed"
 
 local function is_there(source)
   return source and r.ValidatePtr2(0, source, "PCM_source*")
@@ -245,9 +250,10 @@ end
 -- REAPER fills no reaper.array for a call out of a coroutine, and the listening is one. So it hands
 -- such a call to Reader:step, which makes it and goes on. Fills reader.raw and gives how many samples or
 -- peaks came
+local SPARE = 8 -- numbers at the end that nothing uses
 local function get_peaks(reader, rate, at, channels, count)
   local got = coroutine.yield(function()
-    local size = count * channels * 2 + 8
+    local size = count * channels * 2 + SPARE
     if not reader.raw or #reader.raw < size then
       reader.raw = r.new_array(size)
     end
@@ -284,26 +290,13 @@ local function pick(values, channels, size, picked)
   return left
 end
 
--- Brings `count` samples from sample `first` on into the array `into`, for each sample as many numbers as
--- the reader is wide, and gives how many samples there were. `first` may lie before the source and the end
--- behind it: there is silence. Only the listening may call this
-function Reader:read(first, count, into)
-  local width, channels = self.width, self.channels
-  into.clear(0, 1, count * width)
-  local skipped = max(0, -first)
-  local wanted = min(count, self.samples - first) - skipped
-  if wanted <= 0 then
-    return 0
-  end
-  local at = (first + skipped) / self.rate
-  local got = min(wanted, get_peaks(self, self.rate, at, channels, wanted))
-  if got == 0 then
-    return 0
-  end
-  local raw, picked = self.raw, self.picked
+-- puts the first `got` samples of reader.raw into the array `into`, behind `before` others
+local function hand_out(reader, got, into, before)
+  local width, channels = reader.width, reader.channels
+  local raw, picked = reader.raw, reader.picked
   if not picked and channels <= 2 then
-    into.copy(raw, 1, got * width, skipped * width + 1)
-    return got
+    into.copy(raw, 1, got * width, before * width + 1)
+    return
   end
   for from = 0, got - 1, PORTION do
     local size = min(PORTION, got - from)
@@ -313,8 +306,33 @@ function Reader:read(first, count, into)
     else
       values = fold(values, channels, size)
     end
-    into.copy(values, 1, size * width, (skipped + from) * width + 1)
+    into.copy(values, 1, size * width, (before + from) * width + 1)
   end
+end
+
+-- Brings `count` samples from sample `first` on into the array `into`, for each sample as many numbers as
+-- the reader is wide, and gives how many samples there were. `first` may lie before the source and the end
+-- behind it: there is silence. Only the listening may call this
+function Reader:read(first, count, into)
+  local channels = self.channels
+  into.clear(0, 1, count * self.width)
+  local skipped = max(0, -first)
+  local wanted = min(count, self.samples - first) - skipped
+  if wanted <= 0 then
+    return 0
+  end
+  -- with very many channels not all of them fit into one array
+  local most = (LARGEST_ARRAY - SPARE) // (channels * 2)
+  local got = 0
+  repeat
+    local asked = min(most, wanted - got)
+    local at = (first + skipped + got) / self.rate
+    local came = min(asked, get_peaks(self, self.rate, at, channels, asked))
+    if came > 0 then
+      hand_out(self, came, into, skipped + got)
+    end
+    got = got + came
+  until came < asked or got == wanted
   return got
 end
 
@@ -341,9 +359,8 @@ local function loudest_sample(reader, second)
   if second < 0 or second >= reader.length then
     return 0
   end
-  local MOST_CHANNELS = 64
   local picked, count = reader.picked, reader.peaks_per_second
-  local channels = picked and picked[#picked] or min(reader.channels, MOST_CHANNELS)
+  local channels = picked and picked[#picked] or reader.channels
   local got = get_peaks(reader, count, second, channels, count)
   if got == 0 then
     return 0

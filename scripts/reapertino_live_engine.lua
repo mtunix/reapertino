@@ -64,9 +64,10 @@ local NEARLY = 0.0001 -- beats
 -- seconds that taking away the effect of a cell may wait for its end
 local LONGEST_FADE = 0.5
 local MOST_REGIONS = 200 -- whose places the effects are told
--- seconds for new sounds in one round, then the window has its turn. One takes longer than that when
--- it has to be stretched, those that are known take nothing
+-- seconds for new sounds in one round, then the window has its turn
 local WORK_TIME = 0.02
+-- seconds until a sound that is half made and that nobody asks for any more is given up
+local JOB_KEPT = 5
 
 local project -- the one that the lines belong to
 -- For each track that has played a cell: {track, line, wish, playing, scene_of, sound_of}
@@ -85,6 +86,8 @@ local groups = {}
 --   of_scene  scene -> the same with an id. The same loop in two scenes is one file, but the effect has
 --             to tell which of them plays
 local sounds, use_count = {}, 0
+-- Sounds that are being made: key -> {job, asked = the last time somebody asked for it}, see Sound.begin
+local jobs = {}
 local is_starting -- the time when REAPER was told to play, until it does
 local last_tempo, tempo_since
 local was_stopped = true
@@ -242,8 +245,37 @@ local function describe(cell)
   }, "\n")
 end
 
--- The sound of a cell at this tempo. nil and why when it cannot be made
-local function sound_for(cell, scene, tempo)
+-- Goes on with making a sound until this time. Returns its path, false and why, or nil: not ready yet
+local function make_sound(key, cell, tempo, rate, work_ends)
+  local entry = jobs[key]
+  if not entry then
+    local job, why = Sound.begin(cell, tempo, rate)
+    if not job then
+      return false, why
+    end
+    entry = { job = job }
+    jobs[key] = entry
+  end
+  entry.asked = r.time_precise()
+  local path, why = entry.job.step(work_ends)
+  if path ~= nil then
+    jobs[key] = nil
+  end
+  return path, why
+end
+
+local function give_up_jobs(seconds)
+  for key, entry in pairs(jobs) do
+    if r.time_precise() - entry.asked >= seconds then
+      entry.job.cancel()
+      jobs[key] = nil
+    end
+  end
+end
+
+-- The sound of a cell at this tempo. False and why when it cannot be made, nil: it is not ready yet, ask
+-- again in the next round. work_ends: the time when the window has its turn
+local function sound_for(cell, scene, tempo, work_ends)
   local rate = sample_rate()
   local key = ("%s\n%.6f\n%d"):format(describe(cell), tempo, rate)
   use_count = use_count + 1
@@ -252,9 +284,9 @@ local function sound_for(cell, scene, tempo)
     sounds[key] = nil
   end
   if not sounds[key] then
-    local path, why = Sound.make(cell, tempo, rate)
+    local path, why = make_sound(key, cell, tempo, rate, work_ends)
     if not path then
-      return nil, why
+      return path, why
     end
     sounds[key] = {
       of_scene = {},
@@ -373,11 +405,16 @@ local function fail(wish, why)
 end
 
 -- One step for one wish
-local function prepare(wish, tempo)
+local function prepare(wish, work_ends)
   local line = wish.voice.line
   if wish.stage == "make" then
-    local sound, why = sound_for(wish.cell, wish.scene, tempo)
-    if not sound then
+    -- it stays the same while the sound is made: where the tempo changes all the time that would never
+    -- end. The cell begins, and watch_tempo does the rest
+    wish.tempo = wish.tempo or tempo_at(line_after(current_beat()))
+    local sound, why = sound_for(wish.cell, wish.scene, wish.tempo, work_ends)
+    if sound == nil then
+      return
+    elseif not sound then
       fail(wish, why)
       return
     end
@@ -477,7 +514,7 @@ local function step_groups()
       -- a copy: a wish that fails goes out of the list
       for _, wish in ipairs({ table.unpack(group.wishes) }) do
         if r.time_precise() < work_ends then
-          prepare(wish, tempo_at(line_after(current_beat())))
+          prepare(wish, work_ends)
         end
       end
       local is_ready = true
@@ -671,6 +708,7 @@ function Engine.close()
     voice.line.stop()
   end
   voices, groups, is_starting = {}, {}, nil
+  give_up_jobs(0)
 end
 
 -- The project was stopped: the effects have let go of their cells already
@@ -801,8 +839,10 @@ local function watch_tempo()
     then
       local swap = voice.swap
       if not swap or swap.from ~= sound then
-        local new_sound, why = sound_for(sound.cell, playing, tempo)
-        if not new_sound then
+        local new_sound, why = sound_for(sound.cell, playing, tempo, work_ends)
+        if new_sound == nil then
+          return -- it goes on in the next round
+        elseif not new_sound then
           Engine.problem = why
           voice.misfit = { sound = sound, tempo = tempo } -- not again and again
         elseif voice.line.loaded() ~= nil then
@@ -871,12 +911,16 @@ function Engine.step()
   forget_reached_wishes()
   watch_waiting()
   watch_tempo()
+  give_up_jobs(JOB_KEPT)
 end
 
 -- For the tests
 Engine.voice = known_voice
 function Engine.waiting_groups()
   return groups
+end
+function Engine.is_making()
+  return next(jobs) ~= nil
 end
 
 -- true while something waits: the window blinks

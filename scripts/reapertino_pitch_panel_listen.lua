@@ -50,11 +50,13 @@ return function(panel)
   local function take_notes(entry)
     local doc, job = entry.doc, entry.job
     entry.track = R.track(doc, job.track)
+    -- less than 2 s beside the region when it was pulled out since then
+    doc.heard_from, doc.heard_to = job.from, job.to
     local found = {}
     for i, note in ipairs(job.notes) do
       found[i] = { a = note.s0, b = note.s1, p = note.p + doc.tune }
     end
-    entry.notes = doc.notes and E.merge(doc.notes, found) or found
+    entry.notes = doc.notes and R.merge(doc, found) or found
     entry.is_ready = true
     entry.tune, entry.key = E.listen(entry.notes)
     entry.is_refused = job.poly and not doc.notes

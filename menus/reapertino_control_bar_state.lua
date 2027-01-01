@@ -19,8 +19,8 @@
 --    reapertino_track_icons.lua, which finds the symbols for the tracks.
 -- 7. It ends the notes of a MIDI effect of ours that is bypassed: reapertino_midi_quiet.lua.
 -- 8. It tells the theme the levels of the tracks: reapertino_header_level.lua.
--- 9. It repeats the corrections of Flex Pitch in a looped region that was made longer, also with the
---    mouse: reapertino_pitch_tune.lua.
+-- 9. It corrects the new part of a region with Flex Pitch that was made longer, also with the mouse:
+--    reapertino_pitch_pulled.lua.
 --
 -- Each job is one function here; the end of the file says which one runs how often.
 local r = reaper
@@ -770,13 +770,19 @@ local function keep_analyzers()
   end
 end
 
--- ---------------- Flex Pitch in looped regions ----------------
+-- ---------------- Flex Pitch in regions that were made longer ----------------
 
-local pitch_is_there, pitch = pcall(dofile, HERE .. "reapertino_pitch_tune.lua")
+local pitch_is_there, pulled_regions = pcall(dofile, HERE .. "reapertino_pitch_pulled.lua")
 
-local function repeat_corrections()
+local function look_for_pulled_regions()
   if pitch_is_there then
-    pitch.follow_loops()
+    pulled_regions.look()
+  end
+end
+
+local function correct_pulled_regions()
+  if pitch_is_there then
+    pulled_regions.work()
   end
 end
 
@@ -1057,7 +1063,7 @@ local function look(now)
   pcall(clear_hint, now)
   pcall(follow_bypass)
   pcall(keep_analyzers)
-  pcall(repeat_corrections)
+  pcall(look_for_pulled_regions)
   pcall(look_at_project, now)
   pcall(tick_menus)
   pcall(follow_stacks)
@@ -1097,6 +1103,7 @@ local function update()
   end
   pcall(follow_skip)
   pcall(follow_wheel_in_mixer)
+  pcall(correct_pulled_regions)
   tell_levels(now)
   if now >= next_look then
     next_look = now + PAUSE_BETWEEN_LOOKS

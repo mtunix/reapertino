@@ -143,6 +143,28 @@ def write(path, chans, sr=SR, bits=16, scale=None):
     return path
 
 
+def wide(path, sides, channels, sr=SR):
+    """a file with very many channels: the two sides are its last two, the others are silent"""
+    top = 0.8 / max(abs(v) for side in sides for v in side)
+    frames = array.array("h", bytes(2 * channels * len(sides[0])))
+    for i, side in enumerate(sides):
+        frames[channels - 2 + i :: channels] = array.array(
+            "h", [round(32767 * top * v) for v in side]
+        )
+    with wave.open(path, "wb") as w:
+        w.setnchannels(channels)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(frames.tobytes())
+    return path
+
+
+# the listening comes to an error that nobody has thought of
+BROKEN_OFF = """local s=r.PCM_Source_CreateFromFile([[%s]]) ear.forget() local j=ear.job(s) local peaks=r.PCM_Source_GetPeaks
+    r.PCM_Source_GetPeaks=function() error("REAPER is tired") end local ok repeat ok=pcall(j.step,j,.05) until not ok or j.done
+    r.PCM_Source_GetPeaks=peaks r.PCM_Source_Destroy(s) return tostring(ok).." "..tostring(j:step(.05)).." "..tostring(j.fault)"""
+
+
 def floats(path, chans):
     v = [x for f in zip(*chans) for x in f]
     c = len(chans)
@@ -500,6 +522,42 @@ def files_(T):
             "thirteen channels",
             E.hits(write(d + "/many.wav", [[v * (k + 1) / 13 for v in x] for k in range(13)])),
             dv=0.12,
+        )
+        # so many that REAPER cannot give all samples of a stretch at once
+        sides = [x, mix(3, [(t, S, 0.5) for t in (0.2, 1.1, 2.0)])]
+        for sr in (SR, 96000):
+            pair = wide(d + f"/pair{sr}.wav", sides, 2, sr)
+            for channels in (32, 64, 128):
+                many = wide(d + f"/{channels} at {sr}.wav", sides, channels, sr)
+                T.check(
+                    f"{channels} channels at {sr} Hz, sound in the last two: the same as in stereo",
+                    E.hits(many) == E.hits(pair),
+                    E.hits(many),
+                )
+        T.check(
+            "only the last one of 128 channels",
+            E.hits(many, ",nil,nil,nil,{128}") == E.hits(pair, ",nil,nil,nil,{2}"),
+        )
+        pictures = [
+            waves(E, file, [(0.4, 0.4 + 3800 * 5.5 / 96000)], 3800)[0] for file in (many, pair)
+        ]
+        apart = [
+            abs(a - b)
+            for side in ("hi", "lo")
+            for a, b in zip(pictures[0][side], pictures[1][side])
+        ]
+        # only the line from the last sample of a column to the first one of the next may be missing
+        T.check(
+            "a wide window over 128 channels: the waveform as in stereo",
+            0.5 < max(pictures[0]["hi"]) == max(pictures[1]["hi"])
+            and sum(v > 0.02 for v in apart) < 0.1 * len(apart),
+            sorted(apart)[::-760],
+        )
+        v = E.L(BROKEN_OFF % (d + "/a.wav"))
+        T.check(
+            "an error while it listens is no file without hits",
+            v == "false true Listening to the audio failed",
+            v,
         )
         # microphones of several drums in one file, a region plays one or two of them
         other = mix(3, [(t, S, 0.5) for t in (0.2, 1.1, 2.0)])

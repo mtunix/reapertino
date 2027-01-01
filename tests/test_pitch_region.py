@@ -4,10 +4,11 @@ effect must still get the right shift.
   python3 tests/test_pitch_region.py write     what is written, undone, removed; locked, frozen, MIDI, several rounds of a loop, transposed, faster
   python3 tests/test_pitch_region.py turned    reversed, transposed, glued, another file
   python3 tests/test_pitch_region.py looped    looped with the key L while the panel is closed
+  python3 tests/test_pitch_region.py pulled    made longer while the panel is closed: the helper corrects the new part
   python3 tests/test_pitch_region.py sound     rendered and heard again: every note at its new pitch and time, untouched ones as they were
   python3 tests/test_pitch_region.py later     cut, trimmed and split afterwards, saved and opened again; Flex Time before and after it; notes as MIDI"""
 
-import math, struct, sys, wave
+import math, struct, sys, time, wave
 from common import *
 from rendering import TIME_SELECTION, Sound, render_file
 
@@ -600,6 +601,175 @@ def looped(T, r):
     is_same("pulled out")
 
 
+# ten notes, all beside their pitch, and a long one at the end
+SONG = [
+    (0.3 + k * 0.9, 0.9 + k * 0.9, p)
+    for k, p in enumerate([57.3, 59.8, 61.2, 64.3, 62.25, 57.7, 59.7, 61.3, 60.3, 57.3])
+]
+SONG_LENGTH = 9.6
+
+
+def pulled(T, r):
+    """written by the panel, which hears 2 s beside the region. Then an edge is pulled out further than that while it is closed"""
+    song = voice(r.dir + "/song.wav", SONG, SONG_LENGTH)
+    other = voice(r.dir + "/other.wav", [(0.3, 1.2, 57.3), (1.5, 12, 61.3)], 12)
+    right = [round(n[2]) for n in SONG]
+    NEAR = """local function near(i) local d=R.read(I(i)) local j=ear.job(d.src,math.max(0,d.from-2),math.min(d.size,d.to+2)) while not j.done do j:step(1) end local l={} for k,n in ipairs(j.notes) do l[k]={a=n.s0,b=n.s1,p=n.p+d.tune} end
+      d.track=R.track(d,j.track) d.notes=d.notes and E.merge(d.notes,l) or l return d end """
+
+    def g(code):
+        return r.lua(LUA + NEAR + code, 60)
+
+    def region(start, length, more="", how="d.set.correct=100", file=song):
+        """the region plays so much of the file from there on, at the same place as in the file"""
+        new(r)
+        g(
+            f"""local it,k=I(1),K(1) r.SetMediaItemTake_Source(k,r.PCM_Source_CreateFromFile([[{file}]])) r.SetMediaItemInfo_Value(it,"D_POSITION",1+{start}) r.SetMediaItemInfo_Value(it,"D_LENGTH",{length}) r.SetMediaItemTakeInfo_Value(k,"D_STARTOFFS",{start}) {more}
+            local d=near(1) {how} write(d)"""
+        )
+
+    def pull(length, more=""):
+        g(
+            f'step("Longer",function() r.SetMediaItemInfo_Value(I(1),"D_LENGTH",{length}) {more} end)'
+        )
+
+    def points():
+        count = "r.CountEnvelopePoints(r.TakeFX_GetEnvelope(K(i),0,0,false))"
+        return int(float(g(f"local n=0 for i=1,r.CountMediaItems(0) do n=n+{count} end return n")))
+
+    def grows(name, before):
+        T.until(name, lambda: points() > before, points, timeout=20)
+
+    def heard(name, sec, want, by=0.1):
+        notes, _ = render(r, "", sec)
+        T.check(
+            name,
+            len(notes) == len(want) and all(abs(a[2] - b) < by for a, b in zip(notes, want)),
+            [round(n[2], 2) for n in notes],
+        )
+
+    def step():
+        return g("return r.Undo_CanUndo2(0)")
+
+    region(0, 2)
+    before = points()
+    pull(1.2)
+    pull(3.8)
+    time.sleep(1)
+    T.check("not further than was written: nothing happens", points() == before, points())
+    pull(9.5)
+    grows("the right edge is pulled out by more than 2 s: the new part is written", before)
+    heard("... and heard as corrected", 9.5, right)
+    long = points()
+    time.sleep(1)  # REAPER adds "Edit FX parameter" a moment after a control was set
+    T.check("no undo step of its own", step() == "Longer", step())
+    v = g(
+        "local d=load(1) return tostring(R.same(d,E.curve(d.track,d.notes,d.set),d.track))..#d.notes"
+    )
+    T.check("the panel has nothing to update", v == "true10", v)
+    g("r.Undo_DoUndo2(0)")
+    T.until("Undo: as it was", lambda: points() == before, points)
+    g("r.Undo_DoRedo2(0)")
+    T.until("Redo: corrected again", lambda: points() == long, points)
+
+    # the left one, with REAPER's own action as with the mouse
+    edge = (
+        "r.SelectAllMediaItems(0,true) r.SetEditCurPos(1.1,false,false) r.Main_OnCommand(41305,0)"
+    )
+    region(7, 2.5)
+    before = points()
+    g(edge)
+    grows("the left edge", before)
+    heard("... is heard as corrected", 9.5, right)
+
+    # other ways to play the file
+    region(0, 2, 'r.SetMediaItemTakeInfo_Value(k,"D_PITCH",2)')
+    before = points()
+    pull(9.5)
+    grows("a transposed region", before)
+    heard("... goes to the same notes", 9.5, [p + 2 for p in right])
+    region(0, 2.5, 'r.SetMediaItemTakeInfo_Value(k,"D_PLAYRATE",.8)')
+    before = points()
+    pull(11.9)
+    grows("a slower region", before)
+    heard("... is heard as corrected", 11.9, right)
+    LOOPED = 'r.SetMediaItemInfo_Value(it,"B_LOOPSRC",1)'
+    region(0, 2, LOOPED)
+    before = points()
+    pull(SONG_LENGTH * 1.5)
+    grows("behind the end of the file, in a loop", before)
+    heard("... each round is heard as corrected", SONG_LENGTH * 1.5, right + right[:5])
+    region(0, 2, how="d.set.correct=50 d.notes[1].to=60")
+    before = points()
+    pull(9.5)
+    grows("half corrected, and a note moved by hand", before)
+    heard("... the hand stays", 9.5, [60] + [(n[2] + b) / 2 for n, b in zip(SONG[1:], right[1:])])
+    region(0, 1, file=other)
+    pull(11.9)
+    time.sleep(3)
+    heard("a long note that reaches behind what was written", 11.9, [57, 61])
+
+    # REAPER takes the corrections beside each half away when a region is split
+    region(0, 9.5)
+    g(
+        'step("Split",function() r.SplitMediaItem(I(1),3.9) r.DeleteTrackMediaItem(T(1),I(2)) end)'.replace(
+            "T(1)", "r.GetTrack(0,0)"
+        )
+    )
+    before = points()
+    pull(4.7)
+    grows("split, then pulled out again", before)
+    heard("... is heard as corrected", 4.7, right[:5])
+
+    # what must stay as it is
+    def stays(name, code="", length=9.5, sec=1.5):
+        region(0, 2)
+        g(code)
+        before = points()
+        pull(length)
+        time.sleep(sec)
+        T.check(name + ": nothing is written", points() == before, (before, points()))
+        return before
+
+    stays(
+        "somebody else has changed the corrections",
+        "local e=r.TakeFX_GetEnvelope(K(1),0,0,false) for i=0,r.CountEnvelopePoints(e)-1 do local _,t,v=r.GetEnvelopePoint(e,i) r.SetEnvelopePoint(e,i,t,v+.5,0,0,false,true) end r.Envelope_SortPoints(e)",
+    )
+    stays("the effect is bypassed", "r.TakeFX_SetEnabled(K(1),0,false)")
+    stays(
+        "written by an older version",
+        'r.GetSetMediaItemTakeInfo_String(K(1),"P_EXT:reapertino_pitch_ends","",true)',
+    )
+    before = stays("a locked region", 'r.SetMediaItemInfo_Value(I(1),"C_LOCK",1)')
+    g('step("Unlock",function() r.SetMediaItemInfo_Value(I(1),"C_LOCK",0) end)')
+    grows("... and when it is unlocked it is written", before)
+
+    # in the middle of it
+    region(0, 2)
+    before = points()
+    path = r.dir + "/middle.rpp"
+    g(
+        f'step("Longer",function() r.SetMediaItemInfo_Value(I(1),"D_LENGTH",9.5) end) r.Main_SaveProjectEx(0,[[{path}]],0)'
+    )
+    saved = open(path).read()
+    T.check("saved before it was written", saved.count("PT ") < 3 * before, saved.count("PT "))
+    g(f'r.Main_openProject("noprompt:"..[[{path}]])')
+    grows("... opened again: the new part is written", before)
+    region(0, 2)
+    g(
+        'step("Longer",function() r.SetMediaItemInfo_Value(I(1),"D_LENGTH",9.5) end) r.DeleteTrack(r.GetTrack(0,0))'
+    )
+    time.sleep(0.5)
+    region(0, 2)
+    before = points()
+    g(
+        'step("Longer",function() r.SetMediaItemInfo_Value(I(1),"D_LENGTH",9.5) end) r.Main_OnCommand(40859,0)'
+    )
+    time.sleep(1)
+    g("r.Main_OnCommand(40861,0)")
+    grows("another project in front meanwhile: goes on when this one is back", before)
+
+
 def turned(T, r):
     """the region gets another sound under its notes: reversed, transposed, glued, another file, a piece of a long note"""
     g = lambda c: r.lua(LUA + c, 60)
@@ -702,7 +872,12 @@ def turned(T, r):
 if __name__ == "__main__":
     T = Report("pitch region " + PART)
     with installed() as r:
-        {"write": write, "later": later, "sound": sound, "looped": looped, "turned": turned}[PART](
-            T, r
-        )
+        {
+            "write": write,
+            "later": later,
+            "sound": sound,
+            "looped": looped,
+            "pulled": pulled,
+            "turned": turned,
+        }[PART](T, r)
     sys.exit(T.end())

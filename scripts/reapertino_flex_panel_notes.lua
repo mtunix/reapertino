@@ -130,6 +130,15 @@ return function(panel)
     return times
   end
 
+  -- why one of these jobs has heard nothing, or nil
+  local function fault_of(job_of)
+    for _, job in pairs(job_of) do
+      if job.fault then
+        return job.fault .. "."
+      end
+    end
+  end
+
   local function result_text(count, is_voice)
     if count == 1 then
       return "1 note had no hit. It has one now."
@@ -161,7 +170,12 @@ return function(panel)
     end)
     -- or else it was said which ones were left out
     if is_complete then
-      U.say(result_text(count, is_voice), false, 6)
+      local fault = fault_of(job_of)
+      if fault and not is_voice then
+        U.say(fault, true, 6)
+      else
+        U.say(result_text(count, is_voice), false, 6)
+      end
     end
   end
 

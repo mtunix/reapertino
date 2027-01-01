@@ -28,14 +28,16 @@
 --   set, notes        see reapertino_pitch_notes.lua. notes: nil when nothing is remembered
 --   text              what the take remembers, or nil
 --   strange           true: it was remembered for another file
--- The panel adds track, and changed: somebody else has edited the envelopes.
+-- The panel adds track, changed: somebody else has edited the envelopes, and heard_from, heard_to: what
+-- the ear has heard of the source.
 --
 -- The parts:
 --   reapertino_pitch_effect.lua         the effect and its envelopes
 --   reapertino_pitch_region_find.lua    which regions, and has anything changed about them?
 --   reapertino_pitch_region_source.lua  which part of a file a region plays
 --   reapertino_pitch_region_read.lua    reads one
---   reapertino_pitch_region_write.lua   writes one, and goes along with Flex Time
+--   reapertino_pitch_region_write.lua   writes one, goes along with Flex Time, and fills in what was pulled
+--                                       out
 --   reapertino_pitch_region_midi.lua    a MIDI track with its notes
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 
@@ -73,6 +75,11 @@ return function(E, F)
     clear = write.clear, -- (doc): as it was before Flex Pitch
     midi = midi.make, -- (doc, notes, track): a new track with the notes
     same = write.is_same, -- (doc, curve, track): does the region sound like this?
+
+    -- it was pulled out behind what was written: reapertino_pitch_pulled.lua
+    is_short = write.is_short, -- (doc)
+    merge = write.merge, -- (doc, found): its notes, and those the ear has found beside them
+    fill = write.fill, -- (doc, found, track)
 
     -- Flex Time changes something
     before = write.before, -- (items): first this
