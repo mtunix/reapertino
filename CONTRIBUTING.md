@@ -16,7 +16,7 @@ Everything is built from the sources below into `dist/`, and `install.py` copies
 | a button in the control bar or in the row below it | `theme/rtconfig/8b-with-scripts.txt`. `8b-without-scripts.txt` is for people who install only the look |
 | the level in the track headers | its bars and the parameters: `theme/rtconfig/8b-with-scripts.txt`, who writes them: `scripts/reapertino_header_level.lua`, the thumb and REAPER's own meter: `theme/parts/tcp.py`. `tests/check_layout.py` compares the numbers they share |
 | how a button, fader or icon looks | `theme/parts/`, one file for each part |
-| a key | `keymap/mapping.tsv`, one line for each command. Its column `variant` says which looks and versions of Logic it is for (`KEY_MAPS_OF` in `keymap/build.py`). If other keys than now differ between Logic 11.2 and 12.3, the sentences about them in `install.py`, `setup/choices.py` and `MANUAL.md` change too |
+| a key | `keymap/mapping.tsv`, one line for each command. Its column `variant` says which looks and versions of Logic it is for (`KEY_MAPS_OF` in `keymap/build.py`). If other keys than now differ between Logic 11.2 and 12.3, the sentences about them in `install.py`, `setup/choices.py` and `MANUAL.md` change too. Afterwards make the cheat sheets again: `python3 site/cheat_sheets.py`, what stands on them is in `site/cheat_sheets.toml` |
 | what a command does | `scripts/`, see below |
 | a panel (inspector, library, Smart Controls, ...) | `scripts/reapertino_panel_*.lua` |
 | a menu or a toolbar | `menus/context_menus.py`, `menus/toolbars.py`, one line for each entry |
@@ -38,7 +38,7 @@ All folders:
 | `effects/` | our effects for REAPER: the voice of Flex Pitch, the player of Live Loops, the MIDI effects and the Analyzer of the Smart Controls. Projects refer to their paths and the numbers of their sliders, so both must stay | |
 | `lab/`, `tests/` | a separate REAPER on a hidden screen, and the tests that use it | |
 | `ci/`, `.github/` | what GitHub runs after each push, and the releases | |
-| `site/` | the [website](https://mtunix.github.io/reapertino/) | `python3 site/make.py` |
+| `site/` | the [website](https://mtunix.github.io/reapertino/) | `python3 site/make.py`. The cheat sheets: `python3 site/cheat_sheets.py`, it needs Google Chrome or Chromium |
 | `docs/` | pictures for the README; in `development/` background, measurements in Logic, the plan for the tests | |
 
 ### The folder `scripts/`

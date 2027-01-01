@@ -1,6 +1,6 @@
 name: Website
 # https://mtunix.github.io/reapertino/ is the folder site/ of main, and index.xml, the list for ReaPack, made from the published releases (ci/reapack.py).
-# How its pictures are made: site/make.py
+# How its pictures are made: site/make.py, and its cheat sheets: site/cheat_sheets.py
 on:
   push:
     branches: [main]
@@ -24,7 +24,7 @@ jobs:
       url: ${{ steps.publish.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - run: rm site/make.py site/card.html
+      - run: rm site/make.py site/card.html site/cheat_sheets.py site/cheat_sheets.toml
       - name: The list for ReaPack
         run: |
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" > releases.json

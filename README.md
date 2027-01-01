@@ -39,7 +39,7 @@ These are the keys of the Dark 13 version. `Ctrl` is Logic's Command key, `Alt` 
 
 ### Cheat sheets
 
-The everyday keys on two pages, more on six others. Take the one for your keys and your computer:
+The everyday keys on two pages, more on seven others. Take the one for your keys and your computer:
 
 | | Mac | Windows | Linux |
 |---|---|---|---|
@@ -47,7 +47,7 @@ The everyday keys on two pages, more on six others. Take the one for your keys a
 | **Classic** (keys of Logic 12.3) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic12-Mac.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic12-Windows.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic12-Linux.pdf) |
 | **Classic** (keys of Logic 11.2) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Mac.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Windows.pdf) | [PDF](https://mtunix.github.io/reapertino/cheat-sheets/ReaPertino-Cheat-Sheet-Classic-Linux.pdf) |
 
-The sheets are for version 1.0. Of the keys that are new in 1.1 they only have those of Flex, and `Super+Alt+A` now shows the track alternatives. [KEYS.md](KEYS.md) has all keys.
+What is new in 1.1 has a small sign. [KEYS.md](KEYS.md) has all keys.
 
 The two for Classic differ in six keys: Undo History and the zoom of single tracks. You choose them in the setup window, beside *Key commands*.
 
