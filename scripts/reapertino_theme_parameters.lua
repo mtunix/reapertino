@@ -20,18 +20,15 @@ local ThemeParameters = {}
 local WITHOUT_NUMBER = "" -- stands for the number of a single parameter
 
 -- names: "lgBar", or "lgIcon#" for lgIcon0, lgIcon1 ...
--- trusts_memory: compares with what it has told last and does not ask REAPER. Then a value that
--- somebody else has changed stays like that until a new one is told
-function ThemeParameters.of(names, trusts_memory)
+function ThemeParameters.of(names)
   local theme_file -- the theme that was looked at
   local places = {} -- [one of names][number] = place in that theme
   local name_at = {} -- [place] = the whole name
-  local told = {} -- [place] = the value, for trusts_memory
   local last_place -- the highest one
   local look_again = true
 
   local function forget()
-    places, name_at, told, last_place = {}, {}, {}, nil
+    places, name_at, last_place = {}, {}, nil
     for _, name in ipairs(names) do
       places[name] = {}
     end
@@ -42,7 +39,7 @@ function ThemeParameters.of(names, trusts_memory)
     forget()
     local place = 0
     while true do
-      local name, _, value = r.ThemeLayout_GetParameter(place)
+      local name = r.ThemeLayout_GetParameter(place)
       if not name then
         break
       end
@@ -54,7 +51,7 @@ function ThemeParameters.of(names, trusts_memory)
         family[tonumber(number)] = place
       end
       if places[name] or family then
-        name_at[place], told[place], last_place = name, value, place
+        name_at[place], last_place = name, place
       end
       place = place + 1
     end
@@ -79,25 +76,22 @@ function ThemeParameters.of(names, trusts_memory)
   end
 
   -- name: one of those given to of(), with its number when it has "#". True when the value is a new
-  -- one. A parameter that the theme does not have is no error
+  -- one. A parameter that the theme does not have is no error.
+  -- It is compared with what REAPER has now and not with what was told last: loading the same theme
+  -- again sets all parameters to 0. Asking takes 0.06 microseconds
   function theme.tell(name, value, number)
     local place = places[name][number or WITHOUT_NUMBER]
     if not place or look_again then
       return false
     end
-    local known = told[place]
-    if not trusts_memory then
-      local present_name, _, present_value = r.ThemeLayout_GetParameter(place)
-      if present_name ~= name_at[place] then
-        look_again = true -- with the next find()
-        return false
-      end
-      known = present_value
-    end
-    if known == value then
+    local present_name, _, present_value = r.ThemeLayout_GetParameter(place)
+    if present_name ~= name_at[place] then
+      look_again = true -- with the next find()
       return false
     end
-    told[place] = value
+    if present_value == value then
+      return false
+    end
     r.ThemeLayout_SetParameter(place, value, false)
     return true
   end

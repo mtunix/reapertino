@@ -13,8 +13,6 @@ local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local parameters = dofile(HERE .. "reapertino_theme_parameters.lua")
 local M = {}
 
--- 69 values about 30 times a second: they are compared with the last ones that were told
-local TRUSTS_MEMORY = true
 local theme = parameters.of({
   "lgLevelFrom",
   "lgLevelGoOn",
@@ -23,7 +21,7 @@ local theme = parameters.of({
   "lgPeakMaster",
   "lgLevel#",
   "lgPeak#",
-}, TRUSTS_MEMORY)
+})
 
 -- these must be the same in the theme, tests/check_layout.py compares them
 local TRACKS_PER_PARAMETER, BITS_PER_TRACK = 3, 8

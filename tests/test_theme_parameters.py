@@ -153,12 +153,6 @@ QUESTIONS = (
         'T.find() T.tell("bar", 1) find("bar").value = 5 return answers(T.tell("bar", 1), value("bar"))',
         "true 1",
     ),
-    (
-        "with trust in the memory only a new value is told",
-        """T = parameters.of({ "bar" }, true) T.find() local first = T.tell("bar", 7) T.tell("bar", 1) find("bar").value = 5
-        return answers(first, T.tell("bar", 1), value("bar"), T.tell("bar", 2), value("bar"))""",
-        "false false 5 true 2",
-    ),
 )
 GROUPS = ("lgMixer", "lgIcon0", "lgLetter0", "lgSlots3", "lgLevel0", "lgLevelMaster", "lgPeak31")
 
@@ -169,6 +163,23 @@ def check_module(report, reaper):
     for what, code, expected in QUESTIONS:
         found = reaper.lua(MODULE + code)
         report.check(what, found == expected, (found, expected))
+
+
+def check_same_theme(report, reaper):
+    """loading the theme that is in use sets its parameters to 0"""
+
+    def values():
+        return reaper.lua("return told(real_values())")
+
+    before = values()
+    # in one go, so that the helper cannot repair it in between
+    right_after = reaper.lua(
+        "reaper.OpenColorThemeFile(reaper.GetLastColorThemeFile()) return told(real_values())"
+    )
+    report.check("the same theme again: REAPER forgets the values", not right_after, right_after)
+    good = wait(lambda: values() == before, 3)
+    differ = sorted(set(before.split()) ^ set(values().split()))[:12]
+    report.check("... and all are there again", good, differ)
 
 
 def check_helper(report, reaper):
@@ -184,6 +195,8 @@ def check_helper(report, reaper):
     expected = reaper.lua("return told(real_values())")
     for name in GROUPS:
         report.check(f"{name} is told", f"{name}=" in expected, expected[:300])
+    check_same_theme(report, reaper)
+    expected = reaper.lua("return told(real_values())")
 
     reaper.lua("theme.list = other_places() use_fake_theme()")
     good = wait(lambda: values() == expected, 5)
@@ -195,9 +208,7 @@ def check_helper(report, reaper):
     written = reaper.lua("return theme.written")
     report.check("nothing is written while nothing changes", written == "0", written)
 
-    # the levels are told too often to ask the theme each time, all others come back
-    others = ("lgMixer", "lgIcon0", "lgLetter0", "lgSlots3")
-    for name in others:
+    for name in GROUPS:
         reaper.lua(f'find("{name}").value = 0')
     good = wait(lambda: values() == expected, 5)
     report.check("values that somebody else has changed come back", good, differ())
