@@ -115,6 +115,11 @@ ONE_PLACE = (
         r"""["']C_LANEPLAYS["']""",
         "reapertino_hidden_regions.lua",
     ),
+    (
+        "how to read the event text of a MIDI region",
+        r"""unpack\(["']<?i4B|CCBZ|\\15NOTE""",
+        "reapertino_event_text.lua",
+    ),
 )
 
 
@@ -122,7 +127,7 @@ def check_one_place(T):
     files = glob.glob(ROOT + "/scripts/*.lua") + glob.glob(ROOT + "/menus/*.lua")
     for what, pattern, home in ONE_PLACE:
         found = {os.path.basename(f) for f in files if re.search(pattern, open(f).read())}
-        T(f"{what}: only {home} reads it", found == {home}, sorted(found))
+        T(f"{what}: only {home} knows it", found == {home}, sorted(found))
 
 
 def main():

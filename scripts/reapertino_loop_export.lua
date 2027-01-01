@@ -14,6 +14,7 @@ local Helpers = dofile(HERE .. "reapertino_loop_helpers.lua")
 local Keys = dofile(HERE .. "reapertino_loop_keys.lua")
 local LoopFiles = dofile(HERE .. "reapertino_loop_files.lua")
 local Midi = dofile(HERE .. "reapertino_loop_midi.lua")
+local EventText = dofile(HERE .. "reapertino_event_text.lua")
 local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
 local beat_at, round = Helpers.beat_at, Helpers.round
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
@@ -93,29 +94,15 @@ end
 
 -- ---------------- MIDI ----------------
 
--- The events of a take as {ticks, message} and the length of its source in ticks. A repeated region
--- holds its notes once: the last event is the end of a round. Muted events have no message.
-local function read_take(buffer)
-  local MUTED = 2
-  local events, offset, tick = {}, 1, 0
-  while offset <= #buffer do
-    local distance, flags, message
-    distance, flags, message, offset = string.unpack("i4Bs4", buffer, offset)
-    tick = tick + distance
-    events[#events + 1] = { tick, flags & MUTED == 0 and message or "" }
-  end
-  local source_ticks = #events > 0 and tick or 0
-  events[#events] = nil
-  return events, source_ticks
-end
-
 local function write_midi(region, path, key)
   local take = region.take
   local ok, buffer = r.MIDI_GetAllEvts(take, "")
   if not ok then
     return false
   end
-  local events, source_ticks = read_take(buffer)
+  -- a repeated region holds its notes once: the end mark is the end of a round
+  local events, end_mark = EventText.read(buffer)
+  local source_ticks = end_mark and end_mark.tick or 0
   -- the rounds of its source that the region shows
   local first_round, last_round = 0, 0
   if r.GetMediaItemInfo_Value(region.item, "B_LOOPSRC") == 1 and source_ticks > 0 then
@@ -134,7 +121,9 @@ local function write_midi(region, path, key)
   for round_number = first_round, last_round do
     local round_tick = round_number * source_ticks
     for _, event in ipairs(events) do
-      song.add(beat_of(event[1] + round_tick), event[2])
+      if event.flags & EventText.MUTED == 0 then
+        song.add(beat_of(event.tick + round_tick), event.message)
+      end
     end
     if round_number < last_round then
       song.end_notes(beat_of(round_tick + source_ticks))

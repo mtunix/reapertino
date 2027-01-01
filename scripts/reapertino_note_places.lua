@@ -10,17 +10,12 @@
 -- moved. Here each note keeps its own end. When two notes of one pitch lie over each
 -- other in the result, REAPER ends both at the first end; moved apart they are as before.
 local r = reaper
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local EventText = dofile(HERE .. "reapertino_event_text.lua")
 
 local Places = {}
 
--- an event in the text of MIDI_GetAllEvts: ticks since the event before, flags, message
-local EVENT_FORMAT = "<i4Bs4"
-local SELECTED, MUTED = 1, 2 -- bits of the flags
-local NOTE_ON, NOTE_OFF = 0x90, 0x80
--- what the score knows about the note at the same place
-local NOTATION = "^\255\15NOTE (%d+) (%d+)"
--- how a controller in front of it is bent. MIDI_SetEvt does not count these
-local CURVE = "^\255\15CCBZ "
+local SELECTED, MUTED = EventText.SELECTED, EventText.MUTED
 
 -- The end that belongs to a note: the first one of its channel and pitch. When notes lie over each
 -- other, the first one that is selected like the note itself
@@ -41,22 +36,22 @@ function Places.read(take)
   local _, text = r.MIDI_GetAllEvts(take, "")
   local events, notes = {}, {}
   local sounding = {} -- a list for each channel and pitch
-  local tick, position = 0, 1
-  local number = -1 -- of the event for MIDI_SetEvt
-  while position <= #text do
-    local distance, flags, message
-    distance, flags, message, position = string.unpack(EVENT_FORMAT, text, position)
-    tick = tick + distance
+  local source_end
+  local number = -1 -- of the event for MIDI_SetEvt, which does not count the curves of controllers
+  for tick, flags, message, is_source_end in EventText.walk(text) do
+    local kind, channel, pitch, velocity = EventText.kind(message)
     local event = { tick = tick, flags = flags, message = message, index = #events + 1, order = 1 }
-    if not message:find(CURVE) then
+    if kind ~= "curve" then
       number = number + 1
       event.number = number
     end
-    events[#events + 1] = event
-    local status, pitch, velocity = message:byte(1, 3)
-    local kind, channel = (status or 0) & 0xF0, (status or 0) & 0x0F
+    if is_source_end then
+      source_end = event
+    else
+      events[#events + 1] = event
+    end
     local is_selected = flags & SELECTED ~= 0
-    if kind == NOTE_ON and velocity > 0 then
+    if kind == "note" then
       local note = {
         from = tick,
         selected = is_selected,
@@ -71,7 +66,7 @@ function Places.read(take)
       local voice = channel << 7 | pitch
       sounding[voice] = sounding[voice] or {}
       table.insert(sounding[voice], note)
-    elseif kind == NOTE_ON or kind == NOTE_OFF then
+    elseif kind == "note_end" then
       local voice = sounding[channel << 7 | pitch] or {}
       local note = take_out_note_of_end(voice, is_selected)
       if note then
@@ -81,20 +76,13 @@ function Places.read(take)
       for _, other in ipairs(voice) do
         other.foreign_end = other.foreign_end or tick
       end
-    else
-      local mark_channel, mark_pitch = message:match(NOTATION)
+    elseif kind == "notation" then
       local note = notes[#notes]
-      if
-        note
-        and note.from == tick
-        and note.channel == tonumber(mark_channel)
-        and note.pitch == tonumber(mark_pitch)
-      then
+      if note and note.from == tick and note.channel == channel and note.pitch == pitch then
         table.insert(note.marks, event)
       end
     end
   end
-  local source_end = table.remove(events)
   for _, note in ipairs(notes) do
     note.to = note.to or note.foreign_end or source_end.tick
   end
@@ -137,7 +125,7 @@ local function move_event(places, event, tick, order)
 end
 
 local function end_message(note)
-  return string.char(NOTE_OFF | note.channel, note.pitch, 0)
+  return EventText.note_end(note.channel, note.pitch)
 end
 
 -- Where a note goes
@@ -279,16 +267,12 @@ end
 -- changes times the number of events; more than this takes a second
 local MOST_ONE_BY_ONE = 4000000
 
--- The events of a text of MIDI_GetAllEvts: {tick, flags, message}, and what MIDI_SetEvt does not
--- count, one text for each place between two events
+-- The events of a text: {tick, flags, message}, and the curves of controllers, which MIDI_SetEvt does
+-- not count, one text for each place between two events
 local function events_of_text(text)
   local events, curves = {}, {}
-  local tick, position = 0, 1
-  while position <= #text do
-    local distance, flags, message
-    distance, flags, message, position = string.unpack(EVENT_FORMAT, text, position)
-    tick = tick + distance
-    if message:find(CURVE) then
+  for tick, flags, message in EventText.walk(text) do
+    if EventText.kind(message) == "curve" then
       curves[#events] = (curves[#events] or "") .. message
     else
       events[#events + 1] = { tick = tick, flags = flags, message = message }
@@ -361,18 +345,8 @@ function Places.write(places)
     end
     return a.index < b.index
   end)
-  local source_end, last_event = places.source_end, events[#events]
-  if last_event then
-    -- notes behind the end make the source longer
-    source_end.tick = math.max(source_end.tick, last_event.tick)
-  end
-  events[#events + 1] = source_end
-  local parts, tick = {}, 0
-  for i, event in ipairs(events) do
-    parts[i] = string.pack(EVENT_FORMAT, event.tick - tick, event.flags, event.message)
-    tick = event.tick
-  end
-  r.MIDI_SetAllEvts(places.take, table.concat(parts))
+  -- notes behind the end make the source longer
+  r.MIDI_SetAllEvts(places.take, EventText.join(events, places.source_end))
 end
 
 return Places

@@ -35,7 +35,9 @@
 -- mixes up notes of the same pitch, and it is slow. Places and lengths are in the ticks of the take
 -- (ppq), unless a name says "quarters".
 local r = reaper
-dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+dofile(HERE .. "reapertino_compat.lua")
+local EventText = dofile(HERE .. "reapertino_event_text.lua")
 
 local Q = {}
 
@@ -204,28 +206,19 @@ end
 
 -- ---------------- The events of a take ----------------
 
--- One event in the stream: distance to the one before (4 bytes), flags (selected, muted, curve),
--- message
-local EVENT = "<i4Bs4"
-local NOTE_OFF, NOTE_ON = 8, 9 -- the upper half of the first byte of a message
-
 local function voice_key(channel, pitch)
   return channel << 7 | pitch
 end
 
 -- The note that a notation event belongs to: the one with this channel and pitch that begins at the
--- same place. nil for all other events
-local function owner_of_notation(message, place, notes)
-  local channel, pitch = message:match("^\255\15NOTE (%d+) (%d+) ")
-  if not channel then
-    return nil
-  end
+-- same place, or nil
+local function owner_of_notation(channel, pitch, place, notes)
   for i = #notes, 1, -1 do
     local note = notes[i]
     if note.from ~= place then
       return nil
     end
-    if note.channel == tonumber(channel) and note.pitch == tonumber(pitch) then
+    if note.channel == channel and note.pitch == pitch then
       return note
     end
   end
@@ -234,8 +227,8 @@ end
 -- Returns three things, or nil when REAPER does not answer:
 --   notes   {from, to, channel, pitch, on_message, on_flags, off_message, off_flags, notation =
 --           {{flags, message}, ...}}
---   others  all other events {place, flags, message, curve (the packed event that belongs to it, or
---           "")}
+--   others  all other events {tick, flags, message}. The curve of a controller is one too, it stays
+--           behind it
 --   source_end  the event that marks the end of the source, like the others
 local function read_events(take)
   local ok, stream = r.MIDI_GetAllEvts(take, "")
@@ -244,61 +237,48 @@ local function read_events(take)
   end
   local notes, others = {}, {}
   local sounding = {} -- [voice] = notes without an end yet
-  local last_other
-  local place, position = 0, 1
-  while position <= #stream do
-    local distance, flags, message, next_position = string.unpack(EVENT, stream, position)
-    place = place + distance
-    local kind, channel = 0, 0
-    if #message == 3 then
-      kind = message:byte(1) >> 4
-    end
-    if #message > 0 then
-      channel = message:byte(1) & 15
-    end
-
-    if kind == NOTE_ON and message:byte(3) > 0 then
+  local source_end
+  for place, flags, message, is_source_end in EventText.walk(stream) do
+    local event = { tick = place, flags = flags, message = message }
+    local kind, channel, pitch = EventText.kind(message)
+    if is_source_end then
+      source_end = event
+    elseif kind == "note" then
       local note = {
         from = place,
         channel = channel,
-        pitch = message:byte(2),
+        pitch = pitch,
         on_message = message,
         on_flags = flags,
         notation = {},
       }
       notes[#notes + 1] = note
-      local voice = voice_key(channel, note.pitch)
+      local voice = voice_key(channel, pitch)
       sounding[voice] = sounding[voice] or {}
       table.insert(sounding[voice], note)
-    elseif kind == NOTE_OFF or kind == NOTE_ON then
+    elseif kind == "note_end" then
       -- As REAPER reads it: the first end counts for all of this pitch. It has to be muted and
       -- selected as its note is, or REAPER does not take it for its end. An end without a beginning
       -- is left out: nothing hears it, and it could cut a note that moves
-      local voice = voice_key(channel, message:byte(2))
+      local voice = voice_key(channel, pitch)
       for _, note in ipairs(sounding[voice] or {}) do
         note.to, note.off_message, note.off_flags = place, message, note.on_flags
       end
       sounding[voice] = nil
     else
-      local owner = owner_of_notation(message, place, notes)
+      local owner = kind == "notation" and owner_of_notation(channel, pitch, place, notes)
       if owner then
         table.insert(owner.notation, { flags, message })
-      elseif last_other and message:sub(1, 5) == "CCBZ " and last_other.place == place then
-        -- the curve of the controller in front of it
-        last_other.curve = last_other.curve .. string.pack(EVENT, 0, flags, message)
       else
-        last_other = { place = place, flags = flags, message = message, curve = "" }
-        others[#others + 1] = last_other
+        others[#others + 1] = event
       end
     end
-    position = next_position
   end
 
-  local source_end = table.remove(others)
   for _, voice in pairs(sounding) do
     for _, note in ipairs(voice) do
-      note.to = source_end and source_end.place or note.from + 1
-      note.off_message = string.char(NOTE_OFF << 4 | note.channel, note.pitch, 0)
+      note.to = source_end and source_end.tick or note.from + 1
+      note.off_message = EventText.note_end(note.channel, note.pitch)
       note.off_flags = note.on_flags
     end
   end
@@ -311,8 +291,9 @@ local function write_events(take, notes, others, source_end)
   local events = {}
   local function add(place, rank, order, flags, message, followers)
     events[#events + 1] = {
-      sort_by = { place, rank, order },
-      place = place,
+      tick = place,
+      rank = rank,
+      order = order,
       flags = flags,
       message = message,
       followers = followers,
@@ -320,7 +301,7 @@ local function write_events(take, notes, others, source_end)
   end
 
   for i, event in ipairs(others) do
-    add(event.place, RANK_OTHER, i, event.flags, event.message, event.curve)
+    add(event.tick, RANK_OTHER, i, event.flags, event.message)
   end
   table.sort(notes, function(a, b)
     if a.from ~= b.from then
@@ -332,33 +313,19 @@ local function write_events(take, notes, others, source_end)
     return a.pitch < b.pitch
   end)
   for i, note in ipairs(notes) do
-    local notation = ""
-    for _, event in ipairs(note.notation) do
-      notation = notation .. string.pack(EVENT, 0, event[1], event[2])
-    end
-    add(note.from, RANK_NOTE, i, note.on_flags, note.on_message, notation)
-    add(note.to, RANK_END, i, note.off_flags, note.off_message, "")
+    add(note.from, RANK_NOTE, i, note.on_flags, note.on_message, note.notation)
+    add(note.to, RANK_END, i, note.off_flags, note.off_message)
   end
   table.sort(events, function(a, b)
-    for i = 1, 3 do
-      if a.sort_by[i] ~= b.sort_by[i] then
-        return a.sort_by[i] < b.sort_by[i]
-      end
+    if a.tick ~= b.tick then
+      return a.tick < b.tick
+    elseif a.rank ~= b.rank then
+      return a.rank < b.rank
     end
-    return false
+    return a.order < b.order
   end)
 
-  local parts, place = {}, 0
-  for _, event in ipairs(events) do
-    parts[#parts + 1] = string.pack(EVENT, event.place - place, event.flags, event.message)
-      .. event.followers
-    place = event.place
-  end
-  if source_end then
-    local distance = math.max(0, source_end.place - place)
-    parts[#parts + 1] = string.pack(EVENT, distance, source_end.flags, source_end.message)
-  end
-  return r.MIDI_SetAllEvts(take, table.concat(parts))
+  return r.MIDI_SetAllEvts(take, EventText.join(events, source_end))
 end
 
 -- ---------------- Takes that share their notes, takes with a file ----------------
@@ -614,7 +581,7 @@ end
 local function forget_beyond_cut(notes, source_end)
   for _, note in ipairs(notes) do
     if note.played then
-      if note.played.from >= source_end.place then
+      if note.played.from >= source_end.tick then
         note.played = nil
       else
         note.played.from = math.max(0, note.played.from)
@@ -650,7 +617,7 @@ local function audible_range(take, source_end)
   local item = r.GetMediaItemTake_Item(take)
   local start = r.GetMediaItemInfo_Value(item, "D_POSITION")
   local first = math.ceil(r.MIDI_GetPPQPosFromProjTime(take, start) - 0.01)
-  local last = source_end and source_end.place or math.huge
+  local last = source_end and source_end.tick or math.huge
   if r.GetMediaItemInfo_Value(item, "B_LOOPSRC") == 0 then
     local stop = start + r.GetMediaItemInfo_Value(item, "D_LENGTH")
     last = math.min(last, math.floor(r.MIDI_GetPPQPosFromProjTime(take, stop) + 0.01))
@@ -729,14 +696,14 @@ local function apply_settings(take, notes, settings, source_end)
     end
     -- never outside of the source: that would move all notes, or make it longer, and loops drift
     if source_end then
-      place = math.min(place, source_end.place - 1)
+      place = math.min(place, source_end.tick - 1)
     end
     place = math.max(0, place)
 
     note.from = place
     note.to = place + changed_length(played.length, settings)
     if source_end then
-      note.to = math.max(place + 1, math.min(note.to, source_end.place))
+      note.to = math.max(place + 1, math.min(note.to, source_end.tick))
     end
 
     local velocity = played.velocity
@@ -788,7 +755,7 @@ local function write_memory(pool, settings, notes_text, source_end)
     local text = ""
     if not is_normal then
       local source_start = r.MIDI_GetProjQNFromPPQPos(pooled, 0)
-      local source_length = source_end and source_end.place or 0
+      local source_length = source_end and source_end.tick or 0
       text = string.format("6;%s;%.6f;%d;", settings_text, source_start, source_length)
         .. notes_text
     end
@@ -851,12 +818,12 @@ function Q.set(take, new, again)
     memory = memory or ""
   end
   local shift = 0
-  if source_end and old_length and source_end.place ~= old_length then
-    local cut_off = old_length - source_end.place
+  if source_end and old_length and source_end.tick ~= old_length then
+    local cut_off = old_length - source_end.tick
     shift = find_shift(take, notes, memory, source_start, cut_off)
   end
   find_played_notes(notes, read_remembered_notes(memory, shift), old)
-  if old_length and source_end and source_end.place < old_length then
+  if old_length and source_end and source_end.tick < old_length then
     forget_beyond_cut(notes, source_end)
   end
   assume_played_notes(take, notes, old)

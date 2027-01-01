@@ -7,7 +7,9 @@
 --
 -- Used by L.toggle_loop (reapertino_core.lua), by the inspector and by reapertino_pattern.lua.
 local r = reaper
-dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "reapertino_compat.lua")
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+dofile(HERE .. "reapertino_compat.lua")
+local EventText = dofile(HERE .. "reapertino_event_text.lua")
 local LoopNotes = {}
 
 local HIDDEN_NOTES_KEY = "P_EXT:reapertino_loop_notes"
@@ -20,8 +22,6 @@ local MIN_MIDI_SIZE = 12
 local ACTION_MIDI_TO_IN_PROJECT = 40684
 -- "Item: Remove active take from MIDI source data pool (unpool)"
 local ACTION_UNPOOL_MIDI = 41613
-
-local STATUS_NOTE_OFF, STATUS_NOTE_ON = 8, 9
 
 -- ---------------- Base64, without the "=" at the end ----------------
 
@@ -65,117 +65,43 @@ local function decode_base64(text)
 end
 
 -- ---------------- MIDI events ----------------
--- REAPER hands out all events of a take as one string: for each event the distance to the one
--- before in ticks, a byte with flags (selected, muted, curve) and the message.
-
--- Returns a list of events {at = place in ticks, flags, message}. Notes also have note_on or
--- note_off = true and partner, the event at their other end. The last event marks the end of the
--- source.
-local function read_events(buffer)
-  local events, offset, at = {}, 1, 0
-  -- the notes that have begun and not ended yet, by channel and pitch
-  local sounding = {}
-  while offset <= #buffer do
-    local distance, flags, message
-    distance, flags, message, offset = string.unpack("<i4Bs4", buffer, offset)
-    at = at + distance
-    local event = { at = at, flags = flags, message = message }
-    events[#events + 1] = event
-
-    local status_byte = #message == 3 and message:byte(1) or 0
-    local status, channel = status_byte >> 4, status_byte & 15
-    local note = channel << 8 | (message:byte(2) or 0)
-    if status == STATUS_NOTE_ON and message:byte(3) > 0 then
-      event.note_on = true
-      sounding[note] = sounding[note] or {}
-      table.insert(sounding[note], event)
-    elseif status == STATUS_NOTE_OFF or status == STATUS_NOTE_ON then
-      event.note_off = true
-      local start = sounding[note] and table.remove(sounding[note], 1)
-      if start then
-        start.partner = event
-        event.partner = start
-      end
-    end
-  end
-  return events
-end
-
-local function pack_event(event, previous_at)
-  return string.pack("<i4Bs4", event.at - previous_at, event.flags, event.message)
-end
-
--- The opposite of read_events. The events may come in any order, end_mark is the last one.
-local function write_events(events, end_mark)
-  for i, event in ipairs(events) do
-    event.order = i
-  end
-  -- at the same place the ends of notes go first
-  table.sort(events, function(a, b)
-    if a.at ~= b.at then
-      return a.at < b.at
-    end
-    local a_ends, b_ends = a.note_off or false, b.note_off or false
-    if a_ends ~= b_ends then
-      return a_ends
-    end
-    return a.order < b.order
-  end)
-  local parts, at = {}, 0
-  for _, event in ipairs(events) do
-    parts[#parts + 1] = pack_event(event, at)
-    at = event.at
-  end
-  end_mark.at = math.max(at, end_mark.at)
-  parts[#parts + 1] = pack_event(end_mark, at)
-  return table.concat(parts)
-end
 
 -- The end of a note that is cut to the range. A note without an end gets one.
 local function note_end_inside(note, range_start, range_end)
   local partner = note.partner
   if partner then
     return {
-      at = math.min(partner.at, range_end) - range_start,
+      tick = math.min(partner.tick, range_end) - range_start,
       flags = partner.flags,
       message = partner.message,
-      note_off = true,
     }
   end
-  local channel, pitch = note.message:byte(1) & 15, note.message:sub(2, 2)
+  local _, channel, pitch = EventText.kind(note.message)
   return {
-    at = range_end - range_start,
+    tick = range_end - range_start,
     flags = note.flags,
-    message = string.char(STATUS_NOTE_OFF << 4 | channel) .. pitch .. "\0",
-    note_off = true,
+    message = EventText.note_end(channel, pitch),
   }
 end
 
 -- What begins inside the range, with places counted from its start. Notes end at the end of the
 -- range at the latest.
 local function events_inside(buffer, range_start, range_end)
-  local events, inside = read_events(buffer), {}
-  local end_mark = table.remove(events)
+  local inside = {}
+  local events, end_mark = EventText.read(buffer)
   for _, event in ipairs(events) do
-    local begins_inside = event.at >= range_start and event.at < range_end
+    local begins_inside = event.tick >= range_start and event.tick < range_end
     -- the end of a note comes with its beginning
-    if begins_inside and not event.note_off then
-      inside[#inside + 1] = {
-        at = event.at - range_start,
-        flags = event.flags,
-        message = event.message,
-        note_on = event.note_on,
-      }
-      if event.note_on then
+    if begins_inside and event.kind ~= "note_end" then
+      inside[#inside + 1] =
+        { tick = event.tick - range_start, flags = event.flags, message = event.message }
+      if event.kind == "note" then
         inside[#inside + 1] = note_end_inside(event, range_start, range_end)
       end
     end
   end
-  return write_events(inside, {
-    at = range_end - range_start,
-    flags = end_mark.flags,
-    message = end_mark.message,
-  })
+  end_mark.tick = range_end - range_start
+  return EventText.write(inside, end_mark)
 end
 
 -- ---------------- The region ----------------
@@ -199,12 +125,11 @@ end
 
 -- false when everything is seen, or when the region shows more than its notes: it repeats already
 local function has_hidden_notes(buffer, range_start, range_end)
-  local events = read_events(buffer)
-  local source_end = events[#events].at
-  if range_start < 0 or range_end > source_end + 1 then
+  local _, end_mark = EventText.read(buffer)
+  if range_start < 0 or range_end > end_mark.tick + 1 then
     return false
   end
-  return not (range_start == 0 and range_end >= source_end - 1)
+  return not (range_start == 0 and range_end >= end_mark.tick - 1)
 end
 
 -- Before the region is looped: only what it shows is left in it. It has to be the only selected
@@ -242,25 +167,22 @@ end
 -- from the old ones, those inside the range are the ones of now.
 local function merge_edited(old_buffer, buffer_now, range_start, range_end)
   local merged = {}
-  local old_events = read_events(old_buffer)
-  local end_mark = table.remove(old_events)
+  local old_events, end_mark = EventText.read(old_buffer)
   for _, event in ipairs(old_events) do
     -- the end of a note belongs to where the note begins
-    local at = event.at
-    if event.note_off and event.partner then
-      at = event.partner.at
+    local tick = event.tick
+    if event.kind == "note_end" and event.partner then
+      tick = event.partner.tick
     end
-    if at < range_start or at >= range_end then
+    if tick < range_start or tick >= range_end then
       merged[#merged + 1] = event
     end
   end
-  local events_now = read_events(buffer_now)
-  table.remove(events_now) -- its end mark
-  for _, event in ipairs(events_now) do
-    event.at = event.at + range_start
+  for _, event in ipairs((EventText.read(buffer_now))) do
+    event.tick = event.tick + range_start
     merged[#merged + 1] = event
   end
-  return write_events(merged, end_mark)
+  return EventText.write(merged, end_mark)
 end
 
 -- The loop is off again: the hidden notes come back around what the region holds now.

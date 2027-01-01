@@ -18,56 +18,20 @@
 --   end_message  notes: the message of the end
 --   lost_end     notes: true when the stream has no end of its own for this note
 --   notation     notes: list of {flags, message}, what the score editor keeps about it
---   curve        other rows: the event behind a controller that bends its curve, as bytes
+--   curve        other rows: the same for the event behind a controller that bends its curve
 --   new          true for a row that is not in the take yet; order: its rank among other new rows
 --
 -- An edit of a row is a table with the fields that become different: t, b, c, f as above, m (only
 -- SysEx and text), data1 and data2 (second and third byte), or del = true to take the row out.
-local byte, char, pack, unpack = string.byte, string.char, string.pack, string.unpack
-local max, min = math.max, math.min
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local EventText = dofile(HERE .. "reapertino_event_text.lua")
+local byte, char = string.byte, string.char
+local min = math.min
 local Stream = {}
-
--- an event in the stream: ticks since the event before, flags, message with its length in front
-local EVENT_FORMAT = "<i4Bs4"
--- the first bytes of what REAPER writes for the curve of a controller and for the notation of a
--- note
-local CURVE_EVENT = "^\255?\15?CCBZ "
-local NOTATION_EVENT = "^\255\15NOTE (%d+) (%d+) "
-local NOTATION_TARGET = "^(\255\15NOTE )%d+ %d+"
 
 local NO_EDIT = {}
 
 -- ---------------- Taking apart ----------------
-
--- by the upper half of the first byte
-local KIND_OF_STATUS = {
-  [8] = "note_end",
-  [9] = "note",
-  [10] = "poly",
-  [11] = "ctrl",
-  [12] = "prog",
-  [13] = "touch",
-  [14] = "bend",
-}
-
--- The kind of a message and its channel. nil for what is no row of its own.
-local function kind_of(message)
-  local status, data1, data2 = byte(message, 1, 3)
-  if not status then
-    return
-  elseif status < 240 then
-    local kind = KIND_OF_STATUS[status >> 4]
-    -- a note with velocity 0 is a note end
-    if kind == "note" and data2 == 0 then
-      kind = "note_end"
-    end
-    return kind, status & 15
-  elseif status == 240 then
-    return "sysex", 0
-  elseif status == 255 and data1 and data1 > 0 and data1 < 15 then
-    return "text", 0
-  end
-end
 
 local function voice_of(channel, pitch)
   return channel << 7 | pitch
@@ -75,8 +39,8 @@ end
 
 -- A note end belongs to all notes of its pitch that sound.
 local function end_notes(event, sounding)
-  local status, pitch = byte(event.message, 1, 2)
-  local voice = voice_of(status & 15, pitch)
+  local _, channel, pitch = EventText.kind(event.message)
+  local voice = voice_of(channel, pitch)
   local notes = sounding[voice]
   if not notes then
     event.orphan = true
@@ -96,11 +60,7 @@ end
 
 -- The note that a notation event speaks of: one of the last rows, at the same tick.
 local function note_of_notation(event, rows)
-  local channel, pitch = event.message:match(NOTATION_EVENT)
-  if not channel then
-    return
-  end
-  channel, pitch = tonumber(channel), tonumber(pitch)
+  local _, channel, pitch = EventText.kind(event.message)
   for i = #rows, 1, -1 do
     local row = rows[i]
     if row.t ~= event.tick then
@@ -113,21 +73,20 @@ local function note_of_notation(event, rows)
 end
 
 -- An event that is no row: it may belong to one, then it goes along with it.
-local function attach(event, rows, last_row)
-  local bends_curve = event.message:find(CURVE_EVENT)
-    and last_row
-    and last_row.t == event.tick
-    and last_row.k ~= "note"
-  if bends_curve then
-    last_row.curve = (last_row.curve or "") .. pack(EVENT_FORMAT, 0, event.flags, event.message)
-    event.belongs_to = last_row
-    return
-  end
-  local note = note_of_notation(event, rows)
-  if note then
-    note.notation = note.notation or {}
-    table.insert(note.notation, { event.flags, event.message })
-    event.belongs_to = note
+local function attach(event, kind, rows, last_row)
+  if kind == "curve" then
+    if last_row and last_row.t == event.tick and last_row.k ~= "note" then
+      last_row.curve = last_row.curve or {}
+      table.insert(last_row.curve, { event.flags, event.message })
+      event.belongs_to = last_row
+    end
+  elseif kind == "notation" then
+    local note = note_of_notation(event, rows)
+    if note then
+      note.notation = note.notation or {}
+      table.insert(note.notation, { event.flags, event.message })
+      event.belongs_to = note
+    end
   end
 end
 
@@ -136,7 +95,7 @@ local function end_unfinished_notes(sounding, end_mark)
   for _, notes in pairs(sounding) do
     for _, note in ipairs(notes) do
       note.b = end_mark and end_mark.tick or note.t + 1
-      note.end_message = char(0x80 | note.c, byte(note.m, 2), 0)
+      note.end_message = EventText.note_end(note.c, byte(note.m, 2))
       note.lost_end = true
     end
   end
@@ -150,17 +109,18 @@ end
 function Stream.parse(text)
   local events, rows = {}, {}
   local sounding = {} -- notes that have not ended yet, a list for each channel and pitch
-  local last_row
-  local tick, position = 0, 1
-  while position <= #text do
-    local distance, flags, message, next_position = unpack(EVENT_FORMAT, text, position)
-    position = next_position
-    tick = tick + distance
+  local last_row, end_mark
+  for tick, flags, message, is_end_mark in EventText.walk(text) do
     local event = { tick = tick, flags = flags, message = message }
-    local kind, channel = kind_of(message)
-    if kind == "note_end" then
+    local kind, channel = EventText.kind(message)
+    if is_end_mark then
+      end_mark = event
+      break
+    elseif kind == "note_end" then
       end_notes(event, sounding)
-    elseif kind then
+    elseif not kind or kind == "curve" or kind == "notation" then
+      attach(event, kind, rows, last_row)
+    else
       local row = { k = kind, t = tick, c = channel, f = flags, m = message }
       rows[#rows + 1] = row
       event.row = row
@@ -170,51 +130,23 @@ function Stream.parse(text)
         sounding[voice] = sounding[voice] or {}
         table.insert(sounding[voice], row)
       end
-    else
-      attach(event, rows, last_row)
     end
     events[#events + 1] = event
-  end
-  local end_mark = table.remove(events)
-  if end_mark and rows[#rows] and end_mark.row == rows[#rows] then
-    rows[#rows] = nil
   end
   end_unfinished_notes(sounding, end_mark)
   return events, rows, end_mark
 end
 
--- ---------------- Writing events ----------------
-
--- Collects events and writes them with their distances.
-local function new_writer()
-  return { parts = {}, tick = 0 }
-end
-
--- tail: more events in the format of the stream, at the same tick
-local function write_event(writer, tick, flags, message, tail)
-  local text = pack(EVENT_FORMAT, tick - writer.tick, flags, message)
-  writer.parts[#writer.parts + 1] = text .. (tail or "")
-  writer.tick = tick
-end
-
-local function finish_stream(writer, end_mark)
-  if end_mark then
-    local distance = max(0, end_mark.tick - writer.tick)
-    writer.parts[#writer.parts + 1] = pack(EVENT_FORMAT, distance, end_mark.flags, end_mark.message)
-  end
-  return table.concat(writer.parts)
-end
+-- ---------------- Writing ----------------
 
 -- The stream after a change of flags only: it keeps its length, no sorting, no new order.
 function Stream.with_flags_of_rows(events, end_mark)
-  local writer = new_writer()
   for _, event in ipairs(events) do
     if event.row then
       event.flags = event.row.f
     end
-    write_event(writer, event.tick, event.flags, event.message)
   end
-  return finish_stream(writer, end_mark)
+  return EventText.join(events, end_mark)
 end
 
 -- ---------------- Messages after an edit ----------------
@@ -248,18 +180,20 @@ end
 
 -- A notation event names channel and pitch of its note.
 local function notation_message(message, row, edit)
-  local target = channel_of(row, edit) .. " " .. data1_of(row, edit)
-  return (message:gsub(NOTATION_TARGET, "%1" .. target, 1))
+  return EventText.notation_for(message, channel_of(row, edit), data1_of(row, edit))
 end
 
 -- What follows a row wherever it goes: notation and curve.
-local function tail_of(row, edit)
-  local tail = ""
+local function followers_of(row, edit)
+  local followers = {}
   for _, notation in ipairs(row.notation or {}) do
     local flags, message = notation[1], notation[2]
-    tail = tail .. pack(EVENT_FORMAT, 0, flags, notation_message(message, row, edit))
+    followers[#followers + 1] = { flags, notation_message(message, row, edit) }
   end
-  return tail .. (row.curve or "")
+  for _, curve in ipairs(row.curve or {}) do
+    followers[#followers + 1] = curve
+  end
+  return followers
 end
 
 -- ---------------- Notes of one pitch ----------------
@@ -359,8 +293,9 @@ local function untangle(rows, edits)
 end
 
 -- ---------------- The order at one tick ----------------
--- To write an edited stream every event becomes a "piece": {tick, class, rank, flags, message,
--- tail, row, edit, old_index (its number in the old stream), number (only pieces at a new tick)}.
+-- To write an edited stream every event becomes a "piece": {tick, flags, message, followers} as
+-- reapertino_event_text.lua writes them, and class, rank, row, edit, old_index (its number in the old
+-- stream), number (only pieces at a new tick).
 -- At one tick the classes follow each other, inside of a class the ranks.
 local NOTE_ENDS, OTHERS, NOTES = 1, 2, 3
 
@@ -530,7 +465,7 @@ local function sort_events(events, edits)
       -- an end without a beginning could cut a note that comes here
       list = nil
     elseif event.belongs_to then
-      -- with a new tick it goes along as the tail of its row
+      -- with a new tick it follows its row there
       if edit and edit.t then
         list = nil
       elseif edit and row.notation then
@@ -558,7 +493,7 @@ local function sort_events(events, edits)
         piece.message = Stream.message(row, edit)
         if edit.t and edit.t ~= row.t then
           piece.tick = edit.t
-          piece.tail = tail_of(row, edit)
+          piece.followers = followers_of(row, edit)
           list = moved
         end
       end
@@ -609,7 +544,7 @@ local function add_new_rows(moved, edits)
       rank = rank,
       flags = row.f,
       message = row.m,
-      tail = tail_of(row, NO_EDIT),
+      followers = followers_of(row, NO_EDIT),
       row = row,
       old_index = math.huge,
     }
@@ -637,18 +572,15 @@ end
 -- Both lists together. At one tick: note ends, then the others, then the notes. The old ones keep
 -- their order, and so do the moved ones among themselves.
 local function merge(kept, moved, end_mark)
-  local writer = new_writer()
-  local function write(piece)
-    write_event(writer, piece.tick, piece.flags, piece.message, piece.tail)
-  end
+  local pieces = {}
   local i, j = 1, 1
   while i <= #kept or j <= #moved do
     local old, new = kept[i], moved[j]
     if not new or old and old.tick < new.tick then
-      write(old)
+      pieces[#pieces + 1] = old
       i = i + 1
     elseif not old or new.tick < old.tick then
-      write(new)
+      pieces[#pieces + 1] = new
       j = j + 1
     else
       local tick, group = old.tick, {}
@@ -660,12 +592,10 @@ local function merge(kept, moved, end_mark)
         insert_into_group(group, moved[j])
         j = j + 1
       end
-      for _, piece in ipairs(group) do
-        write(piece)
-      end
+      table.move(group, 1, #group, #pieces + 1, pieces)
     end
   end
-  return finish_stream(writer, end_mark)
+  return EventText.join(pieces, end_mark)
 end
 
 -- The stream after an edit. take_events: from Events.read. edits: {[row] = edit}. Rows that are not

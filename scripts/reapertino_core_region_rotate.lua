@@ -11,68 +11,14 @@ local L, core = ...
 local r = reaper
 
 local item_start, item_end = core.item_start, core.item_end
+local EventText = core.load_script("reapertino_event_text.lua")
 local undo_step_keeping_marquee, show_hint = core.undo_step_keeping_marquee, core.show_hint
 
 local ACTION_LOOP_SECTION = 40547
 
 local LOOP_KEY = "P_EXT:reapertino_loop"
-local NOTE_OFF, NOTE_ON = 8, 9
 
 -- ---------------- MIDI ----------------
-
--- all events of a take: {at = place in ticks, flags, message, stop = the event that ends this note,
--- ends_note = true for such an event}. Second value: the end mark of the source
-local function read_events(take)
-  local _, buffer = r.MIDI_GetAllEvts(take, "")
-  local events, sounding = {}, {}
-  local offset, at = 1, 0
-  while offset <= #buffer do
-    local distance, flags, message
-    distance, flags, message, offset = string.unpack("<i4Bs4", buffer, offset)
-    at = at + distance
-    local event = { at = at, flags = flags, message = message }
-    events[#events + 1] = event
-
-    local status = #message == 3 and message:byte(1) >> 4 or 0
-    local note = #message == 3 and (message:byte(1) & 15) << 8 | message:byte(2)
-    if status == NOTE_ON and message:byte(3) > 0 then
-      sounding[note] = sounding[note] or {}
-      table.insert(sounding[note], event)
-    elseif status == NOTE_ON or status == NOTE_OFF then
-      event.ends_note = true
-      local start = sounding[note] and table.remove(sounding[note], 1)
-      if start then
-        start.stop = event
-      end
-    end
-  end
-  return events, table.remove(events)
-end
-
-local function write_events(take, events, end_mark)
-  for i, event in ipairs(events) do
-    event.order = i
-  end
-  -- at the same place the ends of notes go first
-  table.sort(events, function(a, b)
-    if a.at ~= b.at then
-      return a.at < b.at
-    end
-    if a.ends_note ~= b.ends_note then
-      return a.ends_note == true
-    end
-    return a.order < b.order
-  end)
-  local parts, previous = {}, 0
-  for _, event in ipairs(events) do
-    parts[#parts + 1] = string.pack("<i4Bs4", event.at - previous, event.flags, event.message)
-    previous = event.at
-  end
-  -- a note may hang over the end of the source: its end stands at the mark then
-  local distance = math.max(0, end_mark.at - previous)
-  parts[#parts + 1] = string.pack("<i4Bs4", distance, end_mark.flags, end_mark.message)
-  r.MIDI_SetAllEvts(take, table.concat(parts))
-end
 
 -- a name for the notes of this take, the same one for all its aliases
 local function pool_of(item, take)
@@ -94,15 +40,16 @@ end
 local function visible_ticks(item, take, end_mark)
   local first = r.MIDI_GetPPQPosFromProjTime(take, item_start(item))
   local last = r.MIDI_GetPPQPosFromProjTime(take, item_end(item))
-  local repeats = r.GetMediaItemInfo_Value(item, "B_LOOPSRC") > 0 and last - first > end_mark.at + 1
+  local repeats = r.GetMediaItemInfo_Value(item, "B_LOOPSRC") > 0
+    and last - first > end_mark.tick + 1
   if repeats then
-    return 0, end_mark.at, true
+    return 0, end_mark.tick, true
   end
   return math.floor(first + 0.5), math.floor(last + 0.5), false
 end
 
 local function rotate_midi(item, take, seconds)
-  local events, end_mark = read_events(take)
+  local events, end_mark = EventText.read(select(2, r.MIDI_GetAllEvts(take, "")))
   local first, last, repeats = visible_ticks(item, take, end_mark)
   local length = last - first
   local from = item_start(item)
@@ -114,21 +61,22 @@ local function rotate_midi(item, take, seconds)
   end
   local moved = false
   for _, event in ipairs(events) do
-    if not event.ends_note and event.at >= first and event.at < last then
-      local at = first + (event.at - first + shift) % length
-      if event.stop then
-        event.stop.at = event.stop.at + at - event.at
+    if event.kind ~= "note_end" and event.tick >= first and event.tick < last then
+      local tick = first + (event.tick - first + shift) % length
+      local note_end = event.partner
+      if note_end then
+        note_end.tick = note_end.tick + tick - event.tick
         -- a note that hangs over the end would make the loop longer
         if repeats then
-          event.stop.at = math.min(event.stop.at, last)
+          note_end.tick = math.min(note_end.tick, last)
         end
       end
-      event.at = at
+      event.tick = tick
       moved = true
     end
   end
   if moved then
-    write_events(take, events, end_mark)
+    r.MIDI_SetAllEvts(take, EventText.write(events, end_mark))
   end
   return moved
 end

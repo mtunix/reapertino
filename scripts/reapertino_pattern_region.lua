@@ -16,6 +16,7 @@ local engine = ...
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local Hidden = dofile(HERE .. "reapertino_hidden_regions.lua")
+local EventText = dofile(HERE .. "reapertino_event_text.lua")
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local TICKS_PER_QUARTER = engine.TICKS_PER_QUARTER
 
@@ -131,8 +132,9 @@ end
 -- Reads a region. bare: without the notes, that is faster. ->
 --   notes   in order: {a, b = begin and end, c = channel from 0, p = pitch, v = velocity,
 --           f = 2 when it is muted}
---   others  all other events: {t = time, f = flags, m = message, more = the curve behind it}. The
---           names of notes are left out, REAPER writes them anew
+--   others  all other events: {t = time, f = flags, m = message}. The names of notes are left out,
+--           REAPER writes them anew. The curve of a controller is an event behind it; where a pattern
+--           replaces only the controller, REAPER drops the curve
 --   stop    the end mark: {t, f, m}. Its time is the length of the source
 -- nil when the region cannot be read
 function engine.events(take, bare)
@@ -140,32 +142,19 @@ function engine.events(take, bare)
   if not ok then
     return nil
   end
-  local unpack, byte, size = string.unpack, string.byte, #data
   local notes, others, stop = {}, {}, nil
   local open = {} -- [channel and pitch] = notes that have not ended yet
-  local time, at, last_other = 0, 1, nil
-  while at <= size do
-    -- one event: ticks since the one before, flags, length of the message, the message
-    local delta, flags, length = unpack("<i4BI4", data, at)
-    time = time + delta
-    at = at + 9
-    local status, pitch, velocity = byte(data, at, at + 2)
-    local kind = length == 3 and status >> 4 or 0
-    local is_note = kind == 8 or kind == 9
-    local message
-    if at + length > size or not is_note then
-      message = data:sub(at, at + length - 1)
-    end
-    at = at + length
-    if at > size then
+  for time, flags, message, is_end_mark in EventText.walk(data) do
+    local kind, channel, pitch, velocity = EventText.kind(message)
+    if is_end_mark then
       stop = { t = time, f = flags, m = message }
-    elseif is_note then
+    elseif kind == "note" or kind == "note_end" then
       if not bare then
-        local channel = status & 15
         local key = channel << 7 | pitch
         local sounding = open[key]
-        if kind == 9 and velocity > 0 then
-          local note = { a = time, c = channel, p = pitch, v = velocity, f = flags & 2 }
+        if kind == "note" then
+          local note =
+            { a = time, c = channel, p = pitch, v = velocity, f = flags & EventText.MUTED }
           notes[#notes + 1] = note
           if sounding then
             sounding[#sounding + 1] = note
@@ -179,12 +168,8 @@ function engine.events(take, bare)
           open[key] = nil
         end
       end
-    elseif last_other and message:sub(1, 5) == "CCBZ " and last_other.t == time then
-      -- REAPER keeps the shape of a curve in an event of its own behind the controller
-      last_other.more = string.pack("<i4Bs4", 0, flags, message)
-    elseif #message > 0 and not message:match("^\255\15NOTE ") then
-      last_other = { t = time, f = flags, m = message }
-      others[#others + 1] = last_other
+    elseif #message > 0 and kind ~= "notation" then
+      others[#others + 1] = { t = time, f = flags, m = message }
     end
   end
   if not stop then
@@ -268,6 +253,8 @@ local function put_events(take, notes, others, length, stop)
     order[#order + 1] = note.b << 24 | ENDS << 22 | i
   end
   table.sort(order)
+  -- by hand and not with EventText.join: this runs at each edit, and a table for each event makes
+  -- a large pattern slower
   local data, before, pack = {}, 0, string.pack
   for k, number in ipairs(order) do
     local time, kind, i = number >> 24, number >> 22 & 3, number & 0x3FFFFF
@@ -275,7 +262,7 @@ local function put_events(take, notes, others, length, stop)
     before = time
     if kind == OTHER then
       local event = others[i]
-      data[k] = pack("<i4Bs4", delta, event.f, event.m) .. (event.more or "")
+      data[k] = pack("<i4Bs4", delta, event.f, event.m)
     else
       local note = notes[i]
       local status, velocity = 0x80, 0

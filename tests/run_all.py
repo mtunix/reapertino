@@ -20,6 +20,7 @@ PARTS = [
     ("panels", "test_panels.py"),
     ("older REAPER", "test_old.py"),
     ("saved files", "test_files.py"),
+    ("event text", "test_event_text.py"),
     ("menus files", "check_menus.py files"),
     ("menus lab", "check_menus.py lab"),
     ("installer files", "test_install.py files"),
