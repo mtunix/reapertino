@@ -26,6 +26,7 @@ local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 dofile(HERE .. "reapertino_compat.lua")
 local names = dofile(HERE .. "reapertino_track_names.lua")
 local alternatives = dofile(HERE .. "reapertino_alternatives.lua")
+local theme = dofile(HERE .. "reapertino_theme_parameters.lua").of({ "lgIcon#", "lgLetter#" })
 
 local M = { names = names }
 
@@ -155,36 +156,6 @@ end
 
 -- ---------------- Telling the theme ----------------
 
--- the theme that was looked at, and where its parameters lgIcon0, lgIcon1 ... and lgLetter0 ... are:
--- [number] = index
-local theme_file, parameter_index, letter_index
-
--- does the present theme have our parameters? Else it is another theme
-local function find_parameters()
-  local file = r.GetLastColorThemeFile()
-  local first = parameter_index and parameter_index[0]
-  local still_there = not first or r.ThemeLayout_GetParameter(first) == "lgIcon0"
-  if file == theme_file and parameter_index and still_there then
-    return first ~= nil
-  end
-  theme_file, parameter_index, letter_index = file, {}, {}
-  for i = 0, 499 do
-    local name = r.ThemeLayout_GetParameter(i)
-    if not name then
-      break
-    end
-    local number = name:match("^lgIcon(%d+)$")
-    if number then
-      parameter_index[tonumber(number)] = i
-    end
-    number = name:match("^lgLetter(%d+)$")
-    if number then
-      letter_index[tonumber(number)] = i
-    end
-  end
-  return parameter_index[0] ~= nil
-end
-
 -- the eight bits of every track, [0] is the first one
 local function track_bits()
   local by_name_is_on = M.on()
@@ -223,23 +194,16 @@ local function track_letters()
   return bits
 end
 
--- writes the bits of the tracks into these parameters. True when something is new
-local function write_parameters(parameters, bits)
+-- name: "lgIcon#" or "lgLetter#". True when something is new
+local function write_parameters(name, bits)
   local changed = false
   for number = 0, MOST_TRACKS // TRACKS_PER_PARAMETER - 1 do
-    local index = parameters[number]
-    if index then
-      local value = 0
-      for i = 0, TRACKS_PER_PARAMETER - 1 do
-        local track_value = bits[number * TRACKS_PER_PARAMETER + i] or 0
-        value = value | track_value << BITS_PER_TRACK * i
-      end
-      local _, _, present = r.ThemeLayout_GetParameter(index)
-      if present ~= value then
-        r.ThemeLayout_SetParameter(index, value, false)
-        changed = true
-      end
+    local value = 0
+    for i = 0, TRACKS_PER_PARAMETER - 1 do
+      local track_value = bits[number * TRACKS_PER_PARAMETER + i] or 0
+      value = value | track_value << BITS_PER_TRACK * i
     end
+    changed = theme.tell(name, value, number) or changed
   end
   return changed
 end
@@ -247,11 +211,11 @@ end
 -- Looks at all tracks: about 1 ms for 200. Only the picture changes, so it goes on while REAPER
 -- records
 function M.update()
-  if not find_parameters() then
+  if not theme.find() then
     return
   end
-  local new_icons = write_parameters(parameter_index, track_bits())
-  local new_letters = write_parameters(letter_index, track_letters())
+  local new_icons = write_parameters("lgIcon#", track_bits())
+  local new_letters = write_parameters("lgLetter#", track_letters())
   if new_icons or new_letters then
     r.TrackList_AdjustWindows(false)
   end
@@ -272,7 +236,7 @@ local function adopt_picked_pictures(project_changed)
   if is_recording then
     return -- later
   end
-  if not find_parameters() then
+  if not theme.find() then
     -- with another theme the picture belongs there
     last_pictures = nil
     return

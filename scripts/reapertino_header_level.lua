@@ -9,7 +9,21 @@
 -- of the bars, lgPeak... the places of the lines at the highest level. The master track has two of
 -- its own. Nothing is written while nothing changes.
 local r = reaper
+local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+local parameters = dofile(HERE .. "reapertino_theme_parameters.lua")
 local M = {}
+
+-- 69 values about 30 times a second: they are compared with the last ones that were told
+local TRUSTS_MEMORY = true
+local theme = parameters.of({
+  "lgLevelFrom",
+  "lgLevelGoOn",
+  "lgLevelSkip",
+  "lgLevelMaster",
+  "lgPeakMaster",
+  "lgLevel#",
+  "lgPeak#",
+}, TRUSTS_MEMORY)
 
 -- these must be the same in the theme, tests/check_layout.py compares them
 local TRACKS_PER_PARAMETER, BITS_PER_TRACK = 3, 8
@@ -29,12 +43,6 @@ local FORGET_AFTER = 0.5 -- seconds. A track that was out of sight for longer be
 local MOST_OF_THE_TIME = 0.1
 local METER_IS_OFF = 1 -- bit of I_VUMODE
 
--- the theme that was looked at, and the indices of its parameters: first_track, go_on, skip,
--- master_level, master_peak, and in levels and peaks one for each three tracks, from 0. nil with
--- another theme
-local theme_file, parameters
-local told = {} -- [index of a parameter] = its value
-
 -- the settings of REAPER's meters: the range in dB, and how many dB a bar falls in a second
 local range_bottom, range_top, fall
 local first_track, last_track = 0, -1 -- the visible ones, from 0
@@ -46,63 +54,6 @@ local has_to_draw, next_drawing = false, 0
 -- [track] = { heard = the level that REAPER told, bar and peak = what is shown, all in dB,
 -- time = of both, peak_time = when the peak was there }
 local shown = {}
-
--- ---------------- The parameters of the theme ----------------
-
-local FIRST_TRACK = "lgLevelFrom"
-local SINGLE = {
-  [FIRST_TRACK] = "first_track",
-  lgLevelGoOn = "go_on",
-  lgLevelSkip = "skip",
-  lgLevelMaster = "master_level",
-  lgPeakMaster = "master_peak",
-}
-
-local function look_up_parameters()
-  local found = { levels = {}, peaks = {} }
-  told = {}
-  local index = 0
-  while true do
-    local name, _, value = r.ThemeLayout_GetParameter(index)
-    if not name then
-      break
-    end
-    local kind, number = name:match("^lg(%u%l+)(%d+)$")
-    if SINGLE[name] then
-      found[SINGLE[name]] = index
-      told[index] = value
-    elseif kind == "Level" then
-      found.levels[tonumber(number)] = index
-      told[index] = value
-    elseif kind == "Peak" then
-      found.peaks[tonumber(number)] = index
-      told[index] = value
-    end
-    index = index + 1
-  end
-  parameters = found.first_track and found or nil
-end
-
--- false with a theme that does not draw the levels
-local function find_parameters()
-  local file = r.GetLastColorThemeFile()
-  local moved = parameters and r.ThemeLayout_GetParameter(parameters.first_track) ~= FIRST_TRACK
-  if file ~= theme_file or moved then
-    theme_file = file
-    look_up_parameters()
-  end
-  return parameters ~= nil
-end
-
--- true when the value is a new one
-local function tell(index, value)
-  if told[index] == value then
-    return false
-  end
-  told[index] = value
-  r.ThemeLayout_SetParameter(index, value, false)
-  return true
-end
 
 -- ---------------- What REAPER knows ----------------
 
@@ -214,15 +165,15 @@ local function tell_master_track(now)
   if master_is_visible then
     bar, line = bar_and_line(r.GetMasterTrack(0), now)
   end
-  local bar_changed = tell(parameters.master_level, bar)
-  local line_changed = tell(parameters.master_peak, line)
+  local bar_changed = theme.tell("lgLevelMaster", bar)
+  local line_changed = theme.tell("lgPeakMaster", line)
   return bar_changed or line_changed
 end
 
 local function tell_tracks(now)
-  local changed = tell(parameters.first_track, first_track + 1)
-  changed = tell(parameters.go_on, go_on + 1) or changed
-  changed = tell(parameters.skip, skip) or changed
+  local changed = theme.tell("lgLevelFrom", first_track + 1)
+  changed = theme.tell("lgLevelGoOn", go_on + 1) or changed
+  changed = theme.tell("lgLevelSkip", skip) or changed
   local count = math.min(r.CountTracks(0), last_track + 1)
   for number = 0, MOST_TRACKS // TRACKS_PER_PARAMETER - 1 do
     local bars, lines = 0, 0
@@ -238,8 +189,8 @@ local function tell_tracks(now)
       bars = bars | bar << BITS_PER_TRACK * i
       lines = lines | line << BITS_PER_TRACK * i
     end
-    changed = tell(parameters.levels[number], bars) or changed
-    changed = tell(parameters.peaks[number], lines) or changed
+    changed = theme.tell("lgLevel#", bars, number) or changed
+    changed = theme.tell("lgPeak#", lines, number) or changed
   end
   return changed
 end
@@ -248,7 +199,7 @@ end
 
 -- Each time REAPER lets scripts run
 function M.update(now)
-  if not find_parameters() then
+  if not theme.find() then
     return
   end
   if now >= next_look then
@@ -270,15 +221,14 @@ end
 
 -- When nobody calls M.update() any more: back to REAPER's meters
 function M.leave()
-  if not find_parameters() then
+  if not theme.find() then
     return
   end
-  tell(parameters.master_level, NOBODY_TELLS)
-  tell(parameters.master_peak, NOBODY_TELLS)
-  for _, indices in ipairs({ parameters.levels, parameters.peaks }) do
-    for _, index in pairs(indices) do
-      tell(index, NOBODY_TELLS)
-    end
+  theme.tell("lgLevelMaster", NOBODY_TELLS)
+  theme.tell("lgPeakMaster", NOBODY_TELLS)
+  for number = 0, MOST_TRACKS // TRACKS_PER_PARAMETER - 1 do
+    theme.tell("lgLevel#", NOBODY_TELLS, number)
+    theme.tell("lgPeak#", NOBODY_TELLS, number)
   end
   r.TrackList_AdjustWindows(true)
 end

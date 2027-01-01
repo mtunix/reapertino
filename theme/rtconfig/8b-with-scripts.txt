@@ -123,7 +123,7 @@ endmacro
 ;   lgPeak0 to 31	the same for the highest level of the last seconds
 ;   ...Master		those of the master track
 ; 1 is no level and 255 a full one. 0 says that nobody tells it: then REAPER's meter stands there, also on tracks that are not among the 96.
-; These parameters stay the last ones: menus/reapertino_control_bar_state.lua looks for its own among the first 500 only.
+; These parameters stay the last ones: some tests look for the others among the first 500 only. The scripts find them at any place.
 macro levelParameters kind text a b c d e f g i
 	define_parameter kind##a 'text' 0 0 16777215
 	define_parameter kind##b 'text' 0 0 16777215

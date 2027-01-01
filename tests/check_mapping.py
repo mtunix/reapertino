@@ -120,6 +120,11 @@ ONE_PLACE = (
         r"""unpack\(["']<?i4B|CCBZ|\\15NOTE""",
         "reapertino_event_text.lua",
     ),
+    (
+        "where the parameters of the theme are",
+        r"ThemeLayout_[GS]etParameter",
+        "reapertino_theme_parameters.lua",
+    ),
 )
 
 

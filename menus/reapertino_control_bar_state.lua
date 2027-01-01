@@ -27,6 +27,7 @@ local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 pcall(dofile, HERE .. "reapertino_compat.lua")
 local other_regions = dofile(HERE .. "reapertino_other_regions.lua")
+local theme_parameters = dofile(HERE .. "reapertino_theme_parameters.lua")
 
 -- seconds between two looks. Only a few jobs run more often: each time REAPER lets scripts run,
 -- about 30 times a second
@@ -350,44 +351,24 @@ local STATE = {
 
 -- ---------------- Writing them into the theme ----------------
 
--- the theme that was looked at, and where its parameters are: [name] = index. Empty with another
--- theme
-local theme_file
-local parameter_index = {}
-
-local function find_parameters()
-  parameter_index = {}
-  for i = 0, 499 do
-    local name = r.ThemeLayout_GetParameter(i)
-    if not name then
-      break
-    end
-    if STATE[name] then
-      parameter_index[name] = i
-    end
-  end
+local names_of_state = {}
+for name in pairs(STATE) do
+  names_of_state[#names_of_state + 1] = name
 end
-
-local function theme_is_ours()
-  return next(parameter_index) ~= nil
-end
+local theme = theme_parameters.of(names_of_state)
+local theme_is_ours = false -- as far as the last look told
 
 local function write_parameters()
+  if not theme_is_ours then
+    return
+  end
   local changed = false
-  for name, index in pairs(parameter_index) do
-    local value = STATE[name]()
+  for name, state in pairs(STATE) do
+    local value = state()
     if type(value) ~= "number" then
       value = value and 1 or 0
     end
-    local present_name, _, present_value = r.ThemeLayout_GetParameter(index)
-    if present_name ~= name then
-      theme_file = nil -- the theme is another one: look again the next time
-      break
-    end
-    if present_value ~= value then
-      r.ThemeLayout_SetParameter(index, value, false)
-      changed = true
-    end
+    changed = theme.tell(name, value) or changed
   end
   if changed then
     r.ThemeLayout_RefreshAll()
@@ -407,7 +388,7 @@ local strip_colour, area_is_dark
 local function colour_cycle_strip()
   local colour = COLOUR_OF_THEME
   local skip = false
-  if theme_is_ours() then
+  if theme_is_ours then
     skip = skips_cycle()
     if skip then
       colour = STRIP_SKIP
@@ -1074,15 +1055,15 @@ local function look(now)
   pcall(fit_piano_roll)
   pcall(light_editor_buttons, now)
   pcall(follow_ruler, now)
-  if theme_is_ours() then
+  if theme_is_ours then
     pcall(dress_new_track)
     pcall(show_slot_names)
   end
 
-  local file = r.GetLastColorThemeFile()
-  if file ~= theme_file then
-    theme_file, strip_colour, area_is_dark = file, nil, nil
-    find_parameters()
+  local is_new
+  theme_is_ours, is_new = theme.find()
+  if is_new then
+    strip_colour, area_is_dark = nil, nil
   end
   read_position()
   pcall(colour_cycle_strip)

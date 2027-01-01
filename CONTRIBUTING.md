@@ -74,6 +74,7 @@ are heard says `hidden_regions`, no other script reads `C_LANEPLAYS` of a region
 
 - **`reapertino_track_stacks.lua`** opens and closes track stacks in the mixer together with the track list. `menus/reapertino_control_bar_state.lua`,
   which runs in the background, calls it.
+- **`reapertino_theme_parameters.lua`** finds the parameters of the theme (`lg...`) and writes them. All scripts that tell the theme something use it.
 - **`reapertino_header_level.lua`** tells the theme the levels in the track headers, so that they run behind the thumb of the volume.
   The same helper calls it. The setup can leave it out, then the theme shows REAPER's own meters.
 - **Skip Cycle** is `reapertino_core_skip.lua`; what REAPER can do there, with numbers: [skip-cycle.md](docs/development/skip-cycle.md).
@@ -103,6 +104,7 @@ with four REAPERs (`-j 4`). Useful parts:
 |---|---|
 | `mapping`, `layout`, `menus files`, `tools` | the source files, without REAPER, in seconds |
 | `event text` | how the events of a MIDI region are read and written, in seconds |
+| `theme parameters` | what the scripts tell the theme, also when its parameters move, in half a minute |
 | `headers`, `mixer`, `bars`, `windows` | the look: tracks, mixer, control bar, other windows |
 | `results` | the exact result of each command |
 | `sweep` | every command in ten situations, 15 minutes |

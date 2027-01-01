@@ -179,10 +179,10 @@ def check_levels(look, text, scripts):
     wanted = [str(2**bit) for bit in range(bits)]
     ck(f"{look}: ... with as many bits", bits_read == wanted, bits_read)
     ck(f"{look}: ... and a full level has all of them", script["FULL"] == 2**bits - 1)
-    # menus/reapertino_control_bar_state.lua looks only so far for the others
+    # the scripts find a parameter at any place, but many tests look only so far for the others
     ck(f"{look}: the levels are the last parameters", order[-len(levels) :] == levels)
     others = len(order) - len(levels)
-    ck(f"{look}: the helper finds all other parameters", others <= 500, others)
+    ck(f"{look}: the tests find all other parameters", others <= 500, others)
 
 
 def check_parameters(look, text):

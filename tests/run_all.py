@@ -543,6 +543,7 @@ PARTS = [
         for s in ("1", "1.25", "1.5", "2")
     ),
     ("speed", "test_speed.py"),
+    ("theme parameters", "test_theme_parameters.py"),
     *(
         (f"pairs {part} {share}", f"test_pairs.py {part} {share}")
         for part in ("audio", "notes")

@@ -10,6 +10,7 @@
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local slots = dofile(HERE .. "reapertino_plugins.lua").slots
+local theme = dofile(HERE .. "reapertino_theme_parameters.lua").of({ "lgSlots#" })
 
 local names = {}
 
@@ -142,33 +143,7 @@ local function look_at_list(track)
   end
 end
 
--- ---------------- Writing them into the theme ----------------
-
--- the theme that was looked at, and where its parameters are: [number of the track] = index
-local theme_file
-local parameter_index = {}
-
-local function find_parameters()
-  local file = r.GetLastColorThemeFile()
-  local first = parameter_index[1]
-  local still_there = not first or r.ThemeLayout_GetParameter(first) == "lgSlots1"
-  if file == theme_file and still_there then
-    return
-  end
-  theme_file, parameter_index = file, {}
-  local index = 0
-  while true do
-    local name = r.ThemeLayout_GetParameter(index)
-    if not name then
-      break
-    end
-    local number = name:match("^lgSlots(%d+)$")
-    if number then
-      parameter_index[tonumber(number)] = index
-    end
-    index = index + 1
-  end
-end
+-- ---------------- Looking at the tracks ----------------
 
 -- What was found at the last look: [number of the track] = see describe(), or false. New after each
 -- change of the project, and every two seconds, because scripts may change it without a note
@@ -256,9 +231,8 @@ local lists_seen_at = -99
 
 -- anew: also when nothing seems to have changed
 function names.update(anew)
-  find_parameters()
-  if not parameter_index[1] then
-    return -- another theme
+  if not theme.find() then
+    return
   end
   local lists_fit = slots.on()
     and r.GetToggleCommandState(ACTION_SHOW_PLUGINS) == 1
@@ -278,7 +252,7 @@ function names.update(anew)
   local sends_are_shown = r.GetToggleCommandState(ACTION_SHOW_SENDS) == 1
   local count = r.CountTracks(0)
   local changed = false
-  for number, index in pairs(parameter_index) do
+  for number = 1, MOST_TRACKS do
     local value = 0
     local place = lists_fit and number <= count and found[number]
     if place then
@@ -291,11 +265,7 @@ function names.update(anew)
         value = value | CLICKABLE
       end
     end
-    local _, _, present = r.ThemeLayout_GetParameter(index)
-    if present ~= value then
-      r.ThemeLayout_SetParameter(index, value, false)
-      changed = true
-    end
+    changed = theme.tell("lgSlots#", value, number) or changed
   end
   if changed then
     r.TrackList_AdjustWindows(false)
