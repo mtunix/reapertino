@@ -2586,15 +2586,20 @@ def test_menubar():
             b"item_2=40072 Undo History", b"item_2=40072 My history"
         )
     )
-    # an older version showed the main toolbar (bit 8). Its record says 12, and that is no change of the user
     with world(
         {"reaper.ini": ini(b""), "reaper-mouse.ini": b"[MM_CTX_MIDI_NOTE_CLK]\nmm_4=2 m\n"}
+    ) as d:
+        c, o = run(d, "install")
+        T("what REAPER wrote at its first start is no action of the user", not note(o, "mouse"), o)
+    # an older version showed the main toolbar (bit 8). Its record says 12, and that is no change of the user
+    with world(
+        {"reaper.ini": ini(b""), "reaper-mouse.ini": b"[MM_CTX_MIDI_NOTE_CLK]\nmm_4=5 m\n"}
     ) as d:
         a = tree(d)
         c, o = run(d, "install")
         T(
             "one replaced mouse action is named",
-            "1 of your mouse actions is replaced (kept in the backup): [MM_CTX_MIDI_NOTE_CLK] mm_4=2 m -> 1 m"
+            "1 of your mouse actions is replaced (kept in the backup): [MM_CTX_MIDI_NOTE_CLK] mm_4=5 m -> 1 m"
             in o,
             o,
         )
@@ -3460,7 +3465,10 @@ def test_again():
         )
     with world({**BASE, "reaper.ini": b"[.swell]\nui_scale=2.0\n[reaper]\nfoo=1\n"}) as d:
         run(d, "install")
-        T("widths follow the scale of the screen", get(d, "dockheight_l") == "470")
+        T(
+            "the sizes of the dockers follow the scale of the screen",
+            (get(d, "dockheight_l"), get(d, "dockheight")) == ("470", "570"),
+        )
         T("... also that of lane names", get(d, "lanenamewid") == "80", get(d, "lanenamewid"))
         edit(d, "reaper.ini", lambda b: b.replace(b"midieditor=197121", b"midieditor=197129"))
         shutil.rmtree(d + "/" + I.BACKUPS)
@@ -3475,8 +3483,9 @@ def test_again():
                 rd(e, "reaper.ini"),
             )
         T(
-            "--without-backup: no width is left, and the piano roll is as in REAPER",
-            get(d, "dockheight_l") is get(d, "dockheight_r") is get(d, "lanenamewid") is None
+            "--without-backup: no size is left, and the piano roll is as in REAPER",
+            {get(d, k) for k in ("dockheight", "dockheight_l", "dockheight_r", "lanenamewid")}
+            == {None}
             and get(d, "midieditor") == "198281",
             rd(d, "reaper.ini"),
         )
@@ -3583,6 +3592,29 @@ def test_rewritten():
     return rep.end()
 
 
+def height_of_window(r, title):
+    """of a window in one of the dockers, 0 when it is not there"""
+    return int(
+        r.lua(f"""
+            local child, next_one = 5, 2
+            local docker = reaper.BR_Win32_GetWindow(reaper.GetMainHwnd(), child)
+            while docker do
+              local window = reaper.BR_Win32_GetWindow(docker, child)
+              while window do
+                local _, text = reaper.BR_Win32_GetWindowText(window)
+                if text == "{title}" then
+                  local _, _, top, _, bottom = reaper.BR_Win32_GetWindowRect(window)
+                  return math.abs(bottom - top)
+                end
+                window = reaper.BR_Win32_GetWindow(window, next_one)
+              end
+              docker = reaper.BR_Win32_GetWindow(docker, next_one)
+            end
+            return 0
+        """)
+    )
+
+
 def test_lab():
     rep = Report("installer lab")
     T = rep.check
@@ -3641,6 +3673,15 @@ def test_lab():
             [x[0] for x in bad] == ["MM_CTX_REGION_MARKER_CLK"] * old,
             bad,
         )
+        # Nobody has moved the edge of the mixer in this REAPER, as after the first start
+        steps = 'reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_STEPS"),0)'
+        r.lua(steps)
+        rep.until(
+            "a panel at the bottom is high enough from the first day on",
+            lambda: height_of_window(r, "Step Sequencer") > 200,
+            lambda: height_of_window(r, "Step Sequencer"),
+        )
+        r.lua(steps)
         c, o = run(d, "install")
         T("refused while REAPER runs", c == 2 and "REAPER is running" in o, o)
         c, o = run(d, "uninstall")

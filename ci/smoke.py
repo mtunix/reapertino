@@ -60,7 +60,6 @@ wnd_h=1000
 wnd_state=0
 mixwnd_vis=1
 mixwnd_dock=1
-dockheight=300
 """
 # The machines at GitHub have no sound card, and without one REAPER does not play and shows an error.
 # This is "Dummy Audio"

@@ -67,6 +67,14 @@ def test_start(T):
         restart(r)
         time.sleep(2.2)
         T.until("stays open", lambda: on())
+        # as every other panel, although its action has another name than the panel
+        live_loops = lambda: int(r.lua("return " + panel("live_loops"))) == 1
+        T.check("Live Loops is closed until somebody opens it", not live_loops())
+        r.lua('reaper.Main_OnCommand(reaper.NamedCommandLookup("_RSREAPERTINO_LIVE_LOOPS"),0)')
+        wait(live_loops)
+        time.sleep(0.8)
+        restart(r)
+        T.until("Live Loops is open again with REAPER", live_loops)
     finally:
         r.stop()
 
