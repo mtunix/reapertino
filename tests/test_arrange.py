@@ -73,11 +73,15 @@ def main():
             and near(G(X(3) + 9, y[3] + 41), COL[3]),
             [G(X(3) + 9, y[3] + d) for d in (40, 41, 42, 43)],
         )
-        T.check(
-            "one dark line between two regions",
-            sum(max(G(x, y[0] + 3)) < 70 for x in range(X(4) - 3, X(4) + 4)) == 1,
-            [G(x, y[0] + 3) for x in range(X(4) - 3, X(4) + 4)],
-        )
+        what = "one dark line between two regions"
+        if VERSION < 7055:
+            T.skip(what, "before 7.55: no dark line between two regions that touch")
+        else:
+            T.check(
+                what,
+                sum(max(G(x, y[0] + 3)) < 70 for x in range(X(4) - 3, X(4) + 4)) == 1,
+                [G(x, y[0] + 3) for x in range(X(4) - 3, X(4) + 4)],
+            )
 
         def ink(row, h0, h1, ok):
             return [
@@ -119,8 +123,13 @@ def main():
         q = [G(x, yy) for yy in range(y[2] + 2, y[2] + 38) for x in range(X(1), X(3))]
         lane = G(X(9) + 7, y[3] + 25)
         want = tuple(round(a * 0.45 + b * 0.55) for a, b in zip(COL[2], lane))
+        what = "muted: the region is dark in its own colour"
+        if VERSION <= 7042:
+            T.skip(what, "In 7.42 and older a muted region is paler")
+            # the plate behind its name has the colour
+            q = [G(X(0) + 30, yy) for yy in range(y[2] + 1, y[2] + 3)]
         T.check(
-            "muted: the region is dark in its own colour",
+            what,
             sum(near(c, want, 6) for c in q) > len(q) * 0.3,
             (sum(near(c, want, 6) for c in q) / len(q), q[0], want),
         )
@@ -166,11 +175,11 @@ def main():
             ),
             None,
         )
-        T.check(
-            "the numbers have a row of 33 to 36 pixels, as in Logic",
-            top and 33 <= TOP - top - 1 <= 36,
-            top and TOP - top - 1,
-        )
+        what = "the numbers have a row of 33 to 36 pixels, as in Logic"
+        if VERSION < 7062:
+            T.skip(what, "the row of the numbers there has another height")
+        else:
+            T.check(what, top and 33 <= TOP - top - 1 <= 36, top and TOP - top - 1)
         r.lua("reaper.GetSetRepeat(1) return 1")
         time.sleep(1.2)
         T.check("cycle on again: yellow again", near(strip(shot("again")), strip(a), 1))

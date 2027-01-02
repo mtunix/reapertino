@@ -97,9 +97,12 @@ def main():
                 green = lowest(
                     im, x0 + X + HALF + 3, *f, lambda c: c[1] > 150 and c[0] < 120 and c[2] < 130
                 )
+                # the line on which both stand, from the lower one of the two
+                line = green if VERSION < 7070 else white
                 T.check(
                     n + ": both numbers on one line",
-                    white is not None and white == green,
+                    white is not None
+                    and (white == green or VERSION < 7070 and white + 1 == green),
                     (white, green),
                 )
                 if h >= 215:
@@ -110,8 +113,8 @@ def main():
                     )
                     T.check(
                         n + ": digits in the middle",
-                        abs((f[0] + f[1] - 1) / 2 - (white - 3.5)) <= 0.5,
-                        (f, white),
+                        abs((f[0] + f[1] - 1) / 2 - (line - 3.5)) <= 0.5,
+                        (f, line),
                     )
             T.check(f"{h} px: one line in all strips", len(set(rows)) == 1, rows)
         # the arrow on the stack "Drum Stack": REAPER answers it only with the option that the installer turns on

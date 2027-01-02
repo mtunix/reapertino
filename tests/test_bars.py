@@ -99,7 +99,9 @@ SETBAR = "reaper.SetEditCurPos(reaper.TimeMap2_beatsToTime(0,%s,%d),false,false)
 def look(rep):
     """colours and places, measured"""
     T = rep.check
-    with installed(variant="dark13") as r:
+    # the bar has to end with the screen here, see STRIP in common.py
+    whole = {"wnd_x": 0, "wnd_w": 1920} if STRIP else None
+    with installed(variant="dark13", ini=whole) as r:
         r.close_about()
         r.scene()
         Keys(r.d).move(1500, 400)

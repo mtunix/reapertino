@@ -661,6 +661,8 @@ def main():
             f"{'ok  ' if ok else 'FAIL'} {n:22} {time.time() - t:5.0f} s  {last[0] if last else ''}",
             flush=True,
         )
+        for line in dict.fromkeys(l for l in out.split("\n") if l.startswith("  skipped: ")):
+            print("       " + line.strip(), flush=True)
         if not ok:
             print("\n".join("       " + l for l in out.strip().split("\n")[-15:]), flush=True)
         return ok

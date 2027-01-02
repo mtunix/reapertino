@@ -467,6 +467,7 @@ class Report:
         s.name = name
         s.ok = 0
         s.bad = []
+        s.skipped = 0
 
     def check(s, what, good, info=""):
         if good:
@@ -481,6 +482,13 @@ class Report:
         v = wait(good, timeout)
         return s.check(what, v, "" if v else info())
 
+    def skip(s, what, limit):
+        """for what an older REAPER cannot do. limit: the words of MANUAL.md that say so. What the manual does not name is a fault, not a limit"""
+        with open(ROOT + "/MANUAL.md", encoding="utf-8") as f:
+            s.check("MANUAL.md names the limit", limit in f.read(), limit)
+        s.skipped += 1
+        print(f"  skipped: {what} ({limit})")
+
     def end(s):
         import lab
 
@@ -488,5 +496,6 @@ class Report:
             r.faults()
         for f in dict.fromkeys(lab.FAULTS):
             s.check("an error in a script", False, f[:600])
-        print(f"{s.name}: {s.ok} ok, {len(s.bad)} failed")
+        skipped = f", {s.skipped} skipped" if s.skipped else ""
+        print(f"{s.name}: {s.ok} ok, {len(s.bad)} failed{skipped}")
         return 1 if s.bad else 0
