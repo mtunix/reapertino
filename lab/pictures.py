@@ -408,7 +408,9 @@ def smart(path):
                 end
               end
             end
-            E.pick(track, control("Type", 1), .066)
+            -- ReaSynth in the place of the synth has no such control
+            local filter_type = control("Type", 1)
+            if filter_type then E.pick(track, filter_type, .066) end
             for _, knob in ipairs({{ {knobs} }}) do
               local c = control(knob[1], knob[3])
               if c then E.jump(track, c, knob[2]) end
