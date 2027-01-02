@@ -56,7 +56,6 @@ jobs:
         run: python -u ci/report.py python -u tests/run_all.py -j 2 ${{ matrix.old && '--old' || format('--shard {0}/16', matrix.shard) }}
         env:
           REAPER_DIR: ${{ github.workspace }}/ci/files/reaper
-          REAPERTINO_TEST_FONTS: ${{ github.workspace }}/fonts          # REAPER brings the font of the panels only since 7.70
           REAPERTINO_SLOWER: "40"          # rented machines answer less evenly, tests/test_sweep.py
 
   smoke:

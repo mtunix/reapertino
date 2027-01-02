@@ -18,6 +18,8 @@ VAR = (sys.argv + [""] * 2)[2] or "dark13"
 SCALE = float((sys.argv + [""] * 3)[3] or 1)
 OUT = os.environ.get("REAPERTINO_PICTURES")
 X0, Y0, SIDE, KEYS, EDGE = 235, 687, 250, 34, 14
+# where the panel ends: before 7.68 a little outside the screen, see STRIP in common.py
+RIGHT = 1920 + STRIP
 INFO = """local r=reaper local it=r.GetSelectedMediaItem(0,0) or r.GetMediaItem(0,0) local tk=r.GetActiveTake(it) return (r.Undo_CanUndo2(0) or "-").."#"..r.TakeFX_GetCount(tk).."#"..select(2,r.GetSetMediaItemTakeInfo_String(tk,"P_EXT:reapertino_pitch","",false))"""
 
 
@@ -75,7 +77,7 @@ class Panel:
         )
 
     def x(s, t):
-        return int(X0 + SIDE + KEYS + EDGE + t * (1920 - X0 - SIDE - KEYS - 2 * EDGE) / s.len)
+        return int(X0 + SIDE + KEYS + EDGE + t * (RIGHT - X0 - SIDE - KEYS - 2 * EDGE) / s.len)
 
     def rows(
         s,

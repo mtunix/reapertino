@@ -949,6 +949,7 @@ def test_look(T):
 
     # a list longer than the panel: no letters in the bar below the columns
     def under(im, top, bottom):
+        top, bottom = top + LOW, bottom + LOW
         b = max(max(im.getpixel((x, y))) for y in range(top, bottom) for x in range(1770, 1890))
         T.check(
             "long list: no letters over the bar below",
@@ -958,6 +959,8 @@ def test_look(T):
             b,
         )
 
+    # before 7.83 REAPER lists ReaSynDr: then Drums is the kind that is open at first, not Synthesizer
+    has_drums = VERSION < 7083
     state = lambda: L(STATE)
     tracks = lambda: int(float(L("return r.CountTracks(0)")))
     try:
@@ -990,7 +993,7 @@ def test_look(T):
                 [im.getpixel(p) for p in ((1640, 115), (1800, 700), (1760, 1070))],
             )
             y = 1057
-            b = runs(im, BTN, 1051, least=20)
+            b = runs(im, BTN, 1051 + LOW, least=20)
             T.check(
                 "options and Save at the ends, 8 from the edges",
                 len(b) >= 1 and b[0][0] - 1627 <= 11 and b[0][1] - b[0][0] + 1 >= 29,
@@ -998,6 +1001,8 @@ def test_look(T):
             )
             s = [y for y in range(150, 700) if near(im.getpixel((1720, y)), WAY)]
             T.check("a chosen kind: 20 high", s and s[-1] - s[0] == 19, s[:1] + s[-1:])
+            if has_drums:
+                k.click(1700, 328)
             k.click(1800, 347)
             under(pic(), 1011, 1019)
             k.click(1660, 266)
@@ -1071,6 +1076,8 @@ def test_look(T):
         )
         if s:
             middle("kind", im, 1638, 1642, s[0], s[-1], CHOSEN)
+        if has_drums:
+            k.click(1700, 247)
         k.click(1800, 266)
         under(pic(), 963, 972)
         k.click(1665, 984)

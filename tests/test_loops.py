@@ -2618,7 +2618,7 @@ def test_look(T):
         # player
         k.click(1720, top + rh // 2)
         T.until("plays", lambda: see()["now"] != "-", see)
-        py = 1009
+        py = 1009 + LOW
         k.move(1300, 2)
         time.sleep(0.9)
         r.shot(r.dir + "/p.png")
@@ -2635,12 +2635,12 @@ def test_look(T):
             and any(near(im.getpixel((x, py)), (127, 167, 222), 12) for x in range(1667, 1912)),
         )
         bk = im.getpixel((1636, py))
-        st = ink(im, 1634, 1660, 1000, 1019, bk)
+        st = ink(im, 1634, 1660, 1000 + LOW, 1019 + LOW, bk)
         C(
             "the sign to stop: a square in the middle of its button",
             st[1] - st[0] == st[3] - st[2]
             and abs((st[0] + st[1]) / 2 - 1646) <= 1
-            and abs((st[2] + st[3]) / 2 - 1009) <= 1,
+            and abs((st[2] + st[3]) / 2 - py) <= 1,
             st,
         )
         k.press("escape")

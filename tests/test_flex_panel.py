@@ -31,6 +31,8 @@ SCALE = float((sys.argv + [""] * 3)[3] or 1)
 OUT = os.environ.get("REAPERTINO_PICTURES")
 # the panel in the docker at 1920x1080, with the inspector of the track open
 X0, Y0 = 235, 687
+# where the panel ends: before 7.68 a little outside the screen, see STRIP in common.py
+RIGHT = 1920 + STRIP
 # the settings at the left, the space beside the region
 SIDE, EDGE = 250, 14
 POS, LEN = 2, 4  # the region: two bars at 120
@@ -112,7 +114,7 @@ class Panel:
         )
 
     def pps(s):
-        return (1920 - X0 - SIDE - 2 * EDGE) / s.len
+        return (RIGHT - X0 - SIDE - 2 * EDGE) / s.len
 
     # a time of the project on the screen, when the whole region is shown
     def x(s, t):
@@ -542,7 +544,7 @@ def hands(T):
             lambda: p.at(HITS[7]) and abs(p.at(HITS[7]) - HITS[7] - ms(40) / z / 1000) < 0.001,
             lambda: (p.at(HITS[7]), HITS[7] + ms(40) / z / 1000),
         )
-        k.click(X0 + 1497, Y0 + 18)
+        k.click(RIGHT - 188, Y0 + 18)
         time.sleep(0.3)
         p.clean()
 
@@ -1257,7 +1259,7 @@ def others(T):
         )
         time.sleep(1)
         T.check("a moved region keeps its sound", p.marks() == m)
-        k.click(1920 - 9 - 30, Y0 + 36 + 13)
+        k.click(RIGHT - 9 - 30, Y0 + 36 + 13)
         want = [
             min((0.125 * j - 0.04 for j in range(1, 34)), key=lambda g: abs(g - h)) for h in HITS
         ]
@@ -2389,7 +2391,8 @@ def along(T):
         i = picture(r, (X0, Y0, 1920, Y0 + 375))
         at = lambda x, y: i.getpixel((x, y))
         y = [Y0 + 72 + 72 * n + 60 for n in range(4)]
-        x = [int(p.x(5.07)) - X0, 1920 - X0 - 5]
+        # at the right it may be outside the screen, see RIGHT
+        x = [int(p.x(5.07)) - X0, SIDE + 5 if STRIP else 1920 - X0 - 5]
         c = [[at(q, v - Y0) for q in x] for v in y]
         T.check(
             "the short region is the third lane; behind its end the lane is empty, no tint and no wave",
@@ -2549,7 +2552,7 @@ def fits(T):
             if q in ("These hits follow no grid", "Long stretches: use Default")
         ]
         grey = sees()
-        a = (1920 - X0 - SIDE - 2 * EDGE) / (x + 0.3)
+        a = (RIGHT - X0 - SIDE - 2 * EDGE) / (x + 0.3)
         at = lambda t: X0 + SIDE + EDGE + t * a
         k.drag(at(w[i]), p.y(), at(w[i - 1] + 0.03), p.y(), ("cmd",))
         k.drag(at(w[i + 1]), p.y(), at(w[i + 1] + w[i] - w[i - 1]), p.y(), ("cmd",))
@@ -3544,8 +3547,8 @@ def playing(T):
             now > 3 and unlike(a, b) > 150,
             (now, unlike(a, b)),
         )
-        k.click(X0 + 1525, Y0 + 18)
-        k.click(X0 + 1497, Y0 + 18)
+        k.click(RIGHT - 160, Y0 + 18)
+        k.click(RIGHT - 188, Y0 + 18)
         time.sleep(0.3)
         p.L("r.SetEditCurPos(2,false,false)")
         k.move(p.x(2.2), p.y())
@@ -3563,8 +3566,8 @@ def playing(T):
         b = rule()
         p.L("r.OnStopButton()")
         T.check("Catch off: it stays", unlike(a, b) == 0, unlike(a, b))
-        k.click(X0 + 1525, Y0 + 18)
-        k.click(X0 + 1497, Y0 + 18)
+        k.click(RIGHT - 160, Y0 + 18)
+        k.click(RIGHT - 188, Y0 + 18)
         time.sleep(0.3)
         # only the playhead moves
         whole = lambda: picture(r, (X0, Y0, 1920, Y0 + 378))

@@ -338,14 +338,10 @@ def installed(offset=0, variant="dark13", more=(), ini=None, **k):
     v = reaper_version()
     WIDE[r.d] = wide if STRIP else 0
     # the font of the panels comes with REAPER since 7.70. The tests know the columns of the panels
-    # with it, so an older REAPER can be given a folder with Inter-Regular.ttf and Inter-Medium.ttf
-    if VERSION < 7070 and os.environ.get("REAPERTINO_TEST_FONTS"):
-        [
-            r.put(
-                "home/.local/share/fonts/" + n, os.path.join(os.environ["REAPERTINO_TEST_FONTS"], n)
-            )
-            for n in ("Inter-Regular.ttf", "Inter-Medium.ttf")
-        ]
+    # with it, so an older REAPER is given those of the folder "fonts", as MANUAL.md says
+    if VERSION < 7070:
+        for name in ("Inter-Regular.ttf", "Inter-Medium.ttf"):
+            r.put("home/.local/share/fonts/" + name, f"{ROOT}/fonts/{name}")
     # as if this REAPER had run here once ...
     if v:
         r.put("reaper-install-rev.txt", b"%d.%02d\n" % v)
