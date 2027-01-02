@@ -73,13 +73,16 @@ local function get_setting(name)
   return name == "midieditor" and value & ~held_bits() or value
 end
 
--- all other bits belong to the user and stay. false when REAPER cannot do that
+-- All other bits belong to the user and stay. What is held is never written into the file, and never
+-- missing in memory: REAPER would end at once. false when REAPER cannot do that
 local function set_bits(name, mask, bits, where)
   local value = get_setting(name) & ~mask | bits
-  if name == "midieditor" and where == IN_MEMORY then
-    value = value | held_bits()
+  local held = name == "midieditor" and held_bits() or 0
+  if where == IN_FILE_TOO and held ~= 0 then
+    r.set_config_var_string(name, tostring(value), IN_FILE_TOO)
+    where = IN_MEMORY
   end
-  return r.set_config_var_string(name, tostring(value), where) ~= 0
+  return r.set_config_var_string(name, tostring(value | held), where) ~= 0
 end
 
 function Other.is_on()
