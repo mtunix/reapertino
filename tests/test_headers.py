@@ -130,7 +130,8 @@ def main():
             q = ink(
                 (x0 + (6 if DARK else 1), y + 2, x0 + S - 1, y + h - 2),
                 bg[1] if DARK else px[x0 + 1, y + 3],
-                90,
+                # the smaller letters of REAPER before 7.70 are fainter, on grey most of all
+                90 if VERSION >= 7070 else 70,
             )
             ck(
                 n + ": the number stands in the middle",

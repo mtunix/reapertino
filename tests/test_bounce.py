@@ -2128,7 +2128,8 @@ def wm():
             )
             w.press("a", "b")
             x, y, *_ = w.rect()
-            K.click(x - 150, y + 345)
+            # below the tracks, above the mixer: there a click may open a window of REAPER
+            K.click(x - 150, y + 290)
             time.sleep(0.5)
             ck(
                 "a click into the main window: it stays in front",
@@ -2145,7 +2146,7 @@ def wm():
             w.open()
             w.press("d", "e")
             x, y, *_ = w.rect()
-            K.click(x - 150, y + 345)
+            K.click(x - 150, y + 290)
             time.sleep(0.5)
             K.press("ctrl+b", seen=False)
             ck("its key closes it from the main window too", w.gone(3))

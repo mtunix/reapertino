@@ -36,7 +36,15 @@ def main():
         m0 = mm()
         L('run"MOUSE" run"SETUP"')
         m1 = mm()
-        rep.check("mouse on", m1 == [w for *_, w in MOUSE], m1)
+        wanted = [w for *_, w in MOUSE]
+        if VERSION < 7066:
+            marker = [context for context, *_ in MOUSE].index("MM_CTX_REGION_MARKER_CLK")
+            rep.skip(
+                "Alt-click on a marker",
+                "before 7.66: Alt-click on a marker deletes it instead of moving the playhead there",
+            )
+            wanted[marker] = ""
+        rep.check("mouse on", m1 == wanted, m1)
         rep.check("settings on", cv() == [w for _, w in SETTINGS], cv())
         r.lua('reaper.Main_SaveProjectEx(0,os.getenv("RP_OUT").."/demo.rpp",0)')
         fresh = lambda c="": L(

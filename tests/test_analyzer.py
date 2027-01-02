@@ -1446,7 +1446,7 @@ def test_look(T, variant="dark13", scale="1"):
             shot = Image.open(path).convert("RGB")
             # near the lower end of the picture, and at its upper end, where the sound does not reach
             low, high = (
-                sum(shot.getpixel((int((wide - 420) * k), int(y * k)))) for y in (974, 834)
+                sum(shot.getpixel((int((wide - 420) * k), int(y * k)))) for y in (974 - STRIP, 834)
             )
             T.check(
                 f"{variant} {scale} {wide}: the area is lighter than the ground",

@@ -90,6 +90,10 @@ class Strip:
 
 
 def look_at(T, name, strip):
+    # before 7.70 REAPER has other sizes of letters on Linux: the number of the volume is smaller and
+    # the one of the peak larger
+    other_sizes = VERSION < 7070
+    higher = math.ceil(1.5 * strip.scale.factor) if other_sizes else 0
     volume_field = strip.volume_field()
     volume = strip.volume(volume_field)
     for i, left in enumerate(strip.fields):
@@ -102,9 +106,9 @@ def look_at(T, name, strip):
         )
         peak = strip.peak(left, volume_field[0])
         T.check(what + "the peak number is shown", len(peak) >= strip.scale(6), peak)
-        inside = peak and field[0] <= min(peak) and max(peak) < field[1]
+        inside = peak and field[0] <= min(peak) and max(peak) < field[1] + other_sizes
         T.check(what + "... in its field", inside, (peak, field))
-        same_line = peak and volume and abs(max(peak) - max(volume)) <= min(1, strip.slack)
+        same_line = peak and volume and abs(max(peak) - max(volume)) <= min(1, strip.slack) + higher
         T.check(what + "... on one line with the volume", same_line, (peak, volume))
     # the numbers are as light as the peak field is dark, so they are looked for from the volume field on
     numbers = strip.scale_numbers(volume_field[0])

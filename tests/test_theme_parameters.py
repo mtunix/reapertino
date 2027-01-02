@@ -237,6 +237,11 @@ def check_helper(report, reaper):
     time.sleep(3)
     expected = reaper.lua("return told(real_values())")
     for name in GROUPS:
+        if name == "lgSlots3" and VERSION < 7075:
+            report.skip(
+                f"{name} is told", "no options for empty slots in the lists of plug-ins and sends"
+            )
+            continue
         report.check(f"{name} is told", f"{name}=" in expected, expected[:300])
     check_same_theme(report, reaper)
     expected = reaper.lua("return told(real_values())")
