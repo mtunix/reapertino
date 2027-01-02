@@ -627,7 +627,9 @@ def load(rep):
         )
         s.calm()
         v = counts()
-        rep.check("... nor after other changes", v == "0 0", v)
+        # before 7.43 the text says whether a track is frozen: that of the selected empty one is read
+        fine = ("0 0", "1 0", "2 0") if VERSION < 7043 else ("0 0",)
+        rep.check("... nor after other changes", v in fine, v)
         s.L('list("t10",2)')
         s.shows("one of 100 stacks closes", "t1021")
         v = counts()
