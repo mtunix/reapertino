@@ -726,9 +726,12 @@ def score(T):
         s = Roll(r, T)
         s.open()
 
-        def in_file():
+        def setting_in_file():
             with open(r.dir + "/reaper.ini") as f:
-                return int(re.search(r"(?m)^midieditor=(\d+)", f.read())[1]) & FOLLOW_BIT
+                return int(re.search(r"(?m)^midieditor=(\d+)", f.read())[1])
+
+        def in_file():
+            return setting_in_file() & FOLLOW_BIT
 
         for on, others in ((False, ""), (True, "0.0 0.2")):
             what = f"Show Other Regions {'on' if on else 'off'}"
@@ -747,6 +750,19 @@ def score(T):
             s.switch(not on)
             s.switch(on)
             T.check("... the file has the user's own setting", not in_file(), in_file())
+            # an option of the score makes REAPER write its settings, also what is held. The first one is
+            # the option of that bit
+            own = setting_in_file()
+            for action in (40826, 40891) if stays else ():
+                s.lua(f"DO({action})")
+                r.rounds(10)
+                T.check(f"... option {action}: not in the file", not in_file(), in_file())
+                s.lua(f"DO({action})")
+                r.rounds(10)
+                now = setting_in_file()
+                T.check("... and back: the file is as before", now == own, (hex(now), hex(own)))
+            if stays:
+                s.lua("DO(40891,40891)")  # too quick for the helper: it is noticed after the score
             # switching off writes the settings: the score has to stay with its region in this moment too
             s.switch(True)
             s.lua('SWITCH() SELECT("0.0")')
@@ -761,6 +777,8 @@ def score(T):
                 "... with the user's setting",
                 not int(s.lua('return BITS("midieditor")')) & FOLLOW_BIT,
             )
+            now = setting_in_file()
+            T.check("... the file has it too", now == own, (hex(now), hex(own)))
 
 
 def tabs(T):

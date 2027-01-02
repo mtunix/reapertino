@@ -132,6 +132,9 @@ local ENDS_WHEN_SCORE_FOLLOWS = reapertino_compat.version < 7019
 -- the second one, because without it the selected region would be seen and edited beside the active one
 local SCORE_STAYS = DOES_NOT_FOLLOW_SELECTION | VISIBILITY_NOT_LINKED
 
+-- the user's own "midieditor" when it was written last
+local written_setting
+
 -- There the score stays with its region, until another one is opened with a double click. For the
 -- helper, in every round
 function Other.hold_score()
@@ -144,15 +147,20 @@ function Other.hold_score()
   local missing = is_score and SCORE_STAYS & ~read_setting("midieditor") or 0
   if missing ~= 0 then
     r.SetExtState(LIVE, HELD, tostring(held | missing), false)
-    set_bits("midieditor", 0, 0, IN_MEMORY)
   elseif held ~= 0 and not is_score then
     local own = get_setting("midieditor")
     r.DeleteExtState(LIVE, HELD, false)
     r.set_config_var_string("midieditor", tostring(own), IN_MEMORY)
-    if Other.is_on() then
-      Other.apply_settings()
-    end
+  elseif held == 0 or get_setting("midieditor") == written_setting then
+    return
   end
+  -- when an option was switched in the score, REAPER has written what is held into its file as well
+  if Other.is_on() then
+    Other.apply_settings()
+  else
+    set_bits("midieditor", 0, 0, IN_FILE_TOO)
+  end
+  written_setting = get_setting("midieditor")
 end
 
 -- ---------------- Which regions ----------------
