@@ -44,6 +44,7 @@ UNUSED = [
     "tcp_selectionDot",
     "tcp_selectionDot_sel",
     "tcp_width_knob_small-04",
+    "tcp_width_knob_small-05",
     # only the layout of REAPER's own theme has them, no program part asks for them
     "track_recmode_in_ol",
     "track_recmode_off_ol",
