@@ -511,8 +511,8 @@ def test_random(t, seed):
             # lanes. Our Split does nothing then, see test_act
             if kind == "split all" and not model.regions[model.active]:
                 continue
-            # REAPER 7.18 removes selected regions in hidden lanes too, when they are outside the
-            # window: see MANUAL.md. So there all are inside
+            # REAPER 7.18 removes selected regions in hidden lanes too, when they are further right
+            # than the window shows: see MANUAL.md. So there all are inside
             if VERSION < 7042:
                 t.lua("r.GetSet_ArrangeView2(0, true, 0, 0, 0, 120)")
                 t.reaper.rounds(2)
