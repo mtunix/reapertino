@@ -33,6 +33,7 @@ function SWITCH() DO(r.NamedCommandLookup("_RSREAPERTINO_MIDI_OTHER_REGIONS_MIDI
 function TICK() return r.GetToggleCommandStateEx(32060,r.NamedCommandLookup("_RSREAPERTINO_MIDI_OTHER_REGIONS_MIDI")) end
 function EVENTS() local o={} for i=0,r.CountMediaItems(0)-1 do local it=r.GetMediaItem(0,i) local t=r.GetActiveTake(it) local _,g=r.GetSetMediaItemInfo_String(it,"GUID","",false) o[#o+1]=g.." "..NAME(t).." "..NOTES(t) end return table.concat(o,"\\n") end
 function NOTES(t) if not t then return "-" end local _,s=r.MIDI_GetAllEvts(t,"") local o,at={},1 while at<#s do local d,f,m d,f,m,at=("i4Bs4"):unpack(s,at) o[#o+1]=d..":"..(f&~1)..":"..m:gsub(".",function(c) return ("%02x"):format(c:byte()) end) end return table.concat(o,",") end
+function INSIDE(t) local it=r.GetMediaItemTake_Item(t) local at=r.GetMediaItemInfo_Value(it,"D_POSITION") local from=r.MIDI_GetPPQPosFromProjTime(t,at) local to=r.MIDI_GetPPQPosFromProjTime(t,at+r.GetMediaItemInfo_Value(it,"D_LENGTH")) for i=0,select(2,r.MIDI_CountEvts(t))-1 do local _,_,_,a=r.MIDI_GetNote(t,i) if a>=from-1 and a<to-1 then return end end return from,to end
 function STEPS() return tostring(r.Undo_CanUndo2(0)).."/"..tostring(r.Undo_CanRedo2(0)).."/"..r.GetProjectStateChangeCount(0) end
 function VIEW() local t=r.MIDIEditor_GetTake(E()) local it=r.GetMediaItemTake_Item(t) local _,c=r.GetItemStateChunk(it,"",false) local l,z,k,h=c:match("CFGEDITVIEW (%S+) (%S+) (%S+) (%S+)") return ("%.6f %s %s %s"):format(l+r.GetMediaItemInfo_Value(it,"D_POSITION")*1920-r.GetMediaItemTakeInfo_Value(t,"D_STARTOFFS")*1920,z,k,h) end
 function BITS(name) return math.tointeger(tonumber((select(2,r.get_config_var_string(name))))) end
@@ -1016,8 +1017,9 @@ def at_random(T, seeds=(1, 2, 3), steps=70):
                     continue
                 edit = rnd.choice(edits)
                 s.lua(f"r.SetEditCurPos({rnd.randrange(90) / 10},false,false)")
-                # one call: nothing can come between. A region that was emptied gets notes first
-                got = s.lua(f"""local take=r.MIDIEditor_GetTake(E()) local _,g=r.GetSetMediaItemInfo_String(r.GetMediaItemTake_Item(take),"GUID","",false) if select(2,r.MIDI_CountEvts(take))==0 then for i=0,2 do r.MIDI_InsertNote(take,false,false,i*480,i*480+240,0,60+i,90) end end local before=EVENTS() local on=r.GetExtState("ReaPertino","other_regions")~="" DO({edit}) local a,b={{}},{{}}
+                # one call: nothing can come between. A region without a note that can be
+                # selected gets some first: it was emptied, or all notes lie behind its end
+                got = s.lua(f"""local take=r.MIDIEditor_GetTake(E()) local _,g=r.GetSetMediaItemInfo_String(r.GetMediaItemTake_Item(take),"GUID","",false) local from,to=INSIDE(take) if from then for i=0,2 do r.MIDI_InsertNote(take,false,false,from+(to-from)*i//4,from+(to-from)*(i+1)//4,0,60+i,90) end end local before=EVENTS() local on=r.GetExtState("ReaPertino","other_regions")~="" DO({edit}) local a,b={{}},{{}}
                   for x in before:gmatch("[^\\n]+") do a[x:match("%S+")]=x end for x in EVENTS():gmatch("[^\\n]+") do b[x:match("%S+")]=x end local o={{}} for k,x in pairs(a) do if k~=g and b[k]~=x then o[#o+1]=x:match("%S+ (%S+)") end end return tostring(on).." "..tostring(a[g]~=b[g]).." "..table.concat(o,",")""").split(
                     " "
                 )
@@ -1025,9 +1027,7 @@ def at_random(T, seeds=(1, 2, 3), steps=70):
                 if got[0] == "true" and got[2]:
                     bad.append((step, edit, got[2], done[-4:]))
             T.check(f"seed {seed}: no region is changed by mistake", not bad, bad[:3])
-            # with 7.18 the same seed edits 34 to 48 times of 70, newer ones 41 times and more
-            least = steps * 0.4 if VERSION < 7019 else steps / 2
-            T.check(f"seed {seed}: it did edit", edited > least, edited)
+            T.check(f"seed {seed}: it did edit", edited > steps / 2, edited)
             s.switch(True)
             s.lua(
                 f"if not E() then r.SetMediaItemSelected(r.GetMediaItem(0,0),true) r.Main_OnCommand(40153,0) end DO({PIANO})"
