@@ -253,7 +253,7 @@ end
 
 -- It did not say how often a track is frozen, but the text of the track does. With big plug-ins
 -- that text is long, so it is read only when the first item, or the number of items or plug-ins, is
--- another one
+-- another one. A track without all of them may be a new one or a frozen one: it is always read
 local function before_7_43()
   local known = {} -- [GUID of the track] = {key, count}
 
@@ -282,7 +282,7 @@ local function before_7_43()
       .. r.TrackFX_GetCount(track)
       .. "/"
       .. item_guid
-    if not known[guid] or known[guid].key ~= key then
+    if not known[guid] or known[guid].key ~= key or key == "0/0/" then
       known[guid] = { key = key, count = count_in_text(track) + 0.0 }
     end
     return known[guid].count

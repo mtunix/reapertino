@@ -108,6 +108,16 @@ def main():
             ),
             "0112100",
         )
+        # a track that was asked while it was new, and has nothing on it when it is frozen: a region
+        # without notes leaves no sound
+        eq(
+            "a track that is empty when it is frozen",
+            L(
+                """SONG() r.InsertTrackAtIndex(0,false) local t=r.GetTrack(0,0) local o={} local function N() o[#o+1]=("%.0f"):format(r.GetMediaTrackInfo_Value(t,"I_FREEZECOUNT")) end N() r.SetOnlyTrackSelected(t) r.TrackFX_AddByName(t,"ReaSynth",false,-1) r.CreateNewMIDIItemInProj(t,0,1) r.Main_OnCommand(41223,0) N() r.Main_OnCommand(41644,0) N() return table.concat(o)""",
+                timeout=60,
+            ),
+            "010",
+        )
         # lines
         eq(
             "a line: visible, active, armed",
