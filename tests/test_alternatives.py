@@ -1750,6 +1750,25 @@ def test_piano(t):
     press(NEXT)
     goes_to("nothing at this place, the nearest one", "b2")
 
+    # a1 is nearer, but not heard. REAPER never has a region that is seen and silent on a track that
+    # also hides some, so this tells the script that it is so
+    scene()
+    went_to = lua(f"""
+        local plays = {{ a1 = 0, a2 = -1, far = 1, b1 = -1, b2 = -1 }}
+        local real = reaper
+        reaper = setmetatable({{
+          GetMediaItemInfo_Value = function(item, what)
+            local name = what == "C_LANEPLAYS" and real.GetTakeName(real.GetActiveTake(item))
+            return plays[name] or real.GetMediaItemInfo_Value(item, what)
+          end,
+        }}, {{ __index = real }})
+        local is_fine, fault = pcall(function()
+          dofile("{ROOT}/scripts/reapertino_other_regions.lua").leave_hidden()
+        end)
+        reaper = real
+        return is_fine and active() or fault""")
+    check("a region that is not heard is no place to go to", went_to == "far", went_to)
+
     # none at all
     scene()
     press(PREVIOUS)
