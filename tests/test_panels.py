@@ -48,7 +48,10 @@ def again(variant):
         def L(c):
             return r.lua(FIND + c)
 
-        titles = ",".join(f'"{t}"' for _, t, _ in PANELS)
+        # Logic 13 calls it Browser, Logic 11 and 12 Library
+        library = "Browser" if variant == "dark13" else "Library"
+        names = [t if n != "library" else library for n, t, _ in PANELS]
+        titles = ",".join(f'"{t}"' for t in names)
 
         def command(name):
             L(f'r.Main_OnCommand(r.NamedCommandLookup("_RSREAPERTINO_{name}"),0)')
@@ -111,26 +114,26 @@ def again(variant):
         command("LOOPS")
         T("the library shows the loops", loops)
         same_after_restart(
-            "Loops in front of the lists", {**mixer, RIGHT: ({"Library"}, {"List Editors"})}
+            "Loops in front of the lists", {**mixer, RIGHT: ({library}, {"List Editors"})}
         )
         T("... the library shows the loops again", loops)
         command("LISTS")
         same_after_restart(
-            "the lists in front of Loops", {**mixer, RIGHT: ({"List Editors"}, {"Library"})}
+            "the lists in front of Loops", {**mixer, RIGHT: ({"List Editors"}, {library})}
         )
-        L('r.DockWindowActivate(find("Library"))')
+        L(f'r.DockWindowActivate(find("{library}"))')
         T("... behind them the library shows the loops", loops)
         command("LIBRARY")
         command("LIBRARY")
         T(
             "the key of the library opens the library, not the loops",
-            lambda: windows().get(RIGHT) == ({"Library"}, {"List Editors"}) and not loops(),
+            lambda: windows().get(RIGHT) == ({library}, {"List Editors"}) and not loops(),
             lambda: (windows(), loops()),
         )
         restart(r)
         T(
             "... also after a restart",
-            lambda: windows().get(RIGHT) == ({"Library"}, {"List Editors"}),
+            lambda: windows().get(RIGHT) == ({library}, {"List Editors"}),
             windows,
             15,
         )
@@ -153,10 +156,10 @@ def again(variant):
         command("STEPS")
         command("SMART")
         restart(r, lambda: move(steps=RIGHT, lists=BOTTOM, smart=FLOATS, library=BOTTOM))
-        bottom = {"Flex", "Live Loops", "Mixer", "List Editors", "Library"}
+        bottom = {"Flex", "Live Loops", "Mixer", "List Editors", library}
         moved = {
             **inspector,
-            BOTTOM: ({"Library"}, bottom - {"Library"}),
+            BOTTOM: ({library}, bottom - {library}),
             RIGHT: ({"Step Sequencer"}, set()),
             FLOATS: ({"Smart Controls"}, set()),
         }
