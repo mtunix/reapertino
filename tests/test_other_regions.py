@@ -715,6 +715,47 @@ def views(T):
         T.check("Undo of another region: the selection stays", kept == [want] * 8, kept)
 
 
+def score(T):
+    """the score, and a region of another track is selected and divided: REAPER 7.18 would end, so there the score stays with its region"""
+    FOLLOW_BIT = (
+        0x80  # of "midieditor", it is set when the active region does not follow the selection
+    )
+    stays = VERSION < 7019
+    with start(T) as r:
+        s = Roll(r, T)
+        s.open()
+
+        def in_file():
+            with open(r.dir + "/reaper.ini") as f:
+                return int(re.search(r"(?m)^midieditor=(\d+)", f.read())[1]) & FOLLOW_BIT
+
+        for on, others in ((False, ""), (True, "0.0 0.2")):
+            what = f"Show Other Regions {'on' if on else 'off'}"
+            s.lua(SONG + f"if not E() then r.Main_OnCommand({OPEN},0) end DO({PIANO})")
+            s.switch(on)
+            s.shows(f"{what}: the piano roll", "0.1", others)
+            s.lua(f"DO({SCORE})")
+            r.rounds(4)
+            s.select("1.0")
+            s.shows(f"{what}: another region is selected", "0.1" if stays else "1.0", "")
+            s.lua(f"r.SetEditCurPos(1,false,false) r.Main_OnCommand({SPLIT},0)")
+            r.rounds(10)
+            T.check("... and divided", s.lua("return r.CountMediaItems(0)") == "6")
+            s.lua(f"r.Main_OnCommand({OPEN},0)")
+            s.shows("... and opened", "1.0", "")
+            s.switch(not on)
+            s.switch(on)
+            T.check("... the file has the user's own setting", not in_file(), in_file())
+            s.lua(f"DO({PIANO})")
+            r.rounds(10)
+            s.select("0.0")
+            s.shows("... the piano roll follows the selection", "0.0", others.replace("0.0", "0.1"))
+            T.check(
+                "... with the user's setting",
+                not int(s.lua('return BITS("midieditor")')) & FOLLOW_BIT,
+            )
+
+
 def tabs(T):
     """two project tabs"""
     with start(T) as r:
@@ -951,6 +992,9 @@ def at_random(T, seeds=(1, 2, 3), steps=70):
                     s.lua(
                         f"RND={rnd.randrange(10000)} if E() or not ([[{code}]]):find('DO') and not ([[{code}]]):find('SWITCH') then {code} end"
                     )
+                    # the helper needs a moment until the score stays with its region
+                    if VERSION < 7019 and str(SCORE) in code:
+                        r.rounds(2)
                 if rnd.random() < 0.5:
                     r.rounds(rnd.randint(1, 12))
                 s.lua(
@@ -1060,7 +1104,7 @@ PARTS = {
     f.__name__: f
     for f in (
         *(switch, restarted, mouse, commands, tracks),
-        *(views, tabs, pooled, at_random, many, look),
+        *(views, score, tabs, pooled, at_random, many, look),
     )
 }
 

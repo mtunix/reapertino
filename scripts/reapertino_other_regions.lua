@@ -14,6 +14,7 @@
 local r = reaper
 local HERE = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 local hidden_regions = dofile(HERE .. "reapertino_hidden_regions.lua")
+dofile(HERE .. "reapertino_compat.lua")
 
 local Other = {}
 
@@ -32,6 +33,8 @@ local EDITOR_BITS = OPENS_ALL_OF_TRACK
   | ONLY_LANES_THAT_PLAY
 local EDITOR_WITH_OTHERS = OPENS_ALL_OF_TRACK | VISIBILITY_NOT_LINKED | ONLY_LANES_THAT_PLAY
 local EDITOR_WITH_ONE = EDITABILITY_NOT_LINKED -- as installer/preferences.py sets it
+-- without it the region that is selected in the arrange window becomes the active one
+local DOES_NOT_FOLLOW_SELECTION = 0x80
 -- "Opacity of inactive secondary items" has four bits of the setting "midivu": 0 is 25 %, and each
 -- step 6.25 % more
 local OPACITY_BITS = 0xF << 24
@@ -45,21 +48,38 @@ local EDITOR_DRUM_MODE = 40043
 local EDITOR_TIED_TO_ARRANGE = 40640
 local EDITOR_ZOOM_TO_LOOP = 40726
 local EDITOR_LINK_VISIBILITY = 40892
+local EDITOR_SCORE_MODE = 40954
 
 -- ---------------- The switch ----------------
-
-local function get_setting(name)
-  local _, value = r.get_config_var_string(name)
-  return math.tointeger(tonumber(value)) or 0
-end
 
 -- where set_config_var_string writes to
 local IN_MEMORY, IN_FILE_TOO = 0, 1
 
+-- The bits of "midieditor" that Other.hold_score has turned on for a while. All scripts see them
+local LIVE, HELD = "ReaPertinoLive", "ScoreIsHeld"
+
+local function held_bits()
+  return math.tointeger(tonumber(r.GetExtState(LIVE, HELD))) or 0
+end
+
+local function read_setting(name)
+  local _, value = r.get_config_var_string(name)
+  return math.tointeger(tonumber(value)) or 0
+end
+
+-- ... without the bits that are held: nobody else has to know about them
+local function get_setting(name)
+  local value = read_setting(name)
+  return name == "midieditor" and value & ~held_bits() or value
+end
+
 -- all other bits belong to the user and stay. false when REAPER cannot do that
 local function set_bits(name, mask, bits, where)
-  local value = tostring(get_setting(name) & ~mask | bits)
-  return r.set_config_var_string(name, value, where) ~= 0
+  local value = get_setting(name) & ~mask | bits
+  if name == "midieditor" and where == IN_MEMORY then
+    value = value | held_bits()
+  end
+  return r.set_config_var_string(name, tostring(value), where) ~= 0
 end
 
 function Other.is_on()
@@ -99,6 +119,37 @@ function Other.start()
     r.SetExtState(SAVED, SWITCH, editor_bits .. " " .. opacity, true)
   end
   Other.apply_settings()
+end
+
+-- ---------------- The score of REAPER 7.18 ----------------
+
+-- It ends when the score follows the selection to another region. By its list of changes 7.19 is
+-- the first that does not
+local ENDS_WHEN_SCORE_FOLLOWS = reapertino_compat.version < 7019
+-- the second one, because without it the selected region would be seen and edited beside the active one
+local SCORE_STAYS = DOES_NOT_FOLLOW_SELECTION | VISIBILITY_NOT_LINKED
+
+-- There the score stays with its region, until another one is opened with a double click. For the
+-- helper, in every round
+function Other.hold_score()
+  if not ENDS_WHEN_SCORE_FOLLOWS then
+    return
+  end
+  local is_score = r.MIDIEditor_GetActive()
+    and r.GetToggleCommandStateEx(SECTION_MIDI_EDITOR, EDITOR_SCORE_MODE) == 1
+  local held = held_bits()
+  local missing = is_score and SCORE_STAYS & ~read_setting("midieditor") or 0
+  if missing ~= 0 then
+    r.SetExtState(LIVE, HELD, tostring(held | missing), false)
+    set_bits("midieditor", 0, 0, IN_MEMORY)
+  elseif held ~= 0 and not is_score then
+    local own = get_setting("midieditor")
+    r.DeleteExtState(LIVE, HELD, false)
+    r.set_config_var_string("midieditor", tostring(own), IN_MEMORY)
+    if Other.is_on() then
+      Other.apply_settings()
+    end
+  end
 end
 
 -- ---------------- Which regions ----------------

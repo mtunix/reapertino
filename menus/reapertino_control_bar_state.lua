@@ -569,6 +569,7 @@ end
 -- ---------------- Piano roll: the other regions of the track ----------------
 
 local function keep_other_regions()
+  other_regions.hold_score()
   other_regions.leave_hidden()
   if other_regions.is_on() then
     other_regions.look()
