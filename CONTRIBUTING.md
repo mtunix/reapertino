@@ -113,6 +113,9 @@ with four REAPERs (`-j 4`). Useful parts:
 | `inspector`, `library`, `loops`, `smart`, `analyzer`, `steps`, `flex`, `pitch`, `bounce`, `lists`, `transform`, `new tracks`, `convert` | one panel each |
 | `installer`, `setup` | installing, updating and removing |
 
+With `REAPER_DIR=/path/to/an/old/REAPER` the same parts run with an older version, 7.18 or newer. What that one cannot do is left
+out with `skip()` of `tests/common.py`: the line "skipped" says what and why, in words that have to stand in `MANUAL.md`.
+
 A test that has to hear the project renders it with `tests/rendering.py`, which also reads the samples of audio files.
 `tests/test_sessions.py random --seed 1` works at random,
 `tests/coverage.py` shows the lines that no test runs, and `tests/mutate.py` puts small mistakes into a copy and shows which ones no

@@ -101,8 +101,7 @@ def main():
                 line = green if VERSION < 7070 else white
                 T.check(
                     n + ": both numbers on one line",
-                    white is not None
-                    and (white == green or VERSION < 7070 and white + 1 == green),
+                    white is not None and (white == green or VERSION < 7070 and white + 1 == green),
                     (white, green),
                 )
                 if h >= 215:
