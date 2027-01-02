@@ -1309,6 +1309,72 @@ def files_(T):
             )
 
 
+# A step does one piece after the other until its time is over, so with no time at all it does one. How
+# long the pieces take is compared with a plain loop that runs in between: a busy computer, or a slow
+# core of it, holds both up. A piece that was only held up once is quicker in another run.
+# Gives the number of pieces, the longest in rounds of the loop, the whole work in 150 rounds (three
+# million turns, as much as 40 ms on a fast computer), and whether the progress was right
+PIECES = """
+local source = r.PCM_Source_CreateFromFile([[%s]])
+local values = {}
+local function time_a_round()
+  local start = os.clock()
+  for i = 1, 20000 do
+    local k = i %% 2000 + 1
+    values[k] = (values[k] or 0) * .5 + i
+  end
+  return os.clock() - start
+end
+local WORK_BETWEEN_ROUNDS = .004
+local pieces, quickest_round, least, is_fine = {}, math.huge, math.huge, true
+for _ = 1, 3 do
+  ear.forget()
+  collectgarbage()
+  local job = ear.job(source)
+  local work, since_round, rounds, time_of_rounds, count, progress = 0, 0, 0, 0, 0, 0
+  repeat
+    local start = os.clock()
+    local is_done = job:step(0)
+    local time = os.clock() - start
+    count = count + 1
+    pieces[count] = math.min(pieces[count] or math.huge, time)
+    work, since_round = work + time, since_round + time
+    if since_round > WORK_BETWEEN_ROUNDS or is_done then
+      local round = time_a_round()
+      quickest_round = math.min(quickest_round, round)
+      since_round, rounds, time_of_rounds = 0, rounds + 1, time_of_rounds + round
+    end
+    is_fine = is_fine and job.progress >= progress and job.progress <= 1
+    progress = job.progress
+  until is_done
+  is_fine = is_fine and progress == 1
+  least = math.min(least, work / (time_of_rounds / rounds) / 150)
+end
+return table.concat({ #pieces, math.max(table.unpack(pieces)) / quickest_round, least, tostring(is_fine) }, " ")
+"""
+# how often a step of 8 ms looks at a clock that goes on by 1 ms each time
+LOOKS = """
+local source = r.PCM_Source_CreateFromFile([[%s]])
+ear.forget()
+local job = ear.job(source)
+local real_clock, now, most = r.time_precise, 0, 0
+r.time_precise = function()
+  now = now + .001
+  return now
+end
+local is_fine, fault = pcall(function()
+  repeat
+    local start = now
+    local is_done = job:step(.008)
+    most = math.max(most, (now - start) * 1000)
+  until is_done
+end)
+r.time_precise = real_clock
+assert(is_fine, fault)
+return math.floor(most + .5)
+"""
+
+
 def steps(T):
     a = sing(MAN, seed=2, vowel="o")[0]
     b = sing(WOMAN, seed=3, vowel="e")[0]
@@ -1332,20 +1398,16 @@ def steps(T):
             for _ in range(5):
                 w.writeframesraw(raw)
         del raw
-        run = 'local s=r.PCM_Source_CreateFromFile([[%s]]) ear.forget() collectgarbage() local j=ear.job(s) local p,okay,long,t,n,late,wall=0,true,0,0,0,0,0 repeat local a,b=os.clock(),r.time_precise() local z=j:step(.008) local c=os.clock()-a wall=math.max(wall,r.time_precise()-b) long=math.max(long,c) n=n+1 if c>.013 then late=late+1 end t=t+c if j.progress<p or j.progress>1 then okay=false end p=j.progress until z local a=os.clock() local q={} for i=1,3000000 do local k=i%%2000+1 q[k]=(q[k] or 0)*.5+i end return t.." "..long*1000 .." "..tostring(okay and p==1).." "..(os.clock()-a).." "..late/n.." "..wall*1000'
-        sec, long, ok, loop, late, wall = E.L(run % f).split()
-        sec, loop = float(sec), float(loop)
-        T.check("progress only grows, to 1", ok == "true")
-        # this computer may be busy: a plain loop of three million rounds is slowed down just as much
-        T.check(
-            "a step of 8 ms takes no more than 13, one in fifty may (computing time, for this computer may be busy)",
-            float(late) < 0.02 and float(long) < 60,
-            (late, long, wall),
-        )
+        pieces, longest, loops, is_fine = E.L(PIECES % f).split()
         print(
-            f"  a minute of stereo: {sec:.1f} s, that is {sec / loop:.1f} loops; longest step {float(long):.0f} ms, by the clock {float(wall):.0f}"
+            f"  a minute of stereo: {pieces} pieces, {float(loops):.1f} loops, the longest piece {float(longest):.1f} rounds"
         )
-        T.check("a minute is heard in the time of 25 loops", sec / loop < 25, sec / loop)
+        T.check("progress only grows, to 1", is_fine == "true")
+        T.check("a minute is heard in the time of 25 loops", float(loops) < 25, loops)
+        # the plain loop needs 0.26 ms for a round on a fast computer
+        T.check("no piece takes as long as 10 rounds", float(longest) < 10, longest)
+        looks = float(E.L(LOOKS % f))
+        T.check("a step of 8 ms ends with the piece at whose end 8 ms are over", looks <= 10, looks)
         x = E.hear(f, ",.0005")
         E.L("ear.forget()")
         y = E.hear(f, ",5")
@@ -1376,12 +1438,6 @@ def steps(T):
         T.check(
             "and its notes touch it",
             len(h["notes"]) > 10 and all(n[1] > 130 and n[0] < 142 for n in h["notes"]),
-        )
-        sec, long, ok, loop, late, wall = map(
-            lambda v: v if v in ("true", "false") else float(v), E.L(run % g).split()
-        )
-        print(
-            f"  five minutes of stereo: {sec:.1f} s ({sec / loop:.0f} loops), longest step {long:.0f} ms"
         )
         w = E.hear(g)
         i0 = round(h["t0"] / h["dt"])
