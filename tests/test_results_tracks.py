@@ -80,10 +80,11 @@ SETTINGS = (
   for i=r.TrackFX_GetCount(T(3))-1,0,-1 do r.TrackFX_Delete(T(3),i) end """
 )
 # track 3 with ReaSynth, a volume plug-in and ReaEQ. line(): automation of a parameter, lines(): how many
-# parameters of plug-ins have some
+# parameters of plug-ins have some. The automation is bypassed (6): REAPER would move the knobs a moment
+# later, in the middle of a test at times, and has no undo step for that
 AUTOMATED = (
     SETTINGS
-    + """touch(3) for _,n in ipairs{"ReaSynth","JS: utility/volume","ReaEQ"} do r.TrackFX_AddByName(T(3),n,false,-1) end
+    + """touch(3) r.SetGlobalAutomationOverride(6) for _,n in ipairs{"ReaSynth","JS: utility/volume","ReaEQ"} do r.TrackFX_AddByName(T(3),n,false,-1) end
   line=function(fx,p) local e=r.GetFXEnvelope(T(3),fx,p,true) for i=1,3 do r.InsertEnvelopePoint(e,i*2,i*.1,0,0,false,true) end r.Envelope_SortPoints(e) return e end
   lines=function() local n=0 for i=0,r.CountTrackEnvelopes(T(3))-1 do if select(2,r.Envelope_GetParentTrack(r.GetTrackEnvelope(T(3),i)))>=0 then n=n+1 end end return n end """
 )
