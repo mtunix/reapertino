@@ -347,12 +347,12 @@ def test_browse(T):
         # hidden there: gone from the open menu too, and back again
         look_for("reaverbate")
         T.check("before: ReaVerbate is in the menu", places("ReaVerbate") == ["Reverb"])
-        right_click_first(HIDE)
-        T.until(
-            "hidden in REAPER: not in our menu, without a restart",
-            lambda: places("ReaVerbate") == [],
-            lambda: places("ReaVerbate"),
-        )
+        what = "hidden in REAPER: not in our menu, without a restart"
+        if VERSION < 7083:
+            T.skip(what, "before 7.83: in the window Browse FX no plug-in can be hidden")
+        else:
+            right_click_first(HIDE)
+            T.until(what, lambda: places("ReaVerbate") == [], lambda: places("ReaVerbate"))
         before = read(), open(r.dir + "/" + FROM_PLUGIN).read()
         restart(r)
         x = places("ReaComp") + places("MIDI Choke")

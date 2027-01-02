@@ -132,7 +132,8 @@ WINDOWS = {
     "marker_list": "Region/Marker Manager",
     "project_bay": "Project Bay",
     "tuner": "Tuner",
-    "freeze_on": "Rendering to file|Building Peaks",
+    # one window with several titles while it works, the last three with REAPER 7.42 and older
+    "freeze_on": "Rendering to file|Building Peaks|Rendering region|Rendering group|Finished in",
     "freeze_off": "Building Peaks",
     "new_tracks": "New Tracks",
     "bounce_regions": "Bounce Regions in Place|Rendering to file|Building Peaks",
@@ -441,7 +442,7 @@ class Sweep:
         return s.A
 
     def shut(s, seen, c, state):
-        """closes the windows that are new; returns the titles of those that do not belong to the command. "Consolidating..." and "Rendering to file..." only show the progress: Escape would stop the command half way"""
+        """closes the windows that are new; returns the titles of those that do not belong to the command. "Consolidating...", "Rendering to file..." and those like them only show the progress: Escape would stop the command half way"""
         bad = []
         for w, t in s.k.list().items():
             if w in s.windows:
@@ -455,7 +456,16 @@ class Sweep:
                         raise Broken(f"an error in the script, see {pic}")
                     bad.append(f'window "{t}", see {pic}')
             if not t.startswith(
-                ("MIDI take", "Edit MIDI", "Consolidating", "Rendering to file", "Building Peaks")
+                (
+                    "MIDI take",
+                    "Edit MIDI",
+                    "Consolidating",
+                    "Rendering to file",
+                    "Rendering region",
+                    "Rendering group",
+                    "Finished in",
+                    "Building Peaks",
+                )
             ):
                 s.k.send(
                     s.k.main if t == "menu" else w,
@@ -645,6 +655,8 @@ class Seen:
     def name(s, g):
         if g in s.names:
             return s.names[g]
+        if g not in s.at:
+            return "a region that waits in a frozen track"
         t, a, b = s.at[g]
         return f"region {s.names[t]} {a:g}-{b:g}"
 
@@ -1023,6 +1035,19 @@ RIGHT = [
         "the audio file, REAPER locks it, makes way for the regions",
     ),
     ("freeze_off", "others", "", "gone", "the audio file, see above"),
+    *(
+        [
+            (
+                "freeze_off",
+                "regions",
+                "",
+                "newly selected: .*waits in a frozen track",
+                "in 7.42 and older the regions come back selected, as they were before freezing",
+            )
+        ]
+        if VERSION < 7050
+        else []
+    ),
     (
         "hide_tracks hide_view unhide_all " + HIDE_GROUPS,
         "redo",
@@ -1233,6 +1258,32 @@ KNOWN = [
 ]
 
 
+# what an older REAPER does differently with Undo, in the words of MANUAL.md: (rule, what the message
+# contains, limit)
+OLDER = []
+if VERSION < 7050:
+    OLDER += [
+        (
+            "rest",
+            r"view: \[\], selection: \[.+\]",
+            "Undo also brings back which regions were selected before",
+        ),
+        (
+            "redo",
+            r'makes a step "\(Unknown action\)"; view: \[\]',
+            "A command that finds nothing to change can leave an empty step in the undo history",
+        ),
+    ]
+if VERSION < 7042:
+    OLDER.append(
+        (
+            "rest",
+            r"view: \['track \d+: - VELLANE .*selection: \[\]",
+            "the height of the velocity lane",
+        )
+    )
+
+
 class Lists:
     """RIGHT and KNOWN, and which of their entries were needed"""
 
@@ -1253,6 +1304,10 @@ class Lists:
             if e[2] == c and e[3] == rule and e[4].match(state) and e[5].search(info):
                 s.used.add(e[:3])
                 return e[0]
+
+    def older(s, rule, info):
+        """the limit of this REAPER that explains it"""
+        return next((limit for r, i, limit in OLDER if r == rule and re.search(i, info)), None)
 
     def unused(s, jobs, parts):
         """the piano roll runs commands of all parts: there only the entries for its own states count"""
@@ -1310,6 +1365,7 @@ def main():
     t0 = time.time()
     l = Lists()
     known = {}
+    older = {}
     looks = []
 
     def one(s, st, n, prep):
@@ -1348,7 +1404,7 @@ def main():
                 + "\n"
             )
             s.logged = x["A"]
-        return x, [(i, t, l.find(n, st, i, t)) for i, t in j]
+        return x, [(i, t, l.find(n, st, i, t) or l.older(i, t)) for i, t in j]
 
     def case(s, st, n, prep):
         t = time.time()
@@ -1373,6 +1429,8 @@ def main():
         for i, text, why in j:
             if not why:
                 rep.check(f"{w}: {i}", False, text + again)
+            elif why in (limit for *_, limit in OLDER):
+                older[why] = older.get(why, 0) + 1
             elif why != "right":
                 known[why] = known.get(why, 0) + 1
         rep.ok += len(RULES) - len({i for i, _, why in j if why != "right"})
@@ -1403,6 +1461,8 @@ def main():
             "  known mistakes seen again: "
             + ", ".join(f"finding {k} ({v})" for k, v in sorted(known.items(), key=str))
         )
+    for limit, count in older.items():
+        rep.skip(f"{count} times the rules for Undo", limit)
     if not cs and not ss:  # a list that nobody needs any more hides the next mistake
         for n, _, c, r, *x in l.unused(jobs, o.parts):
             rep.check(

@@ -50,14 +50,14 @@ Keep the folder `~/.config/REAPER/ReaPertino-Backups` until you have uninstalled
 
 REAPER 7.78 or newer is recommended; ReaPertino was made and tested with 7.86. It also works with 7.61 or newer, tested with 7.61, 7.73 and 7.77. Versions from 7.18 on work too (tested with 7.18 and 7.42), with a few limits of REAPER itself. Older ones are not supported. The installer looks up which REAPER ran last with your settings and leaves out of the menus and keys what that version does not know. What is different:
 
-- before 7.83: no MIDI/OSC Learn in the submenu REAPER of a track. Before 7.81: `Alt+C` opens the older colour window
+- before 7.83: in the window Browse FX no plug-in can be hidden, and there is no MIDI/OSC Learn in the submenu REAPER of a track. Before 7.81: `Alt+C` opens the older colour window
 - before 7.82: with Skip Cycle the part that is left out is not dark, only the cycle strip and the button are orange
 - before 7.80 and 7.75: no Repair Pops/Clicks, no spectral repair, and no options for empty slots in the lists of plug-ins and sends. So the mixer has no places for MIDI FX and the instrument: it shows all plug-ins in one list. The command to sort them says so
 - before 7.66: Alt-click on a marker deletes it instead of moving the playhead there. REAPER has no setting for it yet. Undo brings the marker back
 - before 7.62: `G` shows and hides markers and regions instead of the lanes in the ruler, and the row of the numbers there has another height. Before 7.36 `G`, `'`, `Ctrl+Shift+K` and `Ctrl+Shift+A` do nothing
 - before 7.61: step patterns behind a time signature in the middle of a bar can land beside the beat. 7.42 does that, 7.61 does not
 - before 7.55: no dark line between two regions that touch. In 7.42 and older a muted region is paler
-- before 7.50: Undo also brings back which regions were selected before. A command that finds nothing to change can leave an empty step in the undo history, and Redo is gone then
+- before 7.50: Undo also brings back which regions were selected before, with 7.18 also the height of the velocity lane. A command that finds nothing to change can leave an empty step in the undo history, and Redo is gone then
 - before 7.46: no submenu Curve in the menu of an automation line. In the menu of a point it is there
 - before 7.43: no Delete Redundant Automation Points. Before 7.67 REAPER deletes all points of a line that is flat from end to end, Undo brings them back
 - 7.18: REAPER's own Select All also selects regions in hidden track alternatives, and its own Remove Items then deletes those that are outside the window. Select All and Delete of ReaPertino leave them alone, and 7.42 does too

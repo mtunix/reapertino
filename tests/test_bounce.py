@@ -543,6 +543,10 @@ def odd(part="1/1"):
         for c in CASES[i - 1 :: n]:
             p.lua('r.SNM_SetIntConfigVar("splitautoxfade",0) r.SNM_SetDoubleConfigVar("panlaw",1)')
             near = LINE if "automated" in c[0] or "automation" in c[0] else SAME
+            # 7.42 and older play one sample more when a region begins a third of a sample later: that
+            # one sample and its echoes differ by -67 dB, nobody hears it
+            if VERSION <= 7042 and "1.1111111111" in c[0]:
+                near = 5e-4
             l = same(p, T, *c, near)
             if "take folder" in c[0]:
                 q = p.lua(

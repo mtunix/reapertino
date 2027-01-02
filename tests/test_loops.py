@@ -2847,7 +2847,10 @@ def test_edges(T):
             undo,
             6,
         )
-        L(f'r.Main_SaveProjectEx(0,"{r.dir}/other.rpp",8) r.Main_OnCommand(40860,0) return 1')
+        # opened once more: 7.18 and 7.42 do not take the saved one as unchanged, and would ask
+        L(
+            f'local f="{r.dir}/other.rpp" r.Main_SaveProjectEx(0,f,8) r.Main_openProject("noprompt:"..f) r.Main_OnCommand(40860,0) return 1'
+        )
         wait(lambda: L("return tostring(r.EnumProjects(1))") == "nil")
         time.sleep(0.5)
         T.until("the first one is untouched", lambda: L("return r.CountTracks(0)") == "0", undo, 4)
