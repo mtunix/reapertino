@@ -37,6 +37,7 @@ DOCK = 398  # height of the panels at the bottom
 LOW_DOCK = 300
 
 BUILD_MISSING_PEAKS = 40047
+UNSELECT_ALL_TRACKS = 40297
 MIDI_ZOOM_IN_VERTICALLY = 40111
 
 
@@ -306,6 +307,21 @@ def hero(path):
         time.sleep(1)
         studio.shot_playing(path + ".png", 19)
         studio.film(path + ".mkv", 17, 4)
+
+
+def mixer(path):
+    """the mixer so high that it shows the lists of plug-ins and sends, with MIDI FX, instrument and
+    Audio FX in their places. song.lua adds the plug-ins without ReaPertino, so they are sorted here"""
+    with Studio("dark13") as studio:
+        studio.show_bars()
+        # without a selected track the command sorts all of them
+        studio.lua(
+            f"selected = r.GetSelectedTrack(0, 0) r.Main_OnCommand({UNSELECT_ALL_TRACKS}, 0)"
+        )
+        studio.run("_RSREAPERTINO_PLUGINS_SORT")
+        studio.lua("r.SetOnlyTrackSelected(selected)")
+        time.sleep(1)
+        studio.shot_playing(path + ".png", 19)
 
 
 def classic(path):
@@ -941,6 +957,7 @@ def alternatives(path):
 
 PICTURES = {
     "hero": hero,
+    "mixer": mixer,
     "classic": classic,
     "stock": stock,
     "steps": steps,

@@ -24,7 +24,7 @@ IMAGES = HERE + "/img/"
 LOW_PANEL = "3369x745+471+1344"
 RIGHT_PANEL = "599x1950+3241+170"
 
-# name: raw picture, part of it, widths
+# name: raw picture, part of it, widths. index.html names width and height of each
 PICTURES = {
     "hero": ("hero", None, (2560, 1280)),
     "stock": ("stock", None, (2560, 1280)),
@@ -35,7 +35,7 @@ PICTURES = {
     "live": ("live-loops", "3369x567+471+1524", (2400, 1200)),
     "smart": ("smart", LOW_PANEL, (2400, 1200)),
     "piano": ("piano", LOW_PANEL, (2400, 1200)),
-    "mixer": ("hero", "2330x590+471+1532", (2330, 1165)),
+    "mixer": ("mixer", "2330x792+471+1330", (2330, 1165)),
     "library": ("library", RIGHT_PANEL, (599,)),
     "loops": ("loops", RIGHT_PANEL, (599,)),
     "lists": ("lists", RIGHT_PANEL, (599,)),
