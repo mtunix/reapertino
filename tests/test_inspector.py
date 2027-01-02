@@ -318,6 +318,8 @@ def test_slots(T):
 
 def test_places(T):
     """what the inspector does with plug-ins leaves no gap in the mixer, see reapertino_mixer_slots.lua"""
+    from test_mixer_slots import in_order
+
     r, k, q, undo = begin()
     # the first Audio FX of the track and of the output
     FIRST = (57, 594)
@@ -325,12 +327,14 @@ def test_places(T):
     try:
 
         def places(n="t"):
-            return q(
+            o = q(
                 '(function() local o={} for i=0,r.TrackFX_GetCount(%s)-1 do local _,x=r.TrackFX_GetFXName(%s,i,"") local _,s=r.TrackFX_GetNamedConfigParm(%s,i,"chain_index_to_slot") o[#o+1]=x:match(": (%%w+)").."@"..s end return table.concat(o," ") end)()'
                 % (n, n, n)
             )
+            return in_order(o)
 
         def is_now(what, step, track, output=""):
+            track, output = in_order(track), in_order(output)
             T.until(
                 what,
                 lambda: (places(), places("m"), undo()) == (track, output, "ReaPertino: " + step),
@@ -342,7 +346,7 @@ def test_places(T):
             + 'r.SetOnlyTrackSelected(t) for i=r.TrackFX_GetCount(t)-1,0,-1 do r.TrackFX_Delete(t,i) end for _,n in ipairs{"JS: MIDI Arpeggiator","ReaSynth","ReaEQ","ReaDelay"} do r.TrackFX_AddByName(t,n,false,-1) end r.TrackFX_SetNamedConfigParm(t,2,"slot_hint","4") r.Undo_OnStateChangeEx2(0,"gap",-1,-1)'
         )
         time.sleep(0.8)
-        with_gap = "MIDI@0 ReaSynth@1 ReaEQ@4 ReaDelay@5"
+        with_gap = in_order("MIDI@0 ReaSynth@1 ReaEQ@4 ReaDelay@5")
         T.check("there is a gap at first", places() == with_gap, places())
         k.drag(*FIRST, 57, 620)
         is_now("moved down", "Move plug-in", "MIDI@0 ReaSynth@1 ReaDelay@2 ReaEQ@3")
@@ -367,7 +371,10 @@ def test_places(T):
         k.press("enter")
         T.until(
             "a new MIDI effect takes it",
-            lambda: places().endswith("@0 ReaSynth@1 ReaDelay@2 MIDI@3") and "Insert" in undo(),
+            lambda: (
+                places().endswith(in_order("@0 ReaSynth@1 ReaDelay@2 MIDI@3"))
+                and "Insert" in undo()
+            ),
             lambda: (places(), undo()),
         )
     finally:

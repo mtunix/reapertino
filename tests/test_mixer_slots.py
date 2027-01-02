@@ -16,6 +16,10 @@ from common import *
 from PIL import Image, ImageChops
 
 PART = (sys.argv + ["move"])[1]
+# what MANUAL.md says of REAPER before 7.75: there GetThingFromPoint does not tell the rows either
+HAS_SLOTS = VERSION >= 7075
+NO_SLOTS = "no options for empty slots in the lists of plug-ins and sends"
+NO_MOVING = "They need REAPER 7.75 or newer"
 LUA = """local MIDI={Live="JS:ReaPertino/reapertino_live_loops.jsfx",Arp="JS: MIDI Arpeggiator",Vel="JS: MIDI Velocity Control",Key="JS: MIDI Snap To Key"} for k,v in pairs({Arp="JS: MIDI Arpeggiator",Vel="JS: MIDI Velocity Control",Key="JS: MIDI Snap To Key"}) do MIDI[v]=k end
 local r=reaper local function T(i) return i==0 and r.GetMasterTrack(0) or r.GetTrack(0,i-1) end
 local function short(t,i) return (select(2,r.TrackFX_GetFXName(t,i,"")):gsub("^%w+: ",""):gsub(" .*","")) end
@@ -26,6 +30,11 @@ local function hint(i,k,slot) r.TrackFX_SetNamedConfigParm(T(i),k,"slot_hint",to
 local function midi_input(i,on) r.SetMediaTrackInfo_Value(T(i),"I_RECINPUT",on and 4096+(63<<5) or 0) end
 local function only(i) r.SetOnlyTrackSelected(T(i)) end
 """
+
+
+def in_order(slots):
+    """the names with their slots, as Lua's slots() gives them. Without slots only their order counts"""
+    return slots if HAS_SLOTS else re.sub(r"@\d*", "", slots)
 
 
 class Mixer:
@@ -743,7 +752,11 @@ def look(m, T):
 
 
 def live(m, T):
-    eq = lambda what, got, want: T.check(what, got == want, f"{got!r}, not {want!r}")
+    def eq(what, got, want):
+        if isinstance(want, str):
+            got, want = in_order(got), in_order(want)
+        T.check(what, got == want, f"{got!r}, not {want!r}")
+
     slots = lambda track: m.run(f"return slots({track})")
     P = 'local P=dofile(r.GetResourcePath().."/Scripts/ReaPertino/reapertino_plugins.lua") '
 
@@ -766,14 +779,17 @@ def live(m, T):
         m.command("PLUGIN_" + direction)
         return m.run(f"return names({track})")
 
-    before = m.undo_name()
-    eq("nothing moves past it", move(1, 1, "UP"), "Live ReaEQ ReaComp")
-    eq("it does not move itself", move(1, 0, "DOWN"), "Live ReaEQ ReaComp")
-    eq("... without a step", m.undo_name(), before)
-    eq("the others move", move(1, 1, "DOWN"), "Live ReaComp ReaEQ")
-    eq("... and back", move(1, 2, "UP"), "Live ReaEQ ReaComp")
-    eq("a MIDI effect stays behind it", move(3, 2, "UP"), "Live MIDI MIDI ReaSynth ReaEQ")
-    eq("... in the first slot for MIDI FX", slots(3), "Live@0 Vel@1 Arp@2 ReaSynth@3 ReaEQ@4")
+    if HAS_SLOTS:
+        before = m.undo_name()
+        eq("nothing moves past it", move(1, 1, "UP"), "Live ReaEQ ReaComp")
+        eq("it does not move itself", move(1, 0, "DOWN"), "Live ReaEQ ReaComp")
+        eq("... without a step", m.undo_name(), before)
+        eq("the others move", move(1, 1, "DOWN"), "Live ReaComp ReaEQ")
+        eq("... and back", move(1, 2, "UP"), "Live ReaEQ ReaComp")
+        eq("a MIDI effect stays behind it", move(3, 2, "UP"), "Live MIDI MIDI ReaSynth ReaEQ")
+        eq("... in the first slot for MIDI FX", slots(3), "Live@0 Vel@1 Arp@2 ReaSynth@3 ReaEQ@4")
+    else:
+        T.skip("moving the others with the mouse over them", NO_MOVING)
 
     # a plug-in that is added at the first place, as by the Inspector
     m.run(P + 'P.slots.add(T(2),"JS: MIDI Arpeggiator",0)')
@@ -843,6 +859,9 @@ def main():
     variant = "classic" if "classic" in options else "dark13"
     big = {"scale": scale, "size": (int(1920 * scale), int(1080 * scale))} if scale else {}
     parts = ("--no-keys",) if "without-keys" in options else ()
+    if not HAS_SLOTS and PART in ("move", "sort", "click", "look"):
+        T.skip("all of it", NO_MOVING if PART == "move" else NO_SLOTS)
+        return T.end()
     with installed(0, variant=variant, more=parts, **big) as r:
         m = Mixer(r)
         m.scale, m.variant = scale or 1, variant

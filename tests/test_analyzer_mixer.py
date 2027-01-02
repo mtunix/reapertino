@@ -79,11 +79,16 @@ def move(T):
 
 
 def slots(T):
+    in_order = test_mixer_slots.in_order
     with installed(0, ini={"undomaxmem": 100}) as r:
         m = test_mixer_slots.Mixer(r)
         run = lambda code: m.run(LUA + code)
-        eq = lambda what, got, want: T.check(what, got == want, f"{got!r}, not {want!r}")
-        now = lambda i=1: run(f"return slots({i})")
+
+        def eq(what, got, want):
+            got, want = in_order(got), in_order(want)
+            T.check(what, got == want, f"{got!r}, not {want!r}")
+
+        now = lambda i=1: in_order(run(f"return slots({i})"))
         scene = lambda i, list_: run(
             f'fill({i},"{list_}") P.slots.settle(T({i})) r.Undo_OnStateChangeEx2(0,"before",-1,-1)'
         )
@@ -116,13 +121,14 @@ def slots(T):
         run('hint(1,1,4) hint(1,2,6) hint(1,3,9) r.Undo_OnStateChangeEx2(0,"gaps",-1,-1)')
         eq("with gaps", now(), "ReaSynth@1 ReaEQ@4 Analyzer@6 ReaDelay@9")
         run("r.TrackFX_Delete(T(1),1)")
-        T.until("the ReaEQ is deleted", lambda: now() == "ReaSynth@1 ReaDelay@9", now, 6)
+        T.until("the ReaEQ is deleted", lambda: now() == in_order("ReaSynth@1 ReaDelay@9"), now, 6)
         run("r.Undo_DoUndo2(0)")
-        T.until("Undo of that", lambda: now() == "ReaSynth@1 ReaEQ@4 Analyzer@6 ReaDelay@9", now, 6)
+        gaps = in_order("ReaSynth@1 ReaEQ@4 Analyzer@6 ReaDelay@9")
+        T.until("Undo of that", lambda: now() == gaps, now, 6)
         run("r.TrackFX_CopyToTrack(T(1),1,T(1),3,true)")
         T.until(
             "moved to the end: the others keep their slots",
-            lambda: re.sub("@1[01]", "", now()) == "ReaSynth@1 ReaDelay@9 ReaEQ Analyzer",
+            lambda: re.sub("@1[01]", "", now()) == in_order("ReaSynth@1 ReaDelay@9 ReaEQ Analyzer"),
             now,
             6,
         )
@@ -137,7 +143,11 @@ def slots(T):
             "nalyzer" not in text and "HINT 6" not in text,
             text[:600],
         )
-        T.check("the wishes of the others are in it", "HINT 4" in text and "HINT 9" in text)
+        what = "the wishes of the others are in it"
+        if test_mixer_slots.HAS_SLOTS:
+            T.check(what, "HINT 4" in text and "HINT 9" in text)
+        else:
+            T.skip(what, test_mixer_slots.NO_SLOTS)
         run('in_step(function() assert(P.load(T(2),"Gaps.RfxChain")) end)')
         eq("loaded and sorted", now(2), "ReaSynth@1 ReaEQ@2 ReaDelay@3")
 
@@ -328,5 +338,9 @@ def stacks(T):
 
 if __name__ == "__main__":
     T = Report("analyzer mixer " + " ".join(sys.argv[1:]))
+    if not test_mixer_slots.HAS_SLOTS and PART in ("move", "names"):
+        limits = {"move": test_mixer_slots.NO_MOVING, "names": test_mixer_slots.NO_SLOTS}
+        T.skip("all of it", limits[PART])
+        sys.exit(T.end())
     {"move": move, "slots": slots, "names": names, "midi": midi, "stacks": stacks}[PART](T)
     sys.exit(T.end())
