@@ -1528,10 +1528,16 @@ def test_look(T):
         a = r.dir + "/look.png"
         r.shot(a)
         im = Image.open(a).convert("RGB")
+        # what stands at the lower edge of the panel: see LOW in common.py
+        im = im.crop((0, LOW, *im.size))
         P = im.getpixel
         B = 1074
-        edge = next(x for x in range(200, 300) if P((x, 1072)) != P((200, 1072)))
-        T.check("the panel is as wide as in Logic", 228 <= edge <= 232, edge)
+        edge = min(
+            next(x for x in range(200, 300) if P((x, y)) != P((200, y))) for y in (1054, 1072)
+        )
+        # nothing is drawn between the dark panel and the mixer before 7.68
+        gap = 5 if STRIP and dark else 0
+        T.check("the panel is as wide as in Logic", 228 <= edge - gap <= 232, edge)
         if PANEL is None:
             PANEL = P((5, 1000))
         near = lambda a, b, t=3: max(abs(p - q) for p, q in zip(a, b)) <= t
