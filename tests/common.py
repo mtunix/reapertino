@@ -313,6 +313,7 @@ def installed(offset=0, variant="dark13", more=(), ini=None, **k):
     import subprocess
 
     wide = k.get("size", (1920,))[0]
+    scale = k.get("scale") or 1
     r = lab(
         offset,
         sws=True,
@@ -323,8 +324,8 @@ def installed(offset=0, variant="dark13", more=(), ini=None, **k):
             "undomaxmem": 100,
             **(
                 {
-                    "dockheight_l": 235 + STRIP,
-                    "dockheight_r": 300 + STRIP,
+                    "dockheight_l": round(235 * scale) + STRIP,
+                    "dockheight_r": round(300 * scale) + STRIP,
                     "wnd_x": -STRIP,
                     "wnd_w": wide + 2 * STRIP,
                 }

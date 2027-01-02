@@ -1797,6 +1797,8 @@ def test_look(T, variant="dark13", scale="1"):
         time.sleep(0.8)
         r.shot(r.dir + "/a.png")
         im = Image.open(r.dir + "/a.png").convert("RGB")
+        # the knobs stand in the middle of the panel, which may end outside the screen: see STRIP
+        im = im.crop(((STRIP + 1) // 2, 0, *im.size))
         off = []
         cut = []
         ink = lambda box, t: [
